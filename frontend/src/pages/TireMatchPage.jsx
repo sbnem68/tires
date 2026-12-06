@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import VehicleTireStep from "@/components/site/VehicleTireStep";
+import OffersResults from "@/components/site/OffersResults";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, Info, MapPin, RotateCcw } from "lucide-react";
 import { PageShell, useCarry } from "@/components/site/PageShell";
@@ -389,8 +390,12 @@ export default function TireMatchPage() {
       return;
     }
     setValidationMessage("");
-    setWizard((current) => ({ ...current, tireSize: normalizeTireSize(current.tireSize) }));
-    setTireSizeSaved(true);
+    setWizard((current) => ({ ...current, tireSize: normalizeTireSize(current.tireSize), step: 4 }));
+  };
+
+  const handleBackToTireSize = () => {
+    setValidationMessage("");
+    setWizard((current) => ({ ...current, step: 3, showNextStep: false }));
   };
 
   const handleBackToCity = () => {
@@ -465,6 +470,15 @@ export default function TireMatchPage() {
             />
           )}
 
+          {!loading && !error && cities.length > 0 && wizard.step === 4 && (
+            <OffersResults
+              city={wizard.city}
+              need={wizard.need}
+              tireSize={normalizeTireSize(wizard.tireSize)}
+              onBack={handleBackToTireSize}
+            />
+          )}
+
           {storageWarning && (
             <WizardNotice warning>
               This browser did not allow progress to be saved. You can continue, but it may not survive a refresh.
@@ -472,7 +486,7 @@ export default function TireMatchPage() {
           )}
 
           <WizardNotice>
-            No contact information is collected, no lead is created, and nothing is sent to a server.
+            No contact information is collected and no lead is created. Offers are looked up using only your city, tire size and need.
           </WizardNotice>
 
           {previewEnabled && (

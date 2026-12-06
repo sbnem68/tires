@@ -1,5 +1,5 @@
 // Third-party tire-size lookup by TireShopper. The wrapper crops the embed's own heading and footer;
-// the page supplies the heading, and the TireShopper credit link stays visible below the frame.
+// the page supplies the heading, and the TireShopper credit is plain text below the frame.
 export default function TireSizeLookup() {
   return (
     <div className="mt-3" data-testid="tire-size-lookup">
@@ -14,11 +14,7 @@ export default function TireSizeLookup() {
           data-testid="tire-size-iframe"
         />
       </div>
-      <p style={{ fontSize: 12 }}>
-        <a href="https://tireshopper.com/" target="_blank" rel="noopener noreferrer">
-          Tire sizes by TireShopper.com
-        </a>
-      </p>
+      <p style={{ fontSize: 12 }} data-testid="tire-size-credit">Tire sizes by TireShopper.com</p>
     </div>
   );
 }

@@ -1,0 +1,282 @@
+"""Offer rules shared by the CSV import, the publish action and the public query.
+
+One function (`evaluate_offer`) decides whether an offer may be saved or published, and
+`public_offers_query` is the only place the public visibility rules are applied.
+"""
+import csv
+import io
+import re
+from datetime import date, datetime, time, timezone
+from decimal import Decimal, InvalidOperation
+from typing import Optional
+
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import Session, joinedload
+
+import settings
+from models import City, Shop, ShopOffer
+
+NEED_TO_PACKAGE = {"buy_2_tires": "pair", "buy_4_tires": "set_of_4"}
+PACKAGE_LABELS = {"pair": "Pair", "set_of_4": "Set of 4"}
+PACKAGE_TIRE_COUNT = {"pair": 2, "set_of_4": 4}
+BRAND_TIERS = ("semi_known", "well_known")
+INCLUDE_FIELDS = ("includes_tires", "includes_mounting", "includes_balancing", "includes_disposal", "includes_taxes")
+CSV_COLUMNS = (
+    "shop_slug", "package_type", "tire_size", "brand", "brand_tier", "condition", "tire_type",
+    "price_all_in", "includes_tires", "includes_mounting", "includes_balancing", "includes_disposal",
+    "includes_taxes", "valid_from", "valid_until", "availability_note",
+)
+_SIZE = re.compile(r"^(\d{3})[/-]?(\d{2})(?:Z?R|[/-])?(\d{2})$")
+_TRUE = {"true", "yes", "y", "1"}
+_FALSE = {"false", "no", "n", "0", ""}
+
+
+def normalize_size(value: str) -> str:
+    """225 45 17 / 225/45R17 / 225/45ZR17 -> 225/45R17, or '' when malformed (mirrors the wizard)."""
+    m = _SIZE.match(re.sub(r"\s+", "", (value or "").upper()))
+    if not m:
+        return ""
+    w, r, rim = (int(x) for x in m.groups())
+    if not (125 <= w <= 355 and 20 <= r <= 90 and 12 <= rim <= 26):
+        return ""
+    return f"{w}/{r}R{rim}"
+
+
+def end_of_day(d: date) -> datetime:
+    return datetime.combine(d, time(23, 59, 59), tzinfo=timezone.utc)
+
+
+def start_of_day(d: date) -> datetime:
+    return datetime.combine(d, time.min, tzinfo=timezone.utc)
+
+
+def _parse_date(value: str) -> Optional[date]:
+    try:
+        return date.fromisoformat((value or "").strip())
+    except ValueError:
+        return None
+
+
+def _parse_bool(value: str) -> Optional[bool]:
+    v = (value or "").strip().lower()
+    return True if v in _TRUE else False if v in _FALSE else None
+
+
+def parse_row(raw: dict) -> tuple[dict, list[str]]:
+    """Turn one CSV row into clean values. Returns (values, errors)."""
+    errors: list[str] = []
+    row = {k: (raw.get(k) or "").strip() for k in CSV_COLUMNS}
+    out = {
+        "shop_slug": row["shop_slug"].lower(),
+        "package_type": row["package_type"].lower(),
+        "tire_size": normalize_size(row["tire_size"]),
+        "brand": row["brand"],
+        "brand_tier": row["brand_tier"].lower().replace("-", "_"),
+        "condition": (row["condition"] or "new").lower(),
+        "tire_type": (row["tire_type"] or "unknown").lower(),
+        "availability_note": row["availability_note"] or None,
+    }
+    if not row["tire_size"]:
+        errors.append("Tire size is missing.")
+    elif not out["tire_size"]:
+        errors.append(f"Tire size '{row['tire_size']}' is malformed (use e.g. 205/55R16).")
+    try:
+        price = Decimal(row["price_all_in"].replace("$", "").replace(",", ""))
+        out["price_all_in_cents"] = int((price * 100).to_integral_value())
+    except (InvalidOperation, ValueError):
+        out["price_all_in_cents"] = 0
+        errors.append("All-in price is missing or not a number.")
+    for field in INCLUDE_FIELDS:
+        parsed = _parse_bool(row[field])
+        out[field] = bool(parsed)
+        if row[field] == "" or parsed is None:
+            errors.append(f"{field} must be yes or no.")
+    out["valid_from_date"] = _parse_date(row["valid_from"])
+    out["valid_until_date"] = _parse_date(row["valid_until"])
+    if out["valid_from_date"] is None:
+        errors.append("valid_from must be a date like 2026-12-01.")
+    if out["valid_until_date"] is None:
+        errors.append("valid_until must be a date like 2026-12-31.")
+    return out, errors
+
+
+def evaluate_offer(shop: Optional[Shop], v: dict, today: Optional[date] = None) -> list[str]:
+    """Return every reason this offer may not be saved or shown. Empty list = valid."""
+    today = today or datetime.now(timezone.utc).date()
+    reasons: list[str] = []
+    if shop is None:
+        return ["Shop not found."]
+    if shop.status != "active":
+        reasons.append(f"Shop is not an active partner (status: {shop.status}).")
+    if shop.city_id is None:
+        reasons.append("Shop has no city.")
+    if not shop.install_capacity_per_day or shop.install_capacity_per_day <= 0:
+        reasons.append("Shop has no install capacity.")
+    if v.get("package_type") not in PACKAGE_TIRE_COUNT:
+        reasons.append("Package type must be pair or set_of_4.")
+    if not v.get("tire_size"):
+        reasons.append("Tire size is missing or malformed.")
+    if v.get("brand_tier") not in BRAND_TIERS:
+        reasons.append("Brand tier must be semi_known or well_known.")
+    if not v.get("brand"):
+        reasons.append("Brand name is missing.")
+    if v.get("condition") not in ("new", "used"):
+        reasons.append("Condition must be new or used.")
+    elif v["condition"] == "used" and not shop.sells_used_tires:
+        reasons.append("Shop does not sell used tires.")
+    if (v.get("price_all_in_cents") or 0) <= 0:
+        reasons.append("All-in price must be greater than zero.")
+    missing = [f.replace("includes_", "") for f in INCLUDE_FIELDS if not v.get(f)]
+    if missing:
+        reasons.append("All-in price must include " + ", ".join(missing) + ".")
+    vf, vu = v.get("valid_from_date"), v.get("valid_until_date")
+    if vf and vu and vf > vu:
+        reasons.append("Valid-from date is after the expiry date.")
+    if vu and vu < today:
+        reasons.append("Offer is expired.")
+    return reasons
+
+
+def offer_values(offer: ShopOffer) -> dict:
+    return {
+        "package_type": offer.package_type,
+        "tire_size": offer.tire_sizes[0] if len(offer.tire_sizes) == 1 else "",
+        "brand": offer.brand,
+        "brand_tier": offer.brand_tier,
+        "condition": offer.condition,
+        "price_all_in_cents": offer.price_all_in_cents,
+        **{f: getattr(offer, f) for f in INCLUDE_FIELDS},
+        "valid_from_date": offer.valid_from.date() if offer.valid_from else None,
+        "valid_until_date": offer.valid_until.date() if offer.valid_until else None,
+    }
+
+
+def duplicate_active_offer(session: Session, shop_id, v: dict, exclude_id=None) -> Optional[ShopOffer]:
+    q = select(ShopOffer).where(
+        ShopOffer.shop_id == shop_id,
+        ShopOffer.status == "active",
+        ShopOffer.package_type == v["package_type"],
+        ShopOffer.brand_tier == v["brand_tier"],
+        ShopOffer.condition == v["condition"],
+        ShopOffer.tire_sizes.contains([v["tire_size"]]),
+        ShopOffer.valid_until >= func.now(),
+    )
+    if exclude_id is not None:
+        q = q.where(ShopOffer.id != exclude_id)
+    return session.scalars(q).first()
+
+
+def preview_csv(session: Session, content: str) -> list[dict]:
+    """Validate every row without writing. Each result: row number, status, errors, parsed values."""
+    reader = csv.DictReader(io.StringIO(content))
+    missing_cols = [c for c in CSV_COLUMNS if c not in (reader.fieldnames or [])]
+    if missing_cols:
+        raise ValueError("CSV is missing columns: " + ", ".join(missing_cols))
+    shops = {s.slug: s for s in session.scalars(select(Shop))}
+    seen: set = set()
+    results = []
+    for i, raw in enumerate(reader, start=2):  # row 1 is the header
+        values, errors = parse_row(raw)
+        shop = shops.get(values["shop_slug"])
+        errors += evaluate_offer(shop, values)
+        if not errors:
+            key = (shop.id, values["tire_size"], values["package_type"], values["brand_tier"], values["condition"])
+            if key in seen:
+                errors.append("Duplicate of an earlier row in this file.")
+            elif duplicate_active_offer(session, shop.id, values):
+                errors.append("A live offer already exists for this shop, size, package, tier and condition.")
+            seen.add(key)
+        results.append({"row": i, "valid": not errors, "errors": errors, "values": values,
+                        "shop_id": shop.id if shop else None})
+    return results
+
+
+def import_valid_rows(session: Session, results: list[dict]) -> int:
+    """Create DRAFT offers for valid rows. Nothing is published here."""
+    created = 0
+    for r in results:
+        if not r["valid"]:
+            continue
+        v = r["values"]
+        session.add(ShopOffer(
+            shop_id=r["shop_id"], package_type=v["package_type"],
+            tire_count=PACKAGE_TIRE_COUNT[v["package_type"]], brand=v["brand"], brand_tier=v["brand_tier"],
+            tire_type=v["tire_type"] if v["tire_type"] in ("winter", "all_season", "summer", "performance") else "unknown",
+            condition=v["condition"], tire_sizes=[v["tire_size"]], price_all_in_cents=v["price_all_in_cents"],
+            availability_note=v["availability_note"], status="draft",
+            valid_from=start_of_day(v["valid_from_date"]), valid_until=end_of_day(v["valid_until_date"]),
+            **{f: v[f] for f in INCLUDE_FIELDS},
+        ))
+        created += 1
+    session.flush()
+    return created
+
+
+def publish_offer(session: Session, offer: ShopOffer) -> list[str]:
+    """Re-run every rule, then activate. Returns the failure reasons (offer unchanged if any)."""
+    shop = session.get(Shop, offer.shop_id)
+    v = offer_values(offer)
+    reasons = evaluate_offer(shop, v)
+    if not reasons and duplicate_active_offer(session, offer.shop_id, v, exclude_id=offer.id):
+        reasons.append("A live offer already exists for this shop, size, package, tier and condition.")
+    if not reasons:
+        offer.status = "active"
+        session.flush()
+    return reasons
+
+
+def public_offers_query(city_slug: str, need: str, size: str, condition: Optional[str] = None,
+                        max_price_cents: Optional[int] = None):
+    """The single public visibility rule. Returns a select of ShopOffer, or None when nothing can match."""
+    package = NEED_TO_PACKAGE.get(need)
+    size = normalize_size(size)
+    if package is None or not size:
+        return None
+    now = func.now()
+    q = (
+        select(ShopOffer)
+        .join(Shop, Shop.id == ShopOffer.shop_id)
+        .join(City, City.id == Shop.city_id)
+        .where(
+            City.slug == city_slug.lower(),
+            Shop.status == "active",
+            Shop.install_capacity_per_day > 0,
+            ShopOffer.status == "active",
+            ShopOffer.package_type == package,
+            ShopOffer.tire_sizes.contains([size]),
+            ShopOffer.valid_from <= now,
+            ShopOffer.valid_until >= now,
+            ShopOffer.price_all_in_cents > 0,
+            ShopOffer.brand_tier.in_(BRAND_TIERS),
+            *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
+        )
+        .options(joinedload(ShopOffer.shop).joinedload(Shop.city))
+        .order_by(ShopOffer.price_all_in_cents)
+    )
+    if condition in ("new", "used"):
+        q = q.where(ShopOffer.condition == condition)
+    if max_price_cents:
+        q = q.where(ShopOffer.price_all_in_cents <= max_price_cents)
+    if settings.is_production():
+        q = q.where(ShopOffer.is_demo.is_(False), Shop.is_demo.is_(False))
+    return q
+
+
+def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
+    n = offer.tire_count
+    return {
+        "id": str(offer.id),
+        "package_type": offer.package_type,
+        "package_label": PACKAGE_LABELS[offer.package_type],
+        "brand": offer.brand,
+        "brand_tier": offer.brand_tier,
+        "condition": offer.condition,
+        "tire_size": normalize_size(size),
+        "price_all_in_cents": offer.price_all_in_cents,
+        "currency": offer.currency,
+        "includes": [f"{n} tires", "Mounting", "Balancing", "Disposal", "Taxes"],
+        "shop_name": offer.shop.name,
+        "city_name": offer.shop.city.name,
+        "availability_note": offer.availability_note,
+        "valid_until": offer.valid_until.date().isoformat(),
+    }

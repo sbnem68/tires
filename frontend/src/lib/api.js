@@ -7,3 +7,5 @@ export const fetchPublicConfig = () => axios.get(`${API}/public/config`).then((r
 export const fetchLocations = () => axios.get(`${API}/public/locations`).then((r) => r.data.cities);
 export const fetchHealth = () => axios.get(`${API}/health`).then((r) => r.data);
 export const fetchArchitecture = () => axios.get(`${API}/system/architecture`).then((r) => r.data);
+export const fetchPublicOffers = ({ city, need, size }) =>
+  axios.get(`${API}/public/offers`, { params: { city, need, size } }).then((r) => r.data.offers);
