@@ -117,7 +117,7 @@ FRONTEND_BUILD = Path(os.environ.get("FRONTEND_BUILD_DIR", Path(__file__).parent
 if (FRONTEND_BUILD / "index.html").exists():
     app.mount("/static", StaticFiles(directory=FRONTEND_BUILD / "static"), name="static")
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa(path: str):
         if path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
