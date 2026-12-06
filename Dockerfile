@@ -12,4 +12,4 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/ backend/
 COPY --from=web /web/build frontend/build
 WORKDIR /srv/backend
-CMD ["sh", "-c", "alembic upgrade head && python seed.py && uvicorn server:app --host 0.0.0.0 --port ${PORT:-8080}"]
+CMD ["sh", "-c", "alembic upgrade head && python seed.py && python seed_hamilton_demo.py && uvicorn server:app --host 0.0.0.0 --port ${PORT:-8080}"]
