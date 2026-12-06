@@ -5,10 +5,13 @@ Checkpoint 1: public read-only location API (see public_api.py).
 """
 import logging
 import os
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from sqlalchemy import func, inspect, select, text
 from sqlalchemy.orm import Session, selectinload
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
 
 import settings
@@ -103,7 +106,22 @@ app.include_router(public_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Single-service deploy: serve the built React app (frontend/build) at the domain root.
+# API routes above take precedence; unknown non-API paths fall back to index.html (SPA routing).
+FRONTEND_BUILD = Path(os.environ.get("FRONTEND_BUILD_DIR", Path(__file__).parent.parent / "frontend" / "build"))
+if (FRONTEND_BUILD / "index.html").exists():
+    app.mount("/static", StaticFiles(directory=FRONTEND_BUILD / "static"), name="static")
+
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = (FRONTEND_BUILD / path).resolve()
+        if path and candidate.is_file() and FRONTEND_BUILD.resolve() in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_BUILD / "index.html")
