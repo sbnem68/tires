@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import TireSizeLookup from "@/components/site/TireSizeLookup";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, Info, MapPin, RotateCcw } from "lucide-react";
 import { PageShell, useCarry } from "@/components/site/PageShell";
@@ -255,8 +256,9 @@ function StepTwo({ state, onChange, onContinue, onBack, validationMessage }) {
               We’ll help you choose as you continue.
             </p>
           )}
+          {nextStep.destination === "vehicle_tire_size" && <TireSizeLookup />}
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            The next intake step is not part of this checkpoint. Your progress stays in this browser; nothing is sent.
+            The next intake step is not part of this checkpoint. Your progress stays in this browser; nothing is sent to us. The tire-size lookup above is provided by TireShopper.
           </p>
           <button
             type="button"
