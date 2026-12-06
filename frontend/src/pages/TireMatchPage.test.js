@@ -197,8 +197,53 @@ describe("Tire Match Steps 1 and 2", () => {
     click(container.querySelector('[data-testid="wizard-step-two-continue"]'));
 
     expect(container.querySelector('input[type="email"], input[type="tel"]')).toBeNull();
-    expect(container.querySelector('[data-testid="wizard-next-step"]').textContent).not.toMatch(/lead created/i);
+    expect(container.querySelector('[data-testid="wizard-step-three"]').textContent).not.toMatch(/lead created/i);
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  const goToStepThree = (container, need = "buy_4_tires") => {
+    goToStepTwo(container);
+    click(container.querySelector(`[data-testid="wizard-need-option-${need}"] input`));
+    click(container.querySelector('[data-testid="wizard-step-two-continue"]'));
+  };
+
+  test.each(["buy_2_tires", "buy_4_tires", "unsure"])("%s opens the tire-size step", (need) => {
+    const { container } = mountPage();
+    goToStepThree(container, need);
+    expect(container.querySelector('[data-testid="wizard-step-three"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="tire-size-iframe"]')).not.toBeNull();
+    expect(Boolean(container.querySelector('[data-testid="wizard-guidance-needed"]'))).toBe(need === "unsure");
+  });
+
+  test("repair and changeover-without-new-tires skip the tire-size step", () => {
+    const { container } = mountPage();
+    goToStepThree(container, "repair_inspection");
+    expect(container.querySelector('[data-testid="wizard-step-three"]')).toBeNull();
+    expect(container.querySelector('[data-testid="wizard-next-step"]').dataset.nextStep).toBe("repair_inspection");
+  });
+
+  test("rejects an invalid tire size and saves a valid one in canonical form", () => {
+    const { container } = mountPage();
+    goToStepThree(container);
+    const input = container.querySelector('[data-testid="wizard-tire-size"]');
+    changeValue(input, "abc");
+    click(container.querySelector('[data-testid="wizard-step-three-continue"]'));
+    expect(container.querySelector('[role="alert"]').textContent).toMatch(/valid tire size/i);
+    expect(container.querySelector('[data-testid="wizard-tire-size-saved"]')).toBeNull();
+
+    changeValue(input, "205 55 16");
+    click(container.querySelector('[data-testid="wizard-step-three-continue"]'));
+    expect(container.querySelector('[data-testid="wizard-tire-size-saved"]').textContent).toContain("205/55R16");
+    const saved = JSON.parse(localStorage.getItem(WIZARD_STORAGE_KEY));
+    expect(saved).toMatchObject({ step: 3, tireSize: "205/55R16" });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test("Back from the tire-size step keeps the need selection", () => {
+    const { container } = mountPage();
+    goToStepThree(container, "buy_2_tires");
+    click(container.querySelector('[data-testid="wizard-back-to-step-two"]'));
+    expect(container.querySelector('[data-testid="wizard-need-option-buy_2_tires"] input').checked).toBe(true);
   });
 
   test("does not change the original attribution when the selected city changes", () => {

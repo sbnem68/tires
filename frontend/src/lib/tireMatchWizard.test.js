@@ -3,6 +3,7 @@ import {
   createInitialWizardState,
   getNextStep,
   NEED_OPTIONS,
+  normalizeTireSize,
   readWizardProgress,
   saveWizardProgress,
   TRAVEL_RADIUS_OPTIONS,
@@ -106,5 +107,30 @@ describe("Tire Match wizard state", () => {
   test("does not expose a next step until a valid need selection exists", () => {
     expect(getNextStep({ need: "", newTires: "" })).toBeNull();
     expect(getNextStep({ need: "winter_changeover", newTires: "" })).toBeNull();
+  });
+});
+
+describe("normalizeTireSize", () => {
+  test.each([
+    ["225/45R17", "225/45R17"],
+    ["225/45 r17", "225/45R17"],
+    ["225 45 17", "225/45R17"],
+    ["205/55ZR16", "205/55R16"],
+    [" 265-70-16 ", "265/70R16"],
+  ])("accepts %s", (input, expected) => expect(normalizeTireSize(input)).toBe(expected));
+
+  test.each(["", "abc", "225/45", "22/45R17", "225/45R9", "999/45R17", "225/10R17", null, undefined])(
+    "rejects %s",
+    (input) => expect(normalizeTireSize(input)).toBe(""),
+  );
+});
+
+describe("wizard progress with tire size", () => {
+  test("persists step 3 and vehicle details, and ignores other steps", () => {
+    const storage = memoryStorage();
+    saveWizardProgress({ step: 3, city: "ottawa", need: "buy_4_tires", tireSize: "205/55R16", vehicleMake: "Toyota" }, storage);
+    expect(readWizardProgress(storage)).toMatchObject({ step: 3, tireSize: "205/55R16", vehicleMake: "Toyota" });
+    saveWizardProgress({ step: 9, city: "ottawa" }, storage);
+    expect(readWizardProgress(storage).step).toBe(1);
   });
 });
