@@ -65,7 +65,7 @@ export const LiveHero = ({ city }) => {
             </ul>
             <p className="mt-5 flex items-start gap-2 border-t pt-4 text-sm text-muted-foreground">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-              Your appointment is only set once the shop confirms it.
+              Found tires that fit your needs and budget? We&rsquo;ll help you book with the shop, so you both stay in the loop and your time is confirmed.
             </p>
           </div>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
