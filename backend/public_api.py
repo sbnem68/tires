@@ -3,12 +3,15 @@
 Only cities with public_listing_enabled are ever returned. Planning counts, prospects,
 shops and offers are never exposed here. Nothing in this module writes data.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 import settings
 from db import get_session
+import offers
 from models import City
 
 router = APIRouter(prefix="/api/public", tags=["public"])
@@ -62,3 +65,19 @@ def get_location(slug: str, session: Session = Depends(get_session)):
     if city is None:  # unlisted and unknown cities are indistinguishable to the public
         raise HTTPException(status_code=404, detail="Location not found")
     return serialize_city(city)
+
+
+@router.get("/offers")
+def public_offers(
+    city: str,
+    need: str,
+    size: str,
+    condition: Optional[str] = Query(None, pattern="^(new|used)$"),
+    max_price: Optional[int] = Query(None, ge=1, description="Budget in whole dollars"),
+    session: Session = Depends(get_session),
+):
+    """Confirmed offers for a driver. Only winter-free tire purchases (buy_2_tires, buy_4_tires) can match."""
+    q = offers.public_offers_query(city, need, size, condition, max_price * 100 if max_price else None)
+    if q is None:
+        return {"offers": []}
+    return {"offers": [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]}

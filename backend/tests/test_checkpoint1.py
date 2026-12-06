@@ -104,6 +104,8 @@ def test_preview_tools_are_disabled_in_production(client, monkeypatch):
 def test_no_public_write_endpoints_exist(client):
     """Checkpoint 1 collects no customer data: there is nothing to POST to."""
     for route in server.app.routes:
+        if route.path.startswith("/api/admin/"):  # token-protected; see test_offers.py
+            continue
         methods = getattr(route, "methods", set()) or set()
         assert not methods & {"POST", "PUT", "PATCH", "DELETE"}, route.path
     assert client.post("/api/public/locations", json={}).status_code == 405

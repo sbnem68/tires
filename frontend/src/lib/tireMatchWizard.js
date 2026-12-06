@@ -47,7 +47,7 @@ export const readWizardProgress = (storage = getBrowserStorage()) => {
     const parsed = JSON.parse(storage.getItem(WIZARD_STORAGE_KEY) || "null");
     if (!parsed || typeof parsed !== "object") return null;
     return {
-      step: [2, 3].includes(parsed.step) ? parsed.step : 1,
+      step: [2, 3, 4].includes(parsed.step) ? parsed.step : 1,
       city: normalizeSlug(parsed.city),
       cityManuallySelected: parsed.cityManuallySelected === true,
       postalCode: cleanString(parsed.postalCode, 16),
@@ -74,7 +74,7 @@ export const createInitialWizardState = (search = "", selectedCitySlug = "", sav
     : requestedCity || savedCity || normalizeSlug(selectedCitySlug);
 
   return {
-    step: [2, 3].includes(saved?.step) ? saved.step : 1,
+    step: [2, 3, 4].includes(saved?.step) ? saved.step : 1,
     city,
     cityManuallySelected: shouldKeepManualChoice,
     postalCode: cleanString(saved?.postalCode, 16),
@@ -92,7 +92,7 @@ export const createInitialWizardState = (search = "", selectedCitySlug = "", sav
 export const saveWizardProgress = (state, storage = getBrowserStorage()) => {
   if (!storage) return false;
   const safeState = {
-    step: [2, 3].includes(state.step) ? state.step : 1,
+    step: [2, 3, 4].includes(state.step) ? state.step : 1,
     city: normalizeSlug(state.city),
     cityManuallySelected: state.cityManuallySelected === true,
     postalCode: cleanString(state.postalCode, 16),

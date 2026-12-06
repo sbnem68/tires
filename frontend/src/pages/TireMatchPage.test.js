@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import TireMatchPage from "@/pages/TireMatchPage";
 import { useSite } from "@/context/SiteContext";
 import { getAttribution, getAttributionRecord } from "@/lib/attribution";
+import { fetchPublicOffers } from "@/lib/api";
 import { NEED_OPTIONS, WIZARD_STORAGE_KEY } from "@/lib/tireMatchWizard";
 
 jest.mock("@/context/SiteContext", () => ({ useSite: jest.fn() }));
@@ -22,6 +23,7 @@ jest.mock("@/components/site/PageShell", () => ({
   useCarry: () => (pathname) => ({ pathname, search: "" }),
 }));
 jest.mock("@/components/site/Seo", () => ({ Seo: () => null }));
+jest.mock("@/lib/api", () => ({ fetchPublicOffers: jest.fn() }));
 
 const cities = [
   { slug: "ottawa", name: "Ottawa", launch_status: "onboarding" },
@@ -67,6 +69,7 @@ const goToStepTwo = (container, city = "ottawa") => {
 };
 
 beforeEach(() => {
+  fetchPublicOffers.mockResolvedValue([]);
   localStorage.clear();
   useSite.mockReturnValue({
     cities,
@@ -229,13 +232,13 @@ describe("Tire Match Steps 1 and 2", () => {
     changeValue(input, "abc");
     click(container.querySelector('[data-testid="wizard-step-three-continue"]'));
     expect(container.querySelector('[role="alert"]').textContent).toMatch(/valid tire size/i);
-    expect(container.querySelector('[data-testid="wizard-tire-size-saved"]')).toBeNull();
+    expect(container.querySelector('[data-testid="wizard-results"]')).toBeNull();
 
     changeValue(input, "205 55 16");
     click(container.querySelector('[data-testid="wizard-step-three-continue"]'));
-    expect(container.querySelector('[data-testid="wizard-tire-size-saved"]').textContent).toContain("205/55R16");
+    expect(container.querySelector('[data-testid="wizard-results"]').textContent).toContain("205/55R16");
     const saved = JSON.parse(localStorage.getItem(WIZARD_STORAGE_KEY));
-    expect(saved).toMatchObject({ step: 3, tireSize: "205/55R16" });
+    expect(saved).toMatchObject({ step: 4, tireSize: "205/55R16" });
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
