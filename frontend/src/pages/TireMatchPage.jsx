@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import TireSizeLookup from "@/components/site/TireSizeLookup";
+import VehicleTireStep from "@/components/site/VehicleTireStep";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, Info, MapPin, RotateCcw } from "lucide-react";
 import { PageShell, useCarry } from "@/components/site/PageShell";
@@ -11,6 +11,7 @@ import {
   createInitialWizardState,
   getNextStep,
   NEED_OPTIONS,
+  normalizeTireSize,
   readWizardProgress,
   saveWizardProgress,
   TOTAL_WIZARD_STEPS,
@@ -256,9 +257,8 @@ function StepTwo({ state, onChange, onContinue, onBack, validationMessage }) {
               We’ll help you choose as you continue.
             </p>
           )}
-          {nextStep.destination === "vehicle_tire_size" && <TireSizeLookup />}
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            The next intake step is not part of this checkpoint. Your progress stays in this browser; nothing is sent to us. The tire-size lookup above is provided by TireShopper.
+            The next intake step is not part of this checkpoint. Your progress stays in this browser; nothing is sent to us.
           </p>
           <button
             type="button"
@@ -304,6 +304,7 @@ export default function TireMatchPage() {
   const [wizard, setWizard] = useState(() => createInitialWizardState(search, selectedCitySlug, readWizardProgress()));
   const [storageWarning, setStorageWarning] = useState(false);
   const [validationMessage, setValidationMessage] = useState("");
+  const [tireSizeSaved, setTireSizeSaved] = useState(false);
   const attribution = getAttribution();
   const city = useMemo(
     () => (findCity ? findCity(wizard.city) : cities.find((item) => item.slug === wizard.city)) || null,
@@ -334,6 +335,7 @@ export default function TireMatchPage() {
 
   const updateField = (field, value) => {
     setValidationMessage("");
+    setTireSizeSaved(false);
     if (field === "city" && value) selectCity(value);
     setWizard((current) => {
       const next = { ...current, [field]: value, showNextStep: field === "showNextStep" ? value : false };
@@ -367,7 +369,28 @@ export default function TireMatchPage() {
       return;
     }
     setValidationMessage("");
+    if (getNextStep(wizard)?.destination === "vehicle_tire_size") {
+      setWizard((current) => ({ ...current, step: 3, showNextStep: false }));
+      return;
+    }
     setWizard((current) => ({ ...current, showNextStep: true }));
+  };
+
+  const handleBackToNeed = () => {
+    setValidationMessage("");
+    setTireSizeSaved(false);
+    setWizard((current) => ({ ...current, step: 2, showNextStep: false }));
+  };
+
+  const handleContinueFromTireSize = () => {
+    if (!normalizeTireSize(wizard.tireSize)) {
+      setTireSizeSaved(false);
+      setValidationMessage("Enter a valid tire size, for example 225/45R17.");
+      return;
+    }
+    setValidationMessage("");
+    setWizard((current) => ({ ...current, tireSize: normalizeTireSize(current.tireSize) }));
+    setTireSizeSaved(true);
   };
 
   const handleBackToCity = () => {
@@ -427,6 +450,18 @@ export default function TireMatchPage() {
               onContinue={handleContinueFromNeed}
               onBack={handleBackToCity}
               validationMessage={validationMessage}
+            />
+          )}
+
+          {!loading && !error && cities.length > 0 && wizard.step === 3 && (
+            <VehicleTireStep
+              state={wizard}
+              onChange={updateField}
+              onBack={handleBackToNeed}
+              onContinue={handleContinueFromTireSize}
+              validationMessage={validationMessage}
+              guidanceNeeded={wizard.need === "unsure"}
+              saved={tireSizeSaved}
             />
           )}
 

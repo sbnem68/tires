@@ -7,7 +7,7 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 0 | Project setup and architecture | Approved with conditions | 2026-11-24 |
 | 1 | City-aware landing page | Approved | 2026-11-24 |
 | 2 | Tire Match wizard: city and need steps | Not started | — |
-| 3 | Wheel-Size widget and manual tire-size entry | Not started | — |
+| 3 | Wheel-Size widget and manual tire-size entry | Built, awaiting review (branch `checkpoint-3-vehicle-tire-size-main`) | — |
 | 4 | Preferences and lead intent | Not started | — |
 | 5 | Shop and offer database, admin | Not started | — |
 | 6 | Offer matching and display | Not started | — |
@@ -98,3 +98,12 @@ offers, lead capture, admin, notifications, quotes, bookings or reconciliation.
 
 **Next checkpoint.** Checkpoint 2 — Tire Match wizard, steps 1 and 2 (city/location and need selection),
 only after Checkpoint 1 is approved.
+
+---
+
+## Checkpoint 3 — Vehicle and tire size (rebuilt on main)
+
+- **Implemented:** Step 3 of the Tire Match wizard for buy 2, buy 4 and unsure (and winter changeover with new tires). Manual tire-size entry (validated, normalized to e.g. 205/55R16), optional year, make and model, and the existing TireShopper lookup embed. Saved in the browser only; nothing is sent. Repair and changeover without new tires keep their earlier paths.
+- **Verification:** 54 frontend tests pass (21 new); production bundle builds; browser check at 390 px with a mock city API.
+- **Blocked:** Wheel-Size integration (vendor entitlement and data-storage rights unconfirmed). The earlier `checkpoint-3-vehicle-tire-size` branch was not merged; it diverges from main.
+- **Held:** Checkpoint 4 and later.
