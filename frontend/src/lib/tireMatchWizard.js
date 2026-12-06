@@ -59,9 +59,6 @@ export const readWizardProgress = (storage = getBrowserStorage()) => {
       issueDescription: cleanString(parsed.issueDescription, 500),
       showNextStep: parsed.showNextStep === true,
       tireSize: cleanString(parsed.tireSize, 16),
-      vehicleYear: cleanString(parsed.vehicleYear, 4),
-      vehicleMake: cleanString(parsed.vehicleMake, 40),
-      vehicleModel: cleanString(parsed.vehicleModel, 40),
     };
   } catch (error) {
     return null;
@@ -89,9 +86,6 @@ export const createInitialWizardState = (search = "", selectedCitySlug = "", sav
     issueDescription: cleanString(saved?.issueDescription, 500),
     showNextStep: saved?.showNextStep === true,
     tireSize: cleanString(saved?.tireSize, 16),
-    vehicleYear: cleanString(saved?.vehicleYear, 4),
-    vehicleMake: cleanString(saved?.vehicleMake, 40),
-    vehicleModel: cleanString(saved?.vehicleModel, 40),
   };
 };
 
@@ -110,9 +104,6 @@ export const saveWizardProgress = (state, storage = getBrowserStorage()) => {
     issueDescription: cleanString(state.issueDescription, 500),
     showNextStep: state.showNextStep === true,
     tireSize: cleanString(state.tireSize, 16),
-    vehicleYear: cleanString(state.vehicleYear, 4),
-    vehicleMake: cleanString(state.vehicleMake, 40),
-    vehicleModel: cleanString(state.vehicleModel, 40),
   };
   try {
     storage.setItem(WIZARD_STORAGE_KEY, JSON.stringify(safeState));

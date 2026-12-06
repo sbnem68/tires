@@ -126,10 +126,10 @@ describe("normalizeTireSize", () => {
 });
 
 describe("wizard progress with tire size", () => {
-  test("persists step 3 and vehicle details, and ignores other steps", () => {
+  test("persists step 3 and the tire size, and ignores other steps", () => {
     const storage = memoryStorage();
-    saveWizardProgress({ step: 3, city: "ottawa", need: "buy_4_tires", tireSize: "205/55R16", vehicleMake: "Toyota" }, storage);
-    expect(readWizardProgress(storage)).toMatchObject({ step: 3, tireSize: "205/55R16", vehicleMake: "Toyota" });
+    saveWizardProgress({ step: 3, city: "ottawa", need: "buy_4_tires", tireSize: "205/55R16" }, storage);
+    expect(readWizardProgress(storage)).toMatchObject({ step: 3, tireSize: "205/55R16" });
     saveWizardProgress({ step: 9, city: "ottawa" }, storage);
     expect(readWizardProgress(storage).step).toBe(1);
   });

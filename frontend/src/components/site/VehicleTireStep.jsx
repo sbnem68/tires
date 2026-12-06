@@ -16,12 +16,16 @@ export default function VehicleTireStep({ state, onChange, onBack, onContinue, v
       {guidanceNeeded && (
         <p className="mt-2 text-sm" data-testid="wizard-guidance-needed">We’ll help you choose as you continue.</p>
       )}
-      <p className="mt-2 text-sm text-muted-foreground">
-        Find it on your tire sidewall, for example 225/45R17, or use the lookup below.
-      </p>
+      <div className="mt-5 rounded-xl border bg-secondary p-4" data-testid="wizard-tire-size-help">
+        <h3 className="text-base font-bold">Not sure what size you need?</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Pick your vehicle&rsquo;s year, make and model, and we&rsquo;ll show you the right size.
+        </p>
+        <TireSizeLookup />
+      </div>
 
       <label className="mt-5 block text-sm font-semibold">
-        Tire size
+        Already know your tire size? Enter it here
         <input
           className={inputClass}
           value={state.tireSize}
@@ -32,33 +36,15 @@ export default function VehicleTireStep({ state, onChange, onBack, onContinue, v
           onChange={(event) => onChange("tireSize", event.target.value)}
           data-testid="wizard-tire-size"
         />
+        <span className="mt-1 block text-sm font-normal text-muted-foreground">
+          It&rsquo;s printed on your tire sidewall, for example 225/45R17.
+        </span>
       </label>
       {normalized && (
         <p className="mt-1 text-sm text-muted-foreground" data-testid="wizard-tire-size-normalized">
-          We’ll use {normalized}.
+          We&rsquo;ll use {normalized}.
         </p>
       )}
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        {[
-          ["vehicleYear", "Year (optional)", 4, "wizard-vehicle-year"],
-          ["vehicleMake", "Make (optional)", 40, "wizard-vehicle-make"],
-          ["vehicleModel", "Model (optional)", 40, "wizard-vehicle-model"],
-        ].map(([field, label, max, testId]) => (
-          <label key={field} className="block text-sm font-semibold">
-            {label}
-            <input
-              className={inputClass}
-              value={state[field]}
-              maxLength={max}
-              onChange={(event) => onChange(field, event.target.value)}
-              data-testid={testId}
-            />
-          </label>
-        ))}
-      </div>
-
-      <TireSizeLookup />
 
       {validationMessage && <p className="mt-4 text-sm font-medium text-destructive" role="alert">{validationMessage}</p>}
       {saved && (
