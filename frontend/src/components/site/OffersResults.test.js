@@ -5,6 +5,8 @@ import { fetchPublicOffers } from "@/lib/api";
 import { offerTitle } from "@/lib/offers";
 
 jest.mock("@/lib/api", () => ({ fetchPublicOffers: jest.fn() }));
+jest.mock("axios", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
+import axios from "axios";
 
 const setForm = (pkg) => ({
   id: "1", package_type: pkg, package_label: pkg === "pair" ? "Pair" : "Set of 4", brand: "Goodyear",
@@ -17,7 +19,7 @@ const render = async (props) => {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  await act(async () => { root.render(<OffersResults onBack={() => {}} city="ottawa" tireSize="205/55R16" {...props} />); });
+  await act(async () => { root.render(<OffersResults onBack={() => {}} onSelectOffer={() => {}} city="ottawa" tireSize="205/55R16" {...props} />); });
   return container;
 };
 
@@ -40,7 +42,11 @@ test("buy_4_tires renders a set card with includes and request button", async ()
 test("shows an honest empty state when no confirmed offer exists", async () => {
   fetchPublicOffers.mockResolvedValue([]);
   const c = await render({ need: "buy_2_tires" });
-  expect(c.querySelector('[data-testid="results-empty"]')).not.toBeNull();
+  const empty = c.querySelector('[data-testid="results-empty"]').textContent;
+  expect(empty).toContain("No exact match for 205/55R16 right now.");
+  expect(empty).toContain("We can still check nearby sizes and partner-shop inventory.");
+  expect(empty).toContain("Submit your request and we’ll text you available options.");
+  expect(c.querySelector('[data-testid="offer-card"]')).toBeNull();  // no fake offers, no nearby sizes
 });
 
 test("shows an error when the lookup fails", async () => {
@@ -52,13 +58,31 @@ test("shows an error when the lookup fails", async () => {
 test("unsure and winter needs fetch nothing and show no offers", async () => {
   const c = await render({ need: "unsure" });
   expect(fetchPublicOffers).not.toHaveBeenCalled();
-  expect(c.querySelector('[data-testid="results-review-needed"]')).not.toBeNull();
+  expect(c.querySelector('[data-testid="results-review-needed"]').textContent)
+    .toContain("We can help you find the right option. Submit your request and we’ll review available options with you.");
+  expect(c.querySelector('[data-testid="results-error"]')).toBeNull();
+  expect(c.querySelector('[data-testid="results-empty"]')).toBeNull();
   expect(c.querySelector('[data-testid="offer-card"]')).toBeNull();
 });
 
-test("request button does not claim a booking", async () => {
+test("every card shows the installation city and the shop link param is forwarded", async () => {
   fetchPublicOffers.mockResolvedValue([setForm("pair")]);
-  const c = await render({ need: "buy_2_tires" });
-  await act(async () => { c.querySelector('[data-testid="offer-request"]').click(); });
-  expect(c.querySelector('[data-testid="offer-request-note"]').textContent).toMatch(/no appointment has been made/i);
+  const c = await render({ need: "buy_2_tires", shop: "abc-auto" });
+  expect(fetchPublicOffers).toHaveBeenCalledWith(expect.objectContaining({ shop: "abc-auto" }));
+  expect(c.querySelector('[data-testid="offer-city"]').textContent).toContain("Installed in Ottawa");
+});
+
+test("Request This Offer only selects locally: no lead, no server write, no appointment promise", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("pair")]);
+  const onSelectOffer = jest.fn();
+  const c = await render({ need: "buy_2_tires", onSelectOffer, selectedOfferId: "1" });
+  const button = c.querySelector('[data-testid="offer-request"]');
+  await act(async () => { button.click(); });
+  expect(onSelectOffer).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }));
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(fetchPublicOffers).toHaveBeenCalledTimes(1);  // the only network call is the read
+  const note = c.querySelector('[data-testid="offer-request-note"]').textContent;
+  expect(note).toMatch(/submitted in the next step/i);
+  expect(note).toMatch(/nothing has been sent/i);
+  expect(note).not.toMatch(/booked|confirmed/i);
 });

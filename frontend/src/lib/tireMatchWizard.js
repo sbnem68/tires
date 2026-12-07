@@ -26,6 +26,19 @@ export const NEED_OPTIONS = [
   { value: "unsure", label: "I’m not sure — help me choose" },
 ];
 
+// A driver's chosen offer, kept only in this browser until the lead-capture step exists.
+export const cleanSelectedOffer = (value) => {
+  if (!value || typeof value !== "object" || typeof value.id !== "string") return null;
+  return {
+    id: cleanString(value.id, 64),
+    title: cleanString(value.title, 160),
+    shop_name: cleanString(value.shop_name, 160),
+    city_name: cleanString(value.city_name, 80),
+    package_type: ["pair", "set_of_4"].includes(value.package_type) ? value.package_type : "",
+    price_all_in_cents: Number.isFinite(value.price_all_in_cents) ? value.price_all_in_cents : 0,
+  };
+};
+
 const cleanRaw = (value) => (typeof value === "string" ? value.slice(0, 40) : "");
 
 const cleanString = (value, maxLength = 500) =>
@@ -59,6 +72,7 @@ export const readWizardProgress = (storage = getBrowserStorage()) => {
       issueDescription: cleanString(parsed.issueDescription, 500),
       showNextStep: parsed.showNextStep === true,
       tireSize: cleanString(parsed.tireSize, 16),
+      selectedOffer: cleanSelectedOffer(parsed.selectedOffer),
     };
   } catch (error) {
     return null;
@@ -86,6 +100,7 @@ export const createInitialWizardState = (search = "", selectedCitySlug = "", sav
     issueDescription: cleanString(saved?.issueDescription, 500),
     showNextStep: saved?.showNextStep === true,
     tireSize: cleanString(saved?.tireSize, 16),
+    selectedOffer: cleanSelectedOffer(saved?.selectedOffer),
   };
 };
 
@@ -104,6 +119,7 @@ export const saveWizardProgress = (state, storage = getBrowserStorage()) => {
     issueDescription: cleanString(state.issueDescription, 500),
     showNextStep: state.showNextStep === true,
     tireSize: cleanString(state.tireSize, 16),
+    selectedOffer: cleanSelectedOffer(state.selectedOffer),
   };
   try {
     storage.setItem(WIZARD_STORAGE_KEY, JSON.stringify(safeState));

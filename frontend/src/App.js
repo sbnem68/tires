@@ -2,6 +2,7 @@ import "@/App.css";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { SiteProvider } from "@/context/SiteContext";
 import { captureAttribution } from "@/lib/attribution";
+import AdminOffersPage from "@/pages/AdminOffersPage";
 import ArchitectureReviewPage from "@/pages/ArchitectureReviewPage";
 import CityPage from "@/pages/CityPage";
 import HomePage from "@/pages/HomePage";
@@ -20,6 +21,7 @@ function App() {
           <Route path="/tire-match" element={<TireMatchPage />} />
           {/* Staging-only internal page; its API returns 404 in production. */}
           <Route path="/internal/architecture" element={<ArchitectureReviewPage />} />
+          <Route path="/admin/offers" element={<AdminOffersPage />} />
           <Route path="/:citySlug" element={<CityPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

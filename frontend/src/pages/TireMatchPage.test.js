@@ -242,6 +242,23 @@ describe("Tire Match Steps 1 and 2", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  test("choosing an offer is kept in local wizard state and nothing is posted", async () => {
+    fetchPublicOffers.mockResolvedValue([{
+      id: "o1", package_type: "pair", package_label: "Pair", brand: "Toyo", brand_tier: "well_known",
+      condition: "new", tire_size: "205/55R16", price_all_in_cents: 26000,
+      includes: ["2 tires", "Mounting", "Balancing", "Disposal", "Taxes"], shop_name: "ABC Auto", city_name: "Ottawa",
+    }]);
+    const { container } = mountPage();
+    goToStepThree(container, "buy_2_tires");
+    changeValue(container.querySelector('[data-testid="wizard-tire-size"]'), "205/55R16");
+    click(container.querySelector('[data-testid="wizard-step-three-continue"]'));
+    await act(async () => {});
+    await act(async () => { container.querySelector('[data-testid="offer-request"]').click(); });
+    expect(JSON.parse(localStorage.getItem(WIZARD_STORAGE_KEY)).selectedOffer)
+      .toMatchObject({ id: "o1", title: "Pair — Toyo 205/55R16 $260 all-in", shop_name: "ABC Auto" });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   test("Back from the tire-size step keeps the need selection", () => {
     const { container } = mountPage();
     goToStepThree(container, "buy_2_tires");

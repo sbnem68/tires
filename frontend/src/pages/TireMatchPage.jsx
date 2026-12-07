@@ -5,10 +5,12 @@ import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, Info, MapPin, RotateCcw } from "lucide-react";
 import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Seo } from "@/components/site/Seo";
+import { offerTitle } from "@/lib/offers";
 import { useSite } from "@/context/SiteContext";
 import { ATTRIBUTION_KEYS, getAttribution } from "@/lib/attribution";
 import {
   canContinueFromNeed,
+  cleanSelectedOffer,
   createInitialWizardState,
   getNextStep,
   NEED_OPTIONS,
@@ -390,7 +392,7 @@ export default function TireMatchPage() {
       return;
     }
     setValidationMessage("");
-    setWizard((current) => ({ ...current, tireSize: normalizeTireSize(current.tireSize), step: 4 }));
+    setWizard((current) => ({ ...current, tireSize: normalizeTireSize(current.tireSize), step: 4, selectedOffer: null }));
   };
 
   const handleBackToTireSize = () => {
@@ -473,6 +475,12 @@ export default function TireMatchPage() {
           {!loading && !error && cities.length > 0 && wizard.step === 4 && (
             <OffersResults
               city={wizard.city}
+              shop={attribution.shop}
+              selectedOfferId={wizard.selectedOffer?.id || ""}
+              onSelectOffer={(offer) => setWizard((current) => ({ ...current, selectedOffer: cleanSelectedOffer({
+                id: offer.id, title: offerTitle(offer), shop_name: offer.shop_name, city_name: offer.city_name,
+                package_type: offer.package_type, price_all_in_cents: offer.price_all_in_cents,
+              }) }))}
               need={wizard.need}
               tireSize={normalizeTireSize(wizard.tireSize)}
               onBack={handleBackToTireSize}

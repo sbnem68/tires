@@ -10,7 +10,8 @@ from datetime import date, datetime, time, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import case, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 import settings
@@ -178,7 +179,8 @@ def preview_csv(session: Session, content: str) -> list[dict]:
     for i, raw in enumerate(reader, start=2):  # row 1 is the header
         values, errors = parse_row(raw)
         shop = shops.get(values["shop_slug"])
-        errors += evaluate_offer(shop, values)
+        size_reported = any(e.startswith("Tire size") for e in errors)
+        errors += [e for e in evaluate_offer(shop, values) if not (size_reported and e.startswith("Tire size"))]
         if not errors:
             key = (shop.id, values["tire_size"], values["package_type"], values["brand_tier"], values["condition"])
             if key in seen:
@@ -187,7 +189,7 @@ def preview_csv(session: Session, content: str) -> list[dict]:
                 errors.append("A live offer already exists for this shop, size, package, tier and condition.")
             seen.add(key)
         results.append({"row": i, "valid": not errors, "errors": errors, "values": values,
-                        "shop_id": shop.id if shop else None})
+                        "shop_id": shop.id if shop else None, "shop_name": shop.name if shop else None})
     return results
 
 
@@ -213,20 +215,40 @@ def import_valid_rows(session: Session, results: list[dict]) -> int:
 
 
 def publish_offer(session: Session, offer: ShopOffer) -> list[str]:
-    """Re-run every rule, then activate. Returns the failure reasons (offer unchanged if any)."""
+    """Re-run every rule, then activate. Returns the failure reasons (offer unchanged if any).
+
+    The unique index uq_shop_offers_active_combo is the final guard against two concurrent publishes.
+    """
     shop = session.get(Shop, offer.shop_id)
     v = offer_values(offer)
     reasons = evaluate_offer(shop, v)
     if not reasons and duplicate_active_offer(session, offer.shop_id, v, exclude_id=offer.id):
         reasons.append("A live offer already exists for this shop, size, package, tier and condition.")
-    if not reasons:
-        offer.status = "active"
-        session.flush()
-    return reasons
+    if reasons:
+        return reasons
+    try:
+        with session.begin_nested():
+            # An older copy that is still flagged active but has expired would collide with the index.
+            session.execute(update(ShopOffer).where(
+                ShopOffer.shop_id == offer.shop_id, ShopOffer.id != offer.id, ShopOffer.status == "active",
+                ShopOffer.package_type == v["package_type"], ShopOffer.brand_tier == v["brand_tier"],
+                ShopOffer.condition == v["condition"], ShopOffer.tire_sizes.contains([v["tire_size"]]),
+                ShopOffer.valid_until < func.now(),
+            ).values(status="inactive"))
+            offer.status = "active"
+            session.flush()
+    except IntegrityError:
+        offer.status = "draft"
+        return ["A live offer already exists for this shop, size, package, tier and condition."]
+    return []
+
+
+MAX_PUBLIC_OFFERS = 10
 
 
 def public_offers_query(city_slug: str, need: str, size: str, condition: Optional[str] = None,
-                        max_price_cents: Optional[int] = None):
+                        max_price_cents: Optional[int] = None, shop_slug: Optional[str] = None,
+                        limit: int = MAX_PUBLIC_OFFERS):
     """The single public visibility rule. Returns a select of ShopOffer, or None when nothing can match."""
     package = NEED_TO_PACKAGE.get(need)
     size = normalize_size(size)
@@ -251,7 +273,13 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
             *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
         )
         .options(joinedload(ShopOffer.shop).joinedload(Shop.city))
-        .order_by(ShopOffer.price_all_in_cents)
+        # Exact size only (filter above). Order: the shop the driver arrived from, then lowest all-in price.
+        .order_by(
+            case((Shop.slug == (shop_slug or "").lower(), 0), else_=1),
+            ShopOffer.price_all_in_cents,
+            ShopOffer.id,
+        )
+        .limit(max(1, min(limit, MAX_PUBLIC_OFFERS)))
     )
     if condition in ("new", "used"):
         q = q.where(ShopOffer.condition == condition)
@@ -280,3 +308,15 @@ def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
         "availability_note": offer.availability_note,
         "valid_until": offer.valid_until.date().isoformat(),
     }
+
+
+def why_not_public(session: Session, offer: ShopOffer) -> list[str]:
+    """Reasons an offer is not visible to drivers right now (empty = visible)."""
+    reasons = []
+    if offer.status != "active":
+        reasons.append(f"Offer status is {offer.status}.")
+    reasons += evaluate_offer(session.get(Shop, offer.shop_id), offer_values(offer))
+    now = datetime.now(timezone.utc)
+    if offer.valid_from and offer.valid_from > now:
+        reasons.append("Offer has not started yet.")
+    return reasons
