@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 06:00 by AG-0027
+- Updated (UTC): 2026-12-09 06:10 by AG-0028
 - Branch / HEAD: `main` at this entry's commit (`92f53df` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -96,14 +96,15 @@ Updated by the most recent entry. Keep to one screen.
   "database":"connected","migration_revision":"0004","environment":"staging"}`. On a staging boot the
   container opens hamilton and toronto with the built-in demo pair; production never runs it
 - Data state (Supabase preview, project `yhvnhzkwbvbfpozofjnw`): 28 cities; hamilton and toronto
-  `live`; ottawa `onboarding`; four demo shops `demo-<city>-tire-north|south` with four active offers,
-  each carrying three demo photographs. Every price, shop name and picture there is invented and marked
-  demo
-- Approved next action: Sam walks the wizard (home, toronto or hamilton, a set of four, `225/65R17`) and
-  reports anything that reads wrong. The next build slice is the first Checkpoint 9 item, the quote
-  card's own booking detail. AG-0024 changed the tire step on Sam's instruction: type reads
-  "Any (New / Used)" instead of "Unknown", the condition and vehicle-detail fields are gone, and a
-  nearly-typed size is filled in rather than refused
+  `live`; ottawa `onboarding`; four demo shops `demo-<city>-tire-north|south`, ten active offers per
+  city (five pairs and five sets of four, split across two sizes; one used pair and one used set per
+  city), each offer carrying three demo photographs. Every price, shop name and picture there is
+  invented and marked demo
+- Approved next action: Sam walks both journeys (home, toronto or hamilton, two tires and then four,
+  `225/65R17`) and reports anything that reads wrong. The next build slice is the first Checkpoint 9
+  item, the quote card's own booking detail. AG-0024 onward changed the driver's journey on Sam's
+  instruction: the tire type reads "Any (New / Used)", the condition and vehicle-detail fields are gone,
+  a nearly-typed size is filled in, and pairs are quoted alongside sets
 - Blocked: Wheel-Size domain authorisation; real partner offer data (and therefore real photographs);
   Railway CLI sign-in from this sandbox (`auth.railway.com` answers 502), so deploys go through the
   GitHub connection rather than the command line
@@ -1254,4 +1255,27 @@ write `none` rather than leaving a field blank.
 - Blockers / risks: the quote page change is untested against a real pair quote, because no quote exists
   in the preview yet; the string is derived from data the page already renders
 - Next action: Sam walks both journeys; the next build slice is still the first Checkpoint 9 item
+- Snapshot updated: yes
+
+### AG-0028 — 2026-12-09 06:10 UTC — Snapshot catches up with the pairs
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 to AG-0027
+- Branch / base / HEAD: `main` from `fdee30b`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Documentation only
+- Scope claimed: `AGENT_LOG.md` only
+- Files changed: `AGENT_LOG.md`
+- Commands run: `git status --short` (clean), `git log --oneline -4` (HEAD `fdee30b`),
+  `curl -s https://t4.up.railway.app/api/health` (ok, connected, `0004`, staging),
+  `curl -s https://t4.up.railway.app/` (bundle `main.dedc7a82.js`), and the offers endpoint for
+  `buy_2_tires` and `buy_4_tires` at `225/65R17` in toronto (5 offers each)
+- Tests: no pytest run (no Postgres here); frontend suite unchanged from AG-0027 at 159 of 159. Verified
+  live: both packages return five offers in toronto, and the host serves the bundle that carries the
+  pair wording from AG-0027
+- Decisions / approvals: no new approvals. Two snapshot lines were stale after AG-0026: the data state
+  still said four active offers per city, and the next action still described only the set-of-four
+  journey. Both now match what the host serves
+- Blockers / risks: none new. The demo data remains invented and flagged, and production never runs the
+  scenario
+- Next action: Sam walks two tires and four tires himself; the next build slice is the first Checkpoint 9
+  item
 - Snapshot updated: yes
