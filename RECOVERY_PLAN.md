@@ -46,3 +46,7 @@ Step 3 with: the exact Wheel-Size embed from `ROADMAP.md`, manual tire-size fall
 - `ROADMAP.md`: copied from the approved branch, with the dated 2026-12-08 recovery entry added before section 9, status "Awaiting Sam's approval". Approval of the plan is not recorded.
 - `RECOVERY_PLAN.md`: this file.
 - `BUILD_STATE_AND_ROADMAP_RECONCILIATION_REPORT.md`: previous audit.
+
+## Implementation status (2026-12-09)
+
+Implemented on `recovery/rebaseline-main-from-checkpoint-2` and conditionally approved by Sam as a recovery baseline. Cleanup done: Emergent meta description, dev-server overlay and its dependencies removed. Test results and the two expected failure groups are in AGENT_PROGRESS.md. Not merged, not tagged, not deployed, no pull request, Checkpoint 4 not started.

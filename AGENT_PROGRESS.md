@@ -211,6 +211,26 @@ Branch `recovery/rebaseline-main-from-checkpoint-2`. Local Postgres 16, three-ci
 
 Screenshots: `docs/recovery-screenshots/`.
 
+### Recovery cleanup re-run (2026-12-09, after Sam's conditional approval)
+
+Removed the `index.html` Emergent meta description (replaced with a Tires4Today description), the Emergent dev-server overlay block in `craco.config.js` (switches, loader, plugin and wrapper) and the `@emergentbase/overlay` and `@emergentbase/visual-edits` dependencies (both were downloaded from `assets.emergent.sh`). No replacement analytics, cookies or recording.
+
+| Check | Result |
+|---|---|
+| Frontend unit | 45 of 45 pass (guard test now asserts no `emergent`, `rrweb` or `visual-edits` in template, config or package.json) |
+| Production build | compiled successfully; no `emergent` string in `build/` |
+| Dev server HTML | no overlay script, no `/__emergent_overlay__` route (404) |
+| Backend, three-city seed | 68 pass, 13 fail. **Expected by design:** the 13 tests assert the full 28-city directory |
+| Backend, full 28-city seed | 72 pass, 9 fail. **Expected by design:** the 9 tests assert the restricted three-city preview state |
+| Migrations | downgrade `0003` to `0002`, upgrade, upgrade again: clean, single head `0003` |
+| Seed rerun | `--review-cities-only` twice: 3 cities, 3 market groups, 1 province config both times |
+| Browser CP2 at 390x844 and 1440x900 | 54 of 54; no non-API writes at all (the earlier `/__emergent_overlay__` writes are gone), third-party hosts only fonts |
+| Browser CP3 at both sizes | pass |
+
+Seeds and tests were not changed to make either failure group pass.
+
+Checkpoint 3 status: the exact Wheel-Size embed is implemented; the widget loads but is blocked by Wheel-Size domain authorization (Sam must authorize the domains); manual entry works and is always available; widget selection capture is not implemented because Wheel-Size selection events are undocumented; the driver can proceed without the widget.
+
 ## Decisions pending user approval
 
 - Checkpoint 3 vendor entitlement and permissions, or approval of a revised lookup requirement. No tag,

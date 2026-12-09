@@ -8,20 +8,17 @@ import path from "path";
 const template = fs.readFileSync(path.resolve(__dirname, "../../public/index.html"), "utf8");
 
 test("the page template loads no analytics, session-recording or platform script", () => {
-  expect(template).not.toMatch(/posthog|emergent-main|ap\.emergent\.sh|assets\.emergent\.sh|session_recording/i);
+  expect(template).not.toMatch(/posthog|emergent|session_recording/i);
   expect(template).not.toMatch(/google-analytics|googletagmanager|gtag\(|hotjar|clarity\.ms|segment\.com|mixpanel|fullstory|facebook\.net/i);
   expect(template).not.toMatch(/<script[^>]+src=/i);
 });
 
-test("the dev-server configuration forces the preview session recorder off before the overlay loads", () => {
+test("no Emergent overlay, visual-edits or recorder code remains in the build configuration or dependencies", () => {
   const config = fs.readFileSync(path.resolve(__dirname, "../../craco.config.js"), "utf8");
-  const switchOff = config.indexOf('process.env.EMERGENT_OVERLAY_RRWEB = "";');
-  const overlayLoad = config.indexOf('require("@emergentbase/overlay/craco")');
-  expect(switchOff).toBeGreaterThan(-1);
-  expect(overlayLoad).toBeGreaterThan(switchOff);
-  expect(config).toContain('process.env.EMERGENT_OVERLAY_NETWORK = "off";');
-  // The overlay itself may only ever be loaded by the dev server, never by a production build.
-  expect(config).toMatch(/if \(isDevServer && process\.env\.DISABLE_EMERGENT_OVERLAY !== "true"\)/);
+  const pkg = fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8");
+  expect(config).not.toMatch(/emergent|rrweb|visual-edits/i);
+  expect(pkg).not.toMatch(/emergent/i);
+  expect(template).not.toMatch(/emergent/i);
 });
 
 test("the dev-server configuration sends Referrer-Policy: no-referrer on review previews only", () => {
