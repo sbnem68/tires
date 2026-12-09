@@ -7,6 +7,7 @@ import {
   adminListProspects,
   adminUpdateProspect,
 } from "@/lib/prospectsApi";
+import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
   const detail = error?.response?.data?.detail;
@@ -38,7 +39,8 @@ const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 te
 // creates prospects only. The order of this page is the point - cities where drivers are already
 // waiting come first, so calls follow demand instead of habit.
 export default function AdminProspectsPage() {
-  const [token, setToken] = useState("");
+  // The token is the tab's session now, verified once by the gate before this screen loads.
+  const [token] = useState(readAdminToken);
   const [csv, setCsv] = useState("");
   const [fileName, setFileName] = useState("");
   const [report, setReport] = useState(null);
@@ -137,17 +139,6 @@ export default function AdminProspectsPage() {
         list entries only: no shop is live and no offer is public until one is agreed.
       </p>
 
-      <label className="mt-5 block text-sm font-semibold">
-        Admin token
-        <input
-          type="password"
-          className={input}
-          value={token}
-          autoComplete="off"
-          onChange={(event) => setToken(event.target.value)}
-          data-testid="admin-prospects-token"
-        />
-      </label>
 
       <section className="mt-6 rounded-xl border p-4" data-testid="admin-prospects-import">
         <h2 className="font-bold">1. Import a shop list</h2>

@@ -41,6 +41,24 @@ One private link, no account, no password, one page, works on the phone behind t
 A shop can never publish itself. A typo in a price is a promise we would have to honour, so the one
 irreversible action stays with a person.
 
+## Signing in (AG-0054)
+
+Every admin screen sits behind one sign-in at `/admin/desk`, `/admin/leads`, `/admin/offers`,
+`/admin/shops`, `/admin/prospects` and `/admin/accounts`. Type the email the account was set up with and
+the token it was given; the gate checks both against `GET /api/admin/me` and then opens the screens in
+that tab.
+
+- One sign-in per tab. A refresh keeps you in; closing the tab signs you out. Nothing durable on the
+  machine ever holds the token.
+- The email must match the account the token belongs to. A right token under someone else's email is
+  refused on purpose, so one person's token cannot quietly become the desk's password.
+- The header names who is signed in and offers **Sign out**. If a token is revoked while the tab is open,
+  the next page load asks you to sign in again instead of failing button by button.
+- **Accounts** only appears for an owner, and the API refuses it for anyone else.
+- The first owner is made in a shell, once: `python -m adminauth --name "Name" --role owner --email
+  you@example.com` from `backend/`. It prints the token once. From the moment that owner exists the old
+  shared `ADMIN_TOKEN` stops opening the desk - that is the bootstrap window closing, not a bug.
+
 ## The daily loop, in order
 
 `GET /api/admin/relay/queue?city=hamilton` returns the whole desk:
@@ -252,6 +270,7 @@ shop's own link rather than a phone call.
 
 | Route | Who | What it does |
 |---|---|---|
+| `GET /api/admin/me` | any signed-in person | Who this token belongs to: name, role, email, no token |
 | `GET /api/admin/relay/queue?city=` | operator | Chase list, waiting requests, nudge list, next action |
 | `GET /api/admin/leads/{id}/ask-message?shop_id=` | operator | The exact words to send this shop |
 | `POST /api/admin/leads/{id}/assign` | operator | Choose the shop |

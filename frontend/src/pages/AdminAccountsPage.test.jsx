@@ -3,6 +3,13 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminAccountsPage from "@/pages/AdminAccountsPage";
 import { adminCreateAccount, adminListAccounts, adminRevokeAccount } from "@/lib/accountsApi";
+// The token now lives in the tab's session rather than in a box on each screen, so a test signs in
+// the way the gate does: once, before the screen mounts.
+const signIn = (token = "secret") =>
+  window.sessionStorage.setItem(
+    "t4t.admin.session",
+    JSON.stringify({ token, name: "Test Operator", role: "operator", email: "" })
+  );
 
 jest.mock("@/lib/accountsApi", () => ({
   adminListAccounts: jest.fn(),
@@ -65,11 +72,11 @@ const click = async (selector) => {
 };
 
 const load = async () => {
-  await setValue('[data-testid="admin-accounts-token"]', "secret");
   await click('[data-testid="admin-accounts-load"]');
 };
 
 beforeEach(() => {
+  signIn("secret");
   jest.clearAllMocks();
   adminListAccounts.mockResolvedValue(LIST);
   adminCreateAccount.mockResolvedValue({

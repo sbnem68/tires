@@ -3,6 +3,7 @@ import AdminNav from "@/components/admin/AdminNav";
 import OfferPhotoPanel from "@/components/admin/OfferPhotoPanel";
 import { adminImportCsv, adminListOffers, adminPauseOffer, adminPublishOffer } from "@/lib/offersApi";
 import { formatPrice } from "@/lib/offers";
+import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -13,7 +14,8 @@ const msg = (error) => {
 // Admin intake: upload a CSV, review the row-by-row report, then publish or pause drafts.
 // The database is the source of truth; the public pages never read the CSV.
 export default function AdminOffersPage() {
-  const [token, setToken] = useState("");
+  // The token is the tab's session now, verified once by the gate before this screen loads.
+  const [token] = useState(readAdminToken);
   const [csv, setCsv] = useState("");
   const [report, setReport] = useState(null);
   const [offers, setOffers] = useState([]);
@@ -46,11 +48,6 @@ export default function AdminOffersPage() {
         CSV is intake only. Imported rows become drafts; nothing is public until you publish it.
       </p>
 
-      <label className="mt-5 block text-sm font-semibold">
-        Admin token
-        <input type="password" className={input} value={token} autoComplete="off"
-          onChange={(e) => setToken(e.target.value)} data-testid="admin-token" />
-      </label>
 
       <section className="mt-6 rounded-xl border p-4">
         <h2 className="font-bold">1. Upload CSV</h2>

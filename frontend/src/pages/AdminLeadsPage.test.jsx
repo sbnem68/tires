@@ -15,6 +15,13 @@ import {
   adminRecordAnswer,
 } from "@/lib/leadsApi";
 import { adminListInterest } from "@/lib/interestApi";
+// The token now lives in the tab's session rather than in a box on each screen, so a test signs in
+// the way the gate does: once, before the screen mounts.
+const signIn = (token = "secret") =>
+  window.sessionStorage.setItem(
+    "t4t.admin.session",
+    JSON.stringify({ token, name: "Test Operator", role: "operator", email: "" })
+  );
 
 jest.mock("@/lib/leadsApi", () => ({
   adminListLeads: jest.fn(),
@@ -108,6 +115,7 @@ const AVAILABILITY = {
 };
 
 beforeEach(() => {
+  signIn("secret");
   jest.clearAllMocks();
   adminListInterest.mockResolvedValue({ registrations: [], count: 0, demand_by_city: [] });
   adminGetAvailability.mockResolvedValue(AVAILABILITY);
@@ -127,17 +135,18 @@ afterEach(async () => {
   container = null;
 });
 
-test("the inbox stays empty until a token is entered", async () => {
+test("a signed-in tab asks for no token and no longer offers to load by hand", async () => {
   await render();
   expect(container.querySelector('[data-testid="admin-leads"]')).not.toBeNull();
-  expect(container.querySelector('[data-testid="admin-leads-load"]').disabled).toBe(true);
-  expect(adminListLeads).not.toHaveBeenCalled();
+  // The gate signed this tab in, so the screen has the token already: there is no token box, and the
+  // refresh button is live from the first paint.
+  expect(container.querySelector('[data-testid="admin-leads-token"]')).toBeNull();
+  expect(container.querySelector('[data-testid="admin-leads-load"]').disabled).toBe(false);
 });
 
 test("a token loads the list, newest first, with the driver and the requested offer", async () => {
   adminListLeads.mockResolvedValue({ leads: [LEAD], count: 1 });
   await render();
-  await setValue('[data-testid="admin-leads-token"]', "secret");
   await click('[data-testid="admin-leads-load"]');
 
   expect(adminListLeads).toHaveBeenCalledWith("secret", { status: "", city: "", limit: 50 });
@@ -167,10 +176,8 @@ test("a token loads the list, newest first, with the driver and the requested of
 test("the operator alert deep link opens that lead once a token is entered", async () => {
   adminListLeads.mockResolvedValue({ leads: [LEAD], count: 1 });
   adminGetLead.mockResolvedValue(LEAD);
+  // Signed in already, so the deep link opens the lead on mount with no token typed.
   await render(`/admin/leads?lead=${LEAD.id}`);
-
-  expect(adminListLeads).not.toHaveBeenCalled();
-  await setValue('[data-testid="admin-leads-token"]', "secret");
 
   expect(adminListLeads).toHaveBeenCalledWith("secret", expect.objectContaining({ limit: 50 }));
   expect(adminGetLead).toHaveBeenCalledWith("secret", LEAD.id);
@@ -179,24 +186,28 @@ test("the operator alert deep link opens that lead once a token is entered", asy
 
 test("a rejected token says so and shows no leads", async () => {
   adminListLeads.mockRejectedValue({ response: { status: 401, data: { detail: "Invalid admin token" } } });
+  signIn("wrong");
   await render();
-  await setValue('[data-testid="admin-leads-token"]', "wrong");
   await click('[data-testid="admin-leads-load"]');
 
   expect(container.querySelector('[data-testid="admin-leads-notice"]').textContent).toBe("Admin token rejected.");
   expect(container.querySelector('[data-testid="admin-lead-row"]')).toBeNull();
 });
 
-test("the token is never written to browser storage", async () => {
+test("the token stays in this tab and never reaches long-lived storage or the page", async () => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   adminListLeads.mockResolvedValue({ leads: [], count: 0 });
+  signIn("super-secret");
   await render();
-  await setValue('[data-testid="admin-leads-token"]', "super-secret");
   await click('[data-testid="admin-leads-load"]');
 
+  // Deliberate: the tab holds it so a refresh mid-call does not lose the shift, but closing the tab
+  // ends it, and nothing durable - localStorage, a cookie, the markup - ever carries it.
+  expect(JSON.stringify(window.sessionStorage)).toContain("super-secret");
   expect(JSON.stringify(window.localStorage)).not.toMatch(/super-secret/);
-  expect(JSON.stringify(window.sessionStorage)).not.toMatch(/super-secret/);
+  expect(document.cookie).not.toMatch(/super-secret/);
+  expect(container.innerHTML).not.toMatch(/super-secret/);
   expect(container.querySelector('[data-testid="admin-leads-count"]').textContent).toContain("No leads yet");
 });
 
@@ -211,7 +222,6 @@ test("coming-soon demand shows which city has drivers waiting, the shop-onboardi
     ],
   });
   await render();
-  await setValue('[data-testid="admin-leads-token"]', "secret");
   await click('[data-testid="admin-leads-load"]');
 
   const panel = container.querySelector('[data-testid="admin-demand"]').textContent;

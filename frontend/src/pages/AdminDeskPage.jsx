@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { adminAskMessage, adminDesk, adminRunReceipts, adminSendReceipt } from "@/lib/deskApi";
 import AdminNav from "@/components/admin/AdminNav";
+import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
   const detail = error?.response?.data?.detail;
@@ -42,7 +43,8 @@ function Section({ title, note, children, testId }) {
 // the order they expire. Everything read-only except copying the words to send and sending the
 // receipts that are owed - a lead is still changed on its own panel, in one place.
 export default function AdminDeskPage() {
-  const [token, setToken] = useState("");
+  // The token is the tab's session now, verified once by the gate before this screen loads.
+  const [token] = useState(readAdminToken);
   const [city, setCity] = useState("");
   const [day, setDay] = useState(null);
   const [notice, setNotice] = useState("");
@@ -65,6 +67,13 @@ export default function AdminDeskPage() {
       setBusy(false);
     }
   }, [token, city]);
+
+  // A signed-in tab opens on the day's work. The operator arrives at 8am to answers, not to a form:
+  // the button below stays as a refresh, not as the way in.
+  useEffect(() => {
+    if (token) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (day && token) load();
@@ -128,14 +137,6 @@ export default function AdminDeskPage() {
       </p>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <input
-          className={input}
-          type="password"
-          autoComplete="off"
-          placeholder="Admin token"
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-        />
         <input
           className={`${input} sm:max-w-[12rem]`}
           placeholder="City (blank = all)"

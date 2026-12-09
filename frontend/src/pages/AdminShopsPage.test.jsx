@@ -3,6 +3,13 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminShopsPage from "@/pages/AdminShopsPage";
 import { adminIssueIntakeLink, adminListShops, adminUpdateShop } from "@/lib/shopsApi";
+// The token now lives in the tab's session rather than in a box on each screen, so a test signs in
+// the way the gate does: once, before the screen mounts.
+const signIn = (token = "secret") =>
+  window.sessionStorage.setItem(
+    "t4t.admin.session",
+    JSON.stringify({ token, name: "Test Operator", role: "operator", email: "" })
+  );
 
 jest.mock("@/lib/shopsApi", () => ({
   adminListShops: jest.fn(),
@@ -61,11 +68,11 @@ const click = async (selector) => {
 };
 
 const load = async () => {
-  await setValue('input[placeholder="Admin token"]', "secret");
   await click('[data-testid="admin-shops-load"]');
 };
 
 beforeEach(() => {
+  signIn("secret");
   jest.clearAllMocks();
   adminListShops.mockResolvedValue({ shops: [SHOP], count: 1 });
   adminUpdateShop.mockResolvedValue({ shop: { ...SHOP, status: "active" }, changed: ["status"] });

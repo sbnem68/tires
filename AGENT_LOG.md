@@ -100,7 +100,7 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0051): frontend 220 of 220 across 19 suites; backend 403 pass /
+- Test state (local, last full run, AG-0054): frontend 233 of 233 across 22 suites; backend 410 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -131,7 +131,9 @@ Updated by the most recent entry. Keep to one screen.
   2. **Admin accounts instead of one shared `ADMIN_TOKEN`** - DONE (AG-0048). A named account gets a
      token shown once and stored as a hash; owner can add and revoke, operator works the desk; the
      shared token keeps working only until the first owner exists; the person's name lands on the
-     quote, the booking and the recorded visit.
+     quote, the booking and the recorded visit. One sign-in now covers all six screens (AG-0054): the
+     gate verifies the token against `GET /api/admin/me` before a screen renders, the tab holds it so a
+     refresh does not lose a shift, and Accounts is owner-only in both the nav and the API.
   3. **A Monday scheduler for the receipt run** - DONE (AG-0051). `.github/workflows/monday-receipts.yml`
      fires at 13:00 UTC on Mondays, reads what is due, then sends, and fails the job when a send fails. It
      signs in as a `scheduler` account (migration `0011`), which the admin API refuses on every route
@@ -166,6 +168,9 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0050 | Perplexity Computer `/root` | Wheel-Size attribution demoted from `h3` to a 14px credit line; component and its test | `main` | 2026-12-09 08:15 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0051 | Perplexity Computer `/root` | Monday receipt scheduler: workflow, `scheduler` role, migration `0011`, gate in `require_admin`, 7 tests | `main` | 2026-12-09 08:30 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0052 | Perplexity Computer `/root` | Supabase state corrections: migration head, RLS table count, absent remediation SQL | `main` | 2026-12-09 09:00 | done, pushed with its entry (row recorded late - see AG-0053) |
+| AG-0054 | Perplexity Computer `/root` | One admin sign-in: `GET /api/admin/me`, `AdminGate`, `adminSession`, six pages lose their own token boxes, owner-only Accounts | `main` | 2026-12-09 10:10 | in progress (this commit) |
+| AG-0055 | Perplexity Computer `/root` | Sign-in hardening and account management: failed-attempt throttle, role change, creating a `scheduler` account from the screen | `main` | 2026-12-09 10:10 | claimed, not started |
+| AG-0056 | Perplexity Computer `/root` | RLS migration for the 18 public Supabase tables, with a documented rollback, applied only after review | `main` | 2026-12-09 10:10 | claimed, not started |
 
 ---
 
@@ -2543,4 +2548,56 @@ read the "Half-written" block before you touch code.
   Item 5 (SMS) blocked outside code. Outstanding in this thread: the listing-clarity slice (pair versus
   set of four, per-tire estimate, a confirmation in the relay) is not started
 - Next action: the listing-clarity slice, or item 4 if Sam names it first
+- Snapshot updated: yes
+
+### AG-0054 — 2026-12-09 10:45 UTC — One sign-in for six screens, and a name on the work
+
+- Agent / session: Perplexity Computer `/root`, this thread, after Sam asked for the gaps to be closed
+  "so that they are efficient and logically frictionless" and named `atireok@gmail.com` as an admin login
+- Branch / base / HEAD: `main` from `d726e4c` (AG-0053), ended at this entry's commit
+- Checkpoint / authorisation: none opened. Sam's instruction of this thread authorises changes that move
+  the build towards ready-to-go within scope; no deploy, no migration on Railway, no settings change, no
+  Checkpoint 8. Nothing here touches a database
+- Scope claimed: the missing shared sign-in. Every admin screen used to hold its own token in component
+  state and its own password box, so the same secret was pasted six times a day and lost on refresh.
+  Deliberately left alone: the identity model (AG-0048 accounts and hashed tokens are unchanged), the
+  three screen-level token notices, and everything on the driver and shop side
+- Files changed: `backend/admin_api.py` (`GET /api/admin/me`), `backend/adminauth.py` (`Who.email`),
+  `backend/tests/test_checkpoint12_admin_signin.py` (new, 7 tests), `frontend/src/lib/adminSession.js`
+  (new), `frontend/src/lib/adminApi.js` (new), `frontend/src/components/admin/AdminGate.jsx` (new),
+  `frontend/src/components/admin/AdminGate.test.jsx` (new, 6 tests), `frontend/src/lib/adminSession.test.js`
+  (new, 5 tests), `frontend/src/components/admin/AdminNav.jsx` and `AdminNav.test.jsx` (new, 2 tests),
+  `frontend/src/App.js`, the six `Admin*Page.jsx` screens and five of their tests, `AGENT_LOG.md`
+- Commands run: `CI=true npx craco test --watchAll=false` -> 233 of 233 across 22 suites (was 220 across
+  19); `CI=true npx craco build` -> compiles; backend `pytest -n 0 -q` -> 410 passed, 14 by-design
+  failures (the documented `test_checkpoint0` / `test_checkpoint1` set, unchanged); a live server on
+  `127.0.0.1:8001` with an owner account for `atireok@gmail.com` -> `/api/admin/me` 200 returning
+  `{"name":"Ade Okoro","role":"owner","email":"atireok@gmail.com","legacy":false,"can_manage_accounts":true}`,
+  `/desk`, `/accounts`, `/receipts/due` 200; no token 401; shared `test-token` 401 once that owner exists
+- Tests: 13 new frontend, 7 new backend, all green, on top of the existing suite
+- Decisions / approvals: (a) The token lives in `sessionStorage`, not `localStorage`. A refresh mid-call
+  must not lose a shift, but an office machine shared between two people must not keep a bearer token for
+  a week, so it dies with the tab. The log-in test asserts the token reaches the tab's session and never
+  `localStorage`, a cookie or the markup. (b) The email field is a real check, not decoration: a right
+  token under the wrong email is refused, because that is the sentence that stops one person's token
+  being passed around the desk as if it were a password. (c) The gate re-verifies on mount, so a token
+  revoked mid-shift sends the tab back to sign-in rather than to failing buttons. (d) `/api/admin/me`
+  returns a name, a role and an email and never a token; the `scheduler` machine is refused there like
+  everywhere else, because an unattended credential has no face. (e) Accounts is hidden in the nav and
+  refused by the gate for non-owners, matching the 403 the API already gave. (f) The desk now loads on
+  mount when a tab is signed in; the "open the desk" button stays as a refresh rather than as the way in
+- Blockers / risks: (i) The shared `ADMIN_TOKEN` stops opening the desk the moment the first owner
+  exists. That is AG-0048's documented bootstrap window, but it now bites in practice: once
+  `atireok@gmail.com` exists, `ADMIN_TOKEN` is refused and the only way in is that account's token. A
+  deployment that relied on the env token will look broken until the owner's token is used. (ii) There
+  is still no throttle on failed sign-in attempts - a gate in front of a bearer token is worth
+  guessing at - which is AG-0055. (iii) Creating the owner for `atireok@gmail.com` is a CLI step
+  (`python -m adminauth --name "..." --role owner --email atireok@gmail.com`), not a screen, because the
+  bootstrap window is the only place a first owner can come from
+- Progress against Sam's build order: items 1, 1b, 2 and 3 done and pushed, with item 2 extended by this
+  slice. Item 4 (RLS) not started and now claimed as AG-0056. Item 5 (SMS) remains blocked outside code.
+  The listing-clarity slice Sam asked for is still not started
+- Next action: AG-0055 - a failed-attempt throttle on the gate's own endpoint, a role change that cannot
+  demote the last owner, and creating a `scheduler` account from the Accounts screen so the Monday
+  workflow can be armed without a shell
 - Snapshot updated: yes

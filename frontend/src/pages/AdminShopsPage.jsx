@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import { adminIssueIntakeLink, adminListShops, adminUpdateShop } from "@/lib/shopsApi";
+import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -201,7 +202,8 @@ function ShopCard({ shop, token, highlighted, onChanged }) {
 // drivers" happens in one place, in the order it happens in reality.
 export default function AdminShopsPage() {
   const [params] = useSearchParams();
-  const [token, setToken] = useState("");
+  // The token is the tab's session now, verified once by the gate before this screen loads.
+  const [token] = useState(readAdminToken);
   const [shops, setShops] = useState([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -242,14 +244,6 @@ export default function AdminShopsPage() {
       </p>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <input
-          className={input}
-          type="password"
-          autoComplete="off"
-          placeholder="Admin token"
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-        />
         <button
           type="button"
           onClick={load}

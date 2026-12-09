@@ -8,6 +8,14 @@ import {
   adminListProspects,
   adminUpdateProspect,
 } from "@/lib/prospectsApi";
+// The token now lives in the tab's session rather than in a box on each screen, so a test signs in
+// the way the gate does: once, before the screen mounts.
+const signIn = (token = "secret") =>
+  window.sessionStorage.setItem(
+    "t4t.admin.session",
+    JSON.stringify({ token, name: "Test Operator", role: "operator", email: "" })
+  );
+
 
 jest.mock("@/lib/prospectsApi", () => ({
   adminConvertProspect: jest.fn(),
@@ -71,6 +79,7 @@ const click = async (selector) => {
 };
 
 beforeEach(() => {
+  signIn("secret");
   jest.clearAllMocks();
   adminListProspects.mockResolvedValue({ prospects: PROSPECTS, count: 2, cities: CITIES });
   adminUpdateProspect.mockResolvedValue({});
@@ -86,15 +95,14 @@ afterEach(async () => {
   container = null;
 });
 
-test("nothing loads until the admin token is entered", async () => {
+test("a signed-in tab loads the call list without asking for a token", async () => {
   await render();
-  expect(adminListProspects).not.toHaveBeenCalled();
-  expect(container.textContent).toContain("Enter the admin token to load the call list.");
+  expect(adminListProspects).toHaveBeenCalledWith("secret", expect.any(Object));
+  expect(container.textContent).not.toContain("Enter the admin token");
 });
 
 test("the onboarding order puts drivers waiting with no shops first", async () => {
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
 
   const rows = [...container.querySelectorAll('[data-testid="admin-prospects-city"]')];
   expect(rows.length).toBe(3); // Kingston has nothing yet, so it is hidden by default
@@ -108,7 +116,6 @@ test("the onboarding order puts drivers waiting with no shops first", async () =
 
 test("a city with nothing at all is only shown when asked for", async () => {
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
   const order = () => container.querySelector('[data-testid="admin-prospects-order"]').textContent;
   expect(order()).not.toContain("Kingston");
   await click('[data-testid="admin-prospects-show-empty"]');
@@ -118,7 +125,6 @@ test("a city with nothing at all is only shown when asked for", async () => {
 
 test("the call list shows a dialable phone and the list's own notes", async () => {
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
   const row = container.querySelector('[data-testid="admin-prospect"]');
   expect(row.textContent).toContain("Bytown Commercial Tires");
   expect(row.querySelector('a[href="tel:6132620987"]')).not.toBeNull();
@@ -139,7 +145,6 @@ test("previewing a list reports ready, duplicate and rejected rows without savin
     ],
   });
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
   await chooseFile("Shop,City\nBytown Commercial Tires,Ottawa\n");
   await click('[data-testid="admin-prospects-preview"]');
 
@@ -160,7 +165,6 @@ test("saving adds the rows and refreshes the list", async () => {
     rows: [{ row: 1, business_name: "New Shop", city: "Hamilton", phone: "9055550123", valid: true, duplicate: false, errors: [] }],
   });
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
   adminListProspects.mockClear();
   await chooseFile("Shop,City\nNew Shop,Hamilton\n");
   await click('[data-testid="admin-prospects-preview"]');
@@ -173,14 +177,13 @@ test("saving adds the rows and refreshes the list", async () => {
 
 test("a rejected token says so instead of showing an empty list", async () => {
   adminListProspects.mockRejectedValue({ response: { status: 401, data: { detail: "Admin token required" } } });
+  signIn("wrong");
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "wrong");
   expect(container.querySelector('[data-testid="admin-prospects-error"]').textContent).toContain("Admin token rejected");
 });
 
 test("filtering by city asks the API for that city only", async () => {
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
   adminListProspects.mockClear();
   await setValue('[data-testid="admin-prospects-city-filter"]', "ottawa");
   expect(adminListProspects).toHaveBeenCalledWith("secret", { city: "ottawa", status: "" });
@@ -188,7 +191,6 @@ test("filtering by city asks the API for that city only", async () => {
 
 test("recording a call writes the status and refreshes the list", async () => {
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
   adminListProspects.mockClear();
 
   await setValue('[data-testid="admin-prospect-status"]', "interested");
@@ -200,7 +202,6 @@ test("recording a call writes the status and refreshes the list", async () => {
 test("marking a shop signed creates the partner and takes it off the call controls", async () => {
   adminListProspects.mockResolvedValueOnce({ prospects: PROSPECTS, count: 2, cities: CITIES });
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
   await click('[data-testid="admin-prospect-sign"]');
 
   expect(adminConvertProspect).toHaveBeenCalledWith("secret", "p1");
@@ -212,7 +213,6 @@ test("a refused status shows the server's own reason", async () => {
     response: { status: 422, data: { detail: "Mark the shop as signed to record a conversion; a label alone would claim a partner that does not exist." } },
   });
   await render();
-  await setValue('[data-testid="admin-prospects-token"]', "secret");
   await setValue('[data-testid="admin-prospect-status"]', "contacted");
 
   expect(container.querySelector('[data-testid="admin-prospects-error"]').textContent)

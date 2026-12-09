@@ -58,6 +58,7 @@ class Who:
     role: str
     legacy: bool = False
     user_id: Optional[str] = None
+    email: Optional[str] = None
 
     @property
     def is_owner(self) -> bool:
@@ -141,7 +142,8 @@ def who_from_token(session: Session, token: str) -> Optional[Who]:
     """Resolve a bearer token to a person. Accounts first, then the bootstrap shared token."""
     user = authenticate(session, token)
     if user is not None:
-        return Who(name=user.name, role=user.role, legacy=False, user_id=str(user.id))
+        return Who(name=user.name, role=user.role, legacy=False, user_id=str(user.id),
+                   email=user.email)
     legacy = shared_token(session)
     if legacy and token and hmac.compare_digest(legacy, token):
         return LEGACY_WHO

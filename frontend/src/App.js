@@ -2,6 +2,7 @@ import "@/App.css";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { SiteProvider } from "@/context/SiteContext";
 import { captureAttribution } from "@/lib/attribution";
+import AdminGate from "@/components/admin/AdminGate";
 import AdminAccountsPage from "@/pages/AdminAccountsPage";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import AdminDeskPage from "@/pages/AdminDeskPage";
@@ -29,12 +30,13 @@ function App() {
           <Route path="/tire-match" element={<TireMatchPage />} />
           {/* Staging-only internal page; its API returns 404 in production. */}
           <Route path="/internal/architecture" element={<ArchitectureReviewPage />} />
-          <Route path="/admin/desk" element={<AdminDeskPage />} />
-          <Route path="/admin/offers" element={<AdminOffersPage />} />
-          <Route path="/admin/leads" element={<AdminLeadsPage />} />
-          <Route path="/admin/prospects" element={<AdminProspectsPage />} />
-          <Route path="/admin/shops" element={<AdminShopsPage />} />
-          <Route path="/admin/accounts" element={<AdminAccountsPage />} />
+          {/* One sign-in for every admin screen: the gate verifies the token before a screen loads. */}
+          <Route path="/admin/desk" element={<AdminGate><AdminDeskPage /></AdminGate>} />
+          <Route path="/admin/offers" element={<AdminGate><AdminOffersPage /></AdminGate>} />
+          <Route path="/admin/leads" element={<AdminGate><AdminLeadsPage /></AdminGate>} />
+          <Route path="/admin/prospects" element={<AdminGate><AdminProspectsPage /></AdminGate>} />
+          <Route path="/admin/shops" element={<AdminGate><AdminShopsPage /></AdminGate>} />
+          <Route path="/admin/accounts" element={<AdminGate role="owner"><AdminAccountsPage /></AdminGate>} />
           {/* The driver's quote link. Declared before /:citySlug or the city page would claim "q". */}
           <Route path="/q/:token" element={<QuotePage />} />
           {/* The shop's own private link, same idea and same place in the route order. */}

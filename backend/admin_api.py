@@ -68,6 +68,17 @@ def require_owner(who: adminauth.Who = Depends(require_admin)) -> adminauth.Who:
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 
+@router.get("/me")
+def who_am_i(who: adminauth.Who = Depends(require_admin)):
+    """Who this token belongs to. The sign-in screen calls this and nothing else.
+
+    It is the only admin route that returns the caller's own identity, and it returns no token, so a
+    signed-in screen can say a name without holding anything it did not already hold.
+    """
+    return {"name": who.name, "role": who.role, "email": who.email, "legacy": who.legacy,
+            "can_manage_accounts": who.is_owner}
+
+
 def _summary(results, saved_rows=frozenset()):
     return {
         "rows": [{"row": r["row"], "shop_slug": r["values"]["shop_slug"], "shop_name": r["shop_name"],

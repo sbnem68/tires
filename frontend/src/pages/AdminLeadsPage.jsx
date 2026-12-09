@@ -5,6 +5,7 @@ import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
 import { adminListInterest } from "@/lib/interestApi";
 import LeadAvailabilityPanel from "@/components/admin/LeadAvailabilityPanel";
 import LeadQuotePanel from "@/components/admin/LeadQuotePanel";
+import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -33,7 +34,8 @@ function Field({ label, value }) {
 // from their own phone. The token lives in component state only and is never stored or logged.
 export default function AdminLeadsPage() {
   const [params, setParams] = useSearchParams();
-  const [token, setToken] = useState("");
+  // The token is the tab's session now, verified once by the gate before this screen loads.
+  const [token] = useState(readAdminToken);
   const [leads, setLeads] = useState([]);
   const [count, setCount] = useState(null);
   const [status, setStatus] = useState("");
@@ -101,17 +103,6 @@ export default function AdminLeadsPage() {
       </p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">
-          Admin token
-          <input
-            type="password"
-            className={input}
-            value={token}
-            autoComplete="off"
-            onChange={(e) => setToken(e.target.value)}
-            data-testid="admin-leads-token"
-          />
-        </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm font-semibold">
             Status

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/admin/AdminNav";
 import { adminCreateAccount, adminListAccounts, adminRevokeAccount } from "@/lib/accountsApi";
+import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -86,7 +87,8 @@ function AccountRow({ account, token, you, onChanged }) {
 // Access is the quietest part of the product and the one that decides who can promise what. This screen
 // does one thing: names a person, hands them a token once, and takes it back when they stop.
 export default function AdminAccountsPage() {
-  const [token, setToken] = useState("");
+  // The token is the tab's session now, verified once by the gate before this screen loads.
+  const [token] = useState(readAdminToken);
   const [data, setData] = useState(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -157,15 +159,6 @@ export default function AdminAccountsPage() {
       </p>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <input
-          className={input}
-          type="password"
-          autoComplete="off"
-          placeholder="Your token"
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-          data-testid="admin-accounts-token"
-        />
         <button
           type="button"
           onClick={load}

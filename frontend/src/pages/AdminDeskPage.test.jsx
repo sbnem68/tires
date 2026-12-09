@@ -3,6 +3,14 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminDeskPage from "@/pages/AdminDeskPage";
 
+// The token now lives in the tab's session rather than in a box on each screen, so a test signs in
+// the way the gate does: once, before the screen mounts.
+const signIn = (token = "secret") =>
+  window.sessionStorage.setItem(
+    "t4t.admin.session",
+    JSON.stringify({ token, name: "Test Operator", role: "operator", email: "" })
+  );
+
 jest.mock("@/lib/deskApi", () => ({
   adminDesk: jest.fn(),
   adminAskMessage: jest.fn(),
@@ -59,6 +67,7 @@ let container;
 let root;
 
 beforeEach(() => {
+  signIn("secret");
   jest.clearAllMocks();
   adminDesk.mockResolvedValue(DAY);
   adminAskMessage.mockResolvedValue({ shop_name: "Bayfront Tire and Auto", text: "Hi Bayfront..." });
@@ -84,34 +93,18 @@ const render = async () => {
   });
 };
 
-const typeToken = async (value) => {
-  const field = container.querySelector('input[type="password"]');
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-  await act(async () => {
-    setter.call(field, value);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  return field;
-};
-
 const open = async () => {
-  await typeToken("secret");
   const button = [...container.querySelectorAll("button")].find((b) => /open the desk/i.test(b.textContent));
   await act(async () => {
     button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
 };
 
-test("the desk asks for the token and does not call the API without it", async () => {
+test("a signed-in tab opens the desk itself, with no token to paste", async () => {
   await render();
   expect(container.textContent).toContain("Today");
-  expect(adminDesk).not.toHaveBeenCalled();
-  const button = [...container.querySelectorAll("button")].find((b) => /open the desk/i.test(b.textContent));
-  await act(async () => {
-    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
-  expect(adminDesk).not.toHaveBeenCalled();
-  expect(container.querySelector('[data-testid="desk-notice"]').textContent).toMatch(/admin token/i);
+  expect(container.querySelector('input[type="password"]')).toBeNull();
+  expect(adminDesk).toHaveBeenCalledWith("secret", "");
 });
 
 test("the day opens on the thing that expires first, with the counts beside it", async () => {

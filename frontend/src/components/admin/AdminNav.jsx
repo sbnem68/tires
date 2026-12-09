@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { readAdminSession } from "@/lib/adminSession";
 
 // The day in order: the desk first, then the requests themselves, then the prices, then the shops those
 // prices belong to, then the shops not yet in - and last, who is allowed to do any of it. Kept
@@ -9,13 +10,17 @@ const LINKS = [
   { to: "/admin/offers", label: "Offers" },
   { to: "/admin/shops", label: "Shops" },
   { to: "/admin/prospects", label: "Shops to call" },
-  { to: "/admin/accounts", label: "Accounts" },
+  { to: "/admin/accounts", label: "Accounts", ownerOnly: true },
 ];
 
 export default function AdminNav() {
+  // Accounts is the owner's screen. An operator still has the other five, and does not spend a click
+  // finding out that the sixth is not theirs.
+  const role = readAdminSession()?.role;
+  const links = LINKS.filter((link) => !link.ownerOnly || role === "owner");
   return (
     <nav aria-label="Operator" className="mb-6 flex flex-wrap gap-2 text-sm">
-      {LINKS.map((link) => (
+      {links.map((link) => (
         <NavLink
           key={link.to}
           to={link.to}
