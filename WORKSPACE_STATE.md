@@ -3,29 +3,40 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 09:10 EST (AG-0068 - the interface pass: one design system across home, city,
-wizard and the offer deck, merged as PR #8 and deployed; see `AGENT_LOG.md` AG-0068 for the entry and its
-Status Snapshot for the one-screen version of this file)
+Updated: 2026-12-09, 11:25 EST (AG-0076 - after the call: the shop checks the details the desk wrote
+down, and its link is emailed to it while the person who said yes is still on the phone; the whole flow is
+written down in `SHOP_AFTER_THE_CALL.md`. See `AGENT_LOG.md` AG-0076 for the entry and its Status Snapshot
+for the one-screen version of this file)
 
-## Latest slice (2026-12-09, AG-0075) - the email wire
-Every email the product writes to a shop or to the desk is now composed in one module (`emails.py`), given a
-fixed kind out of five, and recorded in `email_messages` (migration `0015`) with the exact words and what the
-transport did with them. `notifications` stays the only place a socket is opened, and its four modes are
-unchanged; what is new is that a message composed with no SMTP is `held` in full rather than dropped, and a
-message with a `dedupe_key` cannot be written twice. The shop's request email, the weekly receipt, the
-hand-sent receipt and the new-request desk alert all go through the wire now. Two messages are new: the
-went-live email a shop receives unasked the moment `offers.maybe_activate` flips it (with its link, its
-prices and the one-tap promise), and one daily digest for whoever works the desk - requests left unanswered
-past a day, drafts waiting to publish, live shops that have gone stale, shops that started showing this
-week. `GET /api/admin/emails` and `POST /api/admin/emails/digest` (`dry_run` supported) are the only new
-routes; the desk shows the record as a panel with the exact words, and says plainly when the deployment has
-no mailbox. Backend 480 passed / 14 by-design, frontend 265 of 265 across 26 suites, build compiles.
-**Not merged and not deployed.** Migrations `0013`-`0015` are local only; running them against Supabase
-remains Sam's step. Sending needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox.
+## Latest slice (2026-12-09, AG-0076) - after the call: the details, checked by the shop
+
+Everything the desk captures on the call is now something the shop can see and correct in one screen. Beat 1
+of `/shop/{token}/start` shows the email the weekly message goes to, who to ask for, and — behind one "also
+on file" disclosure — address, phone, capacity and the used-tire answer, all pre-filled. Only what the shop
+changes is sent (`POST /api/shop/{token}/profile`, `intake.save_profile`), so agreeing with us costs one tap
+and no retyping. No migration: the columns already existed. Filling in a missing detail runs the same
+activation gate every other path uses, so the commonest reason a published price never reached a driver — a
+missing capacity or address — fixes itself instead of waiting for the desk to notice.
+
+The delivery step the flow was missing is built too: `emails.shop_welcome` plus
+`POST /api/admin/shops/{id}/welcome` and an **Email it** button on `/admin/shops`. The link goes out with the
+shop's name in the subject, the contact's name in the greeting, the five-minute estimate and the risk
+reversal (no listing fee; charged only when a driver turns up). Sending never rotates the link — replacing a
+page the shop already has open is how a shop ends up on a dead URL — and a shop with no address gets a
+sentence telling the desk what to add rather than a message going nowhere. A second send is deduped, so it
+reads as a reminder.
+
+`SHOP_AFTER_THE_CALL.md` writes the whole flow down once: before the dial, the four questions and one small
+ask, the ten seconds after yes, the four beats, the first request, install day and the only moment money is
+mentioned, the weekly rituals, the shop that goes quiet, switching off, the six things the flow never does,
+and where every step lives in code — including the two emails still missing. Backend 491 passed / 14
+by-design, frontend 269 of 269 across 26 suites, build compiles. **Not merged and not deployed.** Migrations
+`0013`-`0015` are local only; running them against Supabase remains Sam's step. Sending needs SMTP (D2) and
+an `EMAIL_REPLY_TO` mailbox.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `build/email-wire`, stacked on `build/shop-start` (both unmerged; `main` is at `af256b4`, the PR #10 merge)
+- Current branch: `build/shop-profile`, stacked on `build/email-wire` → `build/shop-start` (all unmerged; `main` is at `af256b4`, the PR #10 merge)
 - Current main HEAD: `af256b4` (the PR #10 merge, deployed). The build branch is `build/shop-start`, AG-0074. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,

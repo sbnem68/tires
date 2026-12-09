@@ -72,39 +72,37 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 20:15 by AG-0075 (the email wire: every shop and desk message composed in one
-  module, recorded in `email_messages`, delivered through the existing transport, with one digest a day
-  for whoever works the desk and one unasked email to a shop the moment it goes live)
-- Branch / HEAD: `build/email-wire`, stacked on `build/shop-start` (AG-0074), which is itself forked from
-  `main` at `af256b4` (the PR #10 merge). PR #11 carries slice 2; this branch's PR is based on it and
-  retargets to `main` when #11 merges
+- Updated (UTC): 2026-12-09 16:25 by AG-0076 (the shop checks the details the desk wrote down, and the
+  link is emailed to it while the person who said yes is still on the phone; the whole post-call flow
+  written down in `SHOP_AFTER_THE_CALL.md`)
+- Branch / HEAD: `build/shop-profile`, stacked on `build/email-wire` (AG-0075) → `build/shop-start`
+  (AG-0074) → `main` at `af256b4` (the PR #10 merge). PR #11 carries slice 2; #12 carries the email wire
+  on top of it; this branch's PR is based on `build/email-wire` and retargets down the stack as those merge
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
-  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0075 is build
-  work inside that approved scope: `ONBOARDING_BUILD_PLAN.md` §4 slice 3's foundation, plus the email half
-  of the shop's first week
-- Merge authority: PR #10 was merged and deployed on Sam's explicit answer. PRs #11 and this one are Sam's
-  to merge; neither merges itself
-- Public API: one new admin write, `POST /api/admin/emails/digest`, added to the named write allow-list in
-  `test_checkpoint2_no_writes.py`; one new admin read, `GET /api/admin/emails`. No shop-token or driver
-  route changed shape, and no public route was added
+  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0076 is build
+  work inside that approved scope: `ONBOARDING_BUILD_PLAN.md` §4 slice 2's last unbuilt beat, plus the
+  delivery step the post-call flow was missing
+- Merge authority: PR #10 was merged and deployed on Sam's explicit answer. PRs #11, #12 and this one are
+  Sam's to merge; none merges itself
+- Public API: two new writes, `POST /api/shop/{token}/profile` and
+  `POST /api/admin/shops/{shop_id}/welcome`, both added to the named write allow-lists in
+  `test_checkpoint2_no_writes.py`. No existing route changed shape, no public route added, nothing new
+  readable without a shop token or the admin token
 - CI: `.github/workflows/tests.yml` will run this branch. Not yet observed green on the branch
-- Test state (local, re-run in this slice): backend 480 passed / 14 by-design failures (baseline 462; the
-  18 new tests are `test_emails.py`); frontend 265 of 265 across 26 suites (was 259/25; 6 new in
-  `EmailPanel.test.jsx`); the production build compiles with `DISABLE_ESLINT_PLUGIN=true CI=false npx
-  craco build`
-- Migration head: `0015_email_messages` (local). Adds `email_messages` with a partial unique index on
-  `(kind, dedupe_key)`, status and audience checks, and a working downgrade. Not applied to Supabase -
-  that is Sam's step; the host is at `0013` after PR #10's deploy
-- Deployment: PR #10 merged and deployed from `main`; `build/shop-start` and `build/email-wire` are not
-  deployed
+- Test state (local, re-run in this slice): backend 491 passed / 14 by-design failures (baseline 480; 11
+  new: 7 in `test_shop_start.py`, 4 in `test_emails.py`); frontend 269 of 269 across 26 suites (was 265; 3
+  new in `ShopStartPage.test.jsx`, 1 in `AdminShopsPage.test.jsx`); the production build compiles with
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
+- Migration head: `0015_email_messages` (local, unchanged by this slice - the profile beat uses columns
+  that already existed). Not applied to Supabase - that is Sam's step; the hosted database's version is not
+  re-measured in this slice
+- Deployment: PR #10 merged and deployed from `main`; `build/shop-start`, `build/email-wire` and
+  `build/shop-profile` are not deployed
 - Data state (Supabase preview): unchanged - 28 cities, hamilton and toronto `live`, ottawa `onboarding`,
   four demo shops with ten active offers each. `0014` and `0015` land there only when Sam runs them
-- Where the build stands: slices 1 and 2 of `ONBOARDING_BUILD_PLAN.md` are built, and slice 3 now has its
-  delivery layer. Still to come: `backend/nudges.py` and its table on top of this wire, the operator's
-  went-live and self-published lines, and the driver's pair-to-set line. Sending needs SMTP (D2) and an
-  `EMAIL_REPLY_TO` mailbox; until then every message is recorded as `held` rather than lost
-- Known open item: the Wheel-Size.com widget still paints "not authorized for this domain" wherever the
-  host is not registered with the vendor; only the vendor account can remove the panel
+- Outstanding: the prospect form does not prompt for a counter contact or capacity during the call; the
+  two emails `SHOP_AFTER_THE_CALL.md` names (a 24-hour welcome reminder, a shop-facing "your prices stopped
+  showing") are not built and belong on the `shop_nudges` ladder in migration `0016`
 
 ## Active Claims
 
@@ -136,6 +134,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
 | AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
 | AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
+| AG-0076 | Perplexity Computer `/root` | After-the-call flow: the shop checks the details the desk wrote down (`intake.save_profile`, `POST /{token}/profile`, beat 1 of `ShopStartPage`), the link emailed during the call (`emails.shop_welcome`, `POST /shops/{id}/welcome`, **Email it**), and `SHOP_AFTER_THE_CALL.md` | `build/shop-profile` | 2026-12-09 16:00 | done with its entry |
 | AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
@@ -3702,3 +3701,90 @@ no unsubscribe link and no open pixel - nothing here tracks a reader. Nothing re
   migration `0016`) can reuse `emails.send` with a `shop_nudge` kind, and the pair-to-set line on the
   driver's deck is the last unbuilt slice
 - Snapshot updated: yes
+
+### AG-0076 — 2026-12-09 16:25 UTC — The shop's details, checked by the shop, and the link sent during the call
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "make sure logs are updated and
+  repository is up to date ... the entire process after a call is made to a shop. assume they said yes.
+  from the first point of contact go through the entire flow ... the best email asked for and other
+  important setup and settings the shop would intuitively be interested in noting are ready from the
+  start, having easily gone over, yet not tedious"
+- Branch / base / HEAD: new branch `build/shop-profile` off `build/email-wire` (AG-0075), which is stacked
+  on `build/shop-start` (AG-0074), which forks `main` at `af256b4`
+- Checkpoint / authorisation: build work inside approved CP7/CP8 scope. No deploy, no Supabase migration,
+  no Railway change, no tag, no new credential
+- Scope claimed: `backend/intake.py` (`PROFILE_FIELDS`, `_profile`, `save_profile`, profile in
+  `start_view`), `backend/shop_api.py` (`POST /{token}/profile`), `backend/emails.py` (`shop_welcome`),
+  `backend/admin_api.py` (`POST /shops/{id}/welcome`), `frontend/src/pages/ShopStartPage.jsx`,
+  `frontend/src/lib/shopApi.js`, `frontend/src/pages/AdminShopsPage.jsx`, `frontend/src/lib/shopsApi.js`,
+  tests, `SHOP_AFTER_THE_CALL.md` (new), coordination documents
+- Files changed: backend: `intake.py`, `shop_api.py`, `emails.py`, `admin_api.py`,
+  `tests/test_shop_start.py`, `tests/test_emails.py`, `tests/test_checkpoint2_no_writes.py`; frontend:
+  `src/pages/ShopStartPage.jsx`, `src/pages/ShopStartPage.test.jsx`, `src/lib/shopApi.js`,
+  `src/pages/AdminShopsPage.jsx`, `src/pages/AdminShopsPage.test.jsx`, `src/lib/shopsApi.js`;
+  `SHOP_AFTER_THE_CALL.md` (new), `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `ONBOARDING_BUILD_PLAN.md`
+
+**What was already there.** Every setting this beat asks about was already a column on `shops`:
+`email`, `phone`, `address`, `postal_code`, `counter_contact_name`, `install_capacity_per_day`,
+`sells_used_tires`, `nudge_opt_in`. The desk could read and write them through `/admin/shops`. What no
+screen did was let the shop itself confirm them, so a detail the desk mis-heard stayed wrong, and the one
+that mattered most - the address a human actually reads - was set by whoever typed it from a website. No
+migration was needed for this slice; the schema was already sufficient and adding columns for their own
+sake would have been clutter.
+
+**Beat 1 is now a check, not a form.** `intake.save_profile` accepts any subset of six fields and writes
+only those, so the shop sends the line it changed and never retypes the lines we got right. Validation is
+narrow and human: an address without a dot after the `@` is refused ("That email address does not look
+right"), a phone with fewer than ten digits is refused, capacity is 0-50, a name over 120 characters is
+refused. Clearing a field clears it (`phone: ""` → `None`), because a shop is allowed to not want a number
+listed. The email is asked outright and the rest sit behind one "also on file" disclosure: the hands-on
+owner checks four lines in ten seconds instead of filling in a form, which is the difference between a shop
+that finishes on its phone between customers and one that means to later.
+
+**Filling the gap makes the price show.** `save_profile` calls `offers.maybe_activate` after the flush.
+The commonest reason a published price never reaches a driver is a missing capacity or address, and making
+the shop wait for the desk to notice would be the same silent failure the capacity gate used to be. The
+fix takes effect through the same gate every other path uses, so the went-live email fires from one place.
+`save_profile` therefore also moves `onboarding_step` from 0 to 1 and no further; the numbers still take it
+to 2.
+
+**The link, sent while they are still on the phone.** `emails.shop_welcome` is the sixth kind: subject
+names the shop, greeting uses `counter_contact_name` when the desk captured one, and the body says three
+things only - the link, that it takes about five minutes on a phone and remembers where they stopped, and
+that there is no listing fee and the fee is charged only when a driver turns up. Dedupe key
+`shop:{id}:welcome`, so a second tap is a reminder, not a second message. `POST
+/api/admin/shops/{id}/welcome` mints a token only if the shop has none; `rotate` defaults to false, because
+replacing a link the shop already has open is how a shop ends up on a dead page. A shop with no email gets
+409 and a sentence telling the desk what to add, rather than a link going nowhere. The **Email it** button
+on `AdminShopsPage` calls it, and is disabled until there is an address.
+
+**The flow, written down once.** `SHOP_AFTER_THE_CALL.md` takes one shop from "before the dial" to "gone
+quiet": the four questions and the one small ask on the call (Ziglar's order - their business first, the
+smallest yes, let their own answer persuade), the ten seconds after yes, the four beats, the first request,
+install day and the only moment money is mentioned, the Monday and daily rituals, the stale shop, switching
+off without a conversation, the six things the flow never does, and a table of where each step lives in the
+code plus the two gaps that remain (a 24-hour reminder after the welcome email, and a shop-facing "your
+prices stopped showing" message). Both are the same email in two shapes and belong on the existing
+`shop_nudges` ladder.
+
+- Commands run: `python -m pytest -n 0 -q` (full, twice); `CI=true yarn test --watchAll=false` (full);
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`; `python3 scripts/agent_log_check.py`; `git status`,
+  `git log --oneline -5`
+- Tests: backend 491 passed / 14 by-design failures (baseline 480; 11 new: 7 in `test_shop_start.py`,
+  4 in `test_emails.py`); frontend 269 of 269 across 26 suites (baseline 265; 3 new in
+  `ShopStartPage.test.jsx`, 1 new in `AdminShopsPage.test.jsx`); build compiles
+- Decisions / approvals: no new approval taken. Deliberately no migration - the columns existed. The
+  profile beat does not consume an `onboarding_step`, so `ONBOARDING_LAST_STEP` stays 5 and the 0..5 check
+  constraint is untouched. Write allow-lists updated in `test_checkpoint2_no_writes.py` for both new routes
+  (`/api/shop/{token}/profile`, `/api/admin/shops/{shop_id}/welcome`), and the recorded shop-writer list
+  kept in path order
+- Blockers / risks: sending needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox; until then the welcome message
+  is `held` on a production-shaped host and `sent/console` locally, and the desk panel says so. The
+  prospect form still does not prompt for `counter_contact_name` or capacity at the moment of the call, so
+  a shop can arrive at beat 1 with those two empty - beat 1 is the net, not the fix. `if shop.status` is
+  unchanged by a profile save; activation still goes through `maybe_activate`
+- Next action: Sam merges PR #11 then #12 then this branch's PR. After that the remaining planned work is
+  slice 3's `shop_nudges` ladder (migration `0016`) carrying the two emails `SHOP_AFTER_THE_CALL.md` names,
+  and the pair-to-set line on the driver's deck
+- Snapshot updated: yes
+

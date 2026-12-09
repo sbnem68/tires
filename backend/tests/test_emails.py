@@ -346,3 +346,69 @@ def test_the_digest_route_previews_then_sends_once(client, session, monkeypatch)
     again = client.post("/api/admin/emails/digest", headers=ADMIN)
     assert again.json()["deduped"] is True
     assert len([r for r in rows(session) if r.kind == "admin_digest"]) == 1
+
+
+# --------------------------------------------------------------------------- the link, sent during the call
+
+def test_the_welcome_message_carries_the_link_the_shop_will_use(client, session, monkeypatch):
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://tires4today.test")
+    shop = make_shop(session, counter_contact_name="Dev")
+    shop.intake_token = None
+    session.flush()
+
+    response = client.post(f"/api/admin/shops/{shop.id}/welcome", headers=ADMIN)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["to"] == shop.email
+    session.refresh(shop)
+    assert body["intake_url"].endswith(shop.intake_token)
+
+    sent = rows(session)[-1]
+    assert sent.kind == "shop_welcome"
+    assert shop.intake_token in sent.body
+    assert "Hi Dev," in sent.body
+    # The three promises a hands-on owner needs before they will open a link from a stranger.
+    assert "five minutes" in sent.body
+    assert "no listing fee" in sent.body
+    assert "actually turns up" in sent.body
+
+
+def test_sending_the_link_twice_never_replaces_the_one_the_shop_already_has(client, session, monkeypatch):
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://tires4today.test")
+    shop = make_shop(session)
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    first = client.post(f"/api/admin/shops/{shop.id}/welcome", headers=ADMIN)
+    second = client.post(f"/api/admin/shops/{shop.id}/welcome", headers=ADMIN)
+    assert first.status_code == 200 and second.status_code == 200
+    session.refresh(shop)
+    assert shop.intake_token == token
+    assert second.json()["intake_url"].endswith(token)
+    # One link, one record: a second tap is a reminder, not a second message.
+    assert len([r for r in rows(session) if r.kind == "shop_welcome"]) == 1
+
+
+def test_replacing_a_link_is_possible_but_has_to_be_asked_for(client, session, monkeypatch):
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://tires4today.test")
+    shop = make_shop(session)
+    old = intake.issue_token(session, shop)
+    session.flush()
+
+    response = client.post(f"/api/admin/shops/{shop.id}/welcome?rotate=true", headers=ADMIN)
+    assert response.status_code == 200, response.text
+    session.refresh(shop)
+    assert shop.intake_token != old
+    assert response.json()["intake_url"].endswith(shop.intake_token)
+
+
+def test_a_shop_with_no_email_is_told_so_instead_of_a_link_going_nowhere(client, session):
+    shop = make_shop(session, email=None)
+    session.flush()
+
+    response = client.post(f"/api/admin/shops/{shop.id}/welcome", headers=ADMIN)
+    assert response.status_code == 409
+    assert "email" in response.json()["detail"].lower()

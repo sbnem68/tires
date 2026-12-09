@@ -50,6 +50,11 @@ KINDS: dict[str, dict] = {
         "label": "The weekly numbers",
         "about": "What the listing brought the shop, counted from its own rows.",
     },
+    "shop_welcome": {
+        "audience": "shop",
+        "label": "The link, sent after the call",
+        "about": "Sent while the shop is still on the phone, so it arrives before they hang up.",
+    },
     "shop_went_live": {
         "audience": "shop",
         "label": "You are showing to drivers",
@@ -189,6 +194,54 @@ def send(session: Session, kind: str, *, subject: str, body: str, to: Optional[s
 
 
 # --------------------------------------------------------------------------- what a shop is told
+
+def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
+                 rotate: bool = False) -> dict:
+    """The message that has to exist before any of the rest can happen.
+
+    The desk's habit is to read the link out over the phone, or to promise to email it later. Both lose
+    shops, because a hands-on owner who hangs up and means to do it tonight does not. So this is written to
+    be sent *during* the call: short, addressed to the person on the phone if the desk captured a name, one
+    link, and an honest estimate of what it asks of them.
+
+    `rotate` is off by default. Re-sending the same link is safe; minting a new one while the shop is
+    looking at the first is how a shop ends up on a dead page.
+    """
+    token = shop.intake_token
+    if rotate or not token:
+        import intake as intake_rules
+        token = intake_rules.issue_token(session, shop, now=now)
+    import intake as intake_rules
+    share = intake_rules.intake_url_for_token(token)
+    person = (shop.counter_contact_name or "").strip()
+    greeting = f"Hi {person}," if person else "Hi,"
+    lines = [
+        greeting,
+        "",
+        f"Thanks for the call. Here is {shop.name}'s page:",
+        "",
+        share,
+        "",
+        "It takes about five minutes, on your phone, and you can stop and come back to it - the page "
+        "remembers where you were.",
+        "",
+        "What is on it:",
+        "- Check the four details we wrote down at the counter - email, phone, address, how many sets a "
+        "day you can take. Change anything we got wrong.",
+        "- Put up one all-in price. It shows to drivers as soon as you send it.",
+        "- After that it is one tap a week: we ask whether the price is still right.",
+        "",
+        "There is no listing fee and no monthly charge. Our fee is only charged when a driver actually "
+        "turns up and gets tires put on - so if nobody comes, you owe nothing.",
+        "",
+        "Reply to this message if anything is unclear. A person reads it.",
+        "",
+        "— Tires4Today",
+    ]
+    return send(session, "shop_welcome", shop=shop,
+                subject=f"{shop.name} — your page, and one price to start",
+                body="\n".join(lines), dedupe_key=f"shop:{shop.id}:welcome", now=now)
+
 
 def shop_went_live(session: Session, shop: Shop, now: Optional[datetime] = None) -> Optional[dict]:
     """The one moment worth an unasked email: drivers can see the shop.

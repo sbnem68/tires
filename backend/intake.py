@@ -283,6 +283,88 @@ def set_step(session: Session, shop: Shop, step) -> dict:
     return {"onboarding_step": shop.onboarding_step}
 
 
+# What the shop was asked on the phone, and the only things worth asking it to check. Each one changes
+# something real: an address and a capacity make a listing visible, the phone is what a driver taps, and
+# the email is the only way the product reaches the shop at all. Everything else (fees, slots, status) is
+# our business, not theirs, and is deliberately not on this list.
+PROFILE_FIELDS = ("email", "phone", "address", "contact_name", "capacity", "sells_used_tires")
+
+
+def _profile(shop: Shop) -> dict:
+    return {
+        "email": shop.email or "",
+        "phone": shop.phone or "",
+        "address": shop.address or "",
+        "contact_name": shop.counter_contact_name or "",
+        "capacity": shop.install_capacity_per_day,
+        "sells_used_tires": bool(shop.sells_used_tires),
+        # The shop can start without these; it cannot be visible without them. Said as facts so the page
+        # never has to guess which missing line matters.
+        "has_email": bool(shop.email),
+        "has_phone": bool(shop.phone),
+        "has_address": bool(shop.address),
+        "has_capacity": bool(shop.install_capacity_per_day and shop.install_capacity_per_day > 0),
+    }
+
+
+def save_profile(session: Session, shop: Shop, body: dict) -> dict:
+    """The four lines a shop checks on the way in, plus who to ask for.
+
+    Nothing here is new information to the shop - the desk captured it on the call, that is what the call
+    was for. So this is a check, not a form: everything arrives pre-filled and the shop only types where
+    we got it wrong. That is the difference between a shop that finishes onboarding on its phone between
+    customers and one that means to do it later.
+
+    The email is the one line worth asking outright, because the address the desk wrote down is often the
+    one on the website (`info@`) rather than the one a person reads. It is the only channel the product has
+    to reach the shop, so it gets a question rather than an assumption.
+    """
+    if "email" in body:
+        email = str(body.get("email") or "").strip()
+        if email and ("@" not in email or "." not in email.split("@")[-1]):
+            raise IntakeError("That email address does not look right. Check it and try again.", 422)
+        shop.email = email or None
+    if "phone" in body:
+        phone = str(body.get("phone") or "").strip()
+        digits = "".join(c for c in phone if c.isdigit())
+        if phone and len(digits) < 10:
+            raise IntakeError("That phone number looks short. Check it and try again.", 422)
+        shop.phone = phone or None
+    if "address" in body:
+        address = str(body.get("address") or "").strip()
+        shop.address = address or None
+    if "contact_name" in body:
+        name = str(body.get("contact_name") or "").strip()
+        if len(name) > 120:
+            raise IntakeError("That name is too long.", 422)
+        shop.counter_contact_name = name or None
+    if "capacity" in body:
+        raw = body.get("capacity")
+        if raw in (None, ""):
+            shop.install_capacity_per_day = None
+        else:
+            try:
+                capacity = int(raw)
+            except (TypeError, ValueError):
+                raise IntakeError("Installs a day must be a whole number.", 422)
+            if capacity < 0 or capacity > 50:
+                raise IntakeError("Installs a day must be between 0 and 50.", 422)
+            shop.install_capacity_per_day = capacity
+    if "sells_used_tires" in body:
+        shop.sells_used_tires = bool(body.get("sells_used_tires"))
+    if shop.onboarding_step < 1:
+        shop.onboarding_step = 1
+    session.flush()
+    # Filling in the last missing detail is often the only thing standing between a published price and a
+    # driver seeing it. Making the shop wait for us to notice would be the same silent failure the capacity
+    # gate used to be, so the fix takes effect here, through the same gate every other path uses.
+    offer_rules.maybe_activate(session, shop)
+    session.flush()
+    return {"profile": _profile(shop), "onboarding_step": shop.onboarding_step,
+            "visibility": {"showing": offer_rules.shop_visibility_reason(shop) is None,
+                           "reason": offer_rules.shop_visibility_reason(shop)}}
+
+
 def _arithmetic(shop: Shop) -> Optional[dict]:
     """The shop's own numbers, multiplied — never a projection about what we will send."""
     if not shop.avg_set_cents or shop.wanted_sets_week is None:
@@ -326,6 +408,8 @@ def start_view(session: Session, shop: Shop) -> dict:
         "last_step": ONBOARDING_LAST_STEP,
         "numbers": {"avg_set_cents": shop.avg_set_cents,
                     "wanted_sets_week": shop.wanted_sets_week},
+        # The check the shop does before anything else: what we wrote down on the call.
+        "profile": _profile(shop),
         "arithmetic": _arithmetic(shop),
         "preview": preview,
         "capacity": slot_capacity(session, shop),

@@ -130,10 +130,21 @@ receipt carries the current token, shop view tells the truth) and `ShopPage.test
 route `GET /shop/{token}/start` plus small writes; the desk-card preview from `serialize_public_offer`;
 the arithmetic from the shop's own numbers; resume where they stopped.
 
+### Slice 2, second half — after the call (built in AG-0076)
+
+The shop's details, checked by the shop: `intake.save_profile` and `POST /api/shop/{token}/profile` on
+beat 1, pre-filled from the call, sending only what the shop changed, with a missing capacity or address
+fixing itself through `offers.maybe_activate`. Delivery of the link during the call:
+`emails.shop_welcome` (`shop:{id}:welcome`, never rotating an existing token) and
+`POST /api/admin/shops/{id}/welcome` behind an **Email it** button. The whole flow, call to quiet shop, is
+written down in `SHOP_AFTER_THE_CALL.md`, including the two emails still missing.
+
 ### Slice 3 — the nudges (its delivery layer is built: `emails.py`, AG-0075)
 
 `backend/nudges.py`, `shop_nudges` table (migration `0016`), `GET /api/admin/nudges/due`,
-`POST /api/admin/nudges/run`, `shop-nudges.yml`, the suppression rules as tests. **Blocked on SMTP for
+`POST /api/admin/nudges/run`, `shop-nudges.yml`, the suppression rules as tests. Its first two messages are
+named in `SHOP_AFTER_THE_CALL.md` §11: a 24-hour reminder for a shop that never opened its welcome link,
+and a shop-facing "your prices stopped showing" note carrying the one tap that fixes it. **Blocked on SMTP for
 sending**, not for building: the module and its tests run on the console transport.
 
 ### Slice 4 — the operator's half
