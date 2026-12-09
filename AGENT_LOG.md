@@ -72,23 +72,27 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 by AG-0014
-- Branch / HEAD: `main` at this entry's commit (`f9d1d0c` when the slice started)
+- Updated (UTC): 2026-12-09 03:56 by AG-0015
+- Branch / HEAD: `main` at this entry's commit (`8eda7a8` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
-  CP8 approved 2026-12-08 and four of its five deliverables built: prospects, the availability
-  conversation, its operator panel, and the quote (72-hour expiry) with the booking behind an accepted
-  quote. Lead status runs `new` -> `matched` -> `quoted` -> `booked`. CP8 is governed by the binding
-  product model in `ROADMAP.md` section 1a
-- Test state (local, last full run): frontend 102 of 102 (10 suites); backend 203 pass / 14 by-design
+  CP8 approved 2026-12-08 and all five of its deliverables built: prospects, the availability
+  conversation, its operator panel, the quote (72-hour expiry) with the booking behind an accepted
+  quote, and now the driver's own quote page at `/q/{token}` with the driver acceptance. Lead status
+  runs `new` -> `matched` -> `quoted` -> `booked`. CP8 is governed by the binding product model in
+  `ROADMAP.md` section 1a
+- Public API: read-only except the approved admin routes and one named exception,
+  `POST /api/public/quotes/{token}/accept`, approved 2026-12-09 and asserted in
+  `tests/test_checkpoint2_no_writes.py`
+- Test state (local, last full run): frontend 109 of 109 (11 suites); backend 212 pass / 14 by-design
   failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production
   build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: Sam reviews the quote/booking slice. The next build - a driver-facing quote
-  page at `/q/{public_token}` with an explicit acceptance - adds a public route, so it needs Sam's
-  approval first. Separately, fix the preview database
+- Approved next action: Sam reviews the driver quote page. Nothing sends the link to the driver yet -
+  that is the next gap - and the install/referral-fee part of the cycle is still unbuilt. Separately,
+  fix the preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
@@ -99,7 +103,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| — | — | No active claims (AG-0014 released its claim when it pushed) | — | — | — |
+| — | — | No active claims (AG-0015 released its claim when it pushed) | — | — | — |
 
 ---
 
@@ -665,4 +669,63 @@ write `none` rather than leaving a field blank.
 - Next action: Sam reviews this slice. Then the driver-facing side of the quote - a read-only
   `/q/{public_token}` page and an explicit driver acceptance - which adds a public route and therefore
   needs Sam's approval before it is built
+- Snapshot updated: yes
+
+### AG-0015 — 2026-12-09 — Checkpoint 8, fifth slice: the driver's quote link and the driver's own acceptance
+
+- Agent / session: Perplexity Computer, continuing the same session as AG-0010 to AG-0014 after a
+  compaction; repo cloned fresh to `/tmp/tires` in this sandbox again
+- Branch / base / HEAD: `main` from `8eda7a8` (AG-0014), ends at this entry's commit, pushed with it
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08. Sam approved this slice with one word,
+  "approved", after AG-0014 named it as the next action and said it adds a public route. That approval
+  covers exactly one public write: `POST /api/public/quotes/{token}/accept`. No deployment, no
+  migration against a hosted database, no tag
+- Scope claimed: the driver-facing quote page at `/q/{token}`, the read-only public quote view, the
+  driver acceptance, and the guard and unit tests for both. Deliberately left alone: the admin quote and
+  booking routes, the availability conversation, offers, prospects, the Railway environment, and the
+  Supabase project (still at `0002`, still unwired, no connection string available here)
+- Files changed: `backend/quotes.py` (`by_token`, `public_state`, `accept_from_link`); `backend/public_api.py`
+  (`GET /quotes/{token}`, `POST /quotes/{token}/accept`, module docstring); `backend/tests/test_checkpoint8_quote_link.py`
+  (new, 9 tests); `backend/tests/test_checkpoint2_no_writes.py` (the new write route named in the guard,
+  the new read route named in the public route list); `frontend/src/lib/quoteApi.js` (new);
+  `frontend/src/pages/QuotePage.jsx` (new); `frontend/src/pages/QuotePage.test.jsx` (new, 7 tests);
+  `frontend/src/App.js` (`/q/:token`, declared before `/:citySlug`); `ROADMAP.md`, `CHECKPOINTS.md`,
+  `plan.md`, `WORKSPACE_STATE.md`, this file
+- Commands run: `python -m pytest -n 0 -q` -> 212 passed, 14 by design; `CI=true yarn test
+  --watchAll=false` -> 109 passed across 11 suites; `CI=true yarn build` -> compiles;
+  `python3 scripts/agent_log_check.py`; `git commit`; `git push origin main`
+- Tests: 9 new backend tests. They cover: the link showing the set, the all-in price, the shop address,
+  the city and the hours left; the payload carrying no contact details and no pipeline field, asserted
+  field by field and by searching the serialised body for the driver's email and phone; a wrong or blank
+  token returning a clean 404; the driver accepting, which moves the quote to `accepted`, stamps
+  `accepted_at` and writes a `quote_accepted` event with actor `driver` and `how: driver_link`;
+  accepting not changing the lead's status and not unlocking anything the operator could not already do;
+  a second click returning 200 with `already_accepted`; an expired quote refused with 409 and left
+  unaccepted; a superseded quote refused with 409; and an accepted quote still showing its price when
+  the link is reopened. 7 new frontend tests: the page shown with its price, shop and address; the copy
+  carrying no hold, booking or charge claim, and saying in words that accepting is not a payment; a bad
+  link explaining itself with no price and no button; one POST per click followed by the accepted state;
+  an expired quote offering no button; a refusal during acceptance shown and the quote re-read; and the
+  page writing nothing to storage and setting no cookie
+- Decisions / approvals: the token is the only credential and it grants one quote - 24 random bytes,
+  no session, no cookie, no analytics, and the page is `noindex`; the public payload is an explicit
+  allow-list, so a field added to `Quote` later cannot leak by accident; acceptance is idempotent
+  because a refresh or a double tap is not an error, and it is attributed to the driver so a click is
+  distinguishable from an operator taking a phone call; acceptance does not book and does not message
+  the shop, because booking is still the operator's step and the product model forbids implying a
+  booking; the copy states the shop confirmed the set and the price, that nothing is paid, that the
+  price holds until the expiry, and that the driver pays the shop in person - it never says held,
+  reserved, locked, booked or checkout. `POST /api/public/quotes/{token}/accept` is now the single
+  named exception to "the public API is read-only except the approved admin routes", and it is written
+  into the guard test and this entry rather than left implicit
+- Blockers / risks: the sandbox needed rebuilding again (PostgreSQL 18, `/tmp/venv` on Python 3.14 with
+  SQLAlchemy 2.1, yarn 1.22.22); `requirements.txt` still cannot resolve on 3.14 because of the
+  `google-api-core` conflict, so the backend is installed by hand. Nothing sends the driver their link
+  yet: the page exists and the operator can hand over the URL, but there is no driver notification, and
+  that is the next gap. The Supabase project connected earlier this session is still at migration
+  `0002` with empty operational tables and is not wired to the app; no connection string exists in this
+  sandbox, so `0003` cannot be run there without Sam supplying one and asking for it
+- Next action: Sam reviews the driver quote page. The next build is the driver notification - getting
+  the link to the driver without collecting a new contact detail - or, if Sam prefers, the install and
+  referral-fee part of the cycle, which is still unbuilt. Neither starts without Sam's word
 - Snapshot updated: yes

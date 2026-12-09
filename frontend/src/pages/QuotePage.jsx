@@ -1,0 +1,207 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { CheckCircle2, Clock, MapPin, Phone } from "lucide-react";
+import { Seo } from "@/components/site/Seo";
+import { acceptQuote, getQuote, quoteProblem } from "@/lib/quoteApi";
+
+/**
+ * The driver's quote, opened from the link we sent them (Checkpoint 8).
+ *
+ * What this page may say, per ROADMAP.md section 1a: the shop has confirmed this set at this price,
+ * the price holds until the quote expires, and accepting tells us the driver intends to come. What it
+ * must never say: that stock is locked, that the appointment is booked, or that anything has been
+ * paid. The driver pays the shop, in person, and the shop is the one who fits the tires.
+ */
+
+const when = (iso) => {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-CA", {
+    weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
+  });
+};
+
+const hoursLeft = (seconds) => {
+  if (typeof seconds !== "number") return "";
+  if (seconds <= 0) return "";
+  const hours = Math.floor(seconds / 3600);
+  if (hours >= 1) return `${hours} hour${hours === 1 ? "" : "s"} left`;
+  const minutes = Math.max(1, Math.floor(seconds / 60));
+  return `${minutes} minute${minutes === 1 ? "" : "s"} left`;
+};
+
+const money = (quote) => quote?.price_display || "";
+
+function Row({ label, value, testId }) {
+  if (!value) return null;
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-b py-3 last:border-b-0">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="text-right text-sm font-medium" data-testid={testId}>{value}</dd>
+    </div>
+  );
+}
+
+export default function QuotePage() {
+  const { token } = useParams();
+  const [quote, setQuote] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState("");
+  const [accepting, setAccepting] = useState(false);
+  const [acceptProblem, setAcceptProblem] = useState("");
+
+  const load = useCallback(() => {
+    let live = true;
+    setLoading(true);
+    setProblem("");
+    getQuote(token)
+      .then((data) => { if (live) setQuote(data); })
+      .catch((error) => { if (live) setProblem(quoteProblem(error)); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [token]);
+
+  useEffect(() => load(), [load]);
+
+  const accept = () => {
+    setAccepting(true);
+    setAcceptProblem("");
+    acceptQuote(token)
+      .then((data) => setQuote(data.quote))
+      .catch((error) => {
+        setAcceptProblem(quoteProblem(error));
+        // The refusal may be about state (it expired while the page was open), so re-read it.
+        load();
+      })
+      .finally(() => setAccepting(false));
+  };
+
+  const shop = quote?.shop;
+
+  return (
+    <div className="min-h-screen bg-background" data-testid="quote-page">
+      <Seo title="Your tire quote" indexable={false} />
+      <header className="border-b bg-background">
+        <div className="t4t-container flex h-16 items-center">
+          <Link to="/" className="t4t-focus rounded-md font-heading text-xl font-bold tracking-tight" data-testid="quote-wordmark">
+            Tires<span className="text-[hsl(var(--t4t-cta))]">4</span>Today
+          </Link>
+        </div>
+      </header>
+
+      <main className="t4t-container max-w-2xl py-10">
+        {loading && (
+          <div className="h-64 animate-pulse rounded-2xl border bg-muted" data-testid="quote-loading" />
+        )}
+
+        {!loading && problem && (
+          <div className="rounded-2xl border bg-card p-6" data-testid="quote-problem">
+            <h1 className="font-heading text-2xl font-bold tracking-tight">We can’t open this quote</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{problem}</p>
+            <p className="mt-4 text-sm">
+              Reply to the message you got and we’ll send a fresh link.
+            </p>
+          </div>
+        )}
+
+        {!loading && quote && (
+          <>
+            <h1 className="font-heading text-3xl font-bold tracking-tight" data-testid="quote-heading">
+              {quote.accepted ? "Thanks — you’ve accepted" : "Your quote"}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground" data-testid="quote-intro">
+              {quote.accepted
+                ? `${shop ? shop.name : "The shop"} has your acceptance and will expect you at your appointment. Pay the shop when you arrive.`
+                : `${shop ? shop.name : "The shop"} confirmed this set and this price. Nothing is paid yet.`}
+            </p>
+
+            <section className="mt-6 rounded-2xl border bg-card p-6" aria-labelledby="quote-set">
+              <h2 id="quote-set" className="font-heading text-lg font-semibold">The set</h2>
+              <dl className="mt-2">
+                <Row label="Tires" value={`${quote.package_label} · ${quote.condition === "used" ? "used" : "new"}`} testId="quote-package" />
+                <Row label="Size" value={quote.tire_size} testId="quote-size" />
+                <Row label="Brand" value={quote.brand} testId="quote-brand" />
+              </dl>
+              <p className="mt-4 flex items-baseline gap-2">
+                <span className="font-heading text-3xl font-bold" data-testid="quote-price">{money(quote)}</span>
+                <span className="text-sm text-muted-foreground">all in, fitted</span>
+              </p>
+            </section>
+
+            <section className="mt-4 rounded-2xl border bg-card p-6" aria-labelledby="quote-where">
+              <h2 id="quote-where" className="font-heading text-lg font-semibold">Where and when</h2>
+              <p className="mt-3 text-sm font-medium" data-testid="quote-shop">{shop?.name}</p>
+              {shop?.address && (
+                <p className="mt-1 flex items-start gap-2 text-sm text-muted-foreground" data-testid="quote-address">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{[shop.address, quote.city, shop.postal_code].filter(Boolean).join(", ")}</span>
+                </p>
+              )}
+              {shop?.phone && (
+                <p className="mt-1 flex items-center gap-2 text-sm">
+                  <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <a className="underline" href={`tel:${shop.phone}`} data-testid="quote-phone">{shop.phone}</a>
+                </p>
+              )}
+              <Row label="Appointment you asked for" value={when(quote.appointment_at)} testId="quote-appointment" />
+              <Row label="Contact at the shop" value={shop?.counter_contact_name} testId="quote-contact" />
+            </section>
+
+            {quote.accepted ? (
+              <div className="mt-4 rounded-2xl border border-[hsl(var(--t4t-cta))] bg-card p-6" data-testid="quote-accepted">
+                <p className="flex items-center gap-2 font-semibold">
+                  <CheckCircle2 className="h-5 w-5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                  Accepted{quote.accepted_at ? ` ${when(quote.accepted_at)}` : ""}
+                </p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Bring the vehicle to the shop at the time above. If you need to move it, call the
+                  shop first — they set the time, not us. Nothing has been charged.
+                </p>
+              </div>
+            ) : quote.can_accept ? (
+              <div className="mt-4 rounded-2xl border bg-card p-6">
+                <p className="text-sm text-muted-foreground" data-testid="quote-expiry">
+                  <Clock className="mr-1 inline h-4 w-4" aria-hidden="true" />
+                  This price holds until {when(quote.expires_at)}
+                  {hoursLeft(quote.expires_in_seconds) ? ` — ${hoursLeft(quote.expires_in_seconds)}` : ""}.
+                </p>
+                <button
+                  type="button"
+                  onClick={accept}
+                  disabled={accepting}
+                  className="t4t-btn-primary t4t-focus mt-4 w-full min-h-[48px] disabled:opacity-60"
+                  data-testid="quote-accept"
+                >
+                  {accepting ? "Accepting…" : "Accept this quote"}
+                </button>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Accepting tells us you’re coming. It isn’t a payment and it isn’t a checkout — you
+                  pay the shop when you’re there.
+                </p>
+                {acceptProblem && (
+                  <p className="mt-2 text-sm font-medium text-red-600" role="alert" data-testid="quote-accept-problem">
+                    {acceptProblem}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border bg-card p-6" data-testid="quote-expired">
+                <p className="font-semibold">This quote has expired</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Prices only hold for a few days, and this one has passed. Reply to the message you
+                  got and we’ll ask the shop for a current price.
+                </p>
+              </div>
+            )}
+
+            <p className="mt-6 text-xs text-muted-foreground">
+              The shop fits the tires and takes payment. If anything about the set or the price looks
+              wrong, call them before you drive over.
+            </p>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

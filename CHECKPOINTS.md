@@ -287,7 +287,7 @@ only after Checkpoint 1 is approved.
 
 ## Checkpoint 8 — Lead routing and shop workflow
 
-- **Status:** In progress (four of five deliverables built)
+- **Status:** Built (all five deliverables); awaiting Sam's review, nothing deployed
 - **Approved date:** 2026-12-08
 - **Governing model:** `ROADMAP.md` section 1a — the driver finds the tires first, the request is the
   gate, and availability is confirmed with the shop after the ask. Read it before changing this area.
@@ -320,18 +320,25 @@ acceptance; booking after confirmation; lead status tracking.
 - `LeadQuotePanel` under the availability panel: the quote in play with its hours left, the
   replacement form pre-filled from the confirmation, the acceptance, and the booking with the
   appointment pre-filled. A booked lead offers no further quote or booking.
+- The driver's own page at `/q/{token}`: the set, the all-in price, the shop and its address, the
+  appointment and the hours left, with one explicit "Accept this quote". The token is the only
+  credential and it grants exactly one quote; the public payload is an allow-list, so no contact
+  detail and no pipeline field can reach the page. `POST /api/public/quotes/{token}/accept` is the one
+  public write in the flow: it moves a `sent` quote to `accepted`, is idempotent, refuses an expired or
+  superseded quote, records the event with actor `driver`, and books nothing. Copy is governed by
+  section 1a: the shop confirmed the set and the price, nothing is paid, and the driver pays the shop
+  in person. No hold, no booking and no checkout is ever implied.
 
 **Not built**
-- The driver-facing side of the quote: no `/q/{public_token}` page and no driver-initiated acceptance,
-  because that adds a public route and needs Sam's approval. The acceptance is recorded by the operator.
-- No driver notification when a quote is sent, and nothing after the booking (install, commission,
-  referral fee).
+- No driver notification when a quote is sent: the operator has to hand over the link. Nothing after the
+  booking either (install, commission, referral fee).
 - Any publishing or driver contact from this checkpoint's actions: a confirmation opens the gate, it
   does not message anyone.
 
-**Verification (local, 2026-12-08)**
-- Backend 181 passed, 14 by-design failures unchanged (same set as before this checkpoint's slices).
-  35 availability tests and 10 panel tests are new.
-- Frontend 92 of 92 across 9 suites; production build compiles.
+**Verification (local, after the fifth slice, 2026-12-09)**
+- Backend 212 passed, 14 by-design failures unchanged by name and count (the same set as before this
+  checkpoint's slices). New: 35 availability tests, 22 quote/booking tests, 9 driver-link tests.
+- Frontend 109 of 109 across 11 suites (10 quote panel tests and 7 driver-page tests among them);
+  production build compiles.
 
 **Held:** tag, deployment, migrations against any hosted database.

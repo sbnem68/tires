@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 import offers as offer_rules
 import routing
-from models import Lead, LeadEvent, Quote, Shop, ShopOffer
+from models import City, Lead, LeadEvent, Quote, Shop, ShopOffer
 
 # The roadmap's expiry for a driver-facing quote. Three days is long enough for a driver to decide
 # and short enough that a shop's price is still the price it gave.
@@ -362,3 +362,86 @@ def state(session: Session, lead: Lead) -> dict:
         "can_book": blocked is None,
         "quote_ttl_hours": QUOTE_TTL_HOURS,
     }
+
+
+# ------------------------------------------------------------------ the driver's own view of a quote
+#
+# The token in the link is the only credential: 24 random bytes, unguessable, and it grants nothing
+# but this one quote. The public payload therefore carries what a driver needs to decide - the set,
+# the all-in price, the shop and where it is - and nothing about the pipeline behind it.
+
+def by_token(session: Session, token: str) -> Quote:
+    token = (token or "").strip()
+    if not token:
+        raise QuoteError("That quote link is incomplete.", 404)
+    quote = session.scalar(select(Quote).where(Quote.public_token == token))
+    if quote is None:
+        raise QuoteError("That quote link is not valid. Ask for a fresh one.", 404)
+    return quote
+
+
+def public_state(session: Session, quote: Quote) -> dict:
+    """What the driver sees. No lead contact details, no other shops, no pipeline state."""
+    lead = session.get(Lead, quote.lead_id)
+    if lead is not None:
+        expire_stale(session, lead)
+    shop = session.get(Shop, quote.shop_id)
+    city = session.get(City, lead.requested_city_id) if lead is not None else None
+    expires_at = _aware(quote.expires_at)
+    seconds_left = int((expires_at - _now()).total_seconds()) if expires_at else None
+    live = quote.status == "sent" and (seconds_left is None or seconds_left > 0)
+    return {
+        "status": quote.status,
+        "accepted": quote.status == "accepted",
+        "can_accept": live,
+        "expired": quote.status == "expired" or (seconds_left is not None and seconds_left <= 0),
+        "package_label": PACKAGE_LABELS.get(quote.package_type, quote.package_type),
+        "tire_count": quote.tire_count,
+        "brand": quote.brand,
+        "condition": quote.condition,
+        "tire_size": quote.tire_size,
+        "price_all_in_cents": quote.price_all_in_cents,
+        "price_display": f"${quote.price_all_in_cents / 100:,.2f}",
+        "appointment_at": _aware(quote.appointment_at).isoformat() if quote.appointment_at else None,
+        "expires_at": expires_at.isoformat() if expires_at else None,
+        "expires_in_seconds": seconds_left,
+        "accepted_at": _aware(quote.accepted_at).isoformat() if quote.accepted_at else None,
+        "shop": None if shop is None else {
+            "name": shop.name, "address": shop.address, "postal_code": shop.postal_code,
+            "phone": shop.phone, "counter_contact_name": quote.counter_contact_name
+            or shop.counter_contact_name,
+        },
+        "city": city.name if city else None,
+    }
+
+
+def accept_from_link(session: Session, token: str) -> dict:
+    """The driver accepting their own quote. The one public write in this flow.
+
+    Idempotent on purpose: a driver refreshing the page or double-tapping must not see an error for
+    something that already happened. It records the acceptance as the driver's, so the event trail
+    distinguishes a driver's click from an operator taking a phone call.
+    """
+    quote = by_token(session, token)
+    lead = session.get(Lead, quote.lead_id)
+    if lead is None:
+        raise QuoteError("That quote link is not valid. Ask for a fresh one.", 404)
+    expire_stale(session, lead)
+
+    if quote.status == "accepted":
+        return {"quote": public_state(session, quote), "already_accepted": True}
+    if quote.status == "expired":
+        raise QuoteError("This quote expired. Ask for a fresh one.", 409)
+    if quote.status != "sent":
+        raise QuoteError("This quote is no longer the one on offer.", 409)
+    if quote.expires_at is not None and _aware(quote.expires_at) <= _now():
+        expire_stale(session, lead)
+        raise QuoteError("This quote expired. Ask for a fresh one.", 409)
+
+    quote.status = "accepted"
+    quote.accepted_at = _now()
+    _event(session, lead, "quote_accepted", actor="driver", payload={
+        "quote_id": str(quote.id), "price_all_in_cents": quote.price_all_in_cents,
+        "shop_id": str(quote.shop_id), "how": "driver_link"})
+    session.flush()
+    return {"quote": public_state(session, quote), "already_accepted": False}

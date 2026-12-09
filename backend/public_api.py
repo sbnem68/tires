@@ -1,7 +1,11 @@
 """Public, unauthenticated API for drivers.
 
-Checkpoint 1 read routes (locations, offers) plus the two public write routes added in Checkpoint 7:
-POST /leads (the driver's request) and POST /interest (coming-soon interest, which is never a lead).
+Checkpoint 1 read routes (locations, offers), the two public write routes added in Checkpoint 7
+(POST /leads, the driver's request, and POST /interest, coming-soon interest), and the two Checkpoint 8
+quote routes: a read of one quote by its token, and the driver accepting that quote. Acceptance is the
+only public write in the quote/booking path and it can do exactly one thing: move one sent quote to
+accepted, for the driver holding the token. It books nothing.
+
 Only cities with public_listing_enabled are ever returned or accepted. Planning counts, prospects and
 other shops' pipelines are never exposed here.
 """
@@ -17,6 +21,7 @@ from db import get_session
 import interest
 import leads
 import offers
+import quotes as quote_rules
 from models import City
 
 router = APIRouter(prefix="/api/public", tags=["public"])
@@ -135,3 +140,24 @@ def register_interest(body: dict = Body(...), session: Session = Depends(get_ses
         "duplicate": not created,
     }
     return JSONResponse(status_code=201 if created else 200, content=payload)
+
+
+@router.get("/quotes/{token}")
+def get_quote(token: str, session: Session = Depends(get_session)):
+    """One quote, for the driver holding the link. The token is the only credential."""
+    try:
+        quote = quote_rules.by_token(session, token)
+        return quote_rules.public_state(session, quote)
+    except quote_rules.QuoteError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+@router.post("/quotes/{token}/accept")
+def accept_quote(token: str, session: Session = Depends(get_session)):
+    """The driver accepting their quote. Idempotent, and it books nothing."""
+    try:
+        result = quote_rules.accept_from_link(session, token)
+    except quote_rules.QuoteError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+    return result

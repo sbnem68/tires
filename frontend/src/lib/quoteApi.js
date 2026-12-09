@@ -1,0 +1,25 @@
+import axios from "axios";
+
+// The driver's own quote (Checkpoint 8, fifth slice). No token in a header, no cookie, no analytics:
+// the link's unguessable token is the whole credential, and it reaches exactly one quote.
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL?.replace(/\/+$/, "");
+const API = BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
+
+const url = (token) => `${API}/public/quotes/${encodeURIComponent(token)}`;
+
+/** Reads the quote behind the link. Rejects with a 404 for a link that is not valid. */
+export const getQuote = (token) => axios.get(url(token)).then((response) => response.data);
+
+/**
+ * The driver accepting. Idempotent on the server, so a double tap is not an error.
+ * This books nothing and takes no payment: it tells us the driver intends to come.
+ */
+export const acceptQuote = (token) => axios.post(`${url(token)}/accept`).then((response) => response.data);
+
+/** A sentence to show for a rejected read or acceptance, taken from the API when it sends one. */
+export const quoteProblem = (error) => {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (error?.response?.status === 404) return "That quote link is not valid. Ask for a fresh one.";
+  return "We couldn’t reach the quote just now. Try again in a moment.";
+};

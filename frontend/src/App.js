@@ -9,6 +9,7 @@ import ArchitectureReviewPage from "@/pages/ArchitectureReviewPage";
 import CityPage from "@/pages/CityPage";
 import HomePage from "@/pages/HomePage";
 import NotFoundPage from "@/pages/NotFoundPage";
+import QuotePage from "@/pages/QuotePage";
 import TireMatchPage from "@/pages/TireMatchPage";
 
 // Capture the landing URL, referrer and campaign parameters once, before any routing or redirect.
@@ -26,6 +27,8 @@ function App() {
           <Route path="/admin/offers" element={<AdminOffersPage />} />
           <Route path="/admin/leads" element={<AdminLeadsPage />} />
           <Route path="/admin/prospects" element={<AdminProspectsPage />} />
+          {/* The driver's quote link. Declared before /:citySlug or the city page would claim "q". */}
+          <Route path="/q/:token" element={<QuotePage />} />
           <Route path="/:citySlug" element={<CityPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

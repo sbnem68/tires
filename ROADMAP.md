@@ -482,6 +482,20 @@ fields. The header never says booked: it either says availability confirmed with
 what is blocking the booking. Recording is disabled until the shop has been asked, and the panel lists
 the conversation so the operator can see what already happened.
 
+Fourth and fifth slices (the quote, then the driver's page): `backend/quotes.py` prices a quote from
+a recorded confirmation - an operator override allowed and written to the event trail - gives it 72
+hours, supersedes any earlier live quote, and refuses a request with no tire size or no pair/set. The
+booking is refused without a confirmation, again without an accepted quote, again on an expired quote,
+and again for a past appointment. The operator runs both from `LeadQuotePanel` on `/admin/leads`. The
+driver's side is `/q/{token}`: the set, the all-in price, the shop and its address, the appointment and
+the hours left, and one "Accept this quote". The token is the only credential, the public payload is an
+allow-list that carries no contact detail and no pipeline field, and the page is `noindex`.
+`POST /api/public/quotes/{token}/accept` is the single approved exception to a read-only public API: it
+moves one `sent` quote to `accepted`, is idempotent, refuses an expired or superseded quote, and books
+nothing. Following section 1a, the page never implies a hold, a booking or a checkout: the shop
+confirmed the set and the price, nothing has been paid, and the driver pays the shop in person. No
+driver notification exists yet, so the operator hands over the link.
+
 **Two gates, not one.** Checkpoint 8 made the difference explicit: `offers.evaluate_offer` asks
 whether a signed partner may hold an agreed price, while `for_public=True` - used by the public
 results and by `why_not_public` - asks whether a driver may see it. An `onboarding` shop with agreed

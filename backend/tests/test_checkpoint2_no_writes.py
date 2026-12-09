@@ -68,6 +68,10 @@ def test_every_api_route_is_read_only():
                             # accepted, unexpired quote, so neither can conjure a promise on its own.
                             "/api/admin/leads/{lead_id}/quote", "/api/admin/quotes/{quote_id}/accept",
                             "/api/admin/leads/{lead_id}/booking",
+                            # Checkpoint 8: the driver accepting their own quote. The token is the
+                            # only credential, and the route can only move one sent quote to
+                            # accepted - it books nothing and touches no other row.
+                            "/api/public/quotes/{token}/accept",
                             "/api/public/leads", "/api/public/interest"}
     for route in routes:
         if route.path in allowed_write_routes:
@@ -85,13 +89,18 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
     writers = [r for r in api_routes() if set(r.methods) - READ_ONLY_METHODS]
     assert writers
     public_writers = sorted(r.path for r in writers if not r.path.startswith("/api/admin/"))
-    assert public_writers == ["/api/public/interest", "/api/public/leads"]
+    assert public_writers == ["/api/public/interest", "/api/public/leads",
+                              "/api/public/quotes/{token}/accept"]
     before = record_counts()
     for route in writers:
         path = route.path.replace("{offer_id}", "00000000-0000-0000-0000-000000000000")
+        path = path.replace("{token}", "0000000000000000000000000000000000000000")
         response = client.post(path, content="x")
         if path in ("/api/public/leads", "/api/public/interest"):
             assert response.status_code == 422, response.text
+            continue
+        if path == "/api/public/quotes/0000000000000000000000000000000000000000/accept":
+            assert response.status_code == 404, response.text
             continue
         # 405 is legitimate: PATCH-only admin routes refuse a POST before any token check runs.
         assert response.status_code in (401, 403, 404, 405, 503), \
@@ -107,7 +116,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
     public = sorted(r.path for r in intake_routes if not r.path.startswith("/api/admin/"))
     # Sorted, de-duplicated: one path can carry two methods (read the conversation, record into it).
     admin = sorted({r.path for r in intake_routes if r.path.startswith("/api/admin/")})
-    assert public == ["/api/public/interest", "/api/public/leads"], public
+    assert public == ["/api/public/interest", "/api/public/leads",
+                      "/api/public/quotes/{token}", "/api/public/quotes/{token}/accept"], public
     assert admin == [
         "/api/admin/interest", "/api/admin/leads", "/api/admin/leads/{lead_id}",
         "/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",

@@ -1,0 +1,146 @@
+import React, { act } from "react";
+import axios from "axios";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import QuotePage from "@/pages/QuotePage";
+
+jest.mock("axios");
+
+jest.mock("@/components/site/Seo", () => ({ Seo: () => null }));
+
+const token = "tok_abc123";
+
+const quote = (overrides = {}) => ({
+  status: "sent",
+  accepted: false,
+  can_accept: true,
+  expired: false,
+  package_label: "Set of 4",
+  tire_count: 4,
+  brand: "Toyo",
+  condition: "new",
+  tire_size: "225/45R17",
+  price_all_in_cents: 56500,
+  price_display: "$565.00",
+  appointment_at: "2026-12-11T09:30:00+00:00",
+  expires_at: "2026-12-11T04:30:00+00:00",
+  expires_in_seconds: 51 * 3600,
+  accepted_at: null,
+  shop: {
+    name: "Bytown Commercial Tires",
+    address: "3165 Swansea Crescent",
+    postal_code: "K1G 3W5",
+    phone: "+16135550100",
+    counter_contact_name: "Marc",
+  },
+  city: "Ottawa",
+  ...overrides,
+});
+
+let container;
+let root;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+const render = async () => {
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={[`/q/${token}`]}>
+        <Routes>
+          <Route path="/q/:token" element={<QuotePage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  });
+  await act(async () => { await Promise.resolve(); });
+};
+
+const text = () => container.textContent;
+
+test("shows the set, the all-in price and where to go", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  expect(axios.get).toHaveBeenCalledWith(`/api/public/quotes/${token}`);
+  expect(text()).toContain("$565.00");
+  expect(text()).toContain("Set of 4");
+  expect(text()).toContain("225/45R17");
+  expect(text()).toContain("Bytown Commercial Tires");
+  expect(text()).toContain("3165 Swansea Crescent");
+  expect(container.querySelector('[data-testid="quote-accept"]')).not.toBeNull();
+});
+
+test("says nothing about locked stock, payments taken or a confirmed booking", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  // The page may only promise what a shop has confirmed. No hold, no booking, no charge.
+  expect(text()).not.toMatch(/reserved|set aside|held for you|is booked|your booking|has been charged to/i);
+  expect(text()).toContain("Nothing is paid yet");
+  expect(text()).toContain("isn’t a payment");
+  expect(text()).toContain("you pay the shop when you’re there");
+});
+
+test("a bad link explains itself instead of showing a price", async () => {
+  axios.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: "That quote link is not valid. Ask for a fresh one." } } });
+  await render();
+  expect(container.querySelector('[data-testid="quote-problem"]')).not.toBeNull();
+  expect(text()).toContain("not valid");
+  expect(container.querySelector('[data-testid="quote-accept"]')).toBeNull();
+});
+
+test("accepting posts once and then shows the accepted state", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  axios.post.mockResolvedValueOnce({
+    data: {
+      already_accepted: false,
+      quote: quote({ status: "accepted", accepted: true, can_accept: false, accepted_at: "2026-12-08T14:00:00+00:00" }),
+    },
+  });
+  await act(async () => {
+    container.querySelector('[data-testid="quote-accept"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+  expect(axios.post).toHaveBeenCalledWith(`/api/public/quotes/${token}/accept`);
+  expect(axios.post).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('[data-testid="quote-accepted"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="quote-accept"]')).toBeNull();
+});
+
+test("an expired quote offers no button and asks the driver to get a fresh price", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({ status: "expired", can_accept: false, expired: true, expires_in_seconds: -60 }) });
+  await render();
+  expect(container.querySelector('[data-testid="quote-accept"]')).toBeNull();
+  expect(container.querySelector('[data-testid="quote-expired"]')).not.toBeNull();
+  expect(text()).toContain("expired");
+});
+
+test("a refusal while accepting is shown and the quote is re-read", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  axios.post.mockRejectedValueOnce({ response: { status: 409, data: { detail: "This quote expired. Ask for a fresh one." } } });
+  axios.get.mockResolvedValueOnce({ data: quote({ status: "expired", can_accept: false, expired: true }) });
+  await act(async () => {
+    container.querySelector('[data-testid="quote-accept"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+  await act(async () => { await Promise.resolve(); });
+  expect(axios.get).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('[data-testid="quote-expired"]')).not.toBeNull();
+});
+
+test("the page stores nothing in the browser and sets no cookie", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  expect(Object.keys(window.localStorage).filter((key) => key.includes("quote"))).toEqual([]);
+  expect(document.cookie).toBe("");
+});
