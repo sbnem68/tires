@@ -1470,7 +1470,7 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | D1 | Every offer is demo data. There is no signed shop, so the five results a Hamilton driver sees are invented. | live `/api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16` returns `Demo Hamilton Tire South/North`; `seed.py` `is_demo` | one real partner with three published prices, `is_demo = false`, and a receipt cycle it has agreed to | L, commercial more than technical |
 | D2 | The quote link reaches the driver only by email. If SMTP is unset, production records the message as skipped and the driver has no way back to the price. | `notifications.py:35-41` (`console` in staging, `none` in production), `public_api.py` `/quotes/{token}` | SMTP configured and a delivery confirmed end to end, plus a visible "we emailed it to you" with a resend | S |
 | D3 | No text message, on a product used at the roadside by people who are not watching email. | `SMS_*` commented out in `backend/.env.example`; Twilio A2P registration not started | Canadian A2P registration, Twilio credentials, a `sms` transport beside `smtp` | L, external |
-| D4 | Public write routes have no abuse control: `POST /api/public/leads` and `/interest` are protected only by an idempotency key, so a script can create unlimited leads and an operator alert per lead. | `leads.py:119`, `interest.py`; no throttle import outside `admin_api.py` | per-address rate limit and a cheap bot check on the two public POSTs, with the same 429 shape the admin gate already uses | S |
+| D4 | ~~Public write routes have no abuse control.~~ **DONE AG-0063**: both public POSTs now share `throttle.public_writes`, 20 submissions per connection per 10 minutes, counted per form so one cannot block the other, answered as 429 with `Retry-After`. A bot check (Turnstile or similar) is still absent and is the remaining half. | `throttle.py`, `public_api.py` | remaining: a cheap bot check on the two forms | S |
 | D5 | A driver cannot correct or withdraw a request (wrong phone, changed mind); there is no route and no UI for it. | no `DELETE`/`PATCH` on a lead in `admin_api.py`; quote page offers accept and recheck only | a "change or cancel this request" action on the quote page, token-scoped, recorded as an event | M |
 | D6 | Twenty-five of twenty-eight cities are not live, and the site is `noindex` site-wide by default, so no driver can arrive from search. | `config` above; `site_indexing_enabled: false`; `frontend/public/index.html:25` | per-city launch checklist and one city opened with indexing on, plus a `sitemap.xml` and `robots.txt` | M |
 | D7 | Tax is an unverified placeholder, so "all-in" may be wrong in the one number the whole product rests on. | `test_tax_components_are_unverified_placeholders` (a by-design failure); `CHECKPOINTS.md` item 4 before Checkpoint 13 | Sam's verified tax table per province, then the test flips from by-design failure to assertion | S once the rates are supplied |
@@ -1488,7 +1488,7 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 
 | # | Shortcoming | Evidence | What "available" means | Effort |
 |---|---|---|---|---|
-| A1 | No test CI. The only workflow is the Monday receipt job, so a push is verified by whoever remembered to run pytest. | `.github/workflows/monday-receipts.yml` is the only file there | a workflow running backend pytest, frontend tests, the build and `agent_log_check.py` on every push | S |
+| A1 | ~~No test CI.~~ **DONE AG-0063**: `.github/workflows/tests.yml` runs the backend suite against a Postgres service, the frontend suite, the production build and the log gate on every push and pull request. It does not deploy and needs no secret. The 14 by-design failures are named and deselected rather than skipped wholesale. | `.github/workflows/tests.yml` | remaining: nothing; keep it green | S |
 | A2 | Nothing watches the service. A crashed process, a failing Monday run or a full disk is discovered by a driver complaining. | only `/api/health` exists; no monitoring config in the repo | an uptime check on `/api/health`, an error sink, and the Monday workflow failing loudly to a human | S-M |
 | A3 | The lead inbox cannot be read past the newest 200, and there is no export, so "who did we quote last month" is a SQL question. | `admin_api.py:330-341` (`limit` 200 max, no offset); no export route | cursor paging and a CSV of a filtered range | S |
 | A4 | There is no screen that answers "who did what". Names are stamped on events, but the only place they surface is one lead's availability panel. | `LeadAvailabilityPanel.jsx:268` is the only events renderer | an owner-only activity view: signed in, changed a role, published, sent a receipt | M |
@@ -1498,11 +1498,39 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | A8 | Point-in-time restore has never been exercised, so nobody knows how long a lost receipt or a bad bulk import would cost. | no backup section in `README.md` or `OPERATOR_DESK.md` | a documented restore rehearsal with a date in `OPERATOR_DESK.md` | M |
 | A9 | The Supabase project `yhvnhzkwbvbfpozofjnw` is recorded as sitting at `0010` with every public table open, while the live host reports `0012`. One of those two facts is stale, and an anon key that can still read a phone number is the largest single exposure in the build. | `/api/health` on the host vs AG-0056/AG-0058 in `AGENT_LOG.md` | confirm which database the host uses, then either apply `0012` there or retire the Supabase project | S |
 
+### 12c-bis. Conversion measurement (delivered, AG-0063)
+
+The gap list above is about capabilities. This is about knowing whether any of them work. Before
+AG-0063 there was no way to answer "of the drivers who asked last month, how many were fitted?" without
+reading rows by hand, which meant every claim about the business was an opinion.
+
+`GET /api/admin/metrics?days=30&city=&include_demo=false` now returns a cohort - leads requested inside
+the window, followed to wherever they ended up - through eight stages:
+
+    requests -> asked -> responded -> confirmed -> quoted -> accepted -> booked -> came
+
+The three rules that make the rates defensible:
+
+- **Per lead, counted once.** Four quotes on one lead is one quoted lead.
+- **Adjacent-stage denominators.** Each rate divides by the stage immediately before it, which the
+  pipeline enforces upstream (no quote without a confirmation, no booking without an acceptance).
+- **`null`, not `0`, when nothing was asked.** The screen shows an em dash.
+
+Demo rows are excluded unless asked for by name, the window applies to the request date rather than the
+event date, and rows that skip a step are reported in `quality` instead of being smoothed into a
+percentage. The desk shows it on Today rather than as a seventh navigation item. First-party only: a
+`SELECT` against the app's own tables, no cookie, pixel or third party.
+
+What it still cannot tell you, and why each is a later item: a driver who phones the shop directly never
+appears (D3, no call tracking), a repeat customer looks like a new one (no customer id), and the
+`came` stage depends on the shop telling us (D5/D8 support for the shop's own record).
+
 ### 12d. Suggested order
 
 1. **A9**, because it is the only item on this list that is a live exposure rather than a missing capability.
-2. **D2 + A1 + A2** as one slice: email that actually sends, and a suite that runs without a human.
-3. **D4**, before any city is promoted, so the first real traffic is not the first spam.
+2. **D2 + A2** as one slice: email that actually sends, and something watching `/api/health`. (A1 landed
+   first, in AG-0063, because a suite nobody runs cannot protect a funnel nobody checks.)
+3. ~~**D4** before any city is promoted.~~ Done in AG-0063.
 4. **D1**, because it is the only item that turns a demo into a business.
 5. **A3 + A7**, the two small things that make the operator's day answerable.
 6. Then **D6/D7** for launch, and **S1** once a real shop asks for it.

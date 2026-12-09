@@ -15,6 +15,10 @@ import throttle  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _fresh_throttle():
+    # Both counters: sign-in failures and public submissions are process memory too, and a suite that
+    # submits a great many leads would otherwise start meeting the public ceiling mid-run.
     throttle.attempts.reset()
+    throttle.public_writes.reset()
     yield
     throttle.attempts.reset()
+    throttle.public_writes.reset()

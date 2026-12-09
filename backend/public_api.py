@@ -18,7 +18,7 @@ from typing import Optional
 
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -31,6 +31,7 @@ import offers
 import photos as photo_rules
 import quotes as quote_rules
 import shop_reply
+import throttle
 from models import City, OfferPhoto, ShopOffer
 
 router = APIRouter(prefix="/api/public", tags=["public"])
@@ -133,14 +134,32 @@ def public_offers(
     return {"offers": [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]}
 
 
+def _public_guard(request: Request, scope: str) -> None:
+    """A ceiling on submissions from one connection, so a script cannot fill the desk.
+
+    Counted per form, so a burst of coming-soon interest for cities we do not serve can never block a
+    driver who is actually trying to buy tires. The header tells an honest client when to come back;
+    the message tells a person to phone instead, which is the right answer for a real driver anyway.
+    """
+    key = f"{scope}:{throttle.caller_key(request.headers, request.client)}"
+    wait = throttle.public_writes.wait_for(key)
+    if wait > 0:
+        raise HTTPException(status_code=429, headers={"Retry-After": str(int(wait) + 1)},
+                            detail="Too many submissions from this connection just now. "
+                                   "Wait a few minutes, or call us and we will take it down by hand.")
+    throttle.public_writes.fail(key)
+
+
 @router.post("/leads", status_code=201)
-def create_lead(body: dict = Body(...), session: Session = Depends(get_session)):
+def create_lead(request: Request, body: dict = Body(...),
+                session: Session = Depends(get_session)):
     """Checkpoint 7: the driver's request.
 
     The only public write route in the application. It creates a lead, stores attribution, and sends
     the driver confirmation and operator alert. It never creates a quote, booking or install.
     Submitting again with the same key returns the original lead (200) instead of a duplicate.
     """
+    _public_guard(request, "leads")
     try:
         lead, created = leads.create_lead(session, body)
     except leads.LeadValidationError as exc:
@@ -158,12 +177,14 @@ def create_lead(body: dict = Body(...), session: Session = Depends(get_session))
 
 
 @router.post("/interest", status_code=201)
-def register_interest(body: dict = Body(...), session: Session = Depends(get_session)):
+def register_interest(request: Request, body: dict = Body(...),
+                     session: Session = Depends(get_session)):
     """Coming-soon interest. Never a lead, never a shop notification, never a promise.
 
     A live city is refused with a pointer to the real request, so this can never become a shadow
     lead path. Asking twice with the same email or phone returns the original (200).
     """
+    _public_guard(request, "interest")
     try:
         registration, created = interest.create(session, body)
     except interest.InterestValidationError as exc:

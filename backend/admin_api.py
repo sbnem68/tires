@@ -21,6 +21,7 @@ import adminauth
 import intake
 import interest
 import leads
+import metrics as metrics_rules
 import offers
 import notifications
 import desk as desk_rules
@@ -341,6 +342,25 @@ def list_leads(status: str = Query("", pattern="^$|^(new|matched|quoted|booked|c
     rows = session.scalars(q).unique().all()
     return {"leads": [leads.serialize_lead(lead, lead.requested_city) for lead in rows],
             "count": len(rows)}
+
+
+@router.get("/metrics")
+def conversion_metrics(days: int = Query(30, ge=1, le=365),
+                       city: str = Query("", max_length=120),
+                       include_demo: bool = Query(False),
+                       session: Session = Depends(get_session)):
+    """The funnel: requests through to fittings, counted per lead and never per row.
+
+    Read-only, first-party, and deliberately narrow: no cookie, no pixel and no visitor-level data
+    leaves this endpoint. Demo rows are excluded unless asked for by name.
+    """
+    city_id = None
+    if city:
+        match = session.scalar(select(City).where(City.slug == city.lower()))
+        if match is None:
+            raise HTTPException(status_code=404, detail="City not found")
+        city_id = match.id
+    return metrics_rules.funnel(session, days=days, city_id=city_id, include_demo=include_demo)
 
 
 @router.get("/leads/{lead_id}")

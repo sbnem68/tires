@@ -1,0 +1,125 @@
+# Both suites, the frontend build and the agent log gate, on every push and pull request.
+#
+# Why this exists: the backend suite is the only thing that proves a price still cannot be published
+# without a shop, a quote still cannot be booked without an acceptance, and the funnel still counts each
+# driver once. Until now it only ran when somebody remembered to run it, which means a regression could
+# sit on `main` for days. This workflow is a second pair of eyes and nothing else: it deploys nothing,
+# touches no hosted database, and needs no secret.
+#
+# The 14 tests listed in `known` below fail by design - they assert the *absence* of things that are now
+# deliberately present (a public write route, live cities, placeholder tax, and so on), or they describe
+# the state of a database this job does not build. They are named rather than skipped wholesale so that
+# a new failure is always red: if one of these starts passing because the behaviour changed on purpose,
+# delete its line here in the same commit.
+name: Tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tires
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tires
+      APP_ENV: staging
+      NOTIFY_TRANSPORT: console
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install the pinned backend dependencies
+        run: pip install -r requirements.txt
+
+      - name: Apply migrations
+        run: python -m alembic upgrade head
+
+      - name: Seed the location directory and the demo offers the tests read
+        run: python seed.py --review-cities-only --with-demo-offers
+
+      - name: Backend suite
+        run: |
+          known=(
+            "tests/test_checkpoint0.py::test_01_seed_has_exactly_14_groups_and_28_cities"
+            "tests/test_checkpoint0.py::test_02_toronto_has_exactly_the_three_supplied_subareas"
+            "tests/test_checkpoint0.py::test_03_planning_counts_total_348_without_duplication"
+            "tests/test_checkpoint0.py::test_04_rerunning_seed_creates_no_duplicates"
+            "tests/test_checkpoint0.py::test_09_market_group_grants_no_service_relationship"
+            "tests/test_checkpoint0.py::test_10_gatineau_uses_quebec_configuration"
+            "tests/test_checkpoint0.py::test_11_gatineau_and_kingston_pools_are_below_the_five_shop_gate"
+            "tests/test_checkpoint0.py::test_14_new_city_is_configured_with_data_only"
+            "tests/test_checkpoint0.py::test_architecture_endpoint_is_hidden_in_production"
+            "tests/test_checkpoint1.py::test_toronto_subareas_are_not_cities"
+            "tests/test_checkpoint1.py::test_no_city_is_live_and_ottawa_is_onboarding"
+            "tests/test_checkpoint1.py::test_no_public_write_endpoints_exist"
+            "tests/test_checkpoint1.py::test_tax_components_are_unverified_placeholders"
+            "tests/test_checkpoint1.py::test_gatineau_is_french_first_and_unpublished"
+          )
+          args=()
+          for node in "${known[@]}"; do args+=(--deselect "$node"); done
+          python -m pytest -n 0 -q "${args[@]}"
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+
+      - run: yarn install --frozen-lockfile
+
+      - name: Frontend tests
+        run: CI=true yarn test --watchAll=false
+
+      - name: Production build
+        run: CI=false yarn build
+
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Every slice has its log entry
+        run: python3 scripts/agent_log_check.py

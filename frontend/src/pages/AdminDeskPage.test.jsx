@@ -13,12 +13,13 @@ const signIn = (token = "secret") =>
 
 jest.mock("@/lib/deskApi", () => ({
   adminDesk: jest.fn(),
+  adminMetrics: jest.fn(),
   adminAskMessage: jest.fn(),
   adminRunReceipts: jest.fn(),
   adminSendReceipt: jest.fn(),
 }));
 
-const { adminAskMessage, adminDesk, adminRunReceipts, adminSendReceipt } = require("@/lib/deskApi");
+const { adminAskMessage, adminDesk, adminMetrics, adminRunReceipts, adminSendReceipt } = require("@/lib/deskApi");
 
 const DAY = {
   city: "Hamilton",
@@ -70,6 +71,8 @@ beforeEach(() => {
   signIn("secret");
   jest.clearAllMocks();
   adminDesk.mockResolvedValue(DAY);
+  // The funnel is context, not the day's work: the desk tests stay about the desk.
+  adminMetrics.mockResolvedValue(null);
   adminAskMessage.mockResolvedValue({ shop_name: "Bayfront Tire and Auto", text: "Hi Bayfront..." });
   adminRunReceipts.mockResolvedValue({ sent_count: 2, failed: [] });
   adminSendReceipt.mockResolvedValue({ ok: true });

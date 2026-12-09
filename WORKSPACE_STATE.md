@@ -3,14 +3,16 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 08:20 EST (AG-0060 - both suites re-run from an empty database, the sign-in behaviours
-checked against a live server, and this file brought back in line with `main`; see `AGENT_LOG.md` AG-0060 for
-the newest entry and its Status Snapshot for the one-screen version of this file and the build-order list)
+Updated: 2026-12-09, 10:05 EST (AG-0063 - the conversion funnel built and counted per lead, the two public
+forms put behind one ceiling, the test suite moved into CI, and `requirements.txt` made installable again;
+see `AGENT_LOG.md` AG-0063 for the newest entry and its Status Snapshot for the one-screen version of this
+file and the build-order list)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0060 commit (documentation verification on top of AG-0059's `29a6d8f`;
+- Current main HEAD: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
+  AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
   AG-0054's one sign-in for the six admin screens, AG-0049's documentation sync, AG-0048's named admin
   accounts, AG-0047's shop onboarding route, AG-0046's came / did not come, AG-0045's promise line and
@@ -27,7 +29,20 @@ the newest entry and its Status Snapshot for the one-screen version of this file
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-09): `main` at https://github.com/sbnem68/tires through AG-0059's `29a6d8f`, with AG-0060's commit on top. Before AG-0060 the clone was 0 ahead / 0 behind `origin/main`, so every slice from AG-0054 to AG-0059 was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0060): verification, not new product. Both suites were re-run from an empty
+- Latest slice (2026-12-09, AG-0063): measurement and guardrails. `backend/metrics.py` plus
+  `GET /api/admin/metrics` count a cohort of requests through eight stages (requests, asked, responded,
+  confirmed, quoted, accepted, booked, came), each rate against the stage immediately before it, `null`
+  where a denominator is empty, demo rows excluded by default, and rows that skip a step reported in
+  `quality` rather than smoothed. The desk shows it on Today (`ConversionPanel`), not as a seventh nav
+  item. Both public POSTs now share a separate 20-per-10-minutes throttle per connection, per form, so a
+  script cannot fill the desk and one form cannot block the other. `.github/workflows/tests.yml` runs the
+  backend suite against a Postgres service, the frontend suite, the build and the log gate; the 14
+  by-design failures are named and deselected, so a new failure is always red. `requirements.txt` lost the
+  unused Google/Gemini stack, which was unresolvable (`ResolutionImpossible`: `google-api-core 2.33` wants
+  `grpcio-status >= 1.75`, the pin was `1.71.2`) and made the documented install step fail for everyone.
+  Measured: backend 436 passed / 14 by-design failures (436 passed with those 14 deselected), frontend 243
+  of 243 across 23 suites, build compiles
+- Previous slice (2026-12-09, AG-0060): verification, not new product. Both suites were re-run from an empty
   database (`alembic upgrade head`, three-city seed with demo offers): backend 422 passed / 14 by-design
   failures, frontend 239 of 239 across 22 suites, production build compiles - the same numbers AG-0057
   recorded, reproduced rather than inherited. A live server confirmed the sign-in contract from AG-0054 and

@@ -26,3 +26,9 @@ export const adminRunReceipts = (token, city = "", confirm = true) =>
 
 export const adminSendReceipt = (token, shopId) =>
   axios.post(`${API}/admin/shops/${shopId}/receipt/send`, null, admin(token)).then((r) => r.data);
+
+// The funnel, counted by the backend from its own audit trail. Read-only and first-party: nothing here
+// sends a visitor anywhere or records one.
+export const adminMetrics = (token, days = 30, city = "") =>
+  axios.get(`${API}/admin/metrics`, { ...admin(token), params: { ...cityParam(city), days } })
+    .then((r) => r.data);

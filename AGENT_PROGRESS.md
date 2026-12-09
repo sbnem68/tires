@@ -633,3 +633,27 @@ and the log's Status Snapshot) put back in line with `main`.
 Test log: backend 422 pass with the same 14 by-design failures; frontend 239 across 22 suites; production
 build compiles. Migrations `0005`-`0012` exist locally and are unapplied on Supabase, which sits at
 `0010`. Nothing is deployed; SMTP is console-only and SMS is blocked outside code.
+
+## AG-0063 - the funnel, the ceiling and a suite that runs itself (2026-12-09)
+
+The build could describe every stage of the business and could not count any of them. `backend/metrics.py`
+and `GET /api/admin/metrics` now turn the existing audit trail into one funnel - requests, asked,
+responded, confirmed, quoted, accepted, booked, came - counted per lead over a cohort of requests made in
+the window, with every rate against the stage immediately before it and `null` where a denominator is
+empty. Demo rows are excluded by default. The desk shows it on Today, because six navigation items is the
+ceiling.
+
+Two of my own expected numbers were wrong when the tests were first run (the responded stage and a
+median), and the tests were corrected rather than the code: that is the reason the figures are worth
+trusting. The module caught a real bug in that same pass - events were being written into a set named
+`answered` while the stage was called `responded`, which would have reported zero forever.
+
+The two public POSTs now share one ceiling (20 submissions per connection per ten minutes, counted per
+form) so a script cannot fill the desk with rows nobody can phone, and the counter is separate from
+sign-in so a busy form can never lock the desk out. `.github/workflows/tests.yml` runs both suites, the
+build and the log gate on every push, with the 14 by-design failures named and deselected. Finally,
+`requirements.txt` lost an unused Google/Gemini stack that made the documented install step fail
+outright (`ResolutionImpossible`); nothing in `backend/` imported any of it.
+
+Still open from the same list: A9 (which database the host reads), D2 (SMTP), A2 (uptime watching),
+A3 (lead paging and export), D1 (a real partner).

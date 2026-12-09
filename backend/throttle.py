@@ -69,6 +69,15 @@ class Attempts:
 # The one the API uses. Tests replace or reset it; nothing else holds state.
 attempts = Attempts()
 
+# Public writes are counted on every attempt, not only failures, because the cost here is a row that
+# someone then has to phone. Twenty submissions from one connection in ten minutes is already far more
+# than a person with two cars and a mother-in-law can produce; over that, the answer is a wait rather
+# than a lead nobody can be reached at. A separate counter from `attempts` so a busy form can never
+# lock the desk out, and the other way round.
+PUBLIC_LIMIT = 20
+PUBLIC_WINDOW_SECONDS = 600
+public_writes = Attempts(limit=PUBLIC_LIMIT, window=PUBLIC_WINDOW_SECONDS)
+
 
 def caller_key(headers, client) -> str:
     """Who to count this against.

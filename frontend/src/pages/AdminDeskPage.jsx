@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { adminAskMessage, adminDesk, adminRunReceipts, adminSendReceipt } from "@/lib/deskApi";
 import AdminNav from "@/components/admin/AdminNav";
+import ConversionPanel from "@/components/admin/ConversionPanel";
 import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
@@ -167,6 +168,8 @@ export default function AdminDeskPage() {
               <Count value={counts.receipts_due || 0} label="Receipts owed" />
             </div>
           </div>
+
+          <ConversionPanel token={token} city={city} />
 
           <Section
             title="Call now"

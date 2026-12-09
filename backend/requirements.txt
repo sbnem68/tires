@@ -27,16 +27,10 @@ filelock==4.2.12
 flake8==7.5.0
 frozenlist==1.8.0
 fsspec==2026.9.0
-google-ai-generativelanguage==0.6.15
-google-api-core==2.33.0
-google-api-python-client==2.202.0
-google-auth==2.62.2
-google-auth-httplib2==0.4.4
-google-genai==3.6.1
-google-generativeai==0.8.6
-googleapis-common-protos==1.75.0
-grpcio==1.85.3
-grpcio-status==1.71.2
+# The Google/Gemini SDK stack used to be pinned here and was never imported by the app. It also
+# could not resolve at all: google-api-core 2.33 needs grpcio-status 1.75, grpcio-status 1.71
+# caps it below that, so `pip install -r requirements.txt` failed for everyone. Removed rather
+# than re-pinned, because nothing in the codebase imports any of it.
 h11==0.16.0
 hf-xet==1.8.0
 httpcore==1.0.9

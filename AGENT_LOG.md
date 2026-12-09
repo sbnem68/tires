@@ -72,11 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 14:10 by AG-0062 (the deploy state measured rather than repeated - the host is
-  live at `0012`, not 404 - and `ROADMAP.md` section 12 added: what the driver, the shop and the admin
-  still cannot do, with evidence and effort. Times are indicative - treat the sequence of entries, not
-  the clock, as the order)
-- Branch / HEAD: `main` at AG-0061's commit `8f90507`, verified identical to `origin/main` before this
+- Updated (UTC): 2026-12-09 15:05 by AG-0063 (the funnel built and tested, the two public forms put behind
+  one ceiling, and the suite finally runs itself in CI. Times are indicative - treat the sequence of
+  entries, not the clock, as the order)
+- Branch / HEAD: `main` at AG-0062's commit `03185c4`, verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -102,7 +101,10 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, re-run from an empty database by AG-0060): frontend 239 of 239 across 22 suites; backend 422 pass /
+- Test state (local, run again by AG-0063 after the funnel, the public ceiling and the requirements fix):
+  frontend 243 of 243 across 23 suites; backend 436 pass / the same 14 by-design failures, and 436
+  passed / 14 deselected when the CI selection is simulated. Re-run from an empty database by AG-0060:
+  frontend 239 of 239 across 22 suites; backend 422 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -202,6 +204,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0060 | Perplexity Computer `/root` | Independent verification of AG-0054 to AG-0059: both suites from an empty database, live-server check of the sign-in behaviours, `WORKSPACE_STATE.md` and this snapshot refreshed, `AG-0022`'s missing `Files changed` field restored | `main` | 2026-12-09 13:00 | done, pushed as `382a430` |
 | AG-0061 | Perplexity Computer `/root` | Documentation backfill for AG-0044 to AG-0060: `README.md` sign-in row, env table and migration history; `ROADMAP.md` change-log entry; `AGENT_PROGRESS.md` narrative section. No product code | `main` | 2026-12-09 13:40 | done, pushed as `8f90507` |
 | AG-0062 | Perplexity Computer `/root` | Deploy state measured (host live at `0012`), `ROADMAP.md` section 12 written: driver, shop and admin gaps with evidence and effort; `WORKSPACE_STATE.md` Railway section corrected | `main` | 2026-12-09 14:00 | done, this commit |
+| AG-0063 | Perplexity Computer `/root` | Conversion funnel (`backend/metrics.py`, `GET /api/admin/metrics`, desk panel), public-write ceiling on the two public POSTs, test CI workflow, `requirements.txt` made installable | `main` | 2026-12-09 15:00 | done, this commit |
 
 ---
 
@@ -2965,4 +2968,109 @@ read the "Half-written" block before you touch code.
   knowing
 - Next action: resolve A9 by asking Sam which database `t4.up.railway.app` uses, then either apply `0012`
   there or retire the Supabase project; in the same slice, wire a test workflow (A1) and SMTP (D2)
+- Snapshot updated: yes
+
+### AG-0063 — 2026-12-09 15:05 UTC — The funnel, a ceiling on the public forms, and a suite that runs itself
+
+- Agent / session: Perplexity Computer `/root`, this thread, executing the order Sam approved with the
+  condition "triple check for conversion metrics that make sense"
+- Branch / base / HEAD: `main` from `03185c4`, ended at this entry's commit
+- Checkpoint / authorisation: no checkpoint opened; CP7/CP8 scope. Sam approved the order in this thread
+  ("i trust your logic ... i approve") with conversion metrics as the condition. No deploy, no migration
+  against a hosted database, no tag
+- Scope claimed: the conversion funnel end to end, the public-write ceiling, the test workflow, and
+  `requirements.txt`. Deliberately not done in this slice: A9 (still needs Sam's answer on which database
+  the host reads), D2/A2 (SMTP credentials and uptime watching are outside this sandbox), A3/A7, D1
+- Files added: `backend/metrics.py`, `backend/tests/test_checkpoint12_metrics.py`,
+  `backend/tests/test_checkpoint12_public_throttle.py`,
+  `frontend/src/components/admin/ConversionPanel.jsx` (+ its test), `.github/workflows/tests.yml`
+- Files changed: `backend/admin_api.py` (one read-only `GET /api/admin/metrics`), `backend/public_api.py`
+  (the guard on both public POSTs), `backend/throttle.py` (a separate public counter), `backend/tests/conftest.py`
+  (reset it), `backend/requirements.txt`, `frontend/src/lib/deskApi.js`, `frontend/src/pages/AdminDeskPage.jsx`
+  and its test, `README.md`, `ROADMAP.md`, `WORKSPACE_STATE.md`, `AGENT_LOG.md` (this entry, the snapshot
+  and the claim row)
+
+**The funnel, and why the arithmetic can be trusted**
+
+`GET /api/admin/metrics` counts a cohort - leads requested inside the window, followed to wherever they
+ended up - as:
+
+    requests -> asked -> responded -> confirmed -> quoted -> accepted -> booked -> came
+
+Three rules make the percentages hold up, and each is a test:
+
+1. **Per lead, not per row.** An earlier version read `answered` events into a stage named `responded`
+   and would have reported zero forever. The test caught it because it asserts exact counts
+   (4 asked, 3 responded, 3 confirmed) rather than "greater than zero". Events now fill stage keys that
+   are the stage names themselves, so the two cannot drift.
+2. **Adjacent-stage rates.** The pipeline is enforced upstream (`quote_rules` refuses a quote without a
+   confirmation and a booking without an accepted quote), so each rate divides by the stage immediately
+   before it. `test_each_rate_is_against_the_stage_before_it` pins all seven rates exactly.
+3. **`null` is not zero.** An empty denominator returns `null`, rendered as an em dash. "No shop was asked
+   yet" and "shops asked, none answered" are different facts and one of them is a fire.
+
+Also: demo rows out by default (`quality.demo_leads_excluded` says how many were left out), the window
+applies to the request date rather than the event date, a lead with four quotes still counts as one
+quoted lead, and rows that skip a step (`quoted_without_confirmation`, `accepted_without_quote`,
+`booked_without_accepted_quote`, `came_without_booking`) are reported instead of smoothed. Median hours to
+the first shop answer is included because it is the one lever the desk fully controls.
+
+Two of my own expectations were wrong and the tests, not the code, were the thing corrected: responded
+was 3 not 4 in the fixture, and the median was 4.0h not 4.5h. That is recorded here because it is the
+reason the numbers are worth believing.
+
+**The ceiling on the public forms (D4)**
+
+Idempotency already stopped a refresh from sending a request twice; it did nothing about a script with a
+fresh key each time, and every junk lead corrupts the denominators above. Both public POSTs now share
+`throttle.public_writes` (20 per connection per 10 minutes, counted per form so a burst of coming-soon
+interest for unserved cities cannot block a driver buying tires), answered as 429 with `Retry-After` and
+a sentence that offers the phone. It is a separate counter from the sign-in one: filling a form must
+never lock the desk out, and four tests assert exactly that.
+
+**The suite runs itself (A1)**
+
+`.github/workflows/tests.yml` runs the backend suite against a Postgres service it creates, the frontend
+suite and production build, and the log gate. It deploys nothing and needs no secret. The 14 by-design
+failures are named individually and deselected rather than skipped wholesale, so a new failure is always
+red; the comment says to delete a line when the behaviour changes on purpose. Simulated locally:
+`pytest -n 0 -q` with those 14 `--deselect` flags -> 436 passed, 14 deselected.
+
+**`requirements.txt` could not be installed at all**
+
+`pip install -r requirements.txt` ends in `ResolutionImpossible`: `google-api-core 2.33` needs
+`grpcio-status >= 1.75`, the pin is `1.71.2`, and nothing in `backend/` imports `google`, `genai` or
+`grpc` (grep, zero hits). The whole Google/Gemini stack was removed with a comment explaining why, and
+the install then resolves end to end (`pip install --dry-run --ignore-installed -r requirements.txt`).
+This mattered beyond CI: the README's setup step was broken for every new machine.
+
+- Commands run: `python3 -m pytest -n 0 -q` -> 436 passed, 14 failed (the known by-design set);
+  the same with the 14 `--deselect` flags -> 436 passed, 14 deselected; `pytest -q
+  tests/test_checkpoint12_metrics.py` -> 10 passed; `tests/test_checkpoint12_public_throttle.py` ->
+  4 passed; `CI=true yarn test --watchAll=false` -> 243 of 243 across 23 suites; `CI=false yarn build`
+  -> compiles; `python3 scripts/agent_log_check.py` -> OK; `pip install --dry-run --ignore-installed -r
+  requirements.txt` -> resolves
+- Tests: backend 436 pass / 14 by-design failures (and 436 pass with those 14 deselected, which is what
+  CI runs); frontend 243 of 243 across 23 suites; production build compiles; log gate OK. The 14 new
+  tests are the arithmetic and the refusals: exact counts and exact rates for a four-lead cohort, one
+  lead counted once with four quotes, demo exclusion both ways, the window applied to the request date,
+  null instead of zero, the broken-order flags, the median, the endpoint's 401/404 shape, a real
+  ask-and-confirm through the routes moving the stage, and the four throttle behaviours
+- Decisions / approvals: (a) The funnel lives on `Today` as a section, not as a seventh navigation item,
+  because the ceiling is six. (b) It is first-party only: a `SELECT` against the app's own tables, no
+  cookie, pixel or third party, consistent with the standing rule. (c) Rates are shown against the
+  previous stage and never against an invented baseline such as "industry conversion", because a number
+  with no denominator behind it is the thing Sam asked me to avoid. (d) The public ceiling is 20 per 10
+  minutes per connection - high enough for a person, low enough to make scripted filling pointless.
+  (e) The Google stack was deleted rather than re-pinned because it is unused; if a later slice wants a
+  Gemini client it should add one package, not resurrect nine conflicting pins
+- Blockers / risks: unchanged and outside this slice - A9 (which database the host reads) still needs
+  Sam; SMTP is still unset so nothing sends in production; migration `0012` is still unapplied on the
+  Supabase project. One operational note for the next agent: creating any owner account closes the shared
+  `ADMIN_TOKEN` bootstrap window, which is why a local test database holding two verification accounts
+  turned 199 tests red mid-session until they were revoked. That is the design working; set
+  `ADMIN_ALLOW_SHARED_TOKEN=1` if a suite must run against a database that already has owners
+- Next action: A9 (ask Sam which database `t4.up.railway.app` reads, then apply or retire), then SMTP so
+  a quote link can actually reach a driver, then A3 (lead paging and CSV export) using the same cohort
+  definitions this slice established
 - Snapshot updated: yes

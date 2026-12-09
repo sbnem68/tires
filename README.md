@@ -183,7 +183,29 @@ python -m pytest tests/test_checkpoint1.py
 
 Tests run against `DATABASE_URL`. Tests that write do so inside a transaction that is rolled back.
 Run serially with `-n 0`. `test_checkpoint0.py` and `test_checkpoint1.py` assert the full 28-city
-directory, so 13 of them fail against the three-city preview seed; the Checkpoint 2 files pass on either.
+directory, so 14 of them fail against the three-city preview seed and are the documented by-design
+baseline; the Checkpoint 2 files pass on either.
+
+The same suites now run themselves: `.github/workflows/tests.yml` (AG-0063) creates a Postgres service,
+applies the migrations, seeds the three-city preview plus demo offers, runs the backend suite with those
+14 by-design tests named and deselected, then runs the frontend suite, the production build and
+`scripts/agent_log_check.py`. It deploys nothing and needs no secret. A local run must match it:
+
+```bash
+cd backend && python -m pytest -n 0 -q          # 436 passed, 14 by-design failures
+```
+
+One operational note: the shared `ADMIN_TOKEN` stops working as soon as the first owner account exists
+(checkpoint 12). A local database that already holds an owner will refuse it, so suites that rely on the
+bootstrap token need `ADMIN_ALLOW_SHARED_TOKEN=1` set, or a fresh database.
+
+### Conversion metrics
+
+`GET /api/admin/metrics?days=30&city=&include_demo=false` returns the funnel - requests, asked,
+responded, confirmed, quoted, accepted, booked, came - counted per lead over a cohort of requests made in
+the window, with each rate against the stage immediately before it and `null` where a denominator is
+empty. Demo rows are excluded unless asked for by name. It is first-party only: a `SELECT` against the
+app's own tables, with no cookie, pixel, tracker or third party of any kind. The desk shows it on Today.
 
 Checkpoint 2 frontend unit tests:
 
