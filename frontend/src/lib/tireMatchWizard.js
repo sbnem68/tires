@@ -309,7 +309,7 @@ export const wizardReducer = (state, action) => {
         : state;
     }
     case "edit-vehicle":
-      return state.step === 3 || state.step === 4
+      return state.step === 3 || state.step === 4 || state.step === 5
         ? { ...state, step: 3, vehicle: { ...state.vehicle, saved: false } }
         : state;
     case "continue-vehicle":

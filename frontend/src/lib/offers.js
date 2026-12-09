@@ -10,6 +10,9 @@ export const packageForNeed = (need) => NEED_TO_PACKAGE[apiNeedFor(need)] || nul
 
 export const formatPrice = (cents) => `$${(cents / 100).toLocaleString("en-CA", { maximumFractionDigits: 2 })}`;
 
-// "Set of 4 — Goodyear 205/55R16 $570 all-in"
-export const offerTitle = (offer) =>
-  `${offer.package_label} — ${offer.brand} ${offer.tire_size} ${formatPrice(offer.price_all_in_cents)} all-in`;
+// "Set of 4 — Goodyear 205/55R16". The price is deliberately not part of the heading: the card shows
+// it once, large, in its own block so the number is not read twice.
+export const offerTitle = (offer) => `${offer.package_label} — ${offer.brand} ${offer.tire_size}`;
+
+// "Set of 4 — Goodyear 205/55R16 — $570 all-in", for contexts without the price block (titles, a11y).
+export const offerFullTitle = (offer) => `${offerTitle(offer)} — ${formatPrice(offer.price_all_in_cents)} all-in`;

@@ -7,9 +7,11 @@ import {
   URGENCY_OPTIONS,
 } from "@/lib/tireMatchWizard";
 
-const ChoiceCard = ({ checked, label, name, onChange, value, testId }) => (
+const ChoiceCard = ({ checked, label, name, onChange, value, testId, compact = false }) => (
   <label
-    className={`t4t-focus flex min-h-[56px] cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors ${
+    className={`t4t-focus flex min-h-[56px] cursor-pointer items-center rounded-xl border transition-colors ${
+      compact ? "gap-2 px-3 py-2" : "gap-3 p-4"
+    } ${
       checked ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]" : "bg-card hover:bg-muted"
     }`}
     data-testid={testId}
@@ -22,14 +24,16 @@ const ChoiceCard = ({ checked, label, name, onChange, value, testId }) => (
       checked={checked}
       onChange={() => onChange(value)}
     />
-    <span className="font-medium">{label}</span>
+    <span className={compact ? "whitespace-nowrap text-sm font-medium" : "font-medium"}>{label}</span>
   </label>
 );
 
-const PreferenceGroup = ({ legend, options, field, preferences, dispatch, testIdPrefix }) => (
+// `compact` keeps short answers (prices, time windows) in two columns even on a phone, so the
+// three questions fit in far less scrolling than a single tall column of cards.
+const PreferenceGroup = ({ legend, options, field, preferences, dispatch, testIdPrefix, compact = false }) => (
   <fieldset className="mt-6" data-testid={`${testIdPrefix}-group`}>
     <legend className="mb-3 text-sm font-semibold">{legend}</legend>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className={`grid gap-3 sm:grid-cols-2 ${compact ? "grid-cols-2" : ""}`}>
       {options.map((option) => (
         <ChoiceCard
           key={option.value}
@@ -39,6 +43,7 @@ const PreferenceGroup = ({ legend, options, field, preferences, dispatch, testId
           checked={preferences[field] === option.value}
           onChange={(value) => dispatch({ type: "set-preference", field, value })}
           testId={`${testIdPrefix}-${option.value}`}
+          compact={compact}
         />
       ))}
     </div>
@@ -72,11 +77,11 @@ export default function PreferencesStep({ preferences, dispatch }) {
         What matters most to you?
       </h1>
       <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-        These three answers decide which confirmed offers we show you first.
+        Three quick answers and you will see real all-in prices from shops in your city.
       </p>
 
       <PreferenceGroup
-        legend="What matters most?"
+        legend="What matters most when you choose?"
         options={PRIORITY_OPTIONS}
         field="priority"
         preferences={preferences}
@@ -84,26 +89,28 @@ export default function PreferencesStep({ preferences, dispatch }) {
         testIdPrefix="priority"
       />
       <PreferenceGroup
-        legend="What is your budget for the full installed price?"
+        legend="Your budget for the full installed price"
         options={BUDGET_OPTIONS}
         field="budget"
         preferences={preferences}
         dispatch={dispatch}
         testIdPrefix="budget"
+        compact
       />
       <PreferenceGroup
-        legend="When do you need the tires installed?"
+        legend="When do you need them installed?"
         options={URGENCY_OPTIONS}
         field="urgency"
         preferences={preferences}
         dispatch={dispatch}
         testIdPrefix="urgency"
+        compact
       />
 
       <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          Prices are all-in: tires, mounting, balancing, disposal and taxes.
+          Every price is all-in: tires, mounting, balancing, disposal and taxes. We never show a price you cannot get.
         </p>
         <button
           type="submit"

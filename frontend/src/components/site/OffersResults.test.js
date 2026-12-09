@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import OffersResults from "@/components/site/OffersResults";
 import { fetchPublicOffers } from "@/lib/offersApi";
-import { offerTitle } from "@/lib/offers";
+import { offerFullTitle, offerTitle } from "@/lib/offers";
 
 jest.mock("@/lib/offersApi", () => ({ fetchPublicOffers: jest.fn() }));
 jest.mock("axios", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
@@ -26,14 +26,15 @@ const render = async (props) => {
 afterEach(() => jest.clearAllMocks());
 
 test("title matches the spec format", () => {
-  expect(offerTitle(setForm("set_of_4"))).toBe("Set of 4 — Goodyear 205/55R16 $570 all-in");
+  expect(offerTitle(setForm("set_of_4"))).toBe("Set of 4 — Goodyear 205/55R16");
+  expect(offerFullTitle(setForm("set_of_4"))).toBe("Set of 4 — Goodyear 205/55R16 — $570 all-in");
 });
 
 test("buy_4_tires renders a set card with includes and no request button", async () => {
   fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
   const c = await render({ need: "buy_4_tires" });
   expect(fetchPublicOffers).toHaveBeenCalledWith({ city: "ottawa", need: "buy_4_tires", size: "205/55R16" });
-  expect(c.querySelector('[data-testid="offer-title"]').textContent).toBe("Set of 4 — Goodyear 205/55R16 $570 all-in");
+  expect(c.querySelector('[data-testid="offer-title"]').textContent).toBe("Set of 4 — Goodyear 205/55R16");
   expect(c.querySelector('[data-testid="offer-includes"]').textContent).toContain("4 tires");
   expect(c.querySelector('[data-testid="offer-shop"]').textContent).toContain("ABC Auto");
   expect(c.querySelector('[data-testid="offer-request"]')).toBeNull();
@@ -80,4 +81,46 @@ test("display-only: no request button, no server write, no appointment promise",
   expect(axios.post).not.toHaveBeenCalled();
   expect(fetchPublicOffers).toHaveBeenCalledTimes(1);  // the only network call is the read
   expect(c.textContent).not.toMatch(/booked|appointment|in stock|request this offer/i);  // shop availability_note is never rendered
+});
+
+test("a budget cap that hides every offer reveals the ones above it instead of dead-ending", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
+  fetchPublicOffers.mockResolvedValueOnce([]);  // the capped lookup finds nothing
+  const c = await render({ need: "buy_4_tires", maxPriceCents: 40000 });
+  expect(fetchPublicOffers).toHaveBeenNthCalledWith(1, expect.objectContaining({ maxPriceCents: 40000 }));
+  expect(fetchPublicOffers).toHaveBeenNthCalledWith(2, expect.objectContaining({ maxPriceCents: null }));
+  const empty = c.querySelector('[data-testid="results-empty"]').textContent;
+  expect(empty).toContain("over your budget");
+  expect(empty).toContain("$570");
+  expect(c.querySelector('[data-testid="offer-card"]')).toBeNull();
+
+  const reveal = c.querySelector('[data-testid="results-show-over-budget"]');
+  await act(async () => { reveal.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await act(async () => { await Promise.resolve(); });
+  expect(c.querySelector('[data-testid="offer-card"]')).not.toBeNull();
+  expect(c.querySelector('[data-testid="results-count"]').textContent).toContain("budget cap is lifted");
+});
+
+test("the price is the headline and the cheapest offer is badged", async () => {
+  fetchPublicOffers.mockResolvedValue([
+    setForm("set_of_4"),
+    { ...setForm("set_of_4"), id: "2", brand: "Toyo", price_all_in_cents: 39000 },
+  ]);
+  const c = await render({ need: "buy_4_tires" });
+  // The list is sorted by price, so the $390 set is the headline and carries the badge.
+  expect(c.querySelector('[data-testid="offer-price"]').textContent).toBe("$390");
+  expect(c.textContent).toContain("$97.50 per tire");
+  expect(c.textContent).toContain("$142.50 per tire");
+  expect(c.querySelectorAll('[data-testid="offer-badge-lowest"]')).toHaveLength(1);
+  expect(c.querySelectorAll('[data-testid="offer-card"]')[0].querySelector('[data-testid="offer-badge-lowest"]')).not.toBeNull();
+});
+
+test("results offer a way back to the tire size as well as preferences", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("pair")]);
+  const onChangeSize = jest.fn();
+  const c = await render({ need: "buy_2_tires", onChangeSize });
+  const button = c.querySelector('[data-testid="wizard-back-to-size"]');
+  expect(button).not.toBeNull();
+  await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  expect(onChangeSize).toHaveBeenCalled();
 });

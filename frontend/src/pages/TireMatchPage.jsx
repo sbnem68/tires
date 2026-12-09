@@ -28,14 +28,19 @@ const FieldLabel = ({ htmlFor, children, optional = false }) => (
   </label>
 );
 
+const STEP_NAMES = ["City", "Need", "Size", "Preferences", "Prices", "Request"];
+
 const WizardProgress = ({ step }) => (
   <div className="mb-8" data-testid="wizard-progress">
-    <div className="mb-2 flex items-center justify-between gap-4">
+    <div className="mb-2 flex items-baseline justify-between gap-4">
       <span className="text-sm font-semibold" data-testid="wizard-progress-label">Step {step} of 6</span>
+      <span className="text-sm text-muted-foreground sm:hidden" data-testid="wizard-progress-step-name">
+        {STEP_NAMES[step - 1]}
+      </span>
     </div>
     <div
       role="progressbar"
-      aria-label="Intake progress"
+      aria-label="Wizard progress"
       aria-valuemin="1"
       aria-valuemax="6"
       aria-valuenow={step}
@@ -46,6 +51,13 @@ const WizardProgress = ({ step }) => (
         style={{ width: `${(step / 6) * 100}%` }}
       />
     </div>
+    <ol className="mt-2 hidden justify-between gap-1 text-[11px] font-medium text-muted-foreground sm:flex" aria-hidden="true">
+      {STEP_NAMES.map((name, index) => (
+        <li key={name} className={index + 1 === step ? "font-semibold text-foreground" : index + 1 < step ? "text-[hsl(var(--t4t-cta))]" : ""}>
+          {name}
+        </li>
+      ))}
+    </ol>
   </div>
 );
 
@@ -122,7 +134,7 @@ export default function TireMatchPage() {
               data-testid="tire-match-back-link"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Exit intake
+              {city ? `Back to ${city.name}` : "Back"}
             </Link>
             {city && stateOf(city) !== "live" && (
               <span className="rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground" data-testid="city-status-note">
@@ -158,7 +170,7 @@ export default function TireMatchPage() {
                     Which city are you in?
                   </h1>
                   <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-                    Choose the city where you would like tire service.
+                    We only show offers from shops that actually install in your city.
                   </p>
                 </div>
 
@@ -384,6 +396,7 @@ export default function TireMatchPage() {
                 maxPriceCents={maxPriceCentsFor(state.preferences.budget)}
                 shop={new URLSearchParams(search).get("shop") || ""}
                 onBack={() => dispatch({ type: "back" })}
+                onChangeSize={() => dispatch({ type: "edit-vehicle" })}
               />
             )}
 

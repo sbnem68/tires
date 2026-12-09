@@ -1,25 +1,53 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, ShieldCheck, Tag, Wrench } from "lucide-react";
 import { fetchPublicOffers } from "@/lib/offersApi";
 import { apiNeedFor, offerTitle, formatPrice, packageForNeed } from "@/lib/offers";
 
-function OfferCard({ offer }) {
+// Per-tire figures are exact division results, so they keep cents: $142.50, never $142.5.
+const formatPerTire = (cents, count) => `$${(cents / count / 100).toFixed(2)}`;
+
+const CARD_BADGE = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1 text-xs font-semibold text-[hsl(var(--t4t-cta))]";
+
+function OfferCard({ offer, showLowestBadge }) {
+  const perTire = offer.package_type === "pair" ? 2 : offer.package_type === "set_of_4" ? 4 : null;
   return (
-    <article className="rounded-xl border bg-card p-5 shadow-sm" data-testid="offer-card" data-package={offer.package_type}>
-      <h3 className="text-lg font-bold" data-testid="offer-title">{offerTitle(offer)}</h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {offer.condition === "used" ? "Used tires" : "New tires"} &middot; {offer.brand_tier === "well_known" ? "Well-known brand" : "Value brand"}
-      </p>
-      <p className="mt-3 text-sm font-semibold">Includes:</p>
-      <ul className="mt-1 grid gap-1 text-sm" data-testid="offer-includes">
+    <article
+      className="rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+      data-testid="offer-card"
+      data-package={offer.package_type}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold leading-snug" data-testid="offer-title">{offerTitle(offer)}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {offer.condition === "used" ? "Used tires" : "New tires"} &middot;{" "}
+            {offer.brand_tier === "well_known" ? "Well-known brand" : "Value brand"}
+          </p>
+        </div>
+        {showLowestBadge && (
+          <span className={CARD_BADGE} data-testid="offer-badge-lowest">Lowest price</span>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-end gap-x-3 gap-y-1">
+        <p className="text-3xl font-bold tracking-tight tabular-nums" data-testid="offer-price">
+          {formatPrice(offer.price_all_in_cents)}
+        </p>
+        <p className="pb-1 text-sm font-medium text-muted-foreground">all-in{perTire ? `, ${formatPerTire(offer.price_all_in_cents, perTire)} per tire` : ""}</p>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">Taxes, mounting, balancing and disposal included. Nothing added at the counter.</p>
+
+      <p className="mt-4 text-sm font-semibold">Included</p>
+      <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2" data-testid="offer-includes">
         {offer.includes.map((item) => (
           <li key={item} className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+            <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
             {item}
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-sm" data-testid="offer-shop">
+
+      <p className="mt-3 border-t pt-3 text-sm" data-testid="offer-shop">
         <span className="font-semibold">{offer.shop_name}</span>
         <span data-testid="offer-city"> &middot; Installed in {offer.city_name}</span>
       </p>
@@ -29,19 +57,51 @@ function OfferCard({ offer }) {
 
 // Offer results (Checkpoint 6). Reached from Step 4. Read-only: no lead, no server write, no appointment
 // or inventory promise. The "Request This Offer" action arrives with Checkpoint 7 lead capture.
-export default function OffersResults({ city, need, needLabel, tireSize, condition, maxPriceCents, tireType, shop, onBack }) {
-  const [state, setState] = useState({ status: "loading", offers: [] });
+export default function OffersResults({
+  city,
+  need,
+  needLabel,
+  tireSize,
+  condition,
+  maxPriceCents,
+  tireType,
+  shop,
+  onBack,
+  onChangeSize,
+}) {
+  const [result, setResult] = useState({ status: "loading", offers: [] });
+  const [showOverBudget, setShowOverBudget] = useState(false);
   const package_ = packageForNeed(need);
 
   useEffect(() => {
     if (!package_) return undefined;
     let cancelled = false;
-    setState({ status: "loading", offers: [] });
-    fetchPublicOffers({ city, need: apiNeedFor(need), size: tireSize, condition, maxPriceCents, tireType, shop })
-      .then((offers) => !cancelled && setState({ status: "done", offers }))
-      .catch(() => !cancelled && setState({ status: "error", offers: [] }));
+    const base = { city, need: apiNeedFor(need), size: tireSize, condition, tireType, shop };
+    const cap = showOverBudget ? null : maxPriceCents;
+
+    setResult({ status: "loading", offers: [] });
+    (async () => {
+      try {
+        const offers = await fetchPublicOffers({ ...base, maxPriceCents: cap });
+        if (cancelled) return;
+        // A hard budget cap must never silently hide the whole market. If the cap empties the
+        // results, check once without it so the driver can choose to widen the budget.
+        if (offers.length === 0 && maxPriceCents && !showOverBudget) {
+          const uncapped = await fetchPublicOffers({ ...base, maxPriceCents: null });
+          if (!cancelled) setResult({ status: "done", offers: [], overBudget: uncapped });
+          return;
+        }
+        setResult({ status: "done", offers });
+      } catch {
+        if (!cancelled) setResult({ status: "error", offers: [] });
+      }
+    })();
     return () => { cancelled = true; };
-  }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_]);
+  }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_, showOverBudget]);
+
+  // The list claims "lowest all-in price first", so enforce it rather than trusting input order.
+  const offers = [...(result.offers || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
+  const overBudget = [...(result.overBudget || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
 
   return (
     <section aria-labelledby="wizard-results-heading" data-testid="wizard-results">
@@ -60,33 +120,71 @@ export default function OffersResults({ city, need, needLabel, tireSize, conditi
           We don’t have confirmed offers to show for this option yet. Nothing has been sent.
         </p>
       )}
-      {package_ && state.status === "loading" && <p className="mt-4 text-sm" role="status">Checking confirmed offers…</p>}
-      {package_ && state.status === "error" && (
+      {package_ && result.status === "loading" && <p className="mt-4 text-sm" role="status">Checking confirmed offers…</p>}
+      {package_ && result.status === "error" && (
         <p className="mt-4 text-sm font-medium text-destructive" role="alert" data-testid="results-error">
           We couldn’t load offers. Please go back and try again.
         </p>
       )}
-      {package_ && state.status === "done" && state.offers.length === 0 && (
+
+      {package_ && result.status === "done" && offers.length === 0 && (
         <div className="mt-4 rounded-xl border bg-secondary p-4 text-sm" data-testid="results-empty">
-          <p className="block font-semibold">No exact match for {tireSize} right now.</p>
-          <p className="mt-2">We can still check nearby sizes and partner-shop inventory. Requesting options opens soon.</p>
+          <p className="font-semibold">No exact match for {tireSize} right now.</p>
+          {overBudget.length > 0 ? (
+            <>
+              <p className="mt-2">
+                {overBudget.length} confirmed {overBudget.length === 1 ? "offer goes" : "offers go"} over your budget
+                {" "}starting at {formatPrice(overBudget[0].price_all_in_cents)} all-in. We held them back so nothing
+                comes as a surprise.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowOverBudget(true)}
+                className="t4t-btn-secondary t4t-focus mt-3 w-full sm:w-auto"
+                data-testid="results-show-over-budget"
+              >
+                Show those {overBudget.length === 1 ? "prices" : "offers"}
+              </button>
+            </>
+          ) : (
+            <p className="mt-2">We can still check nearby sizes and partner-shop inventory. Requesting options opens soon.</p>
+          )}
           <p className="mt-2 text-muted-foreground">Nothing has been sent. Offers are confirmed by shops and may change.</p>
         </div>
       )}
-      {package_ && state.status === "done" && state.offers.length > 0 && (
+
+      {package_ && result.status === "done" && offers.length > 0 && (
         <div className="mt-5 grid gap-4" data-testid="results-list">
-          <p className="text-sm text-muted-foreground">Exact size matches, lowest all-in price first.</p>
-          {state.offers.map((offer) => (
-            <OfferCard key={offer.id} offer={offer} />
+          <p className="text-sm text-muted-foreground" data-testid="results-count">
+            {offers.length} confirmed {offers.length === 1 ? "offer" : "offers"}, lowest all-in price first.
+            {showOverBudget && " Your budget cap is lifted."}
+          </p>
+          {offers.map((offer, index) => (
+            <OfferCard key={offer.id} offer={offer} showLowestBadge={index === 0 && offers.length > 1} />
           ))}
         </div>
       )}
 
-      <div className="mt-7">
-        {onBack && <button type="button" onClick={onBack} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-to-preferences">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Change my preferences
-        </button>}
+      {package_ && result.status === "done" && (
+        <ul className="mt-5 grid gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground sm:grid-cols-3" data-testid="results-trust">
+          <li className="flex items-start gap-2"><Tag className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />One all-in price</li>
+          <li className="flex items-start gap-2"><Wrench className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Installed by the shop</li>
+          <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />No obligation, no contact details yet</li>
+        </ul>
+      )}
+
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+        {onBack && (
+          <button type="button" onClick={onBack} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-to-preferences">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Change my preferences
+          </button>
+        )}
+        {onChangeSize && (
+          <button type="button" onClick={onChangeSize} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-to-size">
+            Change tire size
+          </button>
+        )}
       </div>
     </section>
   );
