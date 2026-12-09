@@ -1,10 +1,10 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import OffersResults from "@/components/site/OffersResults";
-import { fetchPublicOffers } from "@/lib/api";
+import { fetchPublicOffers } from "@/lib/offersApi";
 import { offerTitle } from "@/lib/offers";
 
-jest.mock("@/lib/api", () => ({ fetchPublicOffers: jest.fn() }));
+jest.mock("@/lib/offersApi", () => ({ fetchPublicOffers: jest.fn() }));
 jest.mock("axios", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 import axios from "axios";
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { adminImportCsv, adminListOffers, adminPauseOffer, adminPublishOffer } from "@/lib/api";
+import { adminImportCsv, adminListOffers, adminPauseOffer, adminPublishOffer } from "@/lib/offersApi";
 import { formatPrice } from "@/lib/offers";
 
 const msg = (error) => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
-import { fetchPublicOffers } from "@/lib/api";
+import { fetchPublicOffers } from "@/lib/offersApi";
 import { offerTitle, formatPrice, packageForNeed } from "@/lib/offers";
 
 function OfferCard({ offer }) {
