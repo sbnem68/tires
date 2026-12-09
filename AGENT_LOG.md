@@ -179,6 +179,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0055 | Perplexity Computer `/root` | Sign-in hardening and account management: failed-attempt throttle, role change, creating a `scheduler` account from the screen | `main` | 2026-12-09 10:10 | done, this commit |
 | AG-0056 | Perplexity Computer `/root` | RLS migration `0012` for the 17 application tables in `public`, default deny, documented rollback, proved locally; applying it to Supabase is Sam's step | `main` | 2026-12-09 10:10 | done, this commit |
 | AG-0057 | Perplexity Computer `/root` | Listing clarity: the tire count in plain words on every card, the request summary, the receipt and both shop/ driver messages; per-tire figure moved into a labelled disclosure | `main` | 2026-12-09 11:40 | done, this commit |
+| AG-0058 | Perplexity Computer `/root` | Documentation sync after AG-0056 and AG-0057: `WORKSPACE_STATE.md` migration head, Supabase RLS state, listing vocabulary | `main` | 2026-12-09 12:05 | done, this commit |
 
 ---
 
@@ -2756,3 +2757,28 @@ read the "Half-written" block before you touch code.
 - Next action: applying migration `0012` to Supabase `yhvnhzkwbvbfpozofjnw` from `0010` to `0012`, which
   needs the project's database URL and is Sam's call
 - Snapshot updated: yes
+
+### AG-0058 — 2026-12-09 12:10 UTC — The state file catches up with the two commits before it
+
+- Agent / session: Perplexity Computer `/root`, this thread, after AG-0056 and AG-0057 were pushed
+- Branch / base / HEAD: `main` from `d001cae` (AG-0057), ended at this entry's commit
+- Checkpoint / authorisation: none opened; documentation only. No code, no migration, no deploy
+- Scope claimed: `WORKSPACE_STATE.md` only, in the two places that described the world before this
+  session's commits - the migration head, and the sentence that said all 18 Supabase tables had RLS
+  disabled and that no remediation SQL existed. Deliberately left alone: every historical entry and the
+  `AG-0022` field that `scripts/agent_log_check.py` still reports, because the log is append-only
+- Files changed: `WORKSPACE_STATE.md`, `AGENT_LOG.md`
+- Commands run: `python3 scripts/agent_log_check.py` -> the one known `AG-0022` failure, nothing new;
+  no tests, because no code changed
+- Tests: none
+- Decisions / approvals: (a) The Supabase paragraph now says both things a reader needs: the hole is
+  real today, and the fix is written, proved and unapplied. Softening it to "noted" would have hidden
+  the one action that closes it. (b) The migration-head line names `0012` and its effect in a sentence,
+  so the next agent does not have to open the file to learn what it does
+- Blockers / risks: unchanged - applying `0012` to Supabase needs the project's database URL, which this
+  sandbox does not hold
+- Progress against Sam's build order: items 1-4 done in code, item 4 pending one command from Sam; item 5
+  (SMS) blocked outside code
+- Next action: Sam runs `alembic upgrade head` against Supabase, or supplies the URL for it to be run
+- Snapshot updated: yes
+

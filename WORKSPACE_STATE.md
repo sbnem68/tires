@@ -142,7 +142,11 @@ newest entry and its Status Snapshot for the one-screen version of this file and
   south demo shop has listed a used set since AG-0026. `scripts/agent_log_check.py` reports one
   pre-existing problem, AG-0022 missing its `Files changed` field; it is left uncorrected because the
   log is append-only.
-- Latest migration head: `0011_scheduler_role` locally (widens the `admin_users` role check so a
+- Latest migration head: `0012_rls_public_tables` locally - row level security on the 17 application
+  tables in `public`, no policies, so the anon key sees nothing; `alembic_version` is left out on
+  purpose. Proved locally (owner sees three cities where a granted stranger sees none; downgrade turns
+  all 17 off again). Applying it to a hosted database is a command with that database's credentials.
+  Before it, `0011_scheduler_role` locally (widens the `admin_users` role check so a
   `scheduler` account can exist; applied to the local test database only; never run against a hosted
   database). Before it, `0010_admin_users`. **Supabase is at `0010`** - measured directly on 2026-12-09
   (AG-0052), not inferred: `select version_num from alembic_version` returns `0010`, so `0005`-`0010` are
@@ -260,10 +264,11 @@ newest entry and its Status Snapshot for the one-screen version of this file and
 - Supabase (connected 2026-12-09): project `sbnem68's Project` (`yhvnhzkwbvbfpozofjnw`, us-east-1,
   ACTIVE_HEALTHY) holds this schema at alembic revision `0002` - 28 cities, 14 market groups, empty
   `shops`, `prospects`, `leads`, `quotes`. It is not wired to the app and no migration was run against
-  it, and it is at `0010` (measured directly 2026-12-09). All 18 public tables have RLS disabled, which
-  only matters if it is ever reached with an anon key; no remediation SQL exists in the repository yet -
-  the earlier claim that it did was wrong (AG-0052);
-  the app connects as the database owner, so this is a note rather than a hole in the current design
+  it, and it is at `0010` (measured directly 2026-12-09). All 18 public tables still have RLS disabled
+  there. The remediation now exists as migration `0012` (AG-0056): it enables RLS on the 17 application
+  tables with no policies, which is default deny, and was proved on the local database. It has not been
+  applied to Supabase, because that needs the project's database URL. Until it is applied, anyone with
+  the project's anon key can read `leads` and write `shop_offers` through PostgREST
 - Current approval status: Checkpoints 0, 1 and 3-8 approved on 2026-12-08 (Checkpoint 1 from
   2026-11-24); Checkpoint 2 approved for development only. Deployment not approved.
 - Outstanding Sam decisions: review the CP8 quote/booking slice and approve a driver-facing quote page
