@@ -24,8 +24,9 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | 3 | Tire-size entry (manual and Wheel-Size embed) | Approved 2026-12-08; live widget blocked on Wheel-Size domain authorization |
 | 4 | Preferences (priority, budget cap, urgency) | Approved 2026-12-08 |
 | 5 | Shop and offer database, admin API and page | Approved 2026-12-08; demo data only, admin page is token-gated |
-| 6 | Offer matching and display | Approved 2026-12-08; display only, no lead action yet |
-| 7–14 | Leads, routing, quotes, installs, admin polish, multi-city, deployment | Not started |
+| 6 | Offer matching and display | Approved 2026-12-08 |
+| 7 | Lead capture, driver confirmation, operator alert, admin lead inbox | Built and verified — awaiting approval |
+| 8–14 | Routing, quotes, installs, admin polish, multi-city, deployment | Not started |
 
 ## Stack
 
@@ -43,7 +44,10 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 ```
 backend/
   server.py              FastAPI app: /api/health, staging-only /api/system/architecture
-  public_api.py          Public read-only API: /api/public/config, /api/public/locations[/{slug}]
+  public_api.py          Public API: read-only config/locations/offers plus POST /api/public/leads
+  leads.py               Checkpoint 7 lead validation, creation, idempotency, serialisation
+  notifications.py       Checkpoint 7 driver confirmation and operator alert (smtp | console | none)
+  admin_api.py           Token-gated admin API: offers import/publish/pause, lead inbox (read-only)
   settings.py            Environment-driven settings (APP_ENV, SITE_INDEXING_ENABLED)
   db.py                  Engine + session (reads DATABASE_URL)
   models.py              All tables
@@ -55,7 +59,8 @@ backend/
   .env.example
 frontend/
   src/App.js             Routes
-  src/pages/             HomePage, CityPage, TireMatchPage, NotFoundPage, ArchitectureReviewPage
+  src/pages/             HomePage, CityPage, TireMatchPage, NotFoundPage, ArchitectureReviewPage,
+                         AdminOffersPage, AdminLeadsPage
   src/components/site/   PageShell (header/footer), CityHero, CitySelector, Sections, Seo, ReviewBar
   src/components/ui/     shadcn/ui primitives
   src/context/           SiteContext (locations, city state, staging preview)

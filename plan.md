@@ -19,7 +19,7 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - [x] CP4 APPROVED 2026-12-08 — Preferences (priority, budget cap, urgency), browser-only draft, hands off to Step 5
 - [x] CP5 APPROVED 2026-12-08 — Offer pipeline, publish/pause rules, admin API + page (token-gated, not account sign-in), `--with-demo-offers` ABC Auto demo partner + 4 offers, production guard
 - [x] CP6 APPROVED 2026-12-08 — Offer matching & display (exact size, package, city, condition, tire type, budget cap, no-match state); display only until CP7
-- [ ] CP7 Lead capture, attribution, driver confirmation + operator alert (email), admin lead view, idempotency
+- [x] CP7 BUILT 2026-12-08, awaiting approval — Lead capture (step 6), attribution, driver confirmation + operator alert (email), read-only admin lead inbox, idempotency
 - [ ] CP8 Lead routing & shop workflow (statuses; no booking before shop confirmation)
 - [ ] CP9 Quote card, 72h expiry, acceptance, booking trail
 - [ ] CP10 Installs, referral fees ($45 / $22.50), Friday reconciliation, weekly statement
@@ -58,6 +58,25 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - Driver wording is neutral ("Next: vehicle and tire size (coming soon).").
 - 29 frontend unit tests, 7 backend CP2 tests, 54 real-browser checks on the preview and 40 on the production bundle pass; build compiles.
 - Canonical plan is ROADMAP.md; progress and test log are in AGENT_PROGRESS.md.
+
+## CP7 delivered — awaiting approval
+- Step 6 asks for first name, mobile phone, optional email, preferred contact method (text/call),
+  required consent ("I agree to be contacted about my tire request.") and optional notes.
+- Each offer card has a "Request this offer" action; the list and the no-match state have
+  "Request these options", which sends the request with no specific offer attached.
+- `POST /api/public/leads` validates and returns 201 (or 200 for a repeated key), accepts `buy_2`/`buy_4`
+  aliases, normalises NANP phone numbers, stores city/vehicle/size/need/preferences/location,
+  attribution, the selected-offer snapshot and the consent text and timestamp.
+- Idempotency: one key per page load, unique in the database, with IntegrityError race handling.
+  A failed send keeps the driver's answers and retries with the same key, so no duplicate lead.
+- Notifications: email first, transport chosen by environment (smtp | console | none, fail closed in
+  production). A failed email never loses the lead; the outcome is recorded as a lead event.
+- Admin lead inbox `GET /api/admin/leads` and `/api/admin/leads/{id}` behind `ADMIN_TOKEN`, plus the
+  `/admin/leads` page with status/city filters and the `?lead=` deep link used by the operator alert.
+- Privacy: contact details are never written to browser storage, and a sent request clears the saved
+  wizard progress.
+- Tests: 27 backend CP7 tests; frontend 64 of 64; production build compiles.
+- Not built, by design: routing, shop alerts, quotes, booking, installs.
 
 ## Open decisions for Sam
 - Approve the updated Checkpoint 2 report (then CP3 may start; not before).

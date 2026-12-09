@@ -1,6 +1,7 @@
-"""Admin offer pipeline (CSV preview/import, publish, pause). Protected by a bearer ADMIN_TOKEN.
+"""Admin routes: offer pipeline (CSV preview/import, publish, pause) and the lead view (Checkpoint 7).
 
-If ADMIN_TOKEN is not set the routes are disabled (fail closed). Imports create drafts only.
+Protected by a bearer ADMIN_TOKEN. If ADMIN_TOKEN is not set the routes are disabled (fail closed).
+Imports create drafts only; the lead routes are read-only.
 """
 import hmac
 import os
@@ -11,7 +12,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from db import get_session
-from models import ShopOffer
+from models import City, Lead, ShopOffer
+from sqlalchemy.orm import joinedload
+import leads
 import offers
 
 
@@ -93,3 +96,29 @@ def pause(offer_id: UUID, session: Session = Depends(get_session)):
     offer.status = "inactive"
     session.commit()
     return {"id": str(offer.id), "status": offer.status}
+
+
+# ---- Checkpoint 7: lead view (read-only) ----
+
+@router.get("/leads")
+def list_leads(status: str = Query("", pattern="^$|^(new|matched|quoted|booked|completed|lost|needs_operator_review)$"),
+               city: str = Query("", max_length=120),
+               limit: int = Query(50, ge=1, le=200),
+               session: Session = Depends(get_session)):
+    """Newest first. The operator alert links here; nothing on this route writes."""
+    q = select(Lead).options(joinedload(Lead.requested_city)).order_by(Lead.created_at.desc()).limit(limit)
+    if status:
+        q = q.where(Lead.status == status)
+    if city:
+        q = q.join(City, City.id == Lead.requested_city_id).where(City.slug == city.lower())
+    rows = session.scalars(q).unique().all()
+    return {"leads": [leads.serialize_lead(lead, lead.requested_city) for lead in rows],
+            "count": len(rows)}
+
+
+@router.get("/leads/{lead_id}")
+def get_lead(lead_id: UUID, session: Session = Depends(get_session)):
+    lead = session.get(Lead, lead_id)
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return leads.serialize_lead(lead, session.get(City, lead.requested_city_id))

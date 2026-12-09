@@ -1,0 +1,155 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import AdminLeadsPage from "@/pages/AdminLeadsPage";
+import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
+
+jest.mock("@/lib/leadsApi", () => ({
+  adminListLeads: jest.fn(),
+  adminGetLead: jest.fn(),
+}));
+
+const LEAD = {
+  id: "11111111-2222-3333-4444-555555555555",
+  created_at: "2026-12-08T14:05:00Z",
+  status: "new",
+  is_demo: false,
+  city: "Ottawa",
+  city_slug: "ottawa",
+  need: "buy_4",
+  need_label: "Buy 4 tires",
+  contact: {
+    first_name: "Dana",
+    phone: "+16135550142",
+    phone_display: "(613) 555-0142",
+    email: "dana@example.com",
+    preferred_contact_method: "text",
+    consent_text: "I agree to be contacted about my tire request.",
+    consent_at: "2026-12-08T14:05:00Z",
+    notes: "Free after 5pm",
+  },
+  vehicle: { year: 2019, make: "Honda", model: "Civic", trim: "", summary: "2019 Honda Civic", tire_size: "205/55R16", tire_type: "all_season", condition: "worn" },
+  preferences: { priority: "lowest_price", budget: "600_800", urgency: "this_week" },
+  location: { postal_code: "K1A 0B1", travel_radius_km: 25 },
+  attribution: { city: "ottawa", source: "google", campaign: "spring", shop: "abc-auto", package: "set_of_4", price: "570.00", utm_source: "google", utm_medium: "cpc", utm_campaign: "spring", referrer_url: "", landing_url: "https://t4t.example/tire-match" },
+  selected_offer: { shop_name: "ABC Auto", price_all_in_cents: 57000, package_type: "set_of_4" },
+};
+
+let container;
+let root;
+
+const render = async (entry = "/admin/leads") => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={[entry]}>
+        <AdminLeadsPage />
+      </MemoryRouter>,
+    );
+  });
+};
+
+const setValue = async (selector, value) => {
+  const element = container.querySelector(selector);
+  const setter = Object.getOwnPropertyDescriptor(element.constructor.prototype, "value")?.set;
+  await act(async () => {
+    if (setter) setter.call(element, value);
+    else element.value = value;
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+};
+
+const click = async (selector) => {
+  const element = container.querySelector(selector);
+  if (!element) throw new Error(`Missing element: ${selector}`);
+  await act(async () => element.click());
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+afterEach(async () => {
+  if (root) {
+    await act(async () => root.unmount());
+    root = null;
+  }
+  if (container?.parentNode) container.parentNode.removeChild(container);
+  container = null;
+});
+
+test("the inbox stays empty until a token is entered", async () => {
+  await render();
+  expect(container.querySelector('[data-testid="admin-leads"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="admin-leads-load"]').disabled).toBe(true);
+  expect(adminListLeads).not.toHaveBeenCalled();
+});
+
+test("a token loads the list, newest first, with the driver and the requested offer", async () => {
+  adminListLeads.mockResolvedValue({ leads: [LEAD], count: 1 });
+  await render();
+  await setValue('[data-testid="admin-leads-token"]', "secret");
+  await click('[data-testid="admin-leads-load"]');
+
+  expect(adminListLeads).toHaveBeenCalledWith("secret", { status: "", city: "", limit: 50 });
+  expect(container.querySelector('[data-testid="admin-leads-count"]').textContent).toContain("1 lead");
+  const row = container.querySelector('[data-testid="admin-lead-row"]').textContent;
+  expect(row).toContain("(613) 555-0142");
+  expect(row).toContain("Ottawa");
+  expect(row).toContain("Buy 4 tires");
+
+  adminGetLead.mockResolvedValue(LEAD);
+  await click('[data-testid="admin-lead-open"]');
+  expect(adminGetLead).toHaveBeenCalledWith("secret", LEAD.id);
+
+  const detail = container.querySelector('[data-testid="admin-lead-detail"]').textContent;
+  expect(detail).toContain("Dana");
+  expect(detail).toContain("dana@example.com");
+  expect(detail).toContain("205/55R16");
+  expect(container.querySelector('[data-testid="admin-lead-offer"]').textContent).toContain("$570.00");
+  expect(container.querySelector('[data-testid="admin-lead-notes"]').textContent).toContain("Free after 5pm");
+  expect(container.querySelector('[data-testid="admin-lead-consent"]').textContent).toContain("I agree to be contacted");
+  const attribution = container.querySelector('[data-testid="admin-lead-attribution"]').textContent;
+  expect(attribution).toContain("google");
+  expect(attribution).toContain("spring");
+  expect(attribution).toContain("abc-auto");
+});
+
+test("the operator alert deep link opens that lead once a token is entered", async () => {
+  adminListLeads.mockResolvedValue({ leads: [LEAD], count: 1 });
+  adminGetLead.mockResolvedValue(LEAD);
+  await render(`/admin/leads?lead=${LEAD.id}`);
+
+  expect(adminListLeads).not.toHaveBeenCalled();
+  await setValue('[data-testid="admin-leads-token"]', "secret");
+
+  expect(adminListLeads).toHaveBeenCalledWith("secret", expect.objectContaining({ limit: 50 }));
+  expect(adminGetLead).toHaveBeenCalledWith("secret", LEAD.id);
+  expect(container.querySelector('[data-testid="admin-lead-detail"]')).not.toBeNull();
+});
+
+test("a rejected token says so and shows no leads", async () => {
+  adminListLeads.mockRejectedValue({ response: { status: 401, data: { detail: "Invalid admin token" } } });
+  await render();
+  await setValue('[data-testid="admin-leads-token"]', "wrong");
+  await click('[data-testid="admin-leads-load"]');
+
+  expect(container.querySelector('[data-testid="admin-leads-notice"]').textContent).toBe("Admin token rejected.");
+  expect(container.querySelector('[data-testid="admin-lead-row"]')).toBeNull();
+});
+
+test("the token is never written to browser storage", async () => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  adminListLeads.mockResolvedValue({ leads: [], count: 0 });
+  await render();
+  await setValue('[data-testid="admin-leads-token"]', "super-secret");
+  await click('[data-testid="admin-leads-load"]');
+
+  expect(JSON.stringify(window.localStorage)).not.toMatch(/super-secret/);
+  expect(JSON.stringify(window.sessionStorage)).not.toMatch(/super-secret/);
+  expect(container.querySelector('[data-testid="admin-leads-count"]').textContent).toContain("No leads yet");
+});

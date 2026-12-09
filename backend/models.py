@@ -384,6 +384,10 @@ class Lead(Base, Timestamps):
     shop_confirmation: Mapped[Optional[dict]] = mapped_column(JSONB)
     lost_reason: Mapped[Optional[str]] = mapped_column(String(200))
 
+    # Two location concepts need explicit foreign keys; both point at cities.
+    requested_city: Mapped["City"] = relationship(foreign_keys=[requested_city_id])
+    landing_city: Mapped[Optional["City"]] = relationship(foreign_keys=[landing_city_id])
+
 
 class LeadAdditionalCity(Base):
     """Nearby cities the driver explicitly opted into. Never inferred from market groups."""

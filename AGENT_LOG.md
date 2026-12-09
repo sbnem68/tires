@@ -62,15 +62,17 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 03:05 by AG-0001
-- Branch / HEAD: `main` at the commit that added this log
+- Updated (UTC): 2026-12-08 by AG-0002
+- Branch / HEAD: `main`, based on `fb5666f`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
-  2026-12-08; CP7 not started and not approved
-- Test state (local, last full run): frontend 53 of 53; backend 72 pass / 13 by-design failures on the
-  three-city seed plus demo offers; browser CP2 54 of 54, CP3 and CP4 pass; build compiles
-- Deployment: nothing deployed; `t4t.up.railway.app` returns a Railway 404
-- Approved next action: build CP7 only after Sam approves it; otherwise documentation and hardening
-- Blocked: Railway access; Wheel-Size domain authorisation; real partner offer data
+  2026-12-08; CP7 built and verified 2026-12-08, awaiting approval (authorised to build by Sam)
+- Test state (local, last full run): frontend 64 of 64 (6 suites); backend 98 pass / 14 by-design
+  failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
+  architecture endpoint test); production build compiles
+- Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
+  503 "Database unavailable or not migrated" and `/api/public/locations` is 500
+- Approved next action: Sam approves CP7; CP8 only after that. Separately, fix the preview database
+- Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
 ## Active Claims
@@ -133,4 +135,55 @@ write `none` rather than leaving a field blank.
   `AGENTS.md` and `README.md` both point at it, and the check script exists to catch a missing entry.
   Enforcement is advisory until a pre-push hook or CI job calls the script
 - Next action: build Checkpoint 7 only after Sam approves it; until then keep this log current
+- Snapshot updated: yes
+
+### AG-0002 — 2026-12-08 — Build Checkpoint 7: lead capture, confirmation, operator alert, admin inbox
+
+- Agent / session: Perplexity Computer (`/root`), continuing the same session as AG-0001; repository
+  at `~/work/tires`, GitHub CLI authenticated as `sbnem68`
+- Branch / base / HEAD: `main` from `fb5666f`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 7. Sam answered the build question with "use the most logical.
+  i am testing the build as a driver on t4.up.railway.app, so it should make sense", which authorised
+  building the checkpoint end to end for a real driver. Approval, tag, merge and deployment are still
+  withheld
+- Scope claimed: CP7 only. Step 6 contact and submit, lead records with attribution, driver
+  confirmation and operator alert by email, read-only admin lead inbox, and the docs that describe
+  them. Deliberately left alone: routing, shop alerts, quotes, booking, installs, referral fees,
+  Railway settings, migrations against any hosted database
+- Files changed: added `backend/leads.py`, `backend/notifications.py`,
+  `backend/tests/test_checkpoint7_leads.py`, `frontend/src/lib/contact.js`,
+  `frontend/src/lib/leadsApi.js`, `frontend/src/components/site/ContactStep.jsx`,
+  `frontend/src/pages/AdminLeadsPage.jsx`, `frontend/src/pages/AdminLeadsPage.test.jsx`; modified
+  `backend/public_api.py`, `backend/admin_api.py`, `backend/models.py`,
+  `backend/tests/test_checkpoint2_no_writes.py`, `frontend/src/pages/TireMatchPage.jsx`,
+  `frontend/src/pages/TireMatchPage.test.jsx`, `frontend/src/components/site/OffersResults.jsx`,
+  `frontend/src/lib/tireMatchWizard.js`, `frontend/src/App.js`, `backend/.env.example`, `README.md`,
+  `CHECKPOINTS.md`, `ROADMAP.md`, `plan.md`, `WORKSPACE_STATE.md`, this file
+- Commands run: `python3 -m pytest -q` against the local Postgres (`tires`, three-city seed plus demo
+  offers) with `APP_ENV=staging`; `yarn test --watchAll=false`; `yarn build`; `python3
+  scripts/agent_log_check.py`; `git commit` and `git push origin main`
+- Tests: backend 98 passed, 14 failed by design (the 13 full-28-city directory tests and
+  `test_architecture_endpoint_is_hidden_in_production` under staging) - unchanged from the baseline,
+  no test or seed was altered to make them pass; of these, 27 are new Checkpoint 7 tests. Frontend 64
+  of 64 (11 new: 5 for the admin inbox, 6 for the request flow), up from 53. Production build
+  compiles. Two older frontend tests asserted the pre-CP7 contract (no request action, a privacy note
+  promising no request) and were updated to the new contract rather than deleted; the no-writes
+  backend test now allows exactly one public write route, `POST /api/public/leads`
+- Decisions / approvals: the driver confirmation names only the details the driver actually gave, so
+  someone who skipped the optional vehicle step never reads "Vehicle not provided" back; one
+  idempotency key per page load so a retry, double tap or refresh cannot
+  duplicate a lead; contact details never written to browser storage, and a sent request clears the
+  saved wizard progress; a refresh while on step 6 returns to the prices list rather than step 1, so
+  no answers are lost; local field errors stay hidden until a field is touched; notification transport
+  is explicit and fails closed in production; the admin inbox is read-only, so operators reply from
+  their own phone until Checkpoint 8 adds routing
+- Blockers / risks: the live preview still cannot serve a driver. `https://t4.up.railway.app/` returns
+  the frontend, but `/api/health` returns 503 `{"detail":"Database unavailable or not migrated"}` and
+  `/api/public/locations` returns 500, so the wizard stops at "We couldn't load the available cities."
+  The Railway start command already runs the migration and the seed, so the gap is a working
+  `DATABASE_URL` in the service variables. That value must be entered in Railway by Sam, never in chat.
+  Also unset on the host: `NOTIFY_TRANSPORT`, `SMTP_*`, `OPERATOR_ALERT_EMAIL`, `PUBLIC_APP_URL` -
+  without them the operator alert has no recipient and the dashboard link is relative
+- Next action: Sam approves Checkpoint 7; until then the preview database is the only thing standing
+  between this build and a driver completing a request
 - Snapshot updated: yes

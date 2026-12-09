@@ -487,7 +487,8 @@ test("15. No lead is created: no request reaches a lead endpoint and no lead rec
     expect(keys).toEqual(["t4t.attribution.v1", "t4t.selected_city.v1", WIZARD_STORAGE_KEY].sort());
     expect(JSON.stringify(window.localStorage)).not.toMatch(/lead_id|idempotency|first_name|phone|email/i);
     expect(container.querySelector('[data-testid="vehicle-step"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="privacy-note"]').textContent).toContain("no tire request is created");
+    // The old promise is gone on purpose: step 6 now does send a request, so the note names the step.
+    expect(container.querySelector('[data-testid="privacy-note"]').textContent).toContain("only asked for on the last step");
   } finally {
     restore();
   }
@@ -676,8 +677,9 @@ test("21. Step 5 asks the matcher with the driver's size, need, budget cap and t
   }));
   expect(container.querySelector('[data-testid="offer-card"]').textContent).toContain("$570");
   expect(container.querySelector('[data-testid="offer-card"]').textContent).toContain("ABC Auto");
-  // Display only until Checkpoint 7: no request action, no lead.
-  expect(container.querySelector('[data-testid="offer-card"] button')).toBeNull();
+  // Checkpoint 7 added the request action, but showing offers still sends nothing.
+  expect(container.querySelector('[data-testid="offer-card"] [data-testid="offer-request"]')).not.toBeNull();
+  expect(get).toHaveBeenCalledTimes(1);
   get.mockRestore();
 });
 
@@ -711,4 +713,166 @@ test("23. Preferences cannot be reached without a saved tire size, and the step-
   expect(maxPriceCentsFor("over_1000")).toBeNull();
   expect(canContinuePreferences(complete)).toBe(true);
   expect(canContinuePreferences({ ...complete, preferences: { priority: "lowest_price", budget: "", urgency: "today" } })).toBe(false);
+});
+
+// ---- Checkpoint 7: choose an offer, request it, and never send it twice ----
+
+const OFFER = {
+  id: "o1", package_type: "set_of_4", package_label: "Set of 4", brand: "Goodyear",
+  brand_tier: "well_known", condition: "new", tire_size: "205/55R16", price_all_in_cents: 57000,
+  currency: "CAD", includes: ["4 tires", "Mounting", "Balancing", "Disposal", "Taxes"],
+  shop_name: "ABC Auto", shop_slug: "abc-auto", city_name: "Ottawa",
+  availability_note: "Same-day", valid_until: "2027-04-08",
+};
+
+const goToResults = async (entry = "/tire-match") => {
+  const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [OFFER] } });
+  await renderPage(entry);
+  await goToNeedStep();
+  await click('[data-testid="need-option-buy_4"] input');
+  await click('[data-testid="continue-need"]');
+  await setValue("#wizard-tire-size", "205/55R16");
+  await click('[data-testid="vehicle-step"] button[type="submit"]');
+  await click('[data-testid="continue-vehicle"]');
+  await click('[data-testid="priority-lowest_price"] input');
+  await click('[data-testid="budget-600_800"] input');
+  await click('[data-testid="urgency-this_week"] input');
+  await click('[data-testid="continue-preferences"]');
+  get.mockRestore();
+};
+
+const fillContact = async ({ phone = "613-555-0142", consent = true } = {}) => {
+  await setValue('[data-testid="contact-first-name"]', "Dana");
+  await setValue('[data-testid="contact-phone"]', phone);
+  if (consent) await click('[data-testid="contact-consent"]');
+};
+
+test("23. Requesting one offer opens the request step with that offer frozen in", async () => {
+  await goToResults();
+  await click('[data-testid="offer-request"]');
+
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 6 of 6");
+  expect(container.querySelector('[data-testid="contact-step"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="request-summary-offer"]').textContent).toContain("$570 all-in");
+  expect(readWizardProgress().step).toBe(5);
+  expect(JSON.stringify(window.localStorage)).not.toMatch(/first_name|contact|selectedOffer/i);
+});
+
+test("24. The request step asks for nothing until requested and refuses an incomplete form", async () => {
+  await goToResults();
+  await click('[data-testid="results-request-options"]');
+
+  expect(container.querySelector('[data-testid="request-summary-open"]')).not.toBeNull();
+  const submit = container.querySelector('[data-testid="submit-request"]');
+  expect(submit.disabled).toBe(true);
+  // No error is thrown at the driver before they type.
+  expect(container.querySelectorAll('[data-testid="contact-error"]').length).toBe(0);
+
+  await setValue('[data-testid="contact-first-name"]', "Dana");
+  await setValue('[data-testid="contact-phone"]', "555-0142");
+  expect(container.querySelector('[data-testid="contact-error"]').textContent).toContain("10-digit");
+  expect(container.querySelector('[data-testid="submit-request"]').disabled).toBe(true);
+
+  await setValue('[data-testid="contact-phone"]', "613-555-0142");
+  expect(container.querySelector('[data-testid="submit-request"]').disabled).toBe(true); // consent still missing
+  await click('[data-testid="contact-consent"]');
+  expect(container.querySelector('[data-testid="submit-request"]').disabled).toBe(false);
+});
+
+test("25. Sending posts one lead with attribution, consent and a stable idempotency key", async () => {
+  window.history.replaceState({}, "", "/tire-match?city=ottawa&utm_source=google&utm_campaign=spring");
+  captureAttribution();
+  const post = jest.spyOn(axios, "post").mockResolvedValue({
+    data: {
+      lead: { reference: "AB12CD34", status: "new" },
+      duplicate: false,
+      confirmation: {
+        first_name: "Dana",
+        city: "Ottawa",
+        contact_method: "text",
+        reference: "AB12CD34",
+        message: "Thanks, Dana. Your Tire Match request has been received.\n\nWe'll text you shortly with available all-in installed options.",
+      },
+    },
+  });
+  await goToResults("/tire-match?city=ottawa&utm_source=google&utm_campaign=spring");
+  await click('[data-testid="offer-request"]');
+  await fillContact();
+  await setValue('[data-testid="contact-email"]', "dana@example.com");
+  await click('[data-testid="submit-request"]');
+
+  expect(post).toHaveBeenCalledTimes(1);
+  const [url, payload] = post.mock.calls[0];
+  expect(url).toBe("/api/public/leads");
+  expect(payload).toEqual(expect.objectContaining({
+    city: "ottawa",
+    need: "buy_4",
+    selected_offer_id: "o1",
+    idempotency_key: expect.stringMatching(/^[A-Za-z0-9._:-]{8,64}$/),
+  }));
+  expect(payload.contact).toEqual(expect.objectContaining({
+    first_name: "Dana",
+    phone: "+16135550142",
+    email: "dana@example.com",
+    preferred_contact_method: "text",
+    consent: true,
+  }));
+  expect(payload.attribution).toEqual(expect.objectContaining({ utm_source: "google", utm_campaign: "spring" }));
+
+  expect(container.querySelector('[data-testid="request-sent"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="request-receipt"]').textContent).toContain("AB12CD34");
+  expect(container.querySelector('[data-testid="request-sent-message"]').textContent).toContain("Thanks, Dana.");
+  // The request is sent: nothing about it stays behind in the browser.
+  expect(window.localStorage.getItem(WIZARD_STORAGE_KEY)).toBeNull();
+  expect(JSON.stringify(window.localStorage)).not.toMatch(/Dana|6135550142|dana@example/);
+  post.mockRestore();
+});
+
+test("26. A failed send keeps the driver's answers and retries with the same key, so no duplicate lead", async () => {
+  const post = jest.spyOn(axios, "post")
+    .mockRejectedValueOnce(new Error("network"))
+    .mockResolvedValueOnce({
+      data: {
+        lead: { reference: "AB12CD34", status: "new" }, duplicate: true,
+        confirmation: { first_name: "Dana", city: "Ottawa", contact_method: "text", reference: "AB12CD34", message: "Thanks, Dana." },
+      },
+    });
+  await goToResults();
+  await click('[data-testid="offer-request"]');
+  await fillContact();
+  await click('[data-testid="submit-request"]');
+
+  expect(container.querySelector('[data-testid="contact-submit-error"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="contact-first-name"]').value).toBe("Dana");
+  expect(container.querySelector('[data-testid="contact-consent"]').checked).toBe(true);
+
+  await click('[data-testid="submit-request"]');
+  expect(post).toHaveBeenCalledTimes(2);
+  const firstKey = post.mock.calls[0][1].idempotency_key;
+  const secondKey = post.mock.calls[1][1].idempotency_key;
+  expect(secondKey).toBe(firstKey);
+  expect(container.querySelector('[data-testid="request-sent"]')).not.toBeNull();
+  post.mockRestore();
+});
+
+test("27. A rejected submission shows the field message the server sent, not a generic failure", async () => {
+  const post = jest.spyOn(axios, "post").mockRejectedValue({
+    response: { status: 422, data: { detail: { problems: [{ field: "contact.phone", message: "Enter a real mobile number." }] } } },
+  });
+  await goToResults();
+  await click('[data-testid="offer-request"]');
+  await fillContact();
+  await click('[data-testid="submit-request"]');
+
+  expect(container.querySelector('[data-testid="contact-error"]').textContent).toContain("Enter a real mobile number.");
+  expect(container.querySelector('[data-testid="contact-submit-error"]')).toBeNull();
+  expect(container.querySelector('[data-testid="contact-step"]')).not.toBeNull();
+  post.mockRestore();
+});
+
+test("28. Reloading after a sent request starts a fresh wizard and sends nothing twice", async () => {
+  window.localStorage.setItem(WIZARD_STORAGE_KEY, JSON.stringify({ step: 5, citySlug: "ottawa", contact: { firstName: "Dana" } }));
+  await renderPage();
+  expect(container.querySelector('[data-testid="location-step"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="contact-step"]')).toBeNull();
 });

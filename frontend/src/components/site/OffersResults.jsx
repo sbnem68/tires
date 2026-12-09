@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, ShieldCheck, Tag, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ShieldCheck, Tag, Wrench } from "lucide-react";
 import { fetchPublicOffers } from "@/lib/offersApi";
 import { apiNeedFor, offerTitle, formatPrice, packageForNeed } from "@/lib/offers";
 
@@ -8,7 +8,7 @@ const formatPerTire = (cents, count) => `$${(cents / count / 100).toFixed(2)}`;
 
 const CARD_BADGE = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1 text-xs font-semibold text-[hsl(var(--t4t-cta))]";
 
-function OfferCard({ offer, showLowestBadge }) {
+function OfferCard({ offer, showLowestBadge, onRequest }) {
   const perTire = offer.package_type === "pair" ? 2 : offer.package_type === "set_of_4" ? 4 : null;
   return (
     <article
@@ -51,12 +51,25 @@ function OfferCard({ offer, showLowestBadge }) {
         <span className="font-semibold">{offer.shop_name}</span>
         <span data-testid="offer-city"> &middot; Installed in {offer.city_name}</span>
       </p>
+
+      {onRequest && (
+        <button
+          type="button"
+          onClick={() => onRequest(offer)}
+          className="t4t-btn-primary t4t-focus mt-4 w-full"
+          data-testid="offer-request"
+        >
+          Request this offer
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
     </article>
   );
 }
 
-// Offer results (Checkpoint 6). Reached from Step 4. Read-only: no lead, no server write, no appointment
-// or inventory promise. The "Request This Offer" action arrives with Checkpoint 7 lead capture.
+// Offer results (Checkpoint 6), plus the Checkpoint 7 hand-off into lead capture. Showing offers still
+// writes nothing: a request only leaves this screen when the driver sends their details on step 6.
+// Nothing here promises inventory, a booking or an appointment.
 export default function OffersResults({
   city,
   need,
@@ -68,6 +81,7 @@ export default function OffersResults({
   shop,
   onBack,
   onChangeSize,
+  onRequestOffer,
 }) {
   const [result, setResult] = useState({ status: "loading", offers: [] });
   const [showOverBudget, setShowOverBudget] = useState(false);
@@ -147,9 +161,20 @@ export default function OffersResults({
               </button>
             </>
           ) : (
-            <p className="mt-2">We can still check nearby sizes and partner-shop inventory. Requesting options opens soon.</p>
+            <p className="mt-2">We can still check nearby sizes and partner-shop inventory.</p>
           )}
           <p className="mt-2 text-muted-foreground">Nothing has been sent. Offers are confirmed by shops and may change.</p>
+          {onRequestOffer && (
+            <button
+              type="button"
+              onClick={() => onRequestOffer(null)}
+              className="t4t-btn-primary t4t-focus mt-3 w-full sm:w-auto"
+              data-testid="results-request-options"
+            >
+              Request these options
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
 
@@ -162,8 +187,24 @@ export default function OffersResults({
             {showOverBudget && " Your budget cap is lifted."}
           </p>
           {offers.map((offer, index) => (
-            <OfferCard key={offer.id} offer={offer} showLowestBadge={index === 0 && offers.length > 1} />
+            <OfferCard
+              key={offer.id}
+              offer={offer}
+              showLowestBadge={index === 0 && offers.length > 1}
+              onRequest={onRequestOffer}
+            />
           ))}
+          {onRequestOffer && (
+            <button
+              type="button"
+              onClick={() => onRequestOffer(null)}
+              className="t4t-btn-primary t4t-focus w-full sm:w-auto"
+              data-testid="results-request-options"
+            >
+              Request these options
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
 
@@ -171,7 +212,7 @@ export default function OffersResults({
         <ul className="mt-5 grid gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground sm:grid-cols-3" data-testid="results-trust">
           <li className="flex items-start gap-2"><Tag className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />One all-in price</li>
           <li className="flex items-start gap-2"><Wrench className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Installed by the shop</li>
-          <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />No obligation, no contact details yet</li>
+          <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />No obligation, no deposit</li>
         </ul>
       )}
 

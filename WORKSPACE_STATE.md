@@ -3,23 +3,23 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-08 (after the six commits were pushed to origin/main)
+Updated: 2026-12-08 (Checkpoint 7 built and verified; see `AGENT_LOG.md` AG-0002)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
 - Current main HEAD before this commit: `2fe9e8b` (WORKSPACE_STATE handoff). Recovery merge: `db315c0` (PR #7, squash).
-- Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. No new tags were created: the commits exist locally only and a tag that cannot be pushed would be misleading.
+- Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is built, tested and pushed but not yet approved; it was authorised for building on 2026-12-08 ("use the most logical. i am testing the build as a driver on t4.up.railway.app, so it should make sense"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 21:57 EST): `main` pushed to https://github.com/sbnem68/tires, `2fe9e8b..eb65f07`, fast-forward. Local `main` and `origin/main` are identical (0 ahead, 0 behind).
 - Latest build action (2026-12-08): driver-facing polish on Steps 3-5 - price-led offer cards, real price ordering, a budget cap that reveals above-budget offers instead of dead-ending, change-size recovery, two-column preference answers on phones, and a six-step progress track. Pushed to `origin/main` as `eb65f07`.
-- Latest test status (local): frontend 53 of 53 (5 suites); backend 72 pass and 13 fail on the three-city seed plus demo offers (by design: they assert the full 28-city directory); 72 pass and 9 fail on the full 28-city seed (by design: they assert the restricted three-city state); browser Checkpoint 2 54 of 54; Checkpoint 3 manual checks pass; Checkpoint 4 browser run passes at 390x844 and 1440x900; production build compiles.
+- Latest test status (local, 2026-12-08 after Checkpoint 7): frontend 64 of 64 (6 suites); backend 98 pass and 14 fail on the three-city seed plus demo offers (by design: 13 assert the full 28-city directory, 1 asserts the architecture endpoint is hidden in production); 72 pass and 9 fail on the full 28-city seed (by design: they assert the restricted three-city state); browser Checkpoint 2 54 of 54; Checkpoint 3 manual checks pass; Checkpoint 4 browser run passes at 390x844 and 1440x900; production build compiles.
 - Latest migration head: `0003_active_offer_unique_index` (single head). No new migration was needed for Checkpoints 4 to 6.
 - Seed mode in use: local `python seed.py --review-cities-only --with-demo-offers` (Ottawa, Toronto, Hamilton plus the `is_demo` partner ABC Auto and four offers).
-- Known product gaps: the funnel ends at the price list with no request action (that is Checkpoint 7, not started); budget tiers start at "Under $400"; the city badge reads "Not open for requests yet" while demo prices are shown, because Ottawa is `onboarding` in the seed.
+- Known product gaps: lead routing, quotes and booking do not exist yet (Checkpoints 8-9), so every request lands in the read-only operator inbox for a human reply; budget tiers start at "Under $400"; the city badge reads "Not open for requests yet" while demo prices are shown, because Ottawa is `onboarding` in the seed.
 - Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); **GitHub access is resolved** (GitHub CLI authenticated in the Perplexity cloud sandbox; `main` pushed 2026-12-08, see `AGENT_LOG.md` AG-0001) — pushes from a sandbox without `gh` still need Sam's token; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; admin page is token-gated rather than account-based.
-- Approved next action: build Checkpoint 7 (lead capture and operator alert) once Sam approves that checkpoint; or deploy once Railway access exists.
-- Prohibited next actions: starting Checkpoint 7 without approval, deploying, running migrations against Railway, modifying Railway settings, touching `asb1.up.railway.app` (unrelated application), force-push, reset, rebase.
+- Approved next action: Sam approves Checkpoint 7; then Checkpoint 8 only after that approval. Separately, the live preview needs `DATABASE_URL` and `alembic upgrade head` on Railway before any driver can get past the first screen.
+- Prohibited next actions: starting Checkpoint 8 without approval, deploying, running migrations against Railway, modifying Railway settings, touching `asb1.up.railway.app` (unrelated application), force-push, reset, rebase.
 
 ## Local environment
 - Local repository location: `/app` (remote `https://github.com/sbnem68/tires`; reuse it, do not re-clone)
@@ -42,6 +42,6 @@ Updated: 2026-12-08 (after the six commits were pushed to origin/main)
 
 ## Handoff
 - What the next agent must do first: read this file, confirm `git status` and `git fetch origin`. If the working tree has local commits, they exist only on this machine; ask Sam how to authenticate a push before attempting to publish them.
-- What the next agent must not do: deploy, run migrations on Railway, change Railway settings, touch `asb1.up.railway.app`, start Checkpoint 7, tag anything approved, put a secret in chat or in the repository.
+- What the next agent must not do: deploy, run migrations on Railway, change Railway settings, touch `asb1.up.railway.app`, start Checkpoint 8, tag anything approved, put a secret in chat or in the repository.
 - Current approval status: Checkpoints 3-6 approved 2026-12-08; Checkpoint 2 approved for development only. Deployment not approved.
-- Outstanding Sam decisions: approve Checkpoint 7 and its email-alert path; decide whether to add budget tiers below $400; authorize the Wheel-Size domains for the preview and production hosts; supply or approve real partner and offer data; decide which Railway project and service own `t4t.up.railway.app`; database choice (Railway Postgres or Supabase, and which pooler port); approve migrations and seed mode for preview; whether to delete the unused Railway Postgres.
+- Outstanding Sam decisions: approve Checkpoint 7 and its email-alert path (and set `NOTIFY_TRANSPORT`, `SMTP_*`, `OPERATOR_ALERT_EMAIL` and `PUBLIC_APP_URL` when it goes live); choose and enter the live `DATABASE_URL`; decide whether to add budget tiers below $400; authorize the Wheel-Size domains for the preview and production hosts; supply or approve real partner and offer data; decide which Railway project and service own `t4t.up.railway.app`; database choice (Railway Postgres or Supabase, and which pooler port); approve migrations and seed mode for preview; whether to delete the unused Railway Postgres.

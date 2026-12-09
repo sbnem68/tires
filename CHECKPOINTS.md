@@ -13,7 +13,7 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 4 | Preferences and lead intent | Approved | 2026-12-08 |
 | 5 | Shop and offer database, admin | Approved; demo data only | 2026-12-08 |
 | 6 | Offer matching and display | Approved | 2026-12-08 |
-| 7 | Lead capture and operator alert | Not started | — |
+| 7 | Lead capture and operator alert | Built and verified — awaiting approval | — |
 | 8 | Lead routing and shop workflow | Not started | — |
 | 9 | Quote card and booking | Not started | — |
 | 10 | Install and referral reconciliation | Not started | — |
@@ -201,3 +201,68 @@ only after Checkpoint 1 is approved.
 - **Verification:** 33 frontend tests passed and the frontend production bundle compiled. Manual browser acceptance passed at 390×844 and 1440×900 using the local bundle and read-only three-city API response snapshots. This is frontend evidence, not a rerun of the live backend suite.
 - **Blocked:** Live Wheel-Size integration and automatic selection capture are not implemented or counted as verified. Confirm vendor entitlement, permitted preview usage and fitment data storage rights, or obtain approval for a revised lookup flow.
 - **Held:** Checkpoint 4, tag, merge, deployment and launch.
+
+## Checkpoint 4 — Preferences and lead intent
+
+- **Status:** Approved 2026-12-08 ("i approve all logical changes").
+- **Implemented:** Step 4 asks for priority, budget cap and urgency, all three required before the
+  driver continues. Answers are kept in browser storage only, alongside the rest of the draft, and
+  hand off to the offer step. Nothing is submitted and nothing is promised.
+- **Verification:** Frontend unit tests for the step, its validation and its persistence; production
+  build compiles.
+
+## Checkpoint 5 — Shop and offer database, admin
+
+- **Status:** Approved 2026-12-08; demo data only.
+- **Implemented:** Offer table and publish/pause rules, CSV import as intake into drafts, a token-gated
+  admin API (`/api/admin/offers`) and page (`/admin/offers`), and the `--with-demo-offers` seed that
+  creates the `is_demo` ABC Auto partner with four offers. Imported rows are never public until
+  published, and demo data is hidden outside staging.
+- **Held:** Real partner data. Sign-in is a bearer token, not an account.
+
+## Checkpoint 6 — Offer matching and display
+
+- **Status:** Approved 2026-12-08.
+- **Implemented:** `GET /api/public/offers` matches on city, package for the need, exact tire size,
+  condition, tire type and a budget cap, and returns one all-in installed price per offer. Step 5
+  renders the cards lowest price first, with an "Included" list, a per-tire figure and a no-match state
+  that can lift the budget cap on request. Read-only: showing offers creates no lead and sends nothing.
+- **Verification:** Backend matcher tests and frontend step-5 tests; build compiles.
+- **Follow-on:** The "Request this offer" action was deliberately left to Checkpoint 7.
+
+## Checkpoint 7 — Lead capture and operator alert
+
+- **Status:** Built and verified 2026-12-08; awaiting Sam's approval. Authorised by Sam on 2026-12-08
+  ("use the most logical. i am testing the build as a driver on t4.up.railway.app, so it should make
+  sense").
+- **Step 6:** First name and mobile phone required, email optional, preferred contact method (text or
+  call), required consent checkbox ("I agree to be contacted about my tire request.") and optional
+  notes. Field problems appear only after the driver touches a field; server problems always show.
+- **Entry points:** Every offer card has "Request this offer", which freezes that offer into the lead.
+  The results list and the no-match state have "Request these options", which sends the request with no
+  specific offer attached.
+- **API:** `POST /api/public/leads` returns 201 for a new lead, 200 for a repeated idempotency key, and
+  422 with a `problems` list for anything the driver can fix. It stores city, vehicle, tire size, need,
+  preferences, postal code and radius, attribution (city, source, campaign, shop, package, price, UTM
+  source/medium/campaign, referrer and landing URL), the selected-offer snapshot, and the consent text
+  with its timestamp.
+- **Idempotency:** One key per page load, unique in the database, with IntegrityError race handling. A
+  failed send keeps the driver's answers and retries with the same key, so a retry, double tap or
+  refresh cannot create a second lead.
+- **Notifications:** Email first, SMS kept pluggable. Transport is chosen by environment: `smtp`,
+  `console` (staging and development) or `none` (fail closed in production). The driver confirmation
+  uses the approved copy and is sent only when an email address was given; the operator alert carries
+  name and phone, city, vehicle, size, need, budget, urgency, source, selected offer, notes and the
+  dashboard deep link. A delivery failure is recorded as a lead event and never loses the lead.
+- **Admin:** `GET /api/admin/leads` (status, city, limit) and `GET /api/admin/leads/{lead_id}` behind
+  the existing `ADMIN_TOKEN`, read-only, plus a `/admin/leads` page with filters and the `?lead=`
+  deep link the operator alert uses. The token is held in page memory and never stored.
+- **Privacy:** Contact details are never written to browser storage. A sent request clears the saved
+  wizard progress, so a reload starts a new request rather than resending the old one. No analytics,
+  cookies or session recording were added.
+- **Not built, by design:** Shop routing, shop alerts, quotes, appointment booking, install
+  reconciliation and referral payments.
+- **Verification:** 27 backend Checkpoint 7 tests; full backend suite 98 passed with the same 14
+  by-design directory failures as before (three-city seed); frontend 64 of 64; production build
+  compiles. The no-writes test was amended to allow exactly one public write route, this one.
+- **Held:** Approval, tag, merge to `main`, deployment.

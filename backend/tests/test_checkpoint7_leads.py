@@ -1,0 +1,317 @@
+"""Checkpoint 7 acceptance: driver lead capture, attribution, notifications, admin lead view.
+
+Runs inside a savepoint that is rolled back, so the preview database keeps no leads.
+"""
+import sys
+import uuid
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import leads  # noqa: E402
+import notifications  # noqa: E402
+import server  # noqa: E402
+from db import engine, get_session  # noqa: E402
+from models import City, Lead, LeadEvent, Shop, ShopOffer  # noqa: E402
+
+ADMIN_TOKEN = "checkpoint7-test-token"
+
+
+@pytest.fixture()
+def session():
+    conn = engine.connect()
+    trans = conn.begin()
+    s = Session(bind=conn, join_transaction_mode="create_savepoint")
+    try:
+        yield s
+    finally:
+        s.close()
+        trans.rollback()
+        conn.close()
+
+
+@pytest.fixture()
+def client(session, monkeypatch):
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    monkeypatch.setenv("OPERATOR_ALERT_EMAIL", "operator@example.com")
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://tires4today.test")
+    monkeypatch.setenv("ADMIN_TOKEN", ADMIN_TOKEN)
+    notifications.reset_outbox()
+    server.app.dependency_overrides[get_session] = lambda: session
+    try:
+        yield TestClient(server.app)
+    finally:
+        server.app.dependency_overrides.clear()
+        notifications.reset_outbox()
+
+
+def demo_offer(session):
+    return session.scalar(
+        select(ShopOffer).join(Shop).where(Shop.slug == "abc-auto", ShopOffer.package_type == "set_of_4")
+    )
+
+
+def payload(**overrides):
+    body = {
+        "idempotency_key": str(uuid.uuid4()),
+        "city": "ottawa",
+        "need": "buy_4",
+        "contact": {
+            "first_name": "Dana",
+            "phone": "(613) 555-0142",
+            "email": "dana@example.com",
+            "preferred_contact_method": "text",
+            "consent": True,
+            "notes": "Car is in the shop until Friday.",
+        },
+        "vehicle": {"year": "2018", "make": "Honda", "model": "Civic", "trim": "LX",
+                    "tire_size": "205/55R16", "tire_type": "All-season", "condition": "Worn"},
+        "preferences": {"priority": "lowest_price", "budget": "400_600", "urgency": "this_week"},
+        "location": {"postal_code": "K1A 0B1", "radius": "25"},
+        "attribution": {
+            "city": "ottawa", "source": "google", "campaign": "winter-2026", "shop": "abc-auto",
+            "package": "set_of_4", "price": "390",
+            "utm_source": "google", "utm_medium": "cpc", "utm_campaign": "winter-2026",
+            "referrer_url": "https://www.google.com/", "landing_url": "https://tires4today.ca/ottawa?utm_source=google",
+        },
+    }
+    body.update(overrides)
+    return body
+
+
+# ---- phone validation ----
+
+@pytest.mark.parametrize("raw,expected", [
+    ("6135550142", "+16135550142"),
+    ("613-555-0142", "+16135550142"),
+    ("(613) 555-0142", "+16135550142"),
+    ("+1 613 555 0142", "+16135550142"),
+    ("1-613-555-0142", "+16135550142"),
+])
+def test_phone_formats_are_normalized(raw, expected):
+    assert leads.normalize_phone(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["555-0142", "613555014200", "0135550142", "6130550142", "", "abc"])
+def test_invalid_phone_numbers_are_rejected(raw):
+    assert leads.normalize_phone(raw) is None
+
+
+def test_phone_is_rendered_for_operators():
+    assert leads.format_phone("+16135550142") == "(613) 555-0142"
+
+
+# ---- submission ----
+
+def test_submission_creates_one_lead_with_attribution(client, session):
+    offer = demo_offer(session)
+    body = payload(selected_offer_id=str(offer.id))
+
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["duplicate"] is False
+    assert data["lead"]["status"] == "new"
+    assert len(data["lead"]["reference"]) == 8
+    assert data["confirmation"]["first_name"] == "Dana"
+    assert "Thanks, Dana. Your Tire Match request has been received." in data["confirmation"]["message"]
+    assert "2018 Honda Civic LX, 205/55R16, Ottawa" in data["confirmation"]["message"]
+
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    assert lead is not None
+    assert lead.phone == "+16135550142"
+    assert lead.preferred_contact_method == "text"
+    assert lead.consent_given is True
+    assert lead.consent_text == "I agree to be contacted about my tire request."
+    assert lead.consent_at is not None
+    assert lead.tire_size == "205/55R16"
+    assert lead.vehicle_make == "Honda"
+    assert lead.vehicle_year == 2018
+    assert (lead.priority, lead.budget, lead.urgency) == ("lowest_price", "400_600", "this_week")
+    assert lead.driver_postal_code == "K1A 0B1"
+    assert lead.travel_radius_km == 25
+    assert lead.status == "new"
+    assert lead.lead_origin == "tires4today"
+    assert lead.is_demo is True  # a demo shop's offer was selected
+    # Attribution is stored exactly as captured.
+    assert lead.attr_city == "ottawa"
+    assert lead.attr_source == "google"
+    assert lead.attr_campaign == "winter-2026"
+    assert lead.utm_source == "google"
+    assert lead.utm_medium == "cpc"
+    assert lead.utm_campaign == "winter-2026"
+    assert lead.referrer_url == "https://www.google.com/"
+    assert lead.landing_url.endswith("utm_source=google")
+    assert lead.attribution_raw["submitted"]["package"] == "set_of_4"
+    # The chosen offer is frozen on the lead so a later price change cannot rewrite history.
+    assert lead.selected_offer_id == offer.id
+    assert lead.selected_offer_snapshot["price_all_in_cents"] == offer.price_all_in_cents
+    assert lead.selected_offer_snapshot["shop_name"] == "ABC Auto"
+
+
+def test_consent_is_required(client, session):
+    body = payload()
+    body["contact"]["consent"] = False
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 422
+    fields = [p["field"] for p in response.json()["detail"]["problems"]]
+    assert "contact.consent" in fields
+    assert session.scalar(select(func.count()).select_from(Lead)) == 0
+
+
+def test_missing_name_and_phone_are_reported_together(client):
+    body = payload()
+    body["contact"]["first_name"] = " "
+    body["contact"]["phone"] = "12345"
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 422
+    fields = {p["field"] for p in response.json()["detail"]["problems"]}
+    assert {"contact.first_name", "contact.phone"} <= fields
+
+
+def test_bad_email_and_unknown_city_are_rejected(client):
+    body = payload(city="gatineau")
+    body["contact"]["email"] = "not-an-email"
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 422
+    fields = {p["field"] for p in response.json()["detail"]["problems"]}
+    assert {"city", "contact.email"} <= fields
+
+
+def test_need_is_required_and_aliases_are_accepted(client, session):
+    bad = payload(need="")
+    assert client.post("/api/public/leads", json=bad).status_code == 422
+
+    ok = payload(need="buy_4_tires")
+    assert client.post("/api/public/leads", json=ok).status_code == 201
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == ok["idempotency_key"]))
+    assert lead.need_type == "buy_4"
+
+
+def test_unknown_offer_reference_is_rejected(client):
+    response = client.post("/api/public/leads", json=payload(selected_offer_id=str(uuid.uuid4())))
+    assert response.status_code == 422
+    assert "selected_offer_id" in {p["field"] for p in response.json()["detail"]["problems"]}
+
+
+# ---- idempotency ----
+
+def test_resubmitting_the_same_key_never_creates_a_second_lead(client, session):
+    body = payload()
+    first = client.post("/api/public/leads", json=body)
+    second = client.post("/api/public/leads", json=body)
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert second.json()["lead"]["reference"] == first.json()["lead"]["reference"]
+    assert session.scalar(select(func.count()).select_from(Lead)) == 1
+    # And the confirmation is not sent twice.
+    assert len([m for m in notifications.OUTBOX if m["to"] == "operator@example.com"]) == 1
+
+
+def test_two_different_keys_create_two_leads(client, session):
+    assert client.post("/api/public/leads", json=payload()).status_code == 201
+    assert client.post("/api/public/leads", json=payload()).status_code == 201
+    assert session.scalar(select(func.count()).select_from(Lead)) == 2
+
+
+# ---- notifications ----
+
+def test_operator_alert_carries_every_required_field(client, session):
+    offer = demo_offer(session)
+    client.post("/api/public/leads", json=payload(selected_offer_id=str(offer.id)))
+
+    alert = next(m for m in notifications.OUTBOX if m["to"] == "operator@example.com")
+    body = alert["body"]
+    assert "Dana" in body and "+16135550142" in body
+    assert "Ottawa" in body
+    assert "2018 Honda Civic LX" in body
+    assert "205/55R16" in body
+    assert "Buy 4 tires" in body
+    assert "400_600" in body and "this_week" in body
+    assert "google / cpc / winter-2026" in body
+    assert "ABC Auto" in body
+    assert "$390.00 all-in" in body
+    assert "/admin/leads?lead=" in body
+    assert body.startswith("New Tire Match request")
+
+
+def test_driver_confirmation_is_sent_only_when_an_email_exists(client, session):
+    with_email = payload()
+    client.post("/api/public/leads", json=with_email)
+    driver_messages = [m for m in notifications.OUTBOX if m["to"] == "dana@example.com"]
+    assert len(driver_messages) == 1
+    assert "We'll text you shortly" in driver_messages[0]["body"]
+
+    notifications.reset_outbox()
+    without_email = payload()
+    del without_email["contact"]["email"]
+    assert client.post("/api/public/leads", json=without_email).status_code == 201
+    assert [m for m in notifications.OUTBOX if m["to"] == "dana@example.com"] == []
+    assert len([m for m in notifications.OUTBOX if m["to"] == "operator@example.com"]) == 1
+
+
+def test_lead_events_record_creation_and_delivery(client, session):
+    body = payload()
+    client.post("/api/public/leads", json=body)
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    events = session.scalars(select(LeadEvent).where(LeadEvent.lead_id == lead.id)).all()
+    kinds = {e.event_type for e in events}
+    assert {"lead_created", "driver_confirmation_sent", "operator_alert_sent"} <= kinds
+
+
+def test_production_without_smtp_does_not_fail_the_request(client, monkeypatch, session):
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "none")
+    body = payload()
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    events = session.scalars(select(LeadEvent).where(LeadEvent.lead_id == lead.id)).all()
+    assert any(e.event_type == "operator_alert_failed" for e in events)
+
+
+# ---- admin lead view ----
+
+def test_admin_lead_view_requires_the_token(client, session):
+    body = payload()
+    client.post("/api/public/leads", json=body)
+
+    assert client.get("/api/admin/leads").status_code == 401
+    response = client.get("/api/admin/leads", headers={"Authorization": f"Bearer {ADMIN_TOKEN}"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["count"] == 1
+    lead = data["leads"][0]
+    assert lead["contact"]["first_name"] == "Dana"
+    assert lead["contact"]["phone_display"] == "(613) 555-0142"
+    assert lead["city"] == "Ottawa"
+    assert lead["need_label"] == "Buy 4 tires"
+    assert lead["vehicle"]["summary"] == "2018 Honda Civic LX"
+    assert lead["attribution"]["utm_source"] == "google"
+    assert lead["status"] == "new"
+
+
+def test_admin_lead_detail_and_filters(client, session):
+    client.post("/api/public/leads", json=payload())
+    headers = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
+    listed = client.get("/api/admin/leads", headers=headers).json()["leads"][0]
+
+    detail = client.get(f"/api/admin/leads/{listed['id']}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["id"] == listed["id"]
+
+    assert client.get("/api/admin/leads", headers=headers, params={"city": "toronto"}).json()["count"] == 0
+    assert client.get("/api/admin/leads", headers=headers, params={"status": "matched"}).json()["count"] == 0
+    assert client.get(f"/api/admin/leads/{uuid.uuid4()}", headers=headers).status_code == 404
+
+
+def test_admin_lead_routes_are_read_only():
+    """Nothing on the admin lead view may change a lead: that starts at Checkpoint 8."""
+    for route in server.app.routes:
+        if getattr(route, "path", "").startswith("/api/admin/leads"):
+            assert set(route.methods) <= {"GET", "HEAD", "OPTIONS"}, route.path

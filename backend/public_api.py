@@ -1,16 +1,19 @@
-"""Public, unauthenticated read API for the landing pages (Checkpoint 1).
+"""Public, unauthenticated API for drivers.
 
-Only cities with public_listing_enabled are ever returned. Planning counts, prospects,
-shops and offers are never exposed here. Nothing in this module writes data.
+Checkpoint 1 read routes (locations, offers) plus the single public write route added in
+Checkpoint 7: POST /leads. Only cities with public_listing_enabled are ever returned or accepted.
+Planning counts, prospects and other shops' pipelines are never exposed here.
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 import settings
 from db import get_session
+import leads
 import offers
 from models import City
 
@@ -85,3 +88,27 @@ def public_offers(
     if q is None:
         return {"offers": []}
     return {"offers": [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]}
+
+
+@router.post("/leads", status_code=201)
+def create_lead(body: dict = Body(...), session: Session = Depends(get_session)):
+    """Checkpoint 7: the driver's request.
+
+    The only public write route in the application. It creates a lead, stores attribution, and sends
+    the driver confirmation and operator alert. It never creates a quote, booking or install.
+    Submitting again with the same key returns the original lead (200) instead of a duplicate.
+    """
+    try:
+        lead, created = leads.create_lead(session, body)
+    except leads.LeadValidationError as exc:
+        raise HTTPException(status_code=422, detail={"problems": exc.problems})
+
+    if created:
+        leads.notify(session, lead, lead.requested_city.name)
+
+    payload = {
+        "lead": {"reference": str(lead.id)[:8].upper(), "status": lead.status},
+        "confirmation": leads.confirmation_for(lead, lead.requested_city.name),
+        "duplicate": not created,
+    }
+    return JSONResponse(status_code=201 if created else 200, content=payload)

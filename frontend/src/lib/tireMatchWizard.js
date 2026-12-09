@@ -1,3 +1,5 @@
+import { canSubmitContact as contactIsComplete } from "@/lib/contact";
+
 export const WIZARD_STORAGE_KEY = "t4t.tire_match_wizard.v1";
 /** Session marker: the URL city that has already been applied in this browser session. */
 export const URL_CITY_SESSION_KEY = "t4t.tire_match_wizard.url_city.v1";
@@ -28,6 +30,10 @@ export const INITIAL_WIZARD_STATE = {
   outcome: null,
   vehicle: { make: "", model: "", year: "", trim: "", tireSize: "", tireType: "Unknown", condition: "", saved: false },
   preferences: { priority: "", budget: "", urgency: "" },
+  // Checkpoint 7. Held in memory only: contact details are never written to localStorage.
+  contact: { firstName: "", phone: "", email: "", method: "text", consent: false, notes: "" },
+  selectedOffer: null,
+  request: { status: "idle", problem: null, confirmation: null },
 };
 
 export const PRIORITY_OPTIONS = [
@@ -94,7 +100,10 @@ const safeStorage = (providedStorage) => {
   }
 };
 
-const validStep = (step) => (step >= 2 && step <= 5 ? step : 1);
+// Steps 2-5 restore safely. Step 6 is never restored as itself: it asks for personal details, which
+// are never written to storage. A refresh while on step 6 lands back on the prices list with every
+// answer intact, so the driver only has to re-enter the contact form rather than start over.
+const validStep = (step) => (step >= 2 && step <= 6 ? Math.min(step, 5) : 1);
 
 const readPreferences = (value) => ({
   priority: PRIORITY_OPTIONS.some((o) => o.value === value?.priority) ? value.priority : "",
@@ -318,6 +327,29 @@ export const wizardReducer = (state, action) => {
       return { ...state, preferences: { ...state.preferences, [action.field]: action.value } };
     case "continue-preferences":
       return state.step === 4 && canContinuePreferences(state) ? { ...state, step: 5 } : state;
+    // Checkpoint 7: pick an offer (or none) and move to the request step.
+    case "request-offer":
+      return state.step === 5
+        ? { ...state, step: 6, selectedOffer: action.value || null, request: { status: "idle", problem: null, confirmation: null } }
+        : state;
+    case "set-contact-field":
+      return state.step === 6 && Object.hasOwn(INITIAL_WIZARD_STATE.contact, action.field)
+        ? { ...state, contact: { ...state.contact, [action.field]: action.value } }
+        : state;
+    case "submit-start":
+      return state.step === 6 && canSubmitContact(state)
+        ? { ...state, request: { status: "submitting", problem: null, confirmation: null } }
+        : state;
+    case "submit-success":
+      return state.step === 6
+        ? { ...state, request: { status: "sent", problem: null, confirmation: action.value } }
+        : state;
+    case "submit-error":
+      return state.step === 6
+        ? { ...state, request: { status: "error", problem: action.value || {}, confirmation: null } }
+        : state;
+    case "back-from-request":
+      return state.step === 6 && state.request.status !== "sent" ? { ...state, step: 5 } : state;
     case "back":
       return { ...state, step: Math.max(1, state.step - 1), outcome: null };
     case "edit-need":
@@ -336,6 +368,21 @@ export const wizardReducer = (state, action) => {
     }
     default:
       return state;
+  }
+};
+
+/** True when the request step is filled in correctly. Mirrors the server's own checks. */
+export const canSubmitContact = (state) => state.request?.status !== "submitting" && contactIsComplete(state.contact);
+
+/** Called once the request is accepted: the browser must not offer to resubmit it. */
+export const clearWizardProgress = (providedStorage) => {
+  const storage = safeStorage(providedStorage);
+  if (!storage) return false;
+  try {
+    storage.removeItem(WIZARD_STORAGE_KEY);
+    return true;
+  } catch (error) {
+    return false;
   }
 };
 

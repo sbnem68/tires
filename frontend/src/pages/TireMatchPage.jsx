@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
 import { PageShell, useCarry } from "@/components/site/PageShell";
@@ -6,6 +6,7 @@ import { Seo } from "@/components/site/Seo";
 import VehicleTireStep from "@/components/site/VehicleTireStep";
 import PreferencesStep from "@/components/site/PreferencesStep";
 import OffersResults from "@/components/site/OffersResults";
+import ContactStep from "@/components/site/ContactStep";
 import { useSite } from "@/context/SiteContext";
 import {
   canContinueLocation,
@@ -17,9 +18,13 @@ import {
   outcomeCopy,
   RADIUS_OPTIONS,
   resolveInitialCity,
+  clearWizardProgress,
   saveWizardProgress,
   wizardReducer,
 } from "@/lib/tireMatchWizard";
+import { createIdempotencyKey, normalizePhone } from "@/lib/contact";
+import { getAttribution } from "@/lib/attribution";
+import { problemsFrom, submitLead } from "@/lib/leadsApi";
 
 const FieldLabel = ({ htmlFor, children, optional = false }) => (
   <label htmlFor={htmlFor} className="mb-2 block text-sm font-semibold">
@@ -87,6 +92,8 @@ export default function TireMatchPage() {
   const initializedRef = useRef(false);
   const [initialized, setInitialized] = useState(false);
   const [state, dispatch] = useReducer(wizardReducer, null, () => createInitialWizardState({ search }));
+  // One key per page load: a double tap, a retry or a refresh can never create a second lead.
+  const submissionKey = useMemo(() => createIdempotencyKey(), []);
   const city = findCity(state.citySlug);
 
   // Strict precedence: URL city, then saved wizard progress, then nothing selected.
@@ -104,7 +111,10 @@ export default function TireMatchPage() {
   }, [cities, error, loading, search, selectCity, selectedCitySlug, state]);
 
   useEffect(() => {
-    if (initialized) saveWizardProgress(state);
+    if (!initialized) return;
+    // A sent request is never restored: the driver must not be able to resend it from a stale tab.
+    if (state.request.status === "sent") clearWizardProgress();
+    else saveWizardProgress(state);
   }, [initialized, state]);
 
   const chooseCity = (slug) => {
@@ -121,6 +131,51 @@ export default function TireMatchPage() {
     event.preventDefault();
     dispatch({ type: "continue-need" });
   };
+
+  const submitRequest = useCallback(async () => {
+    dispatch({ type: "submit-start" });
+    const attribution = getAttribution();
+    const params = new URLSearchParams(search);
+    const selected = state.selectedOffer;
+    const payload = {
+      idempotency_key: submissionKey,
+      city: state.citySlug,
+      need: state.need,
+      contact: {
+        first_name: state.contact.firstName.trim(),
+        phone: normalizePhone(state.contact.phone) || state.contact.phone.trim(),
+        email: state.contact.email.trim() || null,
+        preferred_contact_method: state.contact.method,
+        consent: state.contact.consent === true,
+        notes: state.contact.notes.trim() || null,
+      },
+      vehicle: {
+        year: state.vehicle.year || null,
+        make: state.vehicle.make,
+        model: state.vehicle.model,
+        trim: state.vehicle.trim,
+        tire_size: state.vehicle.tireSize,
+        tire_type: state.vehicle.tireType,
+        condition: state.vehicle.condition,
+      },
+      preferences: state.preferences,
+      location: { postal_code: state.postalCode, radius: state.radius },
+      selected_offer_id: selected?.id || null,
+      attribution: {
+        ...attribution,
+        city: params.get("city") || attribution.city || null,
+        shop: selected?.shop_slug || params.get("shop") || attribution.shop || null,
+        package: selected?.package_type || attribution.package || null,
+        price: selected ? String(selected.price_all_in_cents / 100) : attribution.price || null,
+      },
+    };
+    try {
+      const result = await submitLead(payload);
+      dispatch({ type: "submit-success", value: result.confirmation });
+    } catch (error) {
+      dispatch({ type: "submit-error", value: problemsFrom(error) });
+    }
+  }, [search, state, submissionKey]);
 
   return (
     <PageShell city={city}>
@@ -397,12 +452,31 @@ export default function TireMatchPage() {
                 shop={new URLSearchParams(search).get("shop") || ""}
                 onBack={() => dispatch({ type: "back" })}
                 onChangeSize={() => dispatch({ type: "edit-vehicle" })}
+                onRequestOffer={(offer) => dispatch({ type: "request-offer", value: offer })}
               />
             )}
 
-            <div className="mt-6 border-t pt-4 text-xs leading-relaxed text-muted-foreground" data-testid="privacy-note">
-              We don’t ask for contact information here, and no tire request is created. Your selections are saved in this browser only.
-            </div>
+            {!loading && !error && initialized && state.step === 6 && (
+              <ContactStep
+                contact={state.contact}
+                request={state.request}
+                city={state.citySlug}
+                cityName={city?.name || ""}
+                needLabel={NEED_OPTIONS.find((option) => option.value === state.need)?.label}
+                tireSize={state.vehicle.tireSize}
+                preferences={state.preferences}
+                selectedOffer={state.selectedOffer}
+                onField={(field, value) => dispatch({ type: "set-contact-field", field, value })}
+                onBack={() => dispatch({ type: "back-from-request" })}
+                onSubmit={submitRequest}
+              />
+            )}
+
+            {state.step < 6 && (
+              <div className="mt-6 border-t pt-4 text-xs leading-relaxed text-muted-foreground" data-testid="privacy-note">
+                Your answers so far stay in this browser. Your name and number are only asked for on the last step, when you send the request.
+              </div>
+            )}
           </div>
         </div>
       </section>
