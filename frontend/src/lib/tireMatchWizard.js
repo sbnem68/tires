@@ -28,7 +28,7 @@ export const INITIAL_WIZARD_STATE = {
   winterNeedsNewTires: null,
   issueDescription: "",
   outcome: null,
-  vehicle: { make: "", model: "", year: "", trim: "", tireSize: "", tireType: "Unknown", condition: "", saved: false },
+  vehicle: { tireSize: "", tireType: "any", saved: false },
   preferences: { priority: "", budget: "", urgency: "" },
   // Checkpoint 7. Held in memory only: contact details are never written to localStorage.
   contact: { firstName: "", phone: "", email: "", method: "text", consent: false, notes: "" },
@@ -61,8 +61,16 @@ export const URGENCY_OPTIONS = [
   { value: "flexible", label: "Flexible" },
 ];
 
-export const TIRE_TYPES = ["Winter", "All-season", "Summer", "Performance", "Unknown"];
-export const TIRE_CONDITIONS = ["New", "Good", "Worn", "Damaged", "Unknown"];
+// The driver names a tire type only if they know one. "any" is the default and asks the matcher for
+// new and used offers alike, so the label says so instead of "Unknown".
+export const TIRE_TYPE_OPTIONS = [
+  { value: "any", label: "Any (New / Used)" },
+  { value: "winter", label: "Winter" },
+  { value: "all_season", label: "All-season" },
+  { value: "summer", label: "Summer" },
+  { value: "performance", label: "Performance" },
+];
+export const TIRE_TYPES = TIRE_TYPE_OPTIONS.map((option) => option.value);
 
 export const normalizeTireSize = (value = "") => {
   if (typeof value !== "string") return "";
@@ -75,17 +83,57 @@ export const normalizeTireSize = (value = "") => {
   return metric.test(compact) || flotation.test(compact) || inchBased.test(compact) ? compact : "";
 };
 
+// Drivers type sizes many ways: "225 65 17", "225-65-17", "225/65/17", "2256517", "225 65 r 17",
+// "33x12.5R15". normalizeTireSize is the strict gate the matcher uses; this reads a near miss and
+// returns the size the driver meant, so the field can be filled in for them instead of rejected.
+// It only ever takes digits that are already there - it never invents a missing number - and it
+// checks the pieces are plausible before agreeing.
+const PLAUSIBLE = { width: [125, 355], aspect: [25, 95], rim: [12, 26] };
+
+const plausibleMetric = (width, aspect, rim) => {
+  const w = Number(width), a = Number(aspect), r = Number(rim);
+  return w >= PLAUSIBLE.width[0] && w <= PLAUSIBLE.width[1]
+    && a >= PLAUSIBLE.aspect[0] && a <= PLAUSIBLE.aspect[1]
+    && r >= PLAUSIBLE.rim[0] && r <= PLAUSIBLE.rim[1];
+};
+
+export const guessTireSize = (value = "") => {
+  if (typeof value !== "string") return "";
+  const typed = value.trim().toUpperCase();
+  if (!typed) return "";
+
+  const already = normalizeTireSize(typed);
+  if (already) return already;
+
+  // Keep letters and digits only, so "205 / 55 r 16", "205-55-16" and "2055516" all become the same
+  // seven digits, while flotation sizes keep their X and decimal because they carry one.
+  const squashed = typed.replace(/[\s./\\_-]+/g, "");
+  // A light-truck or passenger prefix ("LT", "P") changes what the size means, so it is kept.
+  const prefix = squashed.match(/^(P|LT|ST|T)(?=\d)/)?.[1] || "";
+  const metric = squashed.slice(prefix.length).match(/^(\d{3})(\d{2})(ZR|R|D|B)?(\d{2})(?:\d{2,3})?(?:XL)?$/);
+  if (metric) {
+    const [, width, aspect, , rim] = metric;
+    if (plausibleMetric(width, aspect, rim)) return `${prefix}${width}/${aspect}R${rim}`;
+  }
+
+  // Flotation and inch sizes keep their shape; only the separator is forgiven.
+  const flotation = typed.replace(/\s+/g, "").replace(/[xX]/g, "X").match(
+    /^(LT)?(\d{2}(?:\.\d{1,2})?)X(\d{1,2}(?:\.\d{1,2})?)(ZR|R|D|B)(\d{2})(LT)?(XL|C)?$/
+  );
+  if (flotation) {
+    const candidate = `${flotation[1] || ""}${flotation[2]}X${flotation[3]}${flotation[4]}${flotation[5]}${flotation[6] || ""}`;
+    if (normalizeTireSize(candidate)) return candidate;
+  }
+
+  return "";
+};
+
 const readVehicle = (value) => {
   const field = (name, limit) => typeof value?.[name] === "string" ? value[name].slice(0, limit) : "";
   const tireSize = field("tireSize", 40);
   return {
-    make: field("make", 60),
-    model: field("model", 60),
-    year: field("year", 4).replace(/\D/g, ""),
-    trim: field("trim", 60),
     tireSize,
-    tireType: TIRE_TYPES.includes(value?.tireType) ? value.tireType : "Unknown",
-    condition: TIRE_CONDITIONS.includes(value?.condition) ? value.condition : "",
+    tireType: TIRE_TYPES.includes(value?.tireType) ? value.tireType : "any",
     saved: value?.saved === true && Boolean(normalizeTireSize(tireSize)),
   };
 };

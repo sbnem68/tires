@@ -584,11 +584,57 @@ test("manual tire size can be corrected, normalized, saved and edited without ve
   expect(document.activeElement.id).toBe("wizard-tire-size");
   await setValue("#wizard-tire-size", " 205 / 55 r16 ");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
-  expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "205/55R16", tireType: "Unknown", saved: true });
+  expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "205/55R16", tireType: "any", saved: true });
   await click('[data-testid="vehicle-saved"] button');
   await setValue("#wizard-tire-size", "225/65R17");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
   expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "225/65R17", saved: true });
+});
+
+test("a tire size typed with the wrong spacing or separators is filled in rather than rejected", async () => {
+  await renderPage();
+  await goToNeedStep();
+  await click('[data-testid="need-option-buy_2"] input');
+  await click('[data-testid="continue-need"]');
+  await setValue("#wizard-tire-size", "225 65 17");
+  // Moving on to the next field is what fills it in; Enter takes the same path through submit().
+  await act(async () => {
+    container.querySelector("#wizard-tire-size").dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
+  expect(container.querySelector("#wizard-tire-size").value).toBe("225/65R17");
+  expect(container.querySelector('[data-testid="tire-size-repair"]').textContent).toContain("225 65 17");
+  expect(container.querySelector("#wizard-size-error")).toBeNull();
+  await click('[data-testid="vehicle-step"] button[type="submit"]');
+  expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "225/65R17", saved: true });
+  expect(container.querySelector('[data-testid="vehicle-saved"]').textContent).toContain("225/65R17");
+});
+
+test("a size that cannot be read is still refused, and nothing is invented for it", async () => {
+  await renderPage();
+  await goToNeedStep();
+  await click('[data-testid="need-option-buy_2"] input');
+  await click('[data-testid="continue-need"]');
+  await setValue("#wizard-tire-size", "225 65");
+  await click('[data-testid="vehicle-step"] button[type="submit"]');
+  expect(container.querySelector('[role="alert"]').textContent).toContain("Enter the full tire size");
+  expect(container.querySelector("#wizard-tire-size").value).toBe("225 65");
+  expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "225 65", saved: false });
+});
+
+test("the step asks for a tire size and type only, with no condition or vehicle fields", async () => {
+  await renderPage();
+  await goToNeedStep();
+  await click('[data-testid="need-option-buy_2"] input');
+  await click('[data-testid="continue-need"]');
+  const step = container.querySelector('[data-testid="vehicle-step"]');
+  expect(step.textContent).not.toMatch(/condition|make|model|year|trim|vehicle details/i);
+  expect(step.querySelector("#wizard-tire-condition")).toBeNull();
+  expect(step.querySelector("#wizard-vehicle-make")).toBeNull();
+  const typeSelect = step.querySelector("#wizard-tire-type");
+  expect([...typeSelect.options].map((option) => option.textContent)).toEqual([
+    "Any (New / Used)", "Winter", "All-season", "Summer", "Performance",
+  ]);
+  expect(typeSelect.value).toBe("any");
 });
 
 test("changing to repair does not allow saved tire details to bypass its approved path", async () => {

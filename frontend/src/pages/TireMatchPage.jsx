@@ -150,13 +150,11 @@ export default function TireMatchPage() {
         notes: state.contact.notes.trim() || null,
       },
       vehicle: {
-        year: state.vehicle.year || null,
-        make: state.vehicle.make,
-        model: state.vehicle.model,
-        trim: state.vehicle.trim,
         tire_size: state.vehicle.tireSize,
-        tire_type: state.vehicle.tireType,
-        condition: state.vehicle.condition,
+        // "any" means the driver did not name a type; the lead records no tire type rather than
+        // claiming one they never chose. Vehicle details and current tire condition are no longer
+        // asked for, so they are left out of the request entirely.
+        tire_type: state.vehicle.tireType === "any" ? null : state.vehicle.tireType,
       },
       preferences: state.preferences,
       location: { postal_code: state.postalCode, radius: state.radius },

@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 04:55 by AG-0023
+- Updated (UTC): 2026-12-09 05:05 by AG-0024
 - Branch / HEAD: `main` at this entry's commit (`92f53df` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -84,7 +84,7 @@ Updated by the most recent entry. Keep to one screen.
   `POST /api/public/quotes/{token}/accept` (approved 2026-12-09) and the older `POST /api/public/leads`
   / `POST /api/public/interest`, all asserted by name in `tests/test_checkpoint2_no_writes.py`. The new
   picture route is a GET
-- Test state (local, last full run): frontend 130 of 130 (13 suites); backend 262 pass / 14 by-design
+- Test state (local, last full run): frontend 153 of 153 (14 suites, after AG-0024); backend 262 pass / 14 by-design
   failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
   compiles. No pytest has run since AG-0019, because this sandbox has no Postgres; the deploy slices
@@ -101,7 +101,9 @@ Updated by the most recent entry. Keep to one screen.
   demo
 - Approved next action: Sam walks the wizard (home, toronto or hamilton, a set of four, `225/65R17`) and
   reports anything that reads wrong. The next build slice is the first Checkpoint 9 item, the quote
-  card's own booking detail
+  card's own booking detail. AG-0024 changed the tire step on Sam's instruction: type reads
+  "Any (New / Used)" instead of "Unknown", the condition and vehicle-detail fields are gone, and a
+  nearly-typed size is filled in rather than refused
 - Blocked: Wheel-Size domain authorisation; real partner offer data (and therefore real photographs);
   Railway CLI sign-in from this sandbox (`auth.railway.com` answers 502), so deploys go through the
   GitHub connection rather than the command line
@@ -1099,4 +1101,52 @@ write `none` rather than leaving a field blank.
   database until the scenario is removed deliberately
 - Next action: Sam walks the wizard himself and reports any wording or layout that reads wrong; the next
   build slice is the first Checkpoint 9 item, the quote card's own booking detail
+- Snapshot updated: yes
+
+### AG-0024 — 2026-12-09 05:05 UTC — Tire step asks for a size and a type, and fills in a size typed nearly right
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 to AG-0023
+- Branch / base / HEAD: `main` from `f313c7b`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Sam asked directly, in session, for three changes to the driver's tire
+  step. CP3's driver journey is the affected surface; no new route, no new write, no schema change
+- Scope claimed: the tire step only - `frontend/src/lib/tireMatchWizard.js`,
+  `frontend/src/components/site/VehicleTireStep.jsx`, `frontend/src/pages/TireMatchPage.jsx` (the lead
+  payload it builds), `frontend/src/lib/offersApi.js`, and their tests. Not touching: the backend lead
+  columns (they stay nullable), the offers matcher's filters, the admin screens
+- What Sam asked for and what was done:
+  1. Tire type read "Unknown" as its default. It now reads "Any (New / Used)" and is the first option.
+     The stored value became the token `any`, which means the matcher is asked for new and used offers
+     alike; the strict gate in `normalizeTireSize` and the offer filter are untouched
+  2. The current tire condition field is gone from the step, from wizard state, from saved progress and
+     from the request. The lead's `current_tire_condition` column is left nullable, so existing rows
+     keep their value and new ones record none
+  3. The "Add vehicle details" block (make, model, year, trim) is gone the same way. The lead posts only
+     `tire_size` and `tire_type`; the vehicle columns are nullable and simply stay empty
+  4. New: a size typed nearly right is filled in for the driver. `guessTireSize` reads "225 65 17",
+     "225-65-17", "225/65/17", "225 65 r 17", "2256517", "205.55.16" and "225\65\17" as `225/65R17`,
+     keeps a passenger or light-truck prefix (`P`, `LT`) because it changes the size, and leaves
+     anything it cannot read alone. It refuses to invent a missing number ("225/65" stays as typed) and
+     checks the pieces are plausible (width 125-355, aspect 25-95, rim 12-26) before agreeing. The field
+     is filled on blur or on submit, and a `role="status"` line says what was read: "We read "225 65 17"
+     as 225/65R17. Check it matches the sidewall."
+- Files changed: `frontend/src/lib/tireMatchWizard.js`, `frontend/src/components/site/VehicleTireStep.jsx`,
+  `frontend/src/pages/TireMatchPage.jsx`, `frontend/src/lib/offersApi.js`,
+  `frontend/src/pages/TireMatchPage.test.jsx`, `frontend/src/lib/tireMatchWizard.test.js` (new)
+- Commands run: `yarn test --watchAll=false` (14 suites, 153 tests), `yarn build` (compiled, bundle
+  `main.7ce68fc5.js`), `git push origin main`
+- Tests: frontend 153 of 153 pass, including 20 new cases for `guessTireSize` and four new page tests:
+  a mistyped size is filled in and saved, an unreadable one is still refused with nothing invented, the
+  step offers exactly the five type labels with none of the removed fields present, and the existing
+  suite that covers saving and editing a size still passes. Backend pytest was not run: there is no
+  Postgres in this sandbox. Nothing in the backend changed
+- Decisions / approvals: the wizard now sends no tire type when the driver leaves it on "Any" rather
+  than the word "unknown", because a lead should record what the driver chose, not a sentinel. Removing
+  the fields was Sam's call and is not reversible by a driver who wanted them; the columns survive in
+  the database so the decision can be reversed without a migration
+- Blockers / risks: an older browser may hold saved progress with `tireType: "Unknown"`; it is read as
+  `any` on restore, so nothing breaks. A driver who types two plausible but different readings (for
+  example seven digits that could split two ways) gets the widest-first reading the patterns impose -
+  the note shows them what was read, so they can correct it. The preview still serves demo data only
+- Next action: confirm on `t4.up.railway.app` that the tire step reads "Any (New / Used)", has no
+  condition or vehicle fields, and that typing `225 65 17` fills itself in to `225/65R17`
 - Snapshot updated: yes

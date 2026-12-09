@@ -12,7 +12,7 @@ export const fetchPublicOffers = ({ city, need, size, condition, maxPriceCents, 
       size,
       ...(condition ? { condition } : {}),
       ...(maxPriceCents ? { max_price: Math.floor(maxPriceCents / 100) } : {}),
-      ...(tireType && tireType !== "Unknown" ? { tire_type: tireType.toLowerCase().replace(/-/g, "_") } : {}),
+      ...(tireType && tireType !== "any" ? { tire_type: tireType } : {}),
       ...(shop ? { shop } : {}),
     },
   }).then((r) => r.data.offers);
