@@ -276,10 +276,16 @@ def run(session: Session, city_slug: str, count: int, csv_text: Optional[str],
             "offers": DEMO_SHOPS[i % len(DEMO_SHOPS)]["offers"],
         } for i, row in enumerate(rows)]
     else:
-        # The built-in pair is named for the city it lands in, so a walkthrough in Toronto does not
-        # show a Hamilton shop. Slugs stay fixed, so reruns still match the same rows.
+        # The built-in pair is named for the city it lands in, and so is its slug. Both have to move
+        # together: the shop lookup is global on slug, so a fixed slug would make the second city's run
+        # find the first city's shop and move it rather than create a second pair. Reruns still match
+        # the same per-city rows.
         shops = [
-            {**spec, "name": spec["name"].replace("Hamilton", city.name)}
+            {
+                **spec,
+                "name": spec["name"].replace("Hamilton", city.name),
+                "slug": spec["slug"].replace("hamilton", city.slug),
+            }
             for spec in DEMO_SHOPS[:count]
         ]
 

@@ -1039,3 +1039,27 @@ write `none` rather than leaving a field blank.
 - Next action: Sam walks the wizard from the home page, picks Toronto or Hamilton, size `225/65R17`,
   a set of four, and follows it to a request and a quote
 - Snapshot updated: yes
+### AG-0022 — 2026-12-09 04:45 UTC — Demo shop slugs follow their city
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 and AG-0021
+- Branch / base / HEAD: `main` from `75dbade`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Correcting a defect introduced by AG-0021, found by testing
+  the live host
+- Scope claimed: `backend/scenario_open_city.py` only — the built-in demo pair's slug is rewritten for
+  the city it lands in, alongside its name
+- The defect: AG-0021 renamed the demo shops for the city but kept the slug fixed at
+  `demo-hamilton-tire-*`. `add_shops` looks a shop up by slug across the whole table, so the Toronto
+  run found Hamilton's shops and moved them to Toronto instead of creating a second pair. Observed on
+  the live host: `/api/public/offers?city=toronto` returned four offers with the same ids that had
+  just been served for hamilton, and hamilton then returned zero
+- Commands run: `curl` against `/api/public/offers` for both cities, before and after the fix
+- Tests: no pytest run (no Postgres here). Verified live: toronto returned four offers with ids
+  `5e36953f, affeb8b7, 18c9296b, 8e3b83cf` while hamilton returned zero, which is the bug; after this
+  push the boot is expected to restore hamilton from its own slug and create toronto its own pair
+- Decisions / approvals: name and slug move together, because the lookup key is the slug; the
+  hamilton rows currently in toronto carry hamilton slugs, so the next boot returns them to hamilton
+  and renames them back without manual repair
+- Blockers / risks: until the next boot the preview shows toronto's four offers under the hamilton
+  slugs and no hamilton offers; this is transient and self-corrects on deploy
+- Next action: confirm both cities return four offers with distinct ids after the rebuild
+- Snapshot updated: yes
