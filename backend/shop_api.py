@@ -50,6 +50,17 @@ def start(token: str, session: Session = Depends(get_session)):
     return view
 
 
+@router.post("/{token}/profile")
+def profile(token: str, body: Optional[dict] = Body(default=None),
+            session: Session = Depends(get_session)):
+    """The four lines the shop checks on the way in. Pre-filled from the call; only edits are sent."""
+    shop = _shop(token, session)
+    body = body if isinstance(body, dict) else {}
+    result = _wrap(intake.save_profile, session, shop, body)
+    session.commit()
+    return result
+
+
 @router.post("/{token}/numbers")
 def numbers(token: str, body: Optional[dict] = Body(default=None),
             session: Session = Depends(get_session)):

@@ -653,6 +653,28 @@ def issue_intake_link(shop_id: UUID, session: Session = Depends(get_session)):
             "intake_url": _intake_url(token), "issued_at": shop.intake_issued_at.isoformat()}
 
 
+@router.post("/shops/{shop_id}/welcome")
+def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = Depends(get_session)):
+    """Send the shop its link, while the person who said yes is still on the phone.
+
+    The link existed before this route; what did not exist was a way to deliver it that does not depend on
+    an operator remembering to copy and paste after the call. `rotate` deliberately defaults to false:
+    re-sending a link is harmless, but replacing one the shop is already looking at is not.
+    """
+    shop = _shop_or_404(session, shop_id)
+    if not shop.email:
+        raise HTTPException(status_code=409,
+                            detail=f"Add the email {shop.name} actually reads, then send the link.")
+    result = email_rules.shop_welcome(session, shop, rotate=rotate)
+    if not result["ok"]:
+        raise HTTPException(status_code=502,
+                            detail=f"The link to {shop.name} did not send: {result.get('error')}.")
+    session.commit()
+    return {"shop_id": str(shop.id), "shop_name": shop.name, "to": result["to"],
+            "transport": result["transport"], "intake_url": _intake_url(shop.intake_token),
+            "message_id": result["id"]}
+
+
 def _shop_row(shop: Shop, now: datetime) -> dict:
     """One shop, as the operator's supply list needs it: its link, its prices, and why they show.
 

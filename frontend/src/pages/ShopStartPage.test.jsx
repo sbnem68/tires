@@ -13,6 +13,18 @@ const startView = (overrides = {}) => ({
   shop: { name: "Bytown Commercial Tires", city: "Ottawa", nudge_opt_in: true, went_live_at: null },
   onboarding_step: 0,
   last_step: 5,
+  profile: {
+    email: "shop@example.com",
+    phone: "9055550100",
+    address: "12 Main St W",
+    contact_name: "",
+    capacity: 4,
+    sells_used_tires: false,
+    has_email: true,
+    has_phone: true,
+    has_address: true,
+    has_capacity: true,
+  },
   numbers: { avg_set_cents: null, wanted_sets_week: null },
   arithmetic: null,
   preview: null,
@@ -104,6 +116,51 @@ test("a shop that has not started opens on beat one and its numbers are saved", 
 
   expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/numbers`, { avg_set: "640", wanted_sets_week: 10 });
   expect(text()).toContain("Put your first price up");
+});
+
+test("the details from the call arrive filled in, and only what changed is sent back", async () => {
+  axios.get.mockResolvedValueOnce({ data: startView() });
+  await render();
+
+  const email = container.querySelector('[data-testid="shop-start-profile-email"]');
+  expect(email.value).toBe("shop@example.com");
+  expect(container.querySelector('[data-testid="shop-start-profile-contact"]').value).toBe("");
+
+  await type("shop-start-profile-email", "dev@shop.com");
+  axios.post.mockResolvedValueOnce({
+    data: {
+      profile: { ...startView().profile, email: "dev@shop.com" },
+      onboarding_step: 1,
+      visibility: { showing: false, reason: "No installs per day is set for this shop, so no price can show yet." },
+    },
+  });
+  axios.post.mockResolvedValueOnce({ data: { onboarding_step: 2 } });
+  await click("shop-start-numbers-submit");
+
+  // One line sent, because one line changed: a shop checking our work never retypes our work.
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/profile`, { email: "dev@shop.com" });
+});
+
+test("a shop that agrees with everything we wrote down saves nothing at all", async () => {
+  axios.get.mockResolvedValueOnce({ data: startView() });
+  await render();
+
+  axios.post.mockResolvedValueOnce({ data: { onboarding_step: 2 } });
+  await click("shop-start-numbers-submit");
+
+  expect(axios.post).not.toHaveBeenCalledWith(expect.stringContaining("/profile"), expect.anything());
+});
+
+test("the address we will write to is named on the last beat, with a way back to change it", async () => {
+  axios.get.mockResolvedValueOnce({ data: startView({ onboarding_step: 4 }) });
+  await render();
+
+  const line = container.querySelector('[data-testid="shop-start-sending-to"]');
+  expect(line.textContent).toContain("shop@example.com");
+
+  axios.post.mockResolvedValueOnce({ data: { onboarding_step: 4 } });
+  await click("shop-start-change-email");
+  expect(text()).toContain("What does a set go for here?");
 });
 
 test("skipping the numbers asks for nothing and stores nothing", async () => {

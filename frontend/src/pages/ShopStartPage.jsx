@@ -8,6 +8,7 @@ import {
   confirmAllOffers,
   getShopStart,
   saveNumbers,
+  saveProfile,
   setQuiet,
   setStep,
   shopProblem,
@@ -54,6 +55,7 @@ export default function ShopStartPage() {
   const [beat, setBeat] = useState(1);
 
   const [avgSet, setAvgSet] = useState("");
+  const [profile, setProfile] = useState(null);
   const [wantedSets, setWantedSets] = useState("");
   const [form, setForm] = useState({
     package_type: "set_of_4",
@@ -72,6 +74,7 @@ export default function ShopStartPage() {
         if (!live) return;
         setView(data);
         setBeat(firstBeat(data));
+        setProfile(data.profile || null);
         setAvgSet(data.numbers?.avg_set_cents ? String(data.numbers.avg_set_cents / 100) : "");
         setWantedSets(
           data.numbers?.wanted_sets_week === null || data.numbers?.wanted_sets_week === undefined
@@ -98,11 +101,40 @@ export default function ShopStartPage() {
     }
   };
 
+  /** Only what the shop actually changed goes back, so an untouched screen is one silent no-op. */
+  const profileEdits = () => {
+    if (!profile || !view?.profile) return null;
+    const edits = {};
+    for (const field of ["email", "phone", "address", "contact_name"]) {
+      if ((profile[field] ?? "").trim() !== (view.profile[field] ?? "").trim()) {
+        edits[field] = (profile[field] ?? "").trim();
+      }
+    }
+    if (String(profile.capacity ?? "") !== String(view.profile.capacity ?? "")) {
+      edits.capacity = profile.capacity === "" ? null : Number(profile.capacity);
+    }
+    if (Boolean(profile.sells_used_tires) !== Boolean(view.profile.sells_used_tires)) {
+      edits.sells_used_tires = Boolean(profile.sells_used_tires);
+    }
+    return Object.keys(edits).length ? edits : null;
+  };
+
   const submitNumbers = async (event) => {
     event.preventDefault();
     setBusy(true);
     setNotice("");
     try {
+      const edits = profileEdits();
+      if (edits) {
+        const saved = await saveProfile(token, edits);
+        setView((current) => (current ? {
+          ...current,
+          profile: saved.profile,
+          visibility: saved.visibility,
+          onboarding_step: saved.onboarding_step,
+        } : current));
+        setProfile(saved.profile);
+      }
       const result = await saveNumbers(token, {
         avg_set: avgSet.trim() || null,
         wanted_sets_week: wantedSets.trim() === "" ? null : Number(wantedSets),
@@ -220,9 +252,92 @@ export default function ShopStartPage() {
 
             {beat === 1 && (
               <form className="mt-6 space-y-4" onSubmit={submitNumbers} data-testid="shop-start-beat-1">
+                {profile && (
+                  <section className="rounded-2xl border bg-card p-4" data-testid="shop-start-profile">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                      From our call
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      This is what we wrote down. Change anything we got wrong — nothing here is a
+                      commitment.
+                    </p>
+                    <label className="mt-4 block text-sm font-medium">
+                      The email for the one message a week
+                      <input
+                        className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                        type="email"
+                        autoComplete="email"
+                        value={profile.email}
+                        onChange={(event) => setProfile({ ...profile, email: event.target.value })}
+                        placeholder="owner@shop.com"
+                        data-testid="shop-start-profile-email"
+                      />
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                        Whoever reads this one. It is the only way we reach you.
+                      </span>
+                    </label>
+                    <label className="mt-3 block text-sm font-medium">
+                      Who should we ask for?
+                      <input
+                        className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                        value={profile.contact_name}
+                        onChange={(event) => setProfile({ ...profile, contact_name: event.target.value })}
+                        placeholder="Name at the counter"
+                        data-testid="shop-start-profile-contact"
+                      />
+                    </label>
+                    <details className="mt-4" data-testid="shop-start-profile-more">
+                      <summary className="t4t-focus cursor-pointer text-sm underline">
+                        Also on file — check anything that is off
+                      </summary>
+                      <label className="mt-3 block text-sm font-medium">
+                        Address
+                        <input
+                          className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                          value={profile.address}
+                          onChange={(event) => setProfile({ ...profile, address: event.target.value })}
+                          placeholder="123 Main St W"
+                          data-testid="shop-start-profile-address"
+                        />
+                      </label>
+                      <label className="mt-3 block text-sm font-medium">
+                        Phone a driver should call
+                        <input
+                          className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                          type="tel"
+                          value={profile.phone}
+                          onChange={(event) => setProfile({ ...profile, phone: event.target.value })}
+                          placeholder="905 555 0100"
+                          data-testid="shop-start-profile-phone"
+                        />
+                      </label>
+                      <label className="mt-3 block text-sm font-medium">
+                        Sets you can take on a normal day
+                        <input
+                          className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                          inputMode="numeric"
+                          value={profile.capacity ?? ""}
+                          onChange={(event) => setProfile({ ...profile, capacity: event.target.value })}
+                          placeholder="4"
+                          data-testid="shop-start-profile-capacity"
+                        />
+                      </label>
+                      <label className="mt-3 flex items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(profile.sells_used_tires)}
+                          onChange={(event) => setProfile({ ...profile, sells_used_tires: event.target.checked })}
+                          data-testid="shop-start-profile-used"
+                        />
+                        We also sell used tires
+                      </label>
+                    </details>
+                  </section>
+                )}
+
                 <p className="text-sm text-muted-foreground">
-                  Two questions, both optional. We ask because the rest of this page can do the sums with
-                  your numbers instead of ours.
+                  Two questions about the work itself, both optional. We ask because the rest of this page
+                  can do the sums with your numbers instead of ours.
                 </p>
                 <label className="block text-sm font-medium">
                   What does a set of four usually run, all in?
@@ -398,6 +513,33 @@ export default function ShopStartPage() {
                   <p className="text-sm text-muted-foreground">
                     Every Monday you get one email: how many drivers asked, and the one tap that keeps your
                     prices true. Nothing is charged until a driver actually turns up and gets tires put on.
+                  </p>
+                  <p className="mt-2 text-sm" data-testid="shop-start-sending-to">
+                    {view.profile?.email ? (
+                      <>
+                        It goes to <span className="font-medium">{view.profile.email}</span>.{" "}
+                        <button
+                          type="button"
+                          className="t4t-focus underline"
+                          onClick={() => goTo(1)}
+                          data-testid="shop-start-change-email"
+                        >
+                          Not the right address?
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        We do not have an address for you yet.{" "}
+                        <button
+                          type="button"
+                          className="t4t-focus underline"
+                          onClick={() => goTo(1)}
+                          data-testid="shop-start-change-email"
+                        >
+                          Add one now
+                        </button>
+                      </>
+                    )}
                   </p>
                   <button
                     type="button"

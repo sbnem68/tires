@@ -19,6 +19,10 @@ export const confirmOffer = (token, offerId, price) =>
 /** The first ten minutes: the four beats, the shop's own numbers, and where it stopped. */
 export const getShopStart = (token) => axios.get(`${base(token)}/start`).then((response) => response.data);
 
+/** The four details the desk wrote down on the call, corrected by the shop where they are wrong. */
+export const saveProfile = (token, profile) =>
+  axios.post(`${base(token)}/profile`, profile).then((response) => response.data);
+
 /** Beat 1. Both numbers are optional; the arithmetic only appears if the shop gives them. */
 export const saveNumbers = (token, numbers) =>
   axios.post(`${base(token)}/numbers`, numbers).then((response) => response.data);

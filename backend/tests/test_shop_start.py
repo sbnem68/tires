@@ -51,12 +51,13 @@ def client(session, monkeypatch):
         server.app.dependency_overrides.clear()
 
 
-def make_shop(session, slug=None, status="onboarding", capacity=4, address=None, **kw):
+def make_shop(session, slug=None, status="onboarding", capacity=4, address=None,
+              sells_used_tires=True, **kw):
     city = session.query(City).filter_by(slug="hamilton").one()
     shop = Shop(city_id=city.id, name=f"Shop {slug or uuid.uuid4().hex[:6]}",
                 slug=slug or f"s-{uuid.uuid4().hex[:8]}", status=status,
-                address=address, install_capacity_per_day=capacity, sells_used_tires=True,
-                email="shop@example.com", **kw)
+                address=address, install_capacity_per_day=capacity,
+                sells_used_tires=sells_used_tires, email="shop@example.com", **kw)
     session.add(shop)
     session.flush()
     return shop
@@ -197,3 +198,105 @@ def test_an_unknown_token_reveals_nothing(client):
     assert client.get("/api/shop/unknown-token-000000000000/start").status_code == 404
     assert client.post("/api/shop/unknown-token-000000000000/numbers",
                        json={"avg_set": "500"}).status_code == 404
+
+
+# --------------------------------------------------------------------------- the details the desk wrote down
+
+def test_the_shop_is_shown_what_the_desk_wrote_down_and_can_correct_any_of_it(client, session):
+    shop = make_shop(session, slug="desk-lines", address="12 Main St W", phone="9055550100",
+                     counter_contact_name="Dev")
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    view = client.get(f"/api/shop/{token}/start").json()
+    assert view["profile"]["email"] == "shop@example.com"
+    assert view["profile"]["address"] == "12 Main St W"
+    assert view["profile"]["contact_name"] == "Dev"
+    assert view["profile"]["capacity"] == 4
+
+    # One line changed, the rest left alone - a shop correcting a detail should never have to retype
+    # details we already had right.
+    response = client.post(f"/api/shop/{token}/profile", json={"email": "dev@shop.com"})
+    assert response.status_code == 200, response.text
+    assert response.json()["profile"]["email"] == "dev@shop.com"
+    assert response.json()["profile"]["phone"] == "9055550100"
+    session.refresh(shop)
+    assert shop.email == "dev@shop.com"
+    assert shop.counter_contact_name == "Dev"
+
+
+def test_an_address_a_person_would_not_read_is_refused_rather_than_saved(client, session):
+    shop = make_shop(session)
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    response = client.post(f"/api/shop/{token}/profile", json={"email": "dev@shop"})
+    assert response.status_code == 422
+    assert "look right" in response.json()["detail"]
+    session.refresh(shop)
+    assert shop.email == "shop@example.com"
+
+
+def test_a_short_phone_number_and_an_impossible_capacity_are_refused(client, session):
+    shop = make_shop(session)
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    assert client.post(f"/api/shop/{token}/profile", json={"phone": "555-0100"}).status_code == 422
+    assert client.post(f"/api/shop/{token}/profile", json={"capacity": 90}).status_code == 422
+    session.refresh(shop)
+    assert shop.install_capacity_per_day == 4
+
+
+def test_filling_in_the_missing_details_is_what_makes_a_price_show(client, session):
+    # The case the profile beat exists for: the desk captured a price but not an address, so the shop is
+    # live in the database and invisible to every driver. One screen fixes it.
+    shop = make_shop(session, address=None, capacity=None)
+    make_offer(session, shop)
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    before = client.get(f"/api/shop/{token}/start").json()
+    assert before["visibility"]["showing"] is False
+    assert before["visibility"]["reason"]
+
+    response = client.post(f"/api/shop/{token}/profile",
+                           json={"address": "99 King St E", "capacity": 3})
+    assert response.status_code == 200, response.text
+    assert response.json()["visibility"]["showing"] is True
+    session.refresh(shop)
+    assert shop.address == "99 King St E"
+
+
+def test_the_shop_can_remove_a_detail_it_does_not_want_listed(client, session):
+    shop = make_shop(session, phone="9055550100")
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    response = client.post(f"/api/shop/{token}/profile", json={"phone": ""})
+    assert response.status_code == 200, response.text
+    assert response.json()["profile"]["phone"] == ""
+    session.refresh(shop)
+    assert shop.phone is None
+
+
+def test_the_used_tire_answer_round_trips_as_a_yes_or_no(client, session):
+    shop = make_shop(session, sells_used_tires=False)
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    response = client.post(f"/api/shop/{token}/profile", json={"sells_used_tires": True})
+    assert response.json()["profile"]["sells_used_tires"] is True
+    session.refresh(shop)
+    assert shop.sells_used_tires is True
+
+
+def test_opening_the_link_moves_the_step_to_started_but_never_past_the_numbers(client, session):
+    shop = make_shop(session)
+    token = intake.issue_token(session, shop)
+    session.flush()
+    assert shop.onboarding_step == 0
+
+    client.post(f"/api/shop/{token}/profile", json={"contact_name": "Dev"})
+    session.refresh(shop)
+    assert shop.onboarding_step == 1

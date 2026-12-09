@@ -18,3 +18,8 @@ export const adminUpdateShop = (token, shopId, body) =>
 // A new link. This is also how a leaked link is revoked, so it is never called by accident.
 export const adminIssueIntakeLink = (token, shopId) =>
   axios.post(`${API}/admin/shops/${shopId}/intake-link`, {}, admin(token)).then((r) => r.data);
+
+// Send the shop its link, while the person who said yes is still on the phone. Same link, not a new one:
+// re-sending is a reminder, replacing the page the shop is already looking at is not.
+export const adminSendWelcome = (token, shopId) =>
+  axios.post(`${API}/admin/shops/${shopId}/welcome`, {}, admin(token)).then((r) => r.data);

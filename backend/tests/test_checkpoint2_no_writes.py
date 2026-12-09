@@ -110,11 +110,14 @@ def test_every_api_route_is_read_only():
                             "/api/shop/{token}/quiet",
                             # The first ten minutes (AG-0074): the shop's own two numbers and the beat it
                             # has reached. Neither touches a price, a lead or another shop.
+                            "/api/shop/{token}/profile",
                             "/api/shop/{token}/numbers",
                             "/api/shop/{token}/step",
                             # The wire (AG-0075): one operator action that sends one digest. It writes
                             # an email record and nothing else - no lead, no offer, no shop.
                             "/api/admin/emails/digest",
+                            # The link a shop is given while it is still on the phone with us.
+                            "/api/admin/shops/{shop_id}/welcome",
                             "/api/admin/shops/{shop_id}/intake-link",
                             "/api/admin/offers/{offer_id}/confirm",
                             # The listing a shop may hold: four prices free, more when it buys more.
@@ -165,6 +168,7 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                             "/api/shop/{token}/offers/confirm-all",
                             "/api/shop/{token}/offers/{offer_id}/confirm",
                             "/api/shop/{token}/offers/{offer_id}/pause",
+                            "/api/shop/{token}/profile",
                             "/api/shop/{token}/quiet",
                             "/api/shop/{token}/step"]
     before = record_counts()

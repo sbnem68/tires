@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminShopsPage from "@/pages/AdminShopsPage";
-import { adminIssueIntakeLink, adminListShops, adminUpdateShop } from "@/lib/shopsApi";
+import { adminIssueIntakeLink, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
 // The token now lives in the tab's session rather than in a box on each screen, so a test signs in
 // the way the gate does: once, before the screen mounts.
 const signIn = (token = "secret") =>
@@ -15,6 +15,7 @@ jest.mock("@/lib/shopsApi", () => ({
   adminListShops: jest.fn(),
   adminUpdateShop: jest.fn(),
   adminIssueIntakeLink: jest.fn(),
+  adminSendWelcome: jest.fn(),
 }));
 
 const SHOP = {
@@ -114,6 +115,24 @@ test("switching a shop active is the launch switch, and saves the capacity besid
     install_capacity_per_day: 6,
     email: "owner@realtire.example",
   });
+});
+
+test("the desk can email the link to the shop without copying anything", async () => {
+  adminSendWelcome.mockResolvedValueOnce({
+    to: "owner@realtire.example",
+    intake_url: "https://t4.up.railway.app/shop/tok_123",
+  });
+  await render();
+  await load();
+  await click('[data-testid="admin-shop-send"]');
+
+  expect(adminSendWelcome).toHaveBeenCalledWith("secret", "shop-1");
+  expect(container.querySelector('[data-testid="admin-shop-notice"]').textContent)
+    .toContain("owner@realtire.example");
+  // Sending is a reminder, never a new link: the page the shop may already have open still works.
+  expect(adminIssueIntakeLink).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-testid="admin-shop-link"]').value)
+    .toBe("https://t4.up.railway.app/shop/tok_123");
 });
 
 test("a new link replaces the one on screen and says the old one stopped working", async () => {

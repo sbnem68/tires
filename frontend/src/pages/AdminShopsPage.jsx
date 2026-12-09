@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
-import { adminIssueIntakeLink, adminListShops, adminUpdateShop } from "@/lib/shopsApi";
+import { adminIssueIntakeLink, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
 import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
@@ -68,6 +68,12 @@ function ShopCard({ shop, token, highlighted, onChanged }) {
     setNotice("New link issued. The old one stopped working.");
   });
 
+  const send = () => run(async () => {
+    const sent = await adminSendWelcome(token, shop.id);
+    setLink(sent.intake_url || link);
+    setNotice(`Sent to ${sent.to}. Send it now, while they are still on the phone.`);
+  });
+
   const copy = async () => {
     if (!link) return;
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link);
@@ -120,6 +126,16 @@ function ShopCard({ shop, token, highlighted, onChanged }) {
               data-testid="admin-shop-copy"
             >
               {copied ? "Copied" : "Copy"}
+            </button>
+            <button
+              type="button"
+              className="t4t-focus rounded-lg border px-3 py-2 text-sm"
+              onClick={send}
+              disabled={busy || !shop.email}
+              title={shop.email ? `Email the link to ${shop.email}` : "Add the email the shop reads first"}
+              data-testid="admin-shop-send"
+            >
+              Email it
             </button>
             <button
               type="button"
