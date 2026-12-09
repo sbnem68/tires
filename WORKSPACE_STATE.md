@@ -3,13 +3,15 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 23:05 EST (Checkpoint 8 plus the driver notification; see `AGENT_LOG.md` AG-0016 for the
-newest entry and its Status Snapshot for the one-screen version of this file)
+Updated: 2026-12-09, 00:10 EST (the staging scenario city and the driver walkthrough; see `AGENT_LOG.md`
+AG-0017 for the newest entry and its Status Snapshot for the one-screen version of this file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0016 commit (Checkpoint 8, the driver notification). Earlier: `f4e616f`
+- Current main HEAD: the AG-0017 commit (the staging scenario city, the offers-not-shops results copy and
+  two quote-page corrections, plus a recorded walkthrough of the whole driver journey). Earlier: `2fee545`
+  (the driver notification), `f4e616f`
   (the driver's quote page), `8eda7a8`
   (quote and booking), `f9d1d0c`
   (workspace-snapshot rule in `AGENTS.md`), `88e0093` (Checkpoint 8, operator screen), `d05c884`
@@ -19,7 +21,16 @@ newest entry and its Status Snapshot for the one-screen version of this file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest build action (2026-12-09): the driver notification - `POST /api/admin/quotes/{quote_id}/send`
+- Latest build action (2026-12-09): the staging scenario city. `backend/scenario_open_city.py` opens one
+  city as live-but-not-indexable with two `is_demo` shops carrying eight offers at two sizes, records who
+  approved it, refuses to run in production, and is idempotent; 12 tests. The results screen no longer
+  says how many shops are behind the offers - Sam's correction is that the driver picks an offer, not a
+  shop - and each card now reads "<shop> gave us this price". Two corrections came out of walking the
+  journey: the shop's number is formatted, and the quote row says "Time the shop offered" rather than
+  "Appointment you asked for". The walkthrough itself ran in the sandbox browser end to end against a
+  local `hamilton` database: hero, size, preferences, four offers from two shops, ask, contact, request
+  sent, then assign, phone ask, confirmation, 72-hour quote, and the quote accepted at `/q/{token}`.
+  Before it, the driver notification - `POST /api/admin/quotes/{quote_id}/send`
   emails the quote link to the address the lead already gave, in the city's own timezone, built from
   the shop's confirmation; the link is a credential, so it is shown to the operator and never logged or
   recorded; a failed delivery is reported with the link still on screen. 11 backend tests, 3 frontend
@@ -38,8 +49,8 @@ newest entry and its Status Snapshot for the one-screen version of this file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after the notification slice): frontend 112 of 112 across 11
-  suites; backend 223 pass and the same 14 by-design failures on the three-city seed plus demo offers
+- Latest test status (local, 2026-12-09 after the scenario slice): frontend 114 of 114 across 11
+  suites; backend 236 pass and the same 14 by-design failures on the three-city seed plus demo offers
   (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
   compiles. Never "fix" a by-design failure by changing the test or the seed.
@@ -52,12 +63,16 @@ newest entry and its Status Snapshot for the one-screen version of this file)
   imported; budget tiers start at "Under $400"; the city badge reads "Not open for requests yet" while
   demo prices are shown, because Ottawa is `onboarding` in the seed.
 - Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); **GitHub access is resolved** (GitHub CLI authenticated in the Perplexity cloud sandbox; `main` pushed 2026-12-08, see `AGENT_LOG.md` AG-0001) — pushes from a sandbox without `gh` still need Sam's token; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; admin page is token-gated rather than account-based.
-- Approved next action: Sam reviews the driver notification. The only built gap left in the cycle is the
-  install/referral-fee part, which needs Sam's approval to start; SMS needs a provider and its own
-  approval. Separately, the live
-  preview needs `DATABASE_URL` set in the Railway environment before any driver can get past the first
-  screen, and the Supabase project is still at migration `0002` with no connection string in this
-  sandbox.
+- Local staging scenario (new, local only): `backend/scenario_open_city.py --city hamilton --demo` opens a
+  city on a throwaway database with two chooseable demo shops built from Sam's master list, eight offers
+  across two sizes, indexing off and an honest staging approval label. It refuses in production and was
+  used to walk the whole driver journey in the sandbox browser, from the hero to an accepted quote.
+- Approved next action: offer photographs. Sam has said images are the biggest conversion lever and that a
+  shop will send 3 to 11 pictures of the set with its offer, so a driver can see what they are choosing
+  before they ask. That is AG-0018 and it is unclaimed. After it, the install/referral-fee part still
+  needs Sam's approval to start; SMS needs a provider and its own approval. Separately, the live preview
+  needs `DATABASE_URL` set in the Railway environment before any driver can get past the first screen,
+  and the Supabase project is still at migration `0002` with no connection string in this sandbox.
 - Prohibited next actions: deploying, running migrations against Railway, modifying Railway settings,
   touching `asb1.up.railway.app` (unrelated application), force-push, reset, rebase, tagging an approved
   checkpoint, and beginning Checkpoint 9's wider scope without Sam's approval of Checkpoint 8.

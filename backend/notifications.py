@@ -166,7 +166,7 @@ def driver_quote_text(lead, quote, shop_name: str, city_name: str,
         f"- {price} all in, fitted",
     ]
     if quote.appointment_at:
-        lines.append(f"- Appointment you asked for: {_when(quote.appointment_at, tz_name)}")
+        lines.append(f"- Time the shop offered: {_when(quote.appointment_at, tz_name)}")
     lines += [
         "",
         "Open your quote to see the shop, its address and the price:",

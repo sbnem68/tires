@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { CheckCircle2, Clock, MapPin, Phone } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import { acceptQuote, getQuote, quoteProblem } from "@/lib/quoteApi";
+import { formatPhone } from "@/lib/contact";
 
 /**
  * The driver's quote, opened from the link we sent them (Checkpoint 8).
@@ -141,10 +142,10 @@ export default function QuotePage() {
               {shop?.phone && (
                 <p className="mt-1 flex items-center gap-2 text-sm">
                   <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <a className="underline" href={`tel:${shop.phone}`} data-testid="quote-phone">{shop.phone}</a>
+                  <a className="underline" href={`tel:${shop.phone}`} data-testid="quote-phone">{formatPhone(shop.phone)}</a>
                 </p>
               )}
-              <Row label="Appointment you asked for" value={when(quote.appointment_at)} testId="quote-appointment" />
+              <Row label="Time the shop offered" value={when(quote.appointment_at)} testId="quote-appointment" />
               <Row label="Contact at the shop" value={shop?.counter_contact_name} testId="quote-contact" />
             </section>
 

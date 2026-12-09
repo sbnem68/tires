@@ -1,0 +1,283 @@
+"""Staging scenario: open a city and give the driver two shops to choose between.
+
+This is not a seed and not a migration. It is a small, explicit, staging-only tool for running the
+driver journey end to end before any real partner has signed:
+
+    python scenario_open_city.py --city hamilton --demo
+    python scenario_open_city.py --city hamilton --shops-file shops_master.csv
+
+What it does, in this order:
+
+1. Refuses to run unless ``APP_ENV`` is staging or development. Demo partner data never touches
+   production (`AGENTS.md`).
+2. Opens the city: ``launch_status = 'live'`` and ``public_listing_enabled = True``. Indexing stays off,
+   because opening a city to drivers and opening it to Google are separate decisions.
+3. Turns up to N rows of Sam's master list for that city into shops with ``is_demo = True`` and
+   ``status = 'active'``, plus two offers each at one common size, so a driver reaching the prices step
+   sees two real choices rather than one.
+
+With ``--demo`` it uses the built-in pair instead of the private list, so the journey can be walked in
+a fresh environment. Both shops and all their offers are flagged demo and are removed from every public
+query in production by `offers.public_offers_query`.
+
+It writes no prospects, no leads, no quotes and no installs, and it never messages anyone.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Optional
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+import settings
+from models import City, Shop, ShopOffer
+from prospects import HEADERS
+
+# A common pair/set size, so both shops can be compared at the same size in the wizard.
+DEFAULT_SIZE = "225/65R17"
+SECOND_SIZE = "205/55R16"
+
+# Used only with --demo. Deliberately not the name of a real business: this pair exists to prove the
+# journey, and calling it anything real would put a real shop's name on invented prices.
+DEMO_SHOPS = [
+    {"name": "Demo Hamilton Tire North", "slug": "demo-hamilton-tire-north",
+     "address": "100 Demo Road", "phone": "+19055550101", "sells_used_tires": False,
+     "offers": [("Toyo", "semi_known", 24900), ("Michelin", "well_known", 41800)]},
+    {"name": "Demo Hamilton Tire South", "slug": "demo-hamilton-tire-south",
+     "address": "200 Demo Street", "phone": "+19055550102", "sells_used_tires": True,
+     "offers": [("Kumho", "semi_known", 23200), ("Goodyear", "well_known", 39600)]},
+]
+
+
+class ScenarioError(RuntimeError):
+    """A refusal the operator should read, not a stack trace."""
+
+
+def _read_rows(csv_text: str, city_name: str) -> list[dict]:
+    """Rows from the master list for one city, using the same header aliases as the prospect import."""
+    import csv
+    import io
+
+    reader = csv.DictReader(io.StringIO(csv_text))
+    aliases = {field: keys for field, keys in HEADERS.items()}
+    rows = []
+    for raw in reader:
+        row = {}
+        for field, keys in aliases.items():
+            for key in keys:
+                for actual, value in raw.items():
+                    if actual and actual.strip().lower() == key:
+                        row[field] = (value or "").strip()
+                        break
+                if field in row:
+                    break
+        if (row.get("city") or "").lower() != city_name.lower():
+            continue
+        if not (row.get("business_name") or ""):
+            continue
+        rows.append(row)
+    return rows
+
+
+def _slugify(name: str, city_slug: str) -> str:
+    import re
+
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:120]
+    return f"{base}-{city_slug}"[:160]
+
+
+# The approval a walkthrough records. The database refuses a live city without one, and that guard is
+# kept: this label says plainly that the launch is a staging scenario, so nobody reading the row later
+# mistakes it for a real launch decision.
+APPROVAL_LABEL = "Staging scenario (demo walkthrough, not a production launch)"
+
+
+def open_city(session: Session, city_slug: str) -> City:
+    """Make the city live for drivers. Idempotent; indexing is deliberately left alone.
+
+    `ck_cities_live_requires_approval` means a live city must name who approved it and when. The
+    scenario writes its own label rather than a person's name: the row then tells the truth about
+    where the launch came from.
+    """
+    city = session.scalars(select(City).where(City.slug == city_slug.lower())).one_or_none()
+    if city is None:
+        raise ScenarioError(f"No city with slug '{city_slug}'. Seed the directory first.")
+    now = datetime.now(timezone.utc)
+    city.launch_status = "live"
+    city.public_listing_enabled = True
+    city.launched_at = city.launched_at or now
+    city.launch_approved_by = city.launch_approved_by or APPROVAL_LABEL
+    city.launch_approved_at = city.launch_approved_at or now
+    city.seo_indexable = False
+    session.flush()
+    return city
+
+
+def _offer_values(shop_id, brand: str, tier: str, price: int, size: str) -> dict:
+    today = date.today()
+    return {
+        "shop_id": shop_id,
+        "package_type": "set_of_4",
+        "tire_count": 4,
+        "brand": brand,
+        "brand_tier": tier,
+        "tire_type": "all_season",
+        "condition": "new",
+        "tire_sizes": [size],
+        "price_all_in_cents": price,
+        "status": "active",
+        "includes_tires": True,
+        "includes_mounting": True,
+        "includes_balancing": True,
+        "includes_disposal": True,
+        "includes_taxes": True,
+        "availability_note": "Scenario data for a staging walkthrough",
+        "valid_from": datetime.combine(today, time.min, tzinfo=timezone.utc),
+        "valid_until": datetime.combine(today + timedelta(days=120), time(23, 59, 59),
+                                       tzinfo=timezone.utc),
+        "is_demo": True,
+    }
+
+
+def add_shops(session: Session, city: City, shops: list[dict], note: str) -> list[Shop]:
+    """Create or refresh the shops and their offers. Matched on slug, so rerunning is safe."""
+    made = []
+    for spec in shops:
+        slug = spec.get("slug") or _slugify(spec["name"], city.slug)
+        shop = session.scalars(select(Shop).where(Shop.slug == slug)).one_or_none()
+        values = {
+            "city_id": city.id,
+            "name": spec["name"],
+            "status": "active",
+            "is_demo": True,
+            "address": spec.get("address"),
+            "phone": spec.get("phone"),
+            "sells_used_tires": bool(spec.get("sells_used_tires")),
+            "install_capacity_per_day": 4,
+            "top_sizes": [DEFAULT_SIZE, SECOND_SIZE],
+            "notes": note,
+        }
+        if shop is None:
+            shop = Shop(slug=slug, **values)
+            session.add(shop)
+            session.flush()
+        else:
+            for key, value in values.items():
+                setattr(shop, key, value)
+            session.flush()
+
+        for brand, tier, price in spec["offers"]:
+            for offset, size in enumerate((DEFAULT_SIZE, SECOND_SIZE)):
+                existing = session.scalars(
+                    select(ShopOffer).where(
+                        ShopOffer.shop_id == shop.id, ShopOffer.package_type == "set_of_4",
+                        ShopOffer.brand == brand, ShopOffer.tire_sizes.contains([size]),
+                    )
+                ).one_or_none()
+                # The second size is priced slightly higher, because a 17-inch set never costs the same.
+                values = _offer_values(shop.id, brand, tier, price + offset * 1500, size)
+                if existing is None:
+                    session.add(ShopOffer(**values))
+                else:
+                    for key, value in values.items():
+                        setattr(existing, key, value)
+        session.flush()
+        made.append(shop)
+    return made
+
+
+def run(session: Session, city_slug: str, count: int, csv_text: Optional[str],
+        note: str = "Staging scenario shop - not a signed partner") -> dict:
+    """The whole scenario, in one call, so a test can drive it without argparse or a subprocess."""
+    if settings.is_production():
+        raise ScenarioError(
+            "Refusing to open a city or create demo shops outside staging or development. "
+            "Set APP_ENV=staging for a walkthrough."
+        )
+    city = open_city(session, city_slug)
+
+    if csv_text:
+        rows = _read_rows(csv_text, city.name)[:count]
+        if not rows:
+            raise ScenarioError(f"No rows for {city.name} in that list. Nothing was opened beyond the city.")
+        shops = [{
+            "name": row["business_name"],
+            "address": row.get("address") or None,
+            "phone": row.get("phone") or None,
+            "sells_used_tires": (row.get("sells_used_tires") or "").lower() in ("yes", "true", "y", "1"),
+            "offers": DEMO_SHOPS[i % len(DEMO_SHOPS)]["offers"],
+        } for i, row in enumerate(rows)]
+    else:
+        shops = DEMO_SHOPS[:count]
+
+    made = add_shops(session, city, shops, note)
+    return {
+        "city": city.slug,
+        "launch_status": city.launch_status,
+        "indexable": bool(city.seo_indexable),
+        "shops": [{"name": s.name, "slug": s.slug, "is_demo": s.is_demo} for s in made],
+        "size": DEFAULT_SIZE,
+    }
+
+
+def counts(session: Session, city_slug: str) -> dict:
+    """What the public query can actually see, after the fact - the only number that matters."""
+    city = session.scalars(select(City).where(City.slug == city_slug)).one()
+    shops = session.scalar(select(func.count()).select_from(Shop).where(Shop.city_id == city.id))
+    offers = session.scalar(
+        select(func.count()).select_from(ShopOffer)
+        .join(Shop, Shop.id == ShopOffer.shop_id)
+        .where(Shop.city_id == city.id, ShopOffer.status == "active")
+    )
+    return {"shops": shops, "active_offers": offers}
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Open a city for drivers, with shops to choose.")
+    parser.add_argument("--city", required=True, help="City slug, e.g. hamilton")
+    parser.add_argument("--count", type=int, default=2, help="How many shops to make chooseable")
+    parser.add_argument("--shops-file", help="Sam's master list CSV. Rows for the city are used.")
+    parser.add_argument("--demo", action="store_true",
+                        help="Use the built-in demo pair instead of the master list.")
+    args = parser.parse_args(argv)
+
+    if not args.demo and not args.shops_file:
+        print("Pass --shops-file <csv> to use the master list, or --demo for the built-in pair.",
+              file=sys.stderr)
+        return 2
+
+    from db import SessionLocal
+
+    csv_text = None
+    if args.shops_file:
+        try:
+            with open(args.shops_file, encoding="utf-8-sig") as handle:
+                csv_text = handle.read()
+        except OSError as exc:
+            print(f"Could not read {args.shops_file}: {exc}", file=sys.stderr)
+            return 2
+
+    try:
+        with SessionLocal() as session:
+            result = run(session, args.city, args.count, csv_text)
+            session.commit()
+            result["visible"] = counts(session, args.city)
+    except ScenarioError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    print(f"Opened {result['city']} (launch_status={result['launch_status']}, "
+          f"indexable={result['indexable']}) with {len(result['shops'])} chooseable shops "
+          f"at {result['size']}:")
+    for shop in result["shops"]:
+        print(f"  - {shop['name']} ({shop['slug']}), is_demo={shop['is_demo']}")
+    print(f"Public query sees {result['visible']['shops']} shops and "
+          f"{result['visible']['active_offers']} active offers.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

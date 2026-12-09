@@ -113,6 +113,23 @@ test("a budget cap that hides every offer reveals the ones above it instead of d
   expect(c.querySelector('[data-testid="results-count"]').textContent).toContain("budget cap is lifted");
 });
 
+test("offers from two shops are presented as offers, not as a choice of shop", async () => {
+  fetchPublicOffers.mockResolvedValue([
+    { ...setForm("set_of_4"), id: "1", shop_name: "Bayfront Tire and Auto", price_all_in_cents: 23200 },
+    { ...setForm("set_of_4"), id: "2", shop_name: "Mountain Tire Centre", price_all_in_cents: 27900 },
+  ]);
+  const c = await render({ need: "buy_4_tires" });
+  const count = c.querySelector('[data-testid="results-count"]').textContent;
+  expect(count).toContain("2 available offers");
+  // The shop is attribution - who told us this price - never the thing being chosen.
+  expect(count).not.toMatch(/shop/i);
+  expect(c.querySelector('[data-testid="results-list"]').textContent).not.toMatch(/choose a shop|pick a shop|shops near you/i);
+  const shops = [...c.querySelectorAll('[data-testid="offer-shop"]')].map((el) => el.textContent);
+  expect(shops[0]).toContain("Bayfront Tire and Auto");
+  expect(shops[0]).toContain("gave us this price");
+  expect(shops[1]).toContain("Mountain Tire Centre");
+});
+
 test("the price is the headline and the cheapest offer is badged", async () => {
   fetchPublicOffers.mockResolvedValue([
     setForm("set_of_4"),

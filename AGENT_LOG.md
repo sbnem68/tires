@@ -72,28 +72,26 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 04:05 by AG-0016
-- Branch / HEAD: `main` at this entry's commit (`f4e616f` when the slice started)
+- Updated (UTC): 2026-12-09 05:10 by AG-0017
+- Branch / HEAD: `main` at this entry's commit (`2fee545` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
-  CP8 approved 2026-12-08 and all five of its deliverables built: prospects, the availability
-  conversation, its operator panel, the quote (72-hour expiry) with the booking behind an accepted
-  quote, the driver's own page at `/q/{token}` with the driver acceptance, and the email that carries
-  that link to the driver. Lead status runs `new` -> `matched` -> `quoted` -> `booked`. CP8 is
-  governed by the binding product model in `ROADMAP.md` section 1a
-- Public API: read-only except the approved admin routes and one named exception,
-  `POST /api/public/quotes/{token}/accept`, approved 2026-12-09 and asserted in
+  CP8 approved 2026-12-08 and all five of its deliverables built, plus the driver's page at `/q/{token}`
+  and the email that carries the link. Lead status runs `new` -> `matched` -> `quoted` -> `booked`.
+  CP8 is governed by the binding product model in `ROADMAP.md` section 1a
+- Public API: read-only except the approved admin routes and two named exceptions,
+  `POST /api/public/quotes/{token}/accept` (approved 2026-12-09) and the older
+  `POST /api/public/leads` / `POST /api/public/interest`, all asserted by name in
   `tests/test_checkpoint2_no_writes.py`
-- Test state (local, last full run): frontend 112 of 112 (11 suites); backend 223 pass / 14 by-design
+- Test state (local, last full run): frontend 114 of 114 (11 suites); backend 236 pass / 14 by-design
   failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production
   build compiles
-- Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
-  503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: Sam reviews the driver notification. Email is the only channel: with the console
-  transport nothing reaches a real driver, and production falls back to the operator reading the link
-  out. The install/referral-fee part of the cycle is still unbuilt and needs Sam's approval. Separately,
-  fix the preview database
+- Deployment: nothing deployed by this session. The Railway preview still serves the frontend with no
+  working database - `/api/health` is 503 "Database unavailable or not migrated"
+- Approved next action: Sam has said the photographs a shop sends with an offer (3 to 11 per offer) are
+  how a driver will feel confident enough to pick one, so offer images are the next slice (AG-0018,
+  unclaimed). Separately, fix the preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
@@ -104,7 +102,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| — | — | No active claims (AG-0016 released its claim when it pushed) | — | — | — |
+| — | — | No active claims (AG-0017 released its claim when it pushed; AG-0018 is next and unclaimed) | — | — | — |
 
 ---
 
@@ -782,4 +780,65 @@ write `none` rather than leaving a field blank.
 - Next action: Sam reviews this. The remaining built gap in the cycle is the install and referral-fee
   part (`installs`, commission), which belongs to a later checkpoint and needs Sam's approval to start;
   separately, the preview database and the Supabase project at migration `0002` are both still untouched
+- Snapshot updated: yes
+
+### AG-0017 — 2026-12-09 05:10 UTC — A staging scenario that opens a city with two real shops, and the driver journey end to end
+
+- Agent / session: Perplexity Computer (`/root`), invoked from the Perplexity thread; GitHub CLI and a
+  local Postgres in a cloud sandbox, plus the sandbox browser for the walkthrough
+- Branch / base / HEAD: `main` from `2fee545`, ended at this entry's commit
+- Checkpoint / authorisation: Checkpoint 8 support work, authorised by Sam's request to "work on the
+  wizard and open Hamilton as if I have 2 shops from the masterlist chooseable" and to show "basically
+  what the driver will go through". No deployment, no hosted migration, no tag
+- Scope claimed: a local-only scenario tool that opens one city with two chooseable demo shops built
+  from the master list, the results copy that presents offers rather than a choice of shop, the two
+  copy corrections the walkthrough exposed, the walkthrough itself, and the records. Deliberately left
+  alone: the install and referral-fee cycle, pricing, SMS, the Railway and Supabase environments
+- Files changed: `backend/scenario_open_city.py` (new); `backend/tests/test_scenario_open_city.py`
+  (new, 12 tests); `frontend/src/components/site/OffersResults.jsx` and its test;
+  `frontend/src/pages/QuotePage.jsx` and its test; `backend/notifications.py` (one line of quote
+  wording) and `backend/tests/test_checkpoint8_quote_notify.py` (1 new test); `AGENT_LOG.md`
+- Commands run: `createdb hamilton`; `alembic upgrade head` -> `0003`; `seed.py --review-cities-only`;
+  `python scenario_open_city.py --city hamilton --demo` -> "Opened hamilton (launch_status=live,
+  indexable=False) with 2 chooseable shops at 225/65R17. Public query sees 2 shops and 8 active
+  offers."; `python -m pytest -n 0 -q` -> 236 passed, 14 by design; `CI=true yarn test
+  --watchAll=false` -> 114 passed across 11 suites; `CI=true yarn build` -> compiles;
+  `python3 scripts/agent_log_check.py`
+- Tests: 12 new backend tests for the scenario: it refuses in production and the CLI refuses too; it
+  opens a city, turns indexing off and records who approved it and when, because
+  `ck_cities_live_requires_approval` will not accept a live city without that; the two shops become
+  chooseable in `offers.public_offers_query` with 4 offers each; both sizes are offered by both shops;
+  running it twice changes nothing; rows that name another city are ignored; `--count` reports without
+  writing; an empty master list and an unknown city are refused with a clear message; and it writes no
+  Prospect, Lead or Quote and touches no other city. 1 new frontend test for the results copy: offers
+  from two different shops are presented as offers, with the provenance line readable, and no count of
+  shops. 1 new backend test pinning the quote wording. 1 new frontend test that the quote page shows
+  the shop's number readably and calls the time the shop's, not the driver's
+- Walkthrough actually performed, in the sandbox browser against a local `hamilton` database with both
+  servers running: Hamilton hero with the live city and "Find My Tire Match"; size 225/65R17 and
+  All-season; preferences best value, $400-$600, this week; four offers from the two shops, lowest all-in
+  first, each card reading "<shop> · gave us this price · Installed in Hamilton" with the all-in price,
+  the inclusions and the "not locked stock" line; "Ask about this offer" on the $232 Kumho set; contact
+  step with name, mobile, email and consent; request sent, reference 6971F179; then on the operator side
+  `assign` picked the shop that owned the chosen offer ("the driver asked about this shop's offer"),
+  `ask` recorded a phone ask, `availability` recorded the shop's confirmation at the same $232 with a
+  Friday 2:30 p.m. time, `quote` created the 72-hour quote, and `/q/{token}` in the browser showed the
+  set, the all-in price, the shop and address, the shop's time, "nothing is paid yet", and accepted
+  cleanly
+- Decisions / approvals: Sam corrected the framing during this slice and it is now binding on the copy:
+  the driver does not choose a shop, the driver sees the offers the shops have already given us and asks
+  about one, so the results screen names shops only as provenance and never as a list to pick from. The
+  scenario records an honest staging approval label rather than weakening the live-city constraint, and
+  it sets `seo_indexable=False`, because a demo city must never be indexable. It runs against its own
+  database (`hamilton`) so the by-design failures that depend on the fixture database stay exactly 14.
+  The two copy fixes came from watching the real page: the shop's number is shown the way a person says
+  it, and the appointment row says "Time the shop offered", because the driver never asked for that time
+- Blockers / risks: the scenario writes demo shops with no email address, so the "email the shop" path
+  cannot be exercised against it and the operator asks by phone - which is the honest fallback, not a
+  bug. The demo shops are `is_demo` and the scenario refuses to run in production, but nothing yet stops
+  someone pointing a production `DATABASE_URL` at a non-production `APP_ENV`; the guard is
+  `settings.is_production()` and that is worth revisiting before any real launch. There is no image
+  support on offers at all, which Sam has now named as the biggest conversion lever
+- Next action: build offer photographs (AG-0018): a shop sends 3 to 11 images with an offer, the
+  operator attaches them, and the driver sees them on the offer cards and the quote page
 - Snapshot updated: yes

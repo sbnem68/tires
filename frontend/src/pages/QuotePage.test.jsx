@@ -144,3 +144,15 @@ test("the page stores nothing in the browser and sets no cookie", async () => {
   expect(Object.keys(window.localStorage).filter((key) => key.includes("quote"))).toEqual([]);
   expect(document.cookie).toBe("");
 });
+
+test("shows the shop's phone readably and calls the time the shop's, not the driver's", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  // The number the shop gave us is shown the way a person would say it, not as raw digits.
+  expect(container.querySelector('[data-testid="quote-phone"]').textContent).toBe("(613) 555-0100");
+  expect(container.querySelector('[data-testid="quote-phone"]').getAttribute("href")).toBe("tel:+16135550100");
+  // The driver never picked this time; the shop offered it after we asked.
+  expect(container.querySelector('[data-testid="quote-appointment"]').textContent).toContain("Friday, December 11");
+  expect(text()).toContain("Time the shop offered");
+  expect(text()).not.toContain("asked for");
+});

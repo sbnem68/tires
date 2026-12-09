@@ -49,7 +49,7 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
 
       <p className="mt-3 border-t pt-3 text-sm" data-testid="offer-shop">
         <span className="font-semibold">{offer.shop_name}</span>
-        <span data-testid="offer-city"> &middot; Installed in {offer.city_name}</span>
+        <span data-testid="offer-city"> &middot; gave us this price &middot; Installed in {offer.city_name}</span>
       </p>
 
       {onRequest && (
@@ -122,6 +122,7 @@ export default function OffersResults({
   // The list claims "lowest all-in price first", so enforce it rather than trusting input order.
   const offers = [...(result.offers || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const overBudget = [...(result.overBudget || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
+
 
   return (
     <section aria-labelledby="wizard-results-heading" data-testid="wizard-results">

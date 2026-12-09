@@ -210,3 +210,12 @@ def test_sending_does_not_accept_book_or_message_the_shop(client, session, outbo
     assert lead.status == "quoted"
     # One message, addressed to the driver. The shop is not copied and is not told anything.
     assert [m["to"] for m in outbox] == ["dana@example.com"]
+
+
+def test_quote_text_calls_the_time_the_shops_not_the_drivers(session):
+    """The driver never picked an appointment; the shop offered one after we asked. Say so."""
+    lead, shop, quote = make_lead_and_quote(session, status="sent", hours=72)
+    body = notifications.driver_quote_text(
+        lead, quote, shop.name, "Ottawa", "America/Toronto")
+    assert "Time the shop offered:" in body
+    assert "asked for" not in body
