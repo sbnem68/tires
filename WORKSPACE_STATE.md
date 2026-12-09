@@ -3,16 +3,16 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 12:00 EST (AG-0078 - the plan's last three slices built: the nudge scheduler with
+Updated: 2026-12-09, 12:30 EST (AG-0078 and AG-0079 - the plan's last three slices built and merged as PR #14, `main` at `fc965d5`: the nudge scheduler with
 `shop_nudges` and migration `0016`, the operator's half of the shop list, and the driver's pair-to-set line.
 Two of five proposed nudge triggers were deliberately not built because they are no longer in sync with what
 the product already emails. Backend 511 passed / 14 by-design, frontend 274 across 26 suites, build compiles.
-See `AGENT_LOG.md` AG-0078)
+See `AGENT_LOG.md` AG-0078 and AG-0079)
 
-## Latest state (2026-12-09, AG-0078) - the plan's unbuilt tail is built
+## Latest state (2026-12-09, AG-0078 and AG-0079) - the plan's unbuilt tail is built and merged
 
 Sam asked for the logs to be read for unbuilt work and for it to be completed and merged only where it is
-still in line with what the product is. Three slices passed that test and were built on `build/shop-nudges`:
+still in line with what the product is. Three slices passed that test, were built on `build/shop-nudges`, and merged as PR #14 - `main` is `fc965d5`, all three CI jobs green on the PR before the merge:
 
 - **The nudge scheduler.** `backend/nudges.py` with `shop_nudges` (migration `0016`), three triggers
   (`first_price_missing`, `request_waiting`, `dormant`), one nudge per shop per 24 hours, opt-in checked at
@@ -29,7 +29,8 @@ still in line with what the product is. Three slices passed that test and were b
 Two proposed triggers were not built: `onboarded` duplicates `emails.shop_welcome`, and `weekly_confirm`
 belongs inside the weekly receipt rather than beside it. `shop_nudges` carries `held` as sent for the quiet
 rule, because a deployment without SMTP holds everything. **`0016` is applied locally only; the hosted
-database still reports `0015`, and applying it is Sam's step.** No deployment was triggered by hand.
+database still reported `0015` when measured after the merge, and applying it is Sam's step.** No deployment
+was triggered by hand.
 
 ## Latest state (2026-12-09, AG-0077) - `main` carries the whole shop loop
 
@@ -51,8 +52,8 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `build/shop-nudges` off `main` at `8927dd0`, carrying AG-0078. `main` before it is `8927dd0` (AG-0077 docs) on top of `b03a08e` (PR #13), carrying AG-0073 to AG-0077. The three build branches remain on the remote for history, and no work is stacked on an unmerged base any more
-- Current main HEAD: `8927dd0` (AG-0077 docs) on `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
+- Current branch: `main` at `fc965d5` (the PR #14 merge), carrying AG-0073 to AG-0079. The four build branches remain on the remote for history. The three build branches remain on the remote for history, and no work is stacked on an unmerged base any more
+- Current main HEAD: `fc965d5` (the PR #14 merge), on `8927dd0` (AG-0077 docs) and `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
   AG-0054's one sign-in for the six admin screens, AG-0049's documentation sync, AG-0048's named admin

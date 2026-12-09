@@ -72,36 +72,34 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 16:55 by AG-0078 (the plan's last three slices built - the nudge scheduler, the
-  operator's half of the shop list, and the driver's pair line - with two of five proposed nudge triggers
-  deliberately not built as out of sync)
-- Branch / HEAD: `build/shop-nudges` off `main` at `8927dd0`. On `main` before it: `8927dd0` (AG-0077 docs),
-  `b03a08e` (PR #13), `b710a94` (PR #12), `1e5ea79` (PR #11). The three build branches remain on the remote
-  for history. PR #4 (`hamilton-demo-offers`, test data) is still open and untouched
+- Updated (UTC): 2026-12-09 17:30 by AG-0079 (PR #14 merged as `fc965d5`; the host re-measured and still at
+  `0015`, which is expected because `0016` has not been applied there)
+- Branch / HEAD: `main` at `fc965d5` (merge of PR #14). Before it `8927dd0` (AG-0077 docs), `b03a08e`
+  (PR #13), `b710a94` (PR #12), `1e5ea79` (PR #11). The four build branches remain on the remote for history.
+  PR #4 (`hamilton-demo-offers`, test data) is still open and untouched
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
   CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 to
-  AG-0078 are all build work inside that scope
-- Merge authority: PRs #10 to #13 were merged on Sam's explicit instruction. AG-0078 was completed and
-  merged under the conditional approval in the request itself - in-sync scope only, which is why two of the
-  five proposed nudge triggers were dropped
+  AG-0079 are all build and merge work inside that scope
+- Merge authority: PRs #10 to #14 were merged on Sam's instruction; #14 under the conditional approval in
+  AG-0078's request, which is why two of five proposed nudge triggers were dropped rather than built
 - Public API on `main`: the seven named writes from AG-0077 plus `POST /api/admin/nudges/run` and
   `POST /api/admin/shops/{id}/nudge-stop`, all on the allow-lists in `test_checkpoint2_no_writes.py`. Reads
   added: `GET /api/admin/nudges/due`, `GET /api/admin/nudges/recent`, plus `went_live_at`,
   `self_published_7d` and `demand` on the existing `GET /api/admin/shops`. No public route was added and no
   existing route changed shape
-- CI: `.github/workflows/tests.yml` on `main`; `.github/workflows/shop-nudges.yml` is new and daily at 13:00
-  UTC, dry unless dispatched with send
-- Test state (this branch, run in this entry): backend **511 passed / 14 by-design failures** (the named
-  checkpoint0/1 set, untouched); frontend **274 of 274 across 26 suites**; production build compiles with
-  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
-- Migration head: `0016_shop_nudges` locally, applied in this entry. The live host still reports `0015` -
+- CI: `.github/workflows/tests.yml` green on PR #14 (backend, frontend and log jobs).
+  `.github/workflows/shop-nudges.yml` is new, daily at 13:00 UTC, dry unless dispatched to send
+- Test state (`main` at `fc965d5`): backend **511 passed / 14 by-design failures** (the named checkpoint0/1
+  set, untouched); frontend **274 of 274 across 26 suites**; production build compiles
+- Migration head: `0016_shop_nudges` locally. The live host reports `0015`, measured after the merge -
   `0016` has not been run against Supabase or Railway and doing so is Sam's step
-- Deployment: none by hand. Railway builds `main`
+- Deployment: none by hand. Railway builds `main`; the rebuild from this merge is Railway's doing, not an
+  action of this session
 - Data state (hosted): unchanged by this entry - no seed, no migration, no write
-- Outstanding: `0016` needs applying to the hosted database; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox are
-  still needed before a nudge can reach a shop (`shop_nudges` records `held` until then); `SHOP_AFTER_THE_CALL.md`
-  §11's 24-hour welcome reminder exists only in substance (`first_price_missing`, two days); the prospect form
-  still does not prompt for a counter contact or capacity during the call
+- Outstanding: `0016` on the hosted database; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox before a nudge can
+  reach a shop (`shop_nudges` records `held` until then); `SHOP_AFTER_THE_CALL.md` §11's 24-hour welcome
+  reminder exists only in substance (`first_price_missing`, two days); the prospect form still does not
+  prompt for a counter contact or capacity during the call
 
 ## Active Claims
 
@@ -135,6 +133,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
 | AG-0077 | Perplexity Computer `/root` | Merge PRs #11, #12, #13 onto `main`, retargeting as each landed; both suites and the build re-run on merged `main`; host health and route presence measured; log, state and plan refreshed | `main` | 2026-12-09 16:35 | done, this commit |
 | AG-0078 | Perplexity Computer `/root` | The unbuilt plan finished where it still fits: `backend/nudges.py` + `shop_nudges` (migration `0016`) + three triggers + four admin routes + `shop-nudges.yml`; the operator's half of `/admin/shops` (went-live, self-published, demand); the pair-to-set-of-four line on the driver deck | `build/shop-nudges` | 2026-12-09 16:55 | done, this commit |
+| AG-0079 | Perplexity Computer `/root` | PR #14 merged onto `main` as `fc965d5` under the same conditional approval; host health re-measured, log and snapshot brought to the merge | `main` | 2026-12-09 17:30 | done, this commit |
 | AG-0076 | Perplexity Computer `/root` | After-the-call flow: the shop checks the details the desk wrote down (`intake.save_profile`, `POST /{token}/profile`, beat 1 of `ShopStartPage`), the link emailed during the call (`emails.shop_welcome`, `POST /shops/{id}/welcome`, **Email it**), and `SHOP_AFTER_THE_CALL.md` | `build/shop-profile` | 2026-12-09 16:00 | done with its entry |
 | AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
@@ -3922,4 +3921,39 @@ shown one they already said they could not afford.
   showing" note; the 24-hour welcome reminder is covered in substance but not in timing by
   `first_price_missing` at two days, and a separate 24-hour trigger was not added because a shop that has
   not opened one email has not shown it will open a second
+- Snapshot updated: yes
+
+### AG-0079 — 2026-12-09 17:30 UTC — PR #14 merged, and the host measured again
+
+- Agent / session: Perplexity Computer `/root`, this thread, continuing AG-0078 under the same approval
+  ("complete and merge as long as the scope you find described is in line with logic")
+- Branch / base / HEAD: `main` at `fc965d5`, the merge of `build/shop-nudges` (`3de5518`)
+- Checkpoint / authorisation: the merge is the one AG-0078's approval already covered. No credential used,
+  no Railway setting touched, no migration run anywhere but the local database
+- Scope claimed: merge PR #14 only; re-measure the host; bring this log, its snapshot and
+  `WORKSPACE_STATE.md` to the merge
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code - the merge brought AG-0078's files
+
+**Before the merge.** All three CI jobs on PR #14 passed (`backend`, `frontend`, `log`), and the PR read
+`MERGEABLE` / `CLEAN`. It was merged with `--merge`, so the slice commit and the merges it descends from stay
+readable, and the branch is left on the remote like the three before it.
+
+**After the merge, measured.** `git log` on `main` reads `fc965d5`, working tree clean, and PR #4
+(`hamilton-demo-offers`) is the only PR still open - untouched test data.
+`GET https://t4.up.railway.app/api/health` still reports `migration_revision: "0015"`, which is correct and
+expected: Railway builds `main`, the new migration has deliberately not been applied to the hosted database,
+and this session did not deploy or migrate. So the host will carry the code but not `0016` until Sam applies
+it; the nudge routes answer `401`/`503` at worst, never `404`, once the rebuild lands.
+
+- Commands run: `gh pr checks 14`, `gh run watch`, `gh pr merge 14 --merge`, `git checkout main`,
+  `git pull --ff-only`, `git log --oneline`, `gh pr list --state open`, `curl /api/health`,
+  `python3 scripts/agent_log_check.py`
+- Tests: unchanged from AG-0078 and re-run there - backend 511 passed / 14 by-design, frontend 274 across
+  26 suites, build compiles. CI on the PR agreed on all three
+- Decisions / approvals: merge only, exactly the scope approved. The hosted database stays at `0015`
+- Blockers / risks: `0016` needs applying to Supabase/Railway, by Sam. Until SMTP (D2) and
+  `EMAIL_REPLY_TO` exist, a scheduled nudge run records `held` rather than sending - the workflow is on the
+  schedule and will do exactly that, which is safe but silent
+- Next action: Sam applies `0016` to the hosted database and sets SMTP; then the nightly run has something
+  to say. Nothing else is owed from the plan
 - Snapshot updated: yes
