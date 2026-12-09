@@ -72,11 +72,11 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 04:45 by AG-0020
-- Branch / HEAD: `main` at this entry's commit (`56a3f67` when the slice started)
+- Updated (UTC): 2026-12-09 04:55 by AG-0023
+- Branch / HEAD: `main` at this entry's commit (`92f53df` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
-  deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and now
+  deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
   offer photographs end to end: the backend rules, the driver's strip on the offer cards and the quote
   page, the operator's uploader, and pictures in the staging scenario. CP8 is governed by the binding
   product model in `ROADMAP.md` section 1a
@@ -87,18 +87,24 @@ Updated by the most recent entry. Keep to one screen.
 - Test state (local, last full run): frontend 130 of 130 (13 suites); backend 262 pass / 14 by-design
   failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
-  compiles
-- Migration head: `0004_offer_photos` (single head). Applied locally only; the Supabase preview
-  database is still at `0002` and the new image applies `0003` and `0004` on its first boot
-- Deployment: `t4.up.railway.app` serves a bundle built 2026-12-06 with an API reporting `0002` and
-  postgres connected; it is behind `main`. The repository now carries a `Dockerfile` + `railway.json`
-  that deploy the current build as one service. Not yet built by Railway: the CLI cannot sign in from
-  the sandbox (`auth.railway.com` 502), so the deploy waits on Sam connecting the service to the repo
-- Approved next action: nothing new claimed. The pictures are done end to end, so the next slice is
-  the first Checkpoint 9 item (the quote card's own booking detail) or Sam's call between that and a
-  real photograph from a real shop. Separately, fix the preview database
-- Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
-  (and therefore real photographs)
+  compiles. No pytest has run since AG-0019, because this sandbox has no Postgres; the deploy slices
+  were verified against the live host instead
+- Migration head: `0004_offer_photos` (single head), applied to the Supabase preview database and
+  reported by the live API as `0004`
+- Deployment: one Railway service built from the repository `Dockerfile` (`railway.json` at `/`),
+  auto-deploying on every push to `main`. `t4.up.railway.app/api/health` returns `{"status":"ok",
+  "database":"connected","migration_revision":"0004","environment":"staging"}`. On a staging boot the
+  container opens hamilton and toronto with the built-in demo pair; production never runs it
+- Data state (Supabase preview, project `yhvnhzkwbvbfpozofjnw`): 28 cities; hamilton and toronto
+  `live`; ottawa `onboarding`; four demo shops `demo-<city>-tire-north|south` with four active offers,
+  each carrying three demo photographs. Every price, shop name and picture there is invented and marked
+  demo
+- Approved next action: Sam walks the wizard (home, toronto or hamilton, a set of four, `225/65R17`) and
+  reports anything that reads wrong. The next build slice is the first Checkpoint 9 item, the quote
+  card's own booking detail
+- Blocked: Wheel-Size domain authorisation; real partner offer data (and therefore real photographs);
+  Railway CLI sign-in from this sandbox (`auth.railway.com` answers 502), so deploys go through the
+  GitHub connection rather than the command line
 - Working rule: push every completed, tested change immediately
 
 ## Active Claims
@@ -1062,4 +1068,35 @@ write `none` rather than leaving a field blank.
 - Blockers / risks: until the next boot the preview shows toronto's four offers under the hamilton
   slugs and no hamilton offers; this is transient and self-corrects on deploy
 - Next action: confirm both cities return four offers with distinct ids after the rebuild
+- Snapshot updated: yes
+
+### AG-0023 — 2026-12-09 04:55 UTC — Record that the live preview walkthrough passes, and correct the snapshot
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 to AG-0022
+- Branch / base / HEAD: `main` from `92f53df`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Documentation only: closing the next action AG-0022 left open
+  and bringing the Status Snapshot back in line with the live host
+- Scope claimed: `AGENT_LOG.md` only. No application code, no deployment configuration, no database
+  writes
+- Files changed: `AGENT_LOG.md`
+- Commands run: `git status --short` (clean), `git log --oneline -6` (HEAD `92f53df`),
+  `curl -s https://t4.up.railway.app/api/health` (ok, connected, `0004`, staging),
+  `curl -s ".../api/public/offers?city=hamilton&need=buy_4_tires&size=225%2F65R17"` (four offers, ids
+  `5e36953f, affeb8b7, 18c9296b, 8e3b83cf`, shops `Demo Hamilton Tire North` / `South`),
+  the same call with `city=toronto` (four offers, ids `5c9943c1, 3d9bea39, 07f46b06, a0c7bf2d`, shops
+  `Demo Toronto Tire North` / `South`)
+- Tests: no pytest run (no Postgres in this sandbox; the last full run is still the one the snapshot
+  names from AG-0019). Verified live instead: the two cities now return disjoint offer ids, which closes
+  the slug-collision defect AG-0022 fixed, and the browser walkthrough of AG-0022's next action was
+  completed earlier in this session - home page, `/toronto`, buy four tires, `225/65R17`, best value,
+  under $400, this week; three offer cards rendered with photo strips, `$232`, `$249` and `$396`, each
+  with an "Ask about this offer" button. The contact step was not submitted, so no test lead was written
+- Decisions / approvals: no new approvals. The snapshot is corrected rather than appended to, because it
+  still described the database at `0002` and a deploy that was waiting on Sam; both are now past
+- Blockers / risks: every price, shop and photograph in the preview is invented and flagged demo; a
+  `buy_2_tires` search still returns nothing because the demo pair is sold as sets of four, which a
+  tester can mistake for a fault. There is no staging reset, so demo rows persist in the preview
+  database until the scenario is removed deliberately
+- Next action: Sam walks the wizard himself and reports any wording or layout that reads wrong; the next
+  build slice is the first Checkpoint 9 item, the quote card's own booking detail
 - Snapshot updated: yes
