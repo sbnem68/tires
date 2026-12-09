@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 07:40 by AG-0039 (sandbox clock, which reads about 45 minutes behind the
-  user's machine; AG-0039's commit is the one that matters)
-- Branch / HEAD: `main` at AG-0039's commit (its parent is `2d21a6a`, AG-0038)
+- Updated (UTC): 2026-12-09 08:05 by AG-0040 (sandbox clock, which reads about 45 minutes behind the
+  user's machine; AG-0040's commit is the one that matters)
+- Branch / HEAD: `main` at AG-0040's commit (its parent is `4195a52`, AG-0039)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -83,7 +83,8 @@ Updated by the most recent entry. Keep to one screen.
   side, the receipt routine and the operator's day Sam asked for in this thread, and AG-0037 built the
   one-tap shop reply the log had named as next; AG-0038 closed the gap behind it, so a recorded
   confirmation now draws and sends its own quote, and AG-0039 gave the driver one tap to ask for an
-  aged price to be checked again
+  aged price to be checked again. AG-0040 added no code: it appraised the shop-onboarding list in
+  `PROPOSAL_SHOP_RELAY.md` and put six decisions to Sam
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -104,8 +105,9 @@ Updated by the most recent entry. Keep to one screen.
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: the alternatives a "gone" answer deserves - two or three ranked sets, offered
-  within minutes instead of silence, with one tap to ask about the closest
+- Approved next action: none of the proposal's items is approved yet. Six decisions are open in
+  `PROPOSAL_SHOP_RELAY.md`; the recommended first one is vehicle and size source on the shop's email
+  and reply page. Previously approved and still unbuilt: the alternatives a "gone" answer deserves
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -1803,4 +1805,51 @@ read the "Half-written" block before you touch code.
 - Deployment: none. Supabase still at `0004`; migration `0009` exists locally only
 - Next action: on a "gone" answer, offer the driver two or three ranked alternatives within minutes
   instead of silence - the near miss that is still a conversion
+- Snapshot updated: yes
+
+### AG-0040 — 2026-12-09 08:05 UTC — A proposal that separates the valuable items from the expensive ones
+
+- Agent / session: Perplexity Computer (`/root`), cloud sandbox; repository read, no application code
+  changed, no test run beyond the existing suite state
+- Branch / base / HEAD: `main` from `4195a52` (AG-0039), ended at this entry's commit
+- Checkpoint / authorisation: Sam, in this thread: "correct what you need to in item E then create a
+  proposal to use what has value in what i was inquiring and what does not to gauge if implementation
+  is necessary". Documentation only - no code, no migration, no deployment, no change to the binding
+  product model
+- Scope claimed: one new document, `PROPOSAL_SHOP_RELAY.md`, and the usual state files. Left every other
+  file untouched
+- Files changed: `PROPOSAL_SHOP_RELAY.md` (new), this file and the four state documents
+- Files read to reach the verdicts, so the appraisal is evidence and not opinion: `backend/models.py`
+  (`Shop`, `Lead`, `OfferPhoto`, the lead status vocabulary), `backend/routing.py`
+  (`shop_alert_text`, `send_alert`), `backend/shop_reply.py` (`public_state`), `backend/quotes.py`
+  (`book`, `booking_blocked_reason`), `backend/offers.py` (`INCLUDE_FIELDS`), and a search of the
+  whole tree for SMS, lead time, deposit, card-on-file and no-show vocabulary - all of which return
+  nothing
+- What the proposal says, in one line each: A is built except SMS and a structured time proposal; B is
+  half built, the driver side has the vehicle and the shop side does not; C is built for the driver and
+  absent for the shop, and has no way to express exclusions; D is absent and should be built as
+  honesty on both screens rather than a gate; E is the wrong instrument and the real defect is that no
+  outcome is recorded, so a no-show is indistinguishable from a paying customer. The concierge
+  time-window idea is worth building as a structured time on the shop's answer, not as a second
+  booking vocabulary. The pitch tactic needs a report, not a feature
+- The correction asked for in item E: the framing, not the code. A deposit would paper over a
+  measurement gap at the price of the promise in `ROADMAP.md` section 1a, and adding it would make
+  every "nothing has been charged" screen false. The proposal recommends recording came / did not come
+  once, by the desk, and asks Sam for an explicit decision before section 1a is ever amended. No
+  document was edited to claim otherwise, because nothing in the repository claimed a hold existed
+- Commands run: `rg` reads across `backend/` and `frontend/src` for the SMS, lead-time, deposit,
+  card-on-file and no-show vocabulary (no hits); `python3 scripts/agent_log_check.py` (fails on AG-0022
+  only). No test suite was run this slice because no application code changed
+- Tests: no application code changed, so the suite state is unchanged from AG-0039 - backend 349 pass
+  with the same 14 by-design failures, frontend 197 across 17 suites, build compiles (last run
+  AG-0039). `agent_log_check.py` still fails on AG-0022 only, so the commit carries `SKIP_AGENT_LOG=1`
+- Decisions / approvals: none taken. Six decisions are put to Sam in the document - SMS now or later,
+  the two shop-side additions, minimum notice as display only, outcomes instead of a deposit, and
+  whether Supabase gets migrations `0005`-`0009`
+- Blockers / risks: the proposal's value depends on shop feedback the repository does not hold; the
+  objections it ranks come from the call pattern, not from recorded conversations. Supabase remains at
+  `0004`, and items B to D would each add a column when approved
+- Deployment: none
+- Next action: on Sam's approval, the shop-side vehicle fields and size source first - hours of work,
+  and the one item that stops a shop ordering the wrong rubber
 - Snapshot updated: yes
