@@ -1442,7 +1442,7 @@ read the "Half-written" block before you touch code.
   weekly confirmation is enforced in the query and then made invisible to the driver, and a shop gets no
   evidence of what the listing produced. This slice is those two. No deploy, no hosted migration
 - Scope claimed: the claim row above
-- Files changed so far: `frontend/src/lib/offers.js` (new `freshnessLine`), 
+- Files changed: `frontend/src/lib/offers.js` (new `freshnessLine`), 
   `frontend/src/components/site/OffersResults.jsx` (per-card "Confirmed by the shop..." line, the ask
   copy now says a person rings the set in and that details go to us, not the shop, and the trust strip
   says "Re-checked with the shop every week"), `backend/receipt.py` (new: `week_numbers`,
@@ -1473,4 +1473,7 @@ read the "Half-written" block before you touch code.
 - Blockers / risks: none technical. The receipt's answer-rate threshold in `ask_line` (70%) is a guess
 - Next action: write `backend/tests/test_checkpoint9_receipt.py`, add the send route to the no-writes
   allow-list, then run the backend suite
+- Correction: the field above was first written as "Files changed so far", which the log checker
+  rejects. Corrected in place minutes after pushing, because a malformed entry is worse than a
+  one-field edit; recorded here rather than silently.
 - Snapshot updated: yes
