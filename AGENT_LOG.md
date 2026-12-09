@@ -109,8 +109,8 @@ Updated by the most recent entry. Keep to one screen.
   `.github/workflows/shop-nudges.yml` is daily at 13:00 UTC, dry unless dispatched to send
 - Test state (`main` at this commit, AG-0088): backend **522 passed / 14 by-design failures** (the named
   checkpoint0/1 set, untouched) run locally against PostgreSQL 18.7 with the CI deselect list; frontend
-  **279 of 279 across 27 suites**; production build compiles. CI before the merge: green on `e001c4d`,
-  `dd568d2` and `6ee003d`; the merge commit's own run is watched in AG-0088
+  **279 of 279 across 27 suites**; production build compiles. CI: green on `e001c4d`, `dd568d2` and
+  `6ee003d` before the merge, and **green on `main` at `d0e5804`** after it (backend, frontend and log)
 - Migration head: `0017_access_links`, locally **and on the live host** (`GET /api/health` reports `0017`
   after the Railway deploy of `ca1e8c9`)
 - Deployment: none by hand. Railway builds `main` and runs its own start command
