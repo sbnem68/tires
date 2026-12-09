@@ -13,6 +13,8 @@ by the schema.
 """
 import argparse
 
+from datetime import datetime, time, timedelta, timezone
+
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -196,12 +198,104 @@ def seed_review_cities_only(session: Session) -> None:
         )
 
 
+DEMO_SHOP = {
+    "slug": "abc-auto",
+    "name": "ABC Auto",
+    "city_slug": "ottawa",
+    "status": "active",
+    "is_demo": True,
+    "sells_used_tires": True,
+    "install_capacity_per_day": 6,
+    "top_sizes": ["205/55R16", "215/60R16", "225/65R17"],
+    "notes": "Demo partner for staging and Checkpoint 5/6 tests. Never a real production partner.",
+}
+
+# (brand, brand_tier, package, tire_size, tire_type, price_cents, availability)
+DEMO_OFFERS = [
+    ("Toyo", "semi_known", "pair", "205/55R16", "all_season", 26000, "Same-day or next-day appointment"),
+    ("Bridgestone", "well_known", "pair", "205/55R16", "all_season", 34000, "Same-day or next-day appointment"),
+    ("Sumitomo", "semi_known", "set_of_4", "205/55R16", "all_season", 39000, "Same-day or next-day appointment"),
+    ("Goodyear", "well_known", "set_of_4", "205/55R16", "winter", 57000, "Same-day or next-day appointment"),
+]
+
+
+def seed_demo_offers(session: Session) -> dict:
+    """ABC Auto and its four demo offers. Staging only, idempotent, and never a real partner.
+
+    Every row carries is_demo=True, which the public query removes in production, and the
+    all-in check constraint means none of these can be active unless every component is included.
+    """
+    import settings
+
+    if settings.is_production():
+        raise RuntimeError("Refusing to seed demo partner data outside staging or development.")
+
+    from models import Shop, ShopOffer
+
+    city = session.scalars(select(City).where(City.slug == DEMO_SHOP["city_slug"])).one_or_none()
+    if city is None:
+        raise RuntimeError("The demo shop's city is not seeded; run the location seed first.")
+
+    stmt = insert(Shop).values(city_id=city.id, **{k: v for k, v in DEMO_SHOP.items() if k != "city_slug"})
+    shop_id = session.execute(stmt.on_conflict_do_update(
+        index_elements=["slug"],
+        set_={"name": DEMO_SHOP["name"], "status": DEMO_SHOP["status"], "is_demo": True,
+              "sells_used_tires": DEMO_SHOP["sells_used_tires"],
+              "install_capacity_per_day": DEMO_SHOP["install_capacity_per_day"],
+              "top_sizes": DEMO_SHOP["top_sizes"], "notes": DEMO_SHOP["notes"],
+              "updated_at": func.now()},
+    ).returning(Shop.id)).scalar_one()
+
+    for brand, tier, package, size, tire_type, price, note in DEMO_OFFERS:
+        offer = session.scalars(
+            select(ShopOffer).where(
+                ShopOffer.shop_id == shop_id,
+                ShopOffer.package_type == package,
+                ShopOffer.brand == brand,
+                ShopOffer.tire_sizes.contains([size]),
+            )
+        ).one_or_none()
+        values = {
+            "package_type": package,
+            "tire_count": 2 if package == "pair" else 4,
+            "brand": brand,
+            "brand_tier": tier,
+            "tire_type": tire_type,
+            "condition": "new",
+            "tire_sizes": [size],
+            "price_all_in_cents": price,
+            "status": "active",
+            "includes_tires": True,
+            "includes_mounting": True,
+            "includes_balancing": True,
+            "includes_disposal": True,
+            "includes_taxes": True,
+            "availability_note": note,
+            # Demo offers are valid for a bounded window; the public query never shows an expired offer.
+            "valid_from": datetime.combine(datetime.now(timezone.utc).date(), time.min, tzinfo=timezone.utc),
+            "valid_until": datetime.combine(datetime.now(timezone.utc).date() + timedelta(days=120), time(23, 59, 59), tzinfo=timezone.utc),
+            "is_demo": True,
+        }
+        if offer is None:
+            session.add(ShopOffer(shop_id=shop_id, **values))
+        else:
+            for key, value in values.items():
+                setattr(offer, key, value)
+    session.flush()
+    return {"shop": DEMO_SHOP["slug"], "offers": len(DEMO_OFFERS)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed the location directory.")
     parser.add_argument(
         "--review-cities-only",
         action="store_true",
         help="Seed only Ottawa, Toronto and Hamilton for the Replit preview.",
+    )
+    parser.add_argument(
+        "--with-demo-offers",
+        action="store_true",
+        help="Also seed ABC Auto and four clearly flagged demo offers (staging/development only).",
     )
     args = parser.parse_args()
 
@@ -212,11 +306,14 @@ def main() -> None:
             seed_review_cities_only(s)
         else:
             totals = seed_locations(s)
+        demo = seed_demo_offers(s) if args.with_demo_offers else None
         s.commit()
     if args.review_cities_only:
         print("Restricted preview city seed complete.")
     else:
         print("Seed complete:", totals)
+    if demo:
+        print("Demo partner seeded:", demo)
 
 
 if __name__ == "__main__":

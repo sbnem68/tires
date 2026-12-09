@@ -111,9 +111,16 @@ def test_no_public_write_endpoints_exist(client):
     assert client.post("/api/public/locations", json={}).status_code == 405
 
 
-def test_no_customer_or_inventory_records_exist(session):
-    for model in (Lead, InterestRegistration, Shop, ShopOffer):
+def test_no_customer_records_and_no_real_inventory_exist(session):
+    """Checkpoint 1 asks for no customer data and no real inventory.
+
+    Checkpoint 5 deliberately adds ABC Auto and four offers, so inventory is allowed only when every
+    shop and offer is flagged is_demo and therefore hidden by the public query in production.
+    """
+    for model in (Lead, InterestRegistration):
         assert session.scalar(select(func.count()).select_from(model)) == 0, model.__tablename__
+    assert session.scalar(select(func.count()).select_from(Shop).where(Shop.is_demo.is_(False))) == 0
+    assert session.scalar(select(func.count()).select_from(ShopOffer).where(ShopOffer.is_demo.is_(False))) == 0
 
 
 def test_tax_components_are_unverified_placeholders(session):
