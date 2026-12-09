@@ -115,11 +115,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0019 | Perplexity Computer (`/root`) | The driver-facing picture strip (`frontend/src/components/site/OfferPhotos.jsx`, `OffersResults.jsx`, `QuotePage.jsx`), the operator uploader (`frontend/src/components/admin/OfferPhotoPanel.jsx`, `AdminOffersPage.jsx`, `frontend/src/lib/offersApi.js`), and demo photographs in `backend/scenario_open_city.py`. Not touching: `backend/photos.py`, the photo migration, the public photo route, object storage | `main` | 2026-12-09 06:40 | Building - claim row written after the code it covers (recorded honestly in AG-0019) |
 
 ---
-
-| AG-0032 | Perplexity Computer (`/root`) | Driver-side freshness and the shop receipt: `frontend/src/lib/offers.js`, `frontend/src/components/site/OffersResults.jsx`, `backend/receipt.py`, `backend/admin_api.py`, `backend/intake.py`, `frontend/src/pages/ShopPage.jsx`, their tests. Not touching: `backend/routing.py` behaviour, quotes, payments, `offers.py`'s public visibility rule | `main` | 2026-12-09 06:05 | Building |
 
 ## Entries
 
