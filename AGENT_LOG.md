@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 05:45 by AG-0026
+- Updated (UTC): 2026-12-09 06:00 by AG-0027
 - Branch / HEAD: `main` at this entry's commit (`92f53df` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -1230,4 +1230,28 @@ write `none` rather than leaving a field blank.
   another size still sees the honest no-match state
 - Next action: Sam walks both journeys - buy two tires, and buy four - in Toronto or Hamilton at
   `225/65R17`, and checks the pair prices read sensibly against the sets
+- Snapshot updated: yes
+
+### AG-0027 — 2026-12-09 06:00 UTC — Pair wording where the page said "set"
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 to AG-0026
+- Branch / base / HEAD: `main` from `24725b3`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Wording correction found by walking the pair journey live
+  after AG-0026
+- Scope claimed: driver-facing copy only - `frontend/src/components/site/OffersResults.jsx` and
+  `frontend/src/pages/QuotePage.jsx`. No data, no routes, no rules
+- The defect: with pairs on the preview, the offer card still said "we can check this set with the shop"
+  and the quote page said "confirmed this set and this price", "The set" and "anything about the set".
+  A driver buying two tires read the wrong noun in three places
+- Files changed: `frontend/src/components/site/OffersResults.jsx`, `frontend/src/pages/QuotePage.jsx`
+- Commands run: `yarn test --watchAll=false` (14 suites, 159 tests), `yarn build` (compiled, bundle
+  `main.dedc7a82.js`), `git push origin main`
+- Tests: frontend 159 of 159 pass; no test asserted the old wording, so nothing was rewritten to fit the
+  change. Backend pytest not run (no Postgres here)
+- Decisions / approvals: the ask note now says "pair" or "set" from the offer's own `package_type`, and
+  the quote page's section heading follows `package_label`. "Confirmed these tires and this price" was
+  chosen over "confirmed this pair" so one sentence covers both packages
+- Blockers / risks: the quote page change is untested against a real pair quote, because no quote exists
+  in the preview yet; the string is derived from data the page already renders
+- Next action: Sam walks both journeys; the next build slice is still the first Checkpoint 9 item
 - Snapshot updated: yes

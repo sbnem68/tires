@@ -115,11 +115,13 @@ export default function QuotePage() {
             <p className="mt-2 text-sm text-muted-foreground" data-testid="quote-intro">
               {quote.accepted
                 ? `${shop ? shop.name : "The shop"} has your acceptance and will expect you at your appointment. Pay the shop when you arrive.`
-                : `${shop ? shop.name : "The shop"} confirmed this set and this price. Nothing is paid yet.`}
+                : `${shop ? shop.name : "The shop"} confirmed these tires and this price. Nothing is paid yet.`}
             </p>
 
             <section className="mt-6 rounded-2xl border bg-card p-6" aria-labelledby="quote-set">
-              <h2 id="quote-set" className="font-heading text-lg font-semibold">The set</h2>
+              <h2 id="quote-set" className="font-heading text-lg font-semibold">
+                {quote.package_label === "Pair" ? "The pair" : "The set"}
+              </h2>
               <dl className="mt-2">
                 <Row label="Tires" value={`${quote.package_label} · ${quote.condition === "used" ? "used" : "new"}`} testId="quote-package" />
                 <Row label="Size" value={quote.tire_size} testId="quote-size" />
@@ -204,7 +206,7 @@ export default function QuotePage() {
             )}
 
             <p className="mt-6 text-xs text-muted-foreground">
-              The shop fits the tires and takes payment. If anything about the set or the price looks
+              The shop fits the tires and takes payment. If anything about the tires or the price looks
               wrong, call them before you drive over.
             </p>
           </>

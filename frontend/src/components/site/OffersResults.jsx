@@ -72,8 +72,8 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
       )}
       {onRequest && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid="offer-ask-note">
-          Asking sends your details so we can check this set with the shop and reply with it, or with the
-          closest alternatives.
+          Asking sends your details so we can check this {offer.package_type === "pair" ? "pair" : "set"}{" "}
+          with the shop and reply with it, or with the closest alternatives.
         </p>
       )}
     </article>
