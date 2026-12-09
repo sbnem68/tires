@@ -877,6 +877,29 @@ Any agent who discovers a necessary scope change, upgrade, or deviation must:
 
 Do not silently expand scope. Do not mark a change approved without Sam's confirmation.
 
+### 2026-12-09 — The driver can ask for a fresh check in one tap
+
+- Checkpoint: 8 (the quote), continuation of AG-0038
+- Type: Scope continuation
+- Proposed by: Sam, in the working thread: "if sam checked 2 days ago and the person may be interested
+  how can they request a live check because that would enhance the notion that they are interested in
+  that specific"
+- Approved by: Sam, in the same message; nothing deployed, no migration against Supabase
+- Reason: a quote holds for 72 hours, but the number behind it was only true on the day the shop said
+  it. The driver who opens it on day two is the warmest person in the funnel and the least likely to
+  telephone. Without a tap, the choice was a silent expiry or a call most people do not make, and the
+  interest was lost without ever being recorded.
+- Impact: `leads.recheck_requested_at` (migration `0009`, nullable timestamp);
+  `quotes.recheck_state()` decides whether the request is offered - more than 24 hours since the check,
+  quote not accepted, no request in the last 6 hours - and says why not when it is not;
+  `quotes.request_recheck()` stamps the lead, writes one `recheck_requested` event with actor `driver`,
+  and alerts the desk with the set, the price, the shop and the dashboard link.
+  `POST /api/public/quotes/{token}/recheck` is the fifth approved public write. `QuotePage` shows "Is
+  this still the price?" with the age in hours and one button, and afterwards says we are checking. The
+  desk sees `recheck` on the lead's quote state and `recheck_requested_at` on the lead list.
+- Copy rule unchanged: the request asks us to confirm. It does not hold stock, book a visit or move a
+  price - the shop still answers, and the answer still comes back as a fresh quote.
+
 ### 2026-12-09 — The yes becomes a quote in the same minute
 
 - Checkpoint: 8 (the quote) and 9 (the shop side), the action AG-0037's snapshot named as next

@@ -500,3 +500,29 @@ Test log: backend 342 pass with the same 14 by-design failures; auto-quote suite
 
 Still missing, in order: a fresh-check request from the driver's quote page; an alternatives page for a
 "gone" answer; a per-shop page holding its listing, receipt and link; a scheduler for the Monday run.
+
+## 2026-12-09 - The driver can ask for a fresh check (AG-0039)
+
+A quote holds for 72 hours, but the price behind it was only true on the day the shop said it. The
+driver who opens it on day two is the warmest person in the funnel and the least likely to pick up a
+phone. Until now their only options were to accept a number we could no longer stand behind, or to let
+it expire in silence.
+
+`POST /api/public/quotes/{token}/recheck` is that missing tap. It is offered only where it is honest -
+more than 24 hours since the check, quote not accepted, no request in the last 6 hours - and where it
+is not, the page says why instead of hiding the button. The route stamps `leads.recheck_requested_at`,
+writes one `recheck_requested` event with actor `driver`, and emails the desk with the set, the price,
+the shop and the dashboard link. A re-check is the warmest signal short of an acceptance, so it goes to
+a person, not a queue. A second tap returns the same state rather than an error.
+
+It cannot move a price, promise stock, book anything or touch another lead: the shop still answers, and
+the answer comes back through the same availability route as the first one, drawing a fresh quote with
+a new clock on it.
+
+Test log: backend 349 pass with the same 14 by-design failures; recheck suite 7 of 7; frontend 197
+across 17 suites; build compiles. Migration `0009` applied locally only; nothing deployed, Supabase
+still at `0004`.
+
+Still missing, in order: the alternatives a "gone" answer deserves; a per-shop page holding its
+listing, receipt and link; a demand signal on the shop page; a scheduler, which the desk alert and the
+Monday receipt both quietly need.

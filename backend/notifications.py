@@ -282,6 +282,44 @@ def send_operator_alert(lead, city_name: str, need_label: str) -> dict:
     return _send(operator_email(), subject, body)
 
 
+def send_operator_recheck(lead, quote, shop_name: str, city_name: str,
+                          tz_name: str = "America/Toronto",
+                          age_hours: Optional[int] = None) -> dict:
+    """Tells the desk a driver asked for a fresh check, with the one number they need to call.
+
+    A re-check is the warmest signal the funnel produces short of an acceptance, so it goes to a person
+    rather than a queue: the driver has said, in one tap, that the price was interesting and the day
+    was wrong.
+    """
+    to = operator_email()
+    checked_at = lead.shop_confirmed_at
+    subject = f"Re-check asked — {lead.first_name or 'a driver'}, {quote.brand} {quote.tire_size}"
+    vehicle = vehicle_summary(lead)
+    lines = [
+        f"{lead.first_name or 'A driver'} opened their quote and asked us to check it again.",
+        "",
+        f"- Set: {quote.tire_count} x {quote.brand} {quote.tire_size}"
+        + (f" for their {vehicle}" if vehicle else ""),
+        f"- Price we quoted: ${quote.price_all_in_cents / 100:,.2f} all in",
+        f"- Shop: {shop_name}" + (f" ({city_name})" if city_name else ""),
+    ]
+    if checked_at is not None:
+        when = _when(checked_at, tz_name)
+        lines.append(f"- Last checked: {when}" + (f", {age_hours} hours ago" if age_hours else ""))
+    lines += [
+        "",
+        "Call the shop, confirm the set and the price, then answer the availability question so the",
+        "driver gets a fresh quote with a new clock on it:",
+        dashboard_link(lead.id),
+        "",
+        "They asked from their quote page, which means they are still interested. This is the call worth",
+        "making first.",
+        "",
+        "— Tires4Today",
+    ]
+    return _send(to, subject, "\n".join(lines))
+
+
 def reset_outbox() -> None:
     """Test helper."""
     OUTBOX.clear()

@@ -131,8 +131,20 @@ The quote the driver opens now lists what "all in" covers, part by part, and pri
 confirmed it and whether the shop or the desk did the checking. If a shop leaves a note, the driver sees
 it in their words, attributed to them.
 
-Still missing, in the order they matter: a fresh-check request on the driver's quote page, an
-alternatives page for a "gone" answer, a per-shop page that shows its listing, its receipt and its link
+### When a driver asks you to check again
+
+A quote more than a day old offers the driver one button: "Check this price again". When they tap it
+you get an email with the set, the price we quoted, the shop and a link to the lead, and the lead
+carries `recheck_requested_at`. That is the warmest thing in the funnel short of an acceptance - the
+driver has said the price was interesting and the day was wrong - so call the shop before anything else
+in the queue, then record the answer on the availability screen as usual. The quote is drawn and sent
+again by itself.
+
+The button only appears when it is honest: more than 24 hours since the check, the quote not accepted,
+and no request from the same driver in the last six hours. Outside those, the page explains instead of
+offering it, so nobody taps into silence.
+
+Still missing, in the order they matter: an alternatives page for a "gone" answer, a per-shop page that shows its listing, its receipt and its link
 in one place, a demand signal on the shop's own page ("11 drivers wanted this size and you had no
 price"), and a scheduler for the Monday run. None of them needs a new rule; they need a screen or a
 link.

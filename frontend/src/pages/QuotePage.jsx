@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { CheckCircle2, Clock, MapPin, Phone, X } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { Seo } from "@/components/site/Seo";
-import { acceptQuote, getQuote, quoteProblem } from "@/lib/quoteApi";
+import { acceptQuote, getQuote, quoteProblem, requestRecheck } from "@/lib/quoteApi";
 import { formatPhone } from "@/lib/contact";
 
 /**
@@ -92,6 +92,9 @@ export default function QuotePage() {
   const [problem, setProblem] = useState("");
   const [accepting, setAccepting] = useState(false);
   const [acceptProblem, setAcceptProblem] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [checkProblem, setCheckProblem] = useState("");
+  const [checkAsked, setCheckAsked] = useState(false);
 
   const load = useCallback(() => {
     let live = true;
@@ -118,6 +121,22 @@ export default function QuotePage() {
       })
       .finally(() => setAccepting(false));
   };
+
+  const askForCheck = () => {
+    setChecking(true);
+    setCheckProblem("");
+    requestRecheck(token)
+      .then((data) => {
+        setCheckAsked(true);
+        if (data?.quote) setQuote(data.quote);
+      })
+      .catch((error) => setCheckProblem(quoteProblem(error)))
+      .finally(() => setChecking(false));
+  };
+
+  const recheck = quote?.recheck;
+  const canAskForCheck = Boolean(recheck?.can_request);
+  const askedBefore = Boolean(checkAsked || recheck?.requested_at);
 
   const shop = quote?.shop;
 
@@ -199,6 +218,35 @@ export default function QuotePage() {
               <Row label="Time the shop offered" value={when(quote.appointment_at)} testId="quote-appointment" />
               <Row label="Contact at the shop" value={shop?.counter_contact_name} testId="quote-contact" />
             </section>
+
+            {!quote.accepted && (canAskForCheck || askedBefore) && (
+              <div className="mt-4 rounded-2xl border bg-card p-6" data-testid="quote-recheck">
+                <p className="font-semibold">
+                  {askedBefore ? "We’re checking that price for you" : "Is this still the price?"}
+                </p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {askedBefore
+                    ? `We have your request and we’ll come back to you as soon as ${shop?.name || "the shop"} confirms. Nothing to do until then.`
+                    : `${shop?.name || "The shop"} confirmed this ${recheck?.age_hours ? `${recheck.age_hours} hours` : "a while"} ago. Prices move, so one tap asks us to confirm it again before you drive over.`}
+                </p>
+                {canAskForCheck && !askedBefore && (
+                  <button
+                    type="button"
+                    onClick={askForCheck}
+                    disabled={checking}
+                    className="t4t-btn-secondary t4t-focus mt-4 w-full min-h-[44px] disabled:opacity-60"
+                    data-testid="quote-recheck-button"
+                  >
+                    {checking ? "Asking…" : "Check this price again"}
+                  </button>
+                )}
+                {checkProblem && (
+                  <p className="mt-2 text-sm font-medium text-red-600" role="alert" data-testid="quote-recheck-problem">
+                    {checkProblem}
+                  </p>
+                )}
+              </div>
+            )}
 
             {quote.accepted ? (
               <div className="mt-4 rounded-2xl border border-[hsl(var(--t4t-cta))] bg-card p-6" data-testid="quote-accepted">

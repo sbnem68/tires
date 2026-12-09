@@ -385,6 +385,10 @@ def serialize_lead(lead: Lead, city: Optional[City] = None) -> dict:
         "created_at": lead.created_at.isoformat() if lead.created_at else None,
         "status": lead.status,
         "is_demo": lead.is_demo,
+        # Set when the driver taps "check this again" on a quote that had aged. The desk sorts on it,
+        # because it is the warmest signal in the funnel short of an acceptance.
+        "recheck_requested_at": (lead.recheck_requested_at.isoformat()
+                                 if lead.recheck_requested_at else None),
         "city": city.name if city else None,
         "city_slug": city.slug if city else None,
         "need": lead.need_type,

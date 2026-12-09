@@ -188,6 +188,17 @@ def get_quote(token: str, session: Session = Depends(get_session)):
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
 
+@router.post("/quotes/{token}/recheck")
+def recheck_quote(token: str, session: Session = Depends(get_session)):
+    """The driver asking, in one tap, for an aged price to be confirmed again. Writes one stamp."""
+    try:
+        result = quote_rules.request_recheck(session, token)
+    except quote_rules.QuoteError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+    return result
+
+
 @router.post("/quotes/{token}/accept")
 def accept_quote(token: str, session: Session = Depends(get_session)):
     """The driver accepting their quote. Idempotent, and it books nothing."""

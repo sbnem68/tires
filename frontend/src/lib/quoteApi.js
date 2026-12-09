@@ -16,6 +16,13 @@ export const getQuote = (token) => axios.get(url(token)).then((response) => resp
  */
 export const acceptQuote = (token) => axios.post(`${url(token)}/accept`).then((response) => response.data);
 
+/**
+ * The driver asking us to confirm an aged price again (AG-0039). One tap, one stamp, and the desk is
+ * told; the shop still answers, so this promises nothing except that we will ask.
+ */
+export const requestRecheck = (token) =>
+  axios.post(`${url(token)}/recheck`).then((response) => response.data);
+
 /** A sentence to show for a rejected read or acceptance, taken from the API when it sends one. */
 export const quoteProblem = (error) => {
   const detail = error?.response?.data?.detail;

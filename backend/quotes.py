@@ -35,6 +35,12 @@ from models import City, Lead, LeadEvent, Quote, Shop, ShopOffer
 # and short enough that a shop's price is still the price it gave.
 QUOTE_TTL_HOURS = 72
 
+# A quote holds for 72 hours, but the price behind it was only true on the day it was checked. A
+# driver can ask for a fresh check: not before the price is a day old (there is nothing to refresh),
+# and not more than once every few hours (the same driver must not ring the bell every minute).
+RECHECK_MIN_AGE_HOURS = 24
+RECHECK_COOLDOWN_HOURS = 6
+
 MAX_PRICE_CENTS = routing.MAX_PRICE_CENTS
 
 PACKAGE_LABELS = offer_rules.PACKAGE_LABELS
@@ -394,6 +400,8 @@ def state(session: Session, lead: Lead) -> dict:
         "booking_blocked": blocked,
         "can_book": blocked is None,
         "quote_ttl_hours": QUOTE_TTL_HOURS,
+        # The desk's copy of the driver's one-tap request: when they last asked for a fresh check.
+        "recheck": recheck_state(session, current, lead) if current else None,
     }
 
 
@@ -442,6 +450,82 @@ def send_link(session: Session, quote: Quote) -> dict:
     session.flush()
     return {"quote": serialize(quote), "link": notifications.quote_link(quote),
             "delivery": {k: delivery.get(k) for k in ("to", "subject", "transport", "ok", "error")}}
+
+
+def recheck_state(session: Session, quote: Quote, lead: Optional[Lead]) -> dict:
+    """Whether this driver can ask us to confirm the price again, and why not when they cannot.
+
+    The request exists for the driver who found the quote a day or two after we checked it: they are
+    interested, the number is stale, and the alternative is a phone call most people will not make.
+    """
+    now = _now()
+    checked_at = _aware(lead.shop_confirmed_at) if lead is not None and lead.shop_confirmed_at else None
+    requested_at = (_aware(lead.recheck_requested_at)
+                    if lead is not None and lead.recheck_requested_at else None)
+    state = {
+        "can_request": False,
+        "reason": None,
+        "reason_code": None,
+        "checked_at": checked_at.isoformat() if checked_at else None,
+        "requested_at": requested_at.isoformat() if requested_at else None,
+        "age_hours": int((now - checked_at).total_seconds() // 3600) if checked_at else None,
+        "min_age_hours": RECHECK_MIN_AGE_HOURS,
+        "cooldown_hours": RECHECK_COOLDOWN_HOURS,
+    }
+    if quote.status == "accepted":
+        state.update(reason_code="accepted",
+                     reason="You already accepted this quote. Call the shop if the time has to move.")
+        return state
+    if checked_at is None:
+        state.update(reason_code="not_checked", reason="This price has not been confirmed yet.")
+        return state
+    age = now - checked_at
+    if age < timedelta(hours=RECHECK_MIN_AGE_HOURS):
+        state.update(reason_code="too_recent",
+                     reason=f"We checked this price less than {RECHECK_MIN_AGE_HOURS} hours ago.")
+        return state
+    if requested_at is not None and now - requested_at < timedelta(hours=RECHECK_COOLDOWN_HOURS):
+        state.update(reason_code="just_requested",
+                     reason="You already asked us to check. We are on it.")
+        return state
+    state["can_request"] = True
+    return state
+
+
+def request_recheck(session: Session, token: str) -> dict:
+    """The driver asking, in one tap, for the shop to be asked again.
+
+    One public write, and a small one: it stamps the lead and tells the desk. It cannot change a price,
+    promise stock or book anything - the shop still answers, and the answer still comes back as a fresh
+    quote through the same route the first one did.
+    """
+    quote = by_token(session, token)
+    lead = session.get(Lead, quote.lead_id)
+    if lead is None:
+        raise QuoteError("That quote is no longer with a lead.", 404)
+    state = recheck_state(session, quote, lead)
+    if not state["can_request"] and state["reason_code"] == "just_requested":
+        # A second tap is the same request, not an error: the driver should see that we have it.
+        return {"requested": False, "recheck": state, "quote": public_state(session, quote)}
+    if not state["can_request"]:
+        raise QuoteError(state["reason"] or "This quote cannot be re-checked.", 409)
+
+    lead.recheck_requested_at = _now()
+    shop = session.get(Shop, quote.shop_id)
+    city = session.get(City, lead.requested_city_id)
+    _event(session, lead, "recheck_requested", actor="driver", payload={
+        "quote_id": str(quote.id), "checked_at": state["checked_at"],
+        "age_hours": state["age_hours"]})
+    session.flush()
+
+    import notifications
+
+    delivery = notifications.send_operator_recheck(
+        lead, quote, shop.name if shop else "the shop", city.name if city else "",
+        city.timezone if city and city.timezone else "America/Toronto", state["age_hours"])
+    return {"requested": True, "recheck": recheck_state(session, quote, lead),
+            "delivery": {k: delivery.get(k) for k in ("to", "subject", "transport", "ok", "error")},
+            "quote": public_state(session, quote)}
 
 
 def auto_quote_after_answer(session: Session, lead: Lead, actor: str = "operator") -> dict:
@@ -552,6 +636,9 @@ def public_state(session: Session, quote: Quote) -> dict:
         # website creates: a number with no parts and no person behind it.
         "inclusions": inclusions(session.get(ShopOffer, quote.offer_id) if quote.offer_id else None),
         "checked": checked(session, lead) if lead is not None else {},
+        # One tap to ask us to confirm a price that has aged, so interest does not have to become a
+        # phone call the driver will not make.
+        "recheck": recheck_state(session, quote, lead),
     }
 
 

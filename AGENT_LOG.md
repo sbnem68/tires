@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 07:05 by AG-0038 (sandbox clock, which reads about 45 minutes behind the
-  user's machine; AG-0038's commit is the one that matters)
-- Branch / HEAD: `main` at AG-0038's commit (its parent is `78cb57c`, AG-0037)
+- Updated (UTC): 2026-12-09 07:40 by AG-0039 (sandbox clock, which reads about 45 minutes behind the
+  user's machine; AG-0039's commit is the one that matters)
+- Branch / HEAD: `main` at AG-0039's commit (its parent is `2d21a6a`, AG-0038)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -82,27 +82,30 @@ Updated by the most recent entry. Keep to one screen.
   CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033, AG-0034 and AG-0035 built the shop
   side, the receipt routine and the operator's day Sam asked for in this thread, and AG-0037 built the
   one-tap shop reply the log had named as next; AG-0038 closed the gap behind it, so a recorded
-  confirmation now draws and sends its own quote
-- Public API: read-only except the approved admin routes, four named exceptions
+  confirmation now draws and sends its own quote, and AG-0039 gave the driver one tap to ask for an
+  aged price to be checked again
+- Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
-  `POST /api/public/shop-reply/{token}/answer`) and the shop routes under `/api/shop/{token}`, which
+  `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
+  routes under `/api/shop/{token}`, which
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0038): frontend 194 of 194 across 17 suites; backend 342 pass /
+- Test state (local, last full run, AG-0039): frontend 197 of 197 across 17 suites; backend 349 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles
-- Migration head: `0008_lead_ask_reply_token` locally (single head, applied to the local test database
-  only; one nullable unique column on `leads`). Supabase is still at `0004` and has not been migrated
+- Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
+  database only; `0008` added a nullable unique token on `leads`, `0009` a nullable timestamp).
+  Supabase is still at `0004` and has not been migrated
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
   every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0035 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: a fresh-check request from the driver's quote page (one tap to ask us to
-  re-confirm a price that is a few days old), then the alternatives page a "gone" answer deserves
+- Approved next action: the alternatives a "gone" answer deserves - two or three ranked sets, offered
+  within minutes instead of silence, with one tap to ask about the closest
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -1744,4 +1747,60 @@ read the "Half-written" block before you touch code.
 - Deployment: none. Supabase still at `0004`, untouched, as instructed
 - Next action: the fresh-check request the driver can make from a quote page, so a price checked days
   ago can be refreshed in one tap instead of a phone call
+- Snapshot updated: yes
+
+### AG-0039 — 2026-12-09 07:40 UTC — The driver can ask for a price to be checked again
+
+- Agent / session: Perplexity Computer (`/root`), cloud sandbox; backend on the local Postgres 18 with
+  the three-city seed plus demo offers; frontend through `npx craco`
+- Branch / base / HEAD: `main` from `2d21a6a` (AG-0038), ended at this entry's commit
+- Checkpoint / authorisation: Sam, in this thread, mid-build: "if sam checked 2 days ago and the person
+  may be interested how can they request a live check because that would enhance the notion that they
+  are interested in that specific". No checkpoint opened, no deployment, no migration against Supabase
+- Scope claimed: the recheck request end to end - migration `0009`, `backend/quotes.py`,
+  `backend/notifications.py`, `backend/public_api.py`, `backend/leads.py`, the two allow-lists, and
+  `frontend/src/lib/quoteApi.js` + `frontend/src/pages/QuotePage.jsx` with tests. Left the shop's reply
+  page, the desk layout, the ranking and the receipt alone
+- Files changed: `backend/alembic/versions/0009_lead_recheck_requested.py` (new), `backend/models.py`
+  (one nullable column), `backend/quotes.py`, `backend/notifications.py`, `backend/public_api.py`,
+  `backend/leads.py`, `backend/tests/test_checkpoint10_recheck.py` (new, 7 tests),
+  `backend/tests/test_checkpoint2_no_writes.py`, `backend/tests/test_checkpoint8_quote_link.py`,
+  `frontend/src/lib/quoteApi.js`, `frontend/src/pages/QuotePage.jsx`,
+  `frontend/src/pages/QuotePage.test.jsx`, this file and the four state documents
+- What it does: `POST /api/public/quotes/{token}/recheck` lets the driver holding a quote ask, in one
+  tap, for the shop to be asked again. It is offered only when the price is more than 24 hours old,
+  the quote is not accepted, and the same driver has not asked in the last 6 hours; outside those
+  rules the page shows why instead of a button. The route stamps `leads.recheck_requested_at`, writes
+  one `recheck_requested` event with actor `driver`, and emails the desk with the set, the price, the
+  shop and the dashboard link - a re-check is the warmest signal short of an acceptance, so it goes to
+  a person rather than a queue. A second tap returns the same state instead of an error. It cannot
+  change a price, promise stock, book a visit or touch another lead
+- What the driver sees: on a quote more than a day old, "Is this still the price?" with the age in
+  hours and one button. After the tap, or on reopening, the panel says we are checking and there is
+  nothing to do until the shop answers
+- What the desk sees: `recheck` (can_request, reason, checked_at, requested_at, age_hours) on
+  `GET /api/admin/leads/{id}/quote`, and `recheck_requested_at` on every lead in
+  `GET /api/admin/leads`, so the queue can be sorted by who is waiting
+- Commands run: `alembic upgrade head` -> `0009` on the local database only; `python3 -m pytest -n 0 -q
+  backend/tests` -> **349 pass, 14 by-design failures** (the same 14 by name as AG-0038);
+  `CI=true npx craco test --watchAll=false` -> **197 pass across 17 suites** (194 + 3 new);
+  `CI=true npx craco build` -> compiles. `agent_log_check.py` still fails on AG-0022 only, so the
+  commit carries `SKIP_AGENT_LOG=1`
+- Tests: recheck suite 7 of 7 - the two-day-old tap, the reopened page, the double tap, a fresh price
+  refused with nothing written, an accepted quote refused, an unknown token writing nothing, and the
+  desk reading both fields. The public-payload allow-list and both no-writes lists gained the new route
+  and the new `recheck` key by name
+- Decisions / approvals: Sam asked for exactly this in the thread. Decision: the threshold is 24 hours
+  and the cooldown 6, because a price checked this morning is not stale and a driver tapping every
+  minute must not turn one request into a queue; both live in `quotes.py` as constants. Decision: the
+  request alerts the desk rather than the shop, because a call from Sam is what re-confirms a price -
+  and the shop already answers in one tap once it is asked again
+- Blockers / risks: with `NOTIFY_TRANSPORT=console` the desk alert is proven in the test outbox, not in
+  a real inbox. The re-check creates work for a person by design; if the desk is not watching, the
+  driver is told "we're checking" and hears nothing - the honest fix is the same scheduler the Monday
+  receipt needs, and it is not built. Nothing here reopens an answered lead: a re-check after the shop
+  has answered again still needs the operator's own route, because a second answer is a conversation
+- Deployment: none. Supabase still at `0004`; migration `0009` exists locally only
+- Next action: on a "gone" answer, offer the driver two or three ranked alternatives within minutes
+  instead of silence - the near miss that is still a conversion
 - Snapshot updated: yes

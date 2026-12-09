@@ -42,6 +42,8 @@ const quote = (overrides = {}) => ({
     { label: "Taxes", included: true },
   ],
   checked: { confirmed_at: "2026-12-09T14:12:00+00:00", confirmed_by: "shop", note: null },
+  recheck: { can_request: false, reason_code: "too_recent", requested_at: null,
+             checked_at: "2026-12-09T14:12:00+00:00", age_hours: 2, min_age_hours: 24 },
   ...overrides,
 });
 
@@ -105,6 +107,46 @@ test("shows what the all-in price covers and who checked it", async () => {
   expect(checked.textContent).toContain("Checked with Bytown Commercial Tires");
   expect(checked.textContent).toContain("our desk");
   expect(checked.textContent).toContain("Four left, first come.");
+});
+
+test("offers one tap to check an aged price again", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    recheck: { can_request: true, reason_code: null, requested_at: null,
+               checked_at: "2026-12-07T14:12:00+00:00", age_hours: 49, min_age_hours: 24 },
+  }) });
+  await render();
+  expect(container.querySelector('[data-testid="quote-recheck"]').textContent)
+    .toContain("49 hours ago");
+  axios.post.mockResolvedValueOnce({ data: { requested: true, quote: quote({
+    recheck: { can_request: false, reason_code: "just_requested",
+               requested_at: "2026-12-09T16:00:00+00:00", age_hours: 49, min_age_hours: 24 },
+  }) } });
+
+  const button = container.querySelector('[data-testid="quote-recheck-button"]');
+  await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await act(async () => { await Promise.resolve(); });
+
+  expect(axios.post).toHaveBeenCalledWith(`/api/public/quotes/${token}/recheck`);
+  expect(container.querySelector('[data-testid="quote-recheck"]').textContent)
+    .toContain("We’re checking that price");
+  expect(container.querySelector('[data-testid="quote-recheck-button"]')).toBeNull();
+});
+
+test("shows the request as already in when the page is reopened", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    recheck: { can_request: false, reason_code: "just_requested",
+               requested_at: "2026-12-09T16:00:00+00:00", age_hours: 49, min_age_hours: 24 },
+  }) });
+  await render();
+  expect(container.querySelector('[data-testid="quote-recheck"]').textContent)
+    .toContain("We’re checking that price");
+  expect(container.querySelector('[data-testid="quote-recheck-button"]')).toBeNull();
+});
+
+test("keeps the request quiet on a price checked this morning", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  expect(container.querySelector('[data-testid="quote-recheck"]')).toBeNull();
 });
 
 test("shows no checklist when the quote carries none", async () => {

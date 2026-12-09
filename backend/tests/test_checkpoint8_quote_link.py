@@ -159,6 +159,8 @@ def test_the_link_carries_nothing_about_the_pipeline(client, session):
         # What the all-in price covers and who confirmed it (AG-0038). Both are about this one
         # quote and this one shop, so neither leaks the pipeline.
         "inclusions", "checked",
+        # The driver's one-tap fresh-check request (AG-0039): its own state, nothing about the pipeline.
+        "recheck",
     }
 
 

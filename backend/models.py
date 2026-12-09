@@ -452,6 +452,9 @@ class Lead(Base, Timestamps):
     # account and no password - the token is the credential, the same model as the intake and quote
     # links. It can record an answer and nothing else.
     ask_reply_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    # When the driver last asked us to re-confirm a price that had aged. Sorted on by the desk, and
+    # the cooldown that stops the same quote ringing the bell every hour.
+    recheck_requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     shop_confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     shop_confirmation: Mapped[Optional[dict]] = mapped_column(JSONB)
     lost_reason: Mapped[Optional[str]] = mapped_column(String(200))

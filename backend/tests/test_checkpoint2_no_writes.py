@@ -76,6 +76,10 @@ def test_every_api_route_is_read_only():
                             # only credential, and the route can only move one sent quote to
                             # accepted - it books nothing and touches no other row.
                             "/api/public/quotes/{token}/accept",
+                            # Checkpoint 8 follow-on (AG-0039): the driver asking for a fresh check on
+                            # a price that has aged. It stamps the lead and alerts the desk; it cannot
+                            # change a price, promise stock or book anything.
+                            "/api/public/quotes/{token}/recheck",
                             # Checkpoint 8: the pictures a shop sent with an offer. Token-gated, and
                             # they change what a driver sees about an offer - never the offer's price,
                             # its status or its shop. Uploading one publishes it with the offer.
@@ -126,6 +130,8 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                             if not r.path.startswith(("/api/admin/", "/api/shop/")))
     assert public_writers == ["/api/public/interest", "/api/public/leads",
                               "/api/public/quotes/{token}/accept",
+                              # The driver's fresh-check request (AG-0039): one stamp, one alert.
+                              "/api/public/quotes/{token}/recheck",
                               # The shop's reply link (AG-0037): one lead, one answer, nothing else.
                               "/api/public/shop-reply/{token}/answer"]
     # Shop writers all carry a token in the path and refuse an unknown one without touching a row.
@@ -166,7 +172,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
     # Sorted, de-duplicated: one path can carry two methods (read the conversation, record into it).
     admin = sorted({r.path for r in intake_routes if r.path.startswith("/api/admin/")})
     assert public == ["/api/public/interest", "/api/public/leads",
-                      "/api/public/quotes/{token}", "/api/public/quotes/{token}/accept"], public
+                      "/api/public/quotes/{token}", "/api/public/quotes/{token}/accept",
+                      "/api/public/quotes/{token}/recheck"], public
     assert admin == [
         "/api/admin/interest", "/api/admin/leads", "/api/admin/leads/{lead_id}",
         "/api/admin/leads/{lead_id}/ask",
