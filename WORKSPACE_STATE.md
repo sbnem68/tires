@@ -290,9 +290,11 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
 - `GET /api/public/locations` -> three cities; `GET /api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16`
   -> five offers, every one `Demo Hamilton Tire North` / `South` (demo data, `is_demo = true`)
 - `GET /api/admin/me` without a token -> 401, so the admin gate is live on the host too
-- Which database backs it is not observable from outside; `/api/health` proves only that a database is
-  connected at `0012`. That fact is what makes the Supabase note below worth checking rather than
-  repeating
+- Which database backs it: **answered by Sam (2026-12-09) - the Supabase project**. Measured read-only in
+  AG-0064: that database is at `0012`, RLS is on for 17 of 18 public tables (`alembic_version` off by
+  design), there are zero policies so it is default deny, every table is owned by `postgres` (which
+  bypasses RLS, which is why the app works), and the project's anon key is refused with `42501` on
+  `leads`, `shops`, `quotes`, `installs` and `admin_users`. A9 is closed
 - Railway project ownership, service name, backup retention and whether the deployment is the one Sam
   intends to keep: still unknown from this sandbox, and changing any Railway setting is prohibited
 - Deployment authorisation: still not approved by Sam for production traffic. The staging host is
@@ -304,14 +306,16 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
   AG-0033 commit and the tree is clean. Then read `ROADMAP.md` section 1a, which now binds every driver-facing
   screen, and continue with the next action named in the newest `AGENT_LOG.md` entry.
 - What the next agent must not do: deploy, run migrations on Railway, change Railway settings, touch `asb1.up.railway.app`, start Checkpoint 8, tag anything approved, put a secret in chat or in the repository.
-- Supabase (connected 2026-12-09): project `sbnem68's Project` (`yhvnhzkwbvbfpozofjnw`, us-east-1,
-  ACTIVE_HEALTHY) holds this schema at alembic revision `0002` - 28 cities, 14 market groups, empty
-  `shops`, `prospects`, `leads`, `quotes`. It is not wired to the app and no migration was run against
-  it, and it is at `0010` (measured directly 2026-12-09). All 18 public tables still have RLS disabled
-  there. The remediation now exists as migration `0012` (AG-0056): it enables RLS on the 17 application
-  tables with no policies, which is default deny, and was proved on the local database. It has not been
-  applied to Supabase, because that needs the project's database URL. Until it is applied, anyone with
-  the project's anon key can read `leads` and write `shop_offers` through PostgREST
+- Supabase (connected 2026-12-09, and confirmed by Sam as the database the live host reads): project
+  `sbnem68's Project` (`yhvnhzkwbvbfpozofjnw`, us-east-1, ACTIVE_HEALTHY). Measured read-only on
+  2026-12-09 (AG-0064): `alembic_version` = `0012`, 18 public tables, `rowsecurity` on for 17
+  (`alembic_version` off by design), `pg_policies` = 0, all tables owned by `postgres`
+  (`rolbypassrls = true`), and the anon key refused with `42501 permission denied` on `leads`, `shops`,
+  `quotes`, `installs` and `admin_users` through PostgREST. Migration `0012` is therefore applied where
+  it matters; the earlier note that this project sat at `0010` with every table open was stale and is
+  corrected here. The one assumption to keep in mind: the app works with RLS on because it connects as
+  the table owner - pointing `DATABASE_URL` at a non-owner role would make queries return zero rows
+  instead of failing loudly
 - Current approval status: Checkpoints 0, 1 and 3-8 approved on 2026-12-08 (Checkpoint 1 from
   2026-11-24); Checkpoint 2 approved for development only. Deployment not approved.
 - Outstanding Sam decisions: review the CP8 quote/booking slice and approve a driver-facing quote page

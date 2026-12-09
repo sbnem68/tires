@@ -1496,7 +1496,7 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | A6 | A driver's personal data cannot be deleted through the product. There is no lead-delete route, so a deletion request is a migration. | no `DELETE /leads/{id}` in `admin_api.py` | an owner-only erase that nulls contact fields and records the erasure, with a test | M |
 | A7 | Whether the Monday run is armed is invisible. It needs `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` as GitHub secrets, and the screen that creates the account cannot tell you whether the workflow has them. | `.github/workflows/monday-receipts.yml`; `admin_api.py` account creation | a "last scheduler sign-in" and "last run" line on Today, from `last_seen_at` | S |
 | A8 | Point-in-time restore has never been exercised, so nobody knows how long a lost receipt or a bad bulk import would cost. | no backup section in `README.md` or `OPERATOR_DESK.md` | a documented restore rehearsal with a date in `OPERATOR_DESK.md` | M |
-| A9 | The Supabase project `yhvnhzkwbvbfpozofjnw` is recorded as sitting at `0010` with every public table open, while the live host reports `0012`. One of those two facts is stale, and an anon key that can still read a phone number is the largest single exposure in the build. | `/api/health` on the host vs AG-0056/AG-0058 in `AGENT_LOG.md` | confirm which database the host uses, then either apply `0012` there or retire the Supabase project | S |
+| A9 | ~~Which database the host reads, and whether its tables are open.~~ **RESOLVED AG-0064**: Sam confirmed `t4.up.railway.app` reads Supabase, and the project was measured directly - `0012`, RLS on for 17 of 18 tables, zero policies, anon refused with `42501` on `leads`, `shops`, `quotes`, `installs` and `admin_users`. The earlier note that it sat at `0010` with everything open was stale. | measured, see AG-0064 | nothing; keep the connection on the owner role, because RLS default-deny plus a non-owner role would return zero rows silently | - |
 
 ### 12c-bis. Conversion measurement (delivered, AG-0063)
 
@@ -1527,7 +1527,8 @@ appears (D3, no call tracking), a repeat customer looks like a new one (no custo
 
 ### 12d. Suggested order
 
-1. **A9**, because it is the only item on this list that is a live exposure rather than a missing capability.
+1. ~~**A9**~~ — resolved in AG-0064 by Sam's answer and a direct measurement: the host reads Supabase,
+   which is at `0012` and closed to anon.
 2. **D2 + A2** as one slice: email that actually sends, and something watching `/api/health`. (A1 landed
    first, in AG-0063, because a suite nobody runs cannot protect a funnel nobody checks.)
 3. ~~**D4** before any city is promoted.~~ Done in AG-0063.

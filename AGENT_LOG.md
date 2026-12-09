@@ -72,10 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 15:05 by AG-0063 (the funnel built and tested, the two public forms put behind
-  one ceiling, and the suite finally runs itself in CI. Times are indicative - treat the sequence of
-  entries, not the clock, as the order)
-- Branch / HEAD: `main` at AG-0062's commit `03185c4`, verified identical to `origin/main` before this
+- Updated (UTC): 2026-12-09 15:55 by AG-0064 (A9 answered by Sam and then measured: the host reads
+  Supabase, and that database is at `0012` with RLS on and no grants to anon. Times are indicative -
+  treat the sequence of entries, not the clock, as the order)
+- Branch / HEAD: `main` at AG-0063's commit `ad81a32`, verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -110,10 +110,11 @@ Updated by the most recent entry. Keep to one screen.
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
   empty database in this session: `alembic upgrade head`, `seed.py --review-cities-only
   --with-demo-offers`, which reproduces the documented 357/14 baseline at the parent commit
-- Migration head: `0012_rls_public_tables` locally (RLS on the 17 application tables in `public`,
-  default deny; `alembic_version` deliberately left out). Supabase is at `0010` and still reports every
-  public table as `rowsecurity = false` - the migration exists and is proved, and applying it there is
-  one command with the project's own credentials, which this sandbox does not hold.
+- Migration head: `0012_rls_public_tables` everywhere that matters. Measured on Supabase project
+  `yhvnhzkwbvbfpozofjnw` by AG-0064: `alembic_version` = `0012`, 17 of 18 public tables have
+  `rowsecurity` on (`alembic_version` off, deliberately), zero policies, every table owned by
+  `postgres` (which bypasses RLS, so the app works), and the anon key is refused with `42501` on
+  `leads`, `shops`, `quotes`, `installs` and `admin_users`. A9 is closed in the safe direction
 - Migration head (before AG-0056): `0011_scheduler_role` locally (single head, applied to the local test database only).
   Supabase was reported as `0004`; AG-0052 measured it directly and it is at `0010`, so `0005`-`0010` are
   applied there. AG-0041 to AG-0043 added no
@@ -205,6 +206,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0061 | Perplexity Computer `/root` | Documentation backfill for AG-0044 to AG-0060: `README.md` sign-in row, env table and migration history; `ROADMAP.md` change-log entry; `AGENT_PROGRESS.md` narrative section. No product code | `main` | 2026-12-09 13:40 | done, pushed as `8f90507` |
 | AG-0062 | Perplexity Computer `/root` | Deploy state measured (host live at `0012`), `ROADMAP.md` section 12 written: driver, shop and admin gaps with evidence and effort; `WORKSPACE_STATE.md` Railway section corrected | `main` | 2026-12-09 14:00 | done, this commit |
 | AG-0063 | Perplexity Computer `/root` | Conversion funnel (`backend/metrics.py`, `GET /api/admin/metrics`, desk panel), public-write ceiling on the two public POSTs, test CI workflow, `requirements.txt` made installable | `main` | 2026-12-09 15:00 | done, this commit |
+| AG-0064 | Perplexity Computer `/root` | A9 resolved and measured: the host reads Supabase; that database is at `0012` with RLS on, zero policies and no anon grants. Documentation corrected in three places | `main` | 2026-12-09 15:55 | done, this commit |
 
 ---
 
@@ -3073,4 +3075,71 @@ This mattered beyond CI: the README's setup step was broken for every new machin
 - Next action: A9 (ask Sam which database `t4.up.railway.app` reads, then apply or retire), then SMTP so
   a quote link can actually reach a driver, then A3 (lead paging and CSV export) using the same cohort
   definitions this slice established
+- Snapshot updated: yes
+
+### AG-0064 — 2026-12-09 15:55 UTC — A9: the host reads Supabase, and Supabase is already closed
+
+- Agent / session: Perplexity Computer `/root`, this thread, after Sam answered "t4.up.railway.app reads
+  supabase project"
+- Branch / base / HEAD: `main` from `ad81a32`, ended at this entry's commit
+- Checkpoint / authorisation: none opened. Read-only measurement plus documentation: no DDL, no
+  migration applied, no Railway or Supabase setting changed, no deploy
+- Scope claimed: the Supabase project's real state, read-only, and the three documents that still said
+  otherwise. Nothing under `backend/` or `frontend/src/` touched
+- Files changed: `AGENT_LOG.md` (this entry, the snapshot and the claim row), `WORKSPACE_STATE.md`
+  (the Supabase and host sections), `ROADMAP.md` (the A9 row in section 12 and the order below it)
+
+**What was measured**
+
+Read-only through the connected Supabase project `yhvnhzkwbvbfpozofjnw`:
+
+- `alembic_version` = `0012`. The migration that AG-0056 wrote is applied on the database that actually
+  serves traffic, not only on the local test database
+- 18 tables in `public`; `rowsecurity` is on for 17 of them, off for `alembic_version` only, which is the
+  deliberate exclusion recorded in that migration
+- `pg_policies` in `public` = 0, so RLS is default deny rather than a set of permissive policies
+- Every table is owned by `postgres`, and `postgres` has `rolbypassrls = true`. That is why the app still
+  works with RLS on: it connects as the owner, not as `anon` or `authenticated`
+- End to end, as an outsider with the project's public anon key: `GET /rest/v1/{leads,shops,quotes,
+  installs,admin_users}?select=*&limit=1` returns `401` with `42501 permission denied` on all five,
+  with Postgres itself suggesting `GRANT SELECT ... TO anon`. There is no grant to give away
+- Live data at the time of measurement: 1 lead, 4 shops - consistent with the demo Hamilton rows the
+  host serves
+
+**What this corrects**
+
+Three documents said the Supabase project was at `0010` with RLS off and that whether the host used it
+was unknowable from here. The first was stale, and the second was never true once a database is
+inspectable: it is at `0012`, it is closed, and it is the database the live app reads. The earlier
+framing put the risk the wrong way round - the concern was an abandoned copy left open, and the reality
+is the opposite, a live copy that is closed and the only copy that matters. Recorded rather than quietly
+edited, because a later agent will otherwise re-derive the same worry from the same stale lines.
+
+The remaining caveat, stated plainly: RLS on with no policies means PostgREST is closed, and the app
+works only because it connects as the table owner. If the deployment's `DATABASE_URL` is ever changed to
+a pooler user that is not the owner (`authenticator`, or a scoped role), every query will start returning
+zero rows rather than failing loudly. That is a config assumption worth knowing before anyone tidies the
+connection string.
+
+- Commands run: `supabase_execute_sql` against `yhvnhzkwbvbfpozofjnw` - `select version_num from
+  alembic_version`, `pg_tables` (count, `rowsecurity`, owner), `pg_policies` count, `pg_roles`
+  (`rolbypassrls` for `postgres`, `anon`, `authenticated`, `service_role`, `authenticator`), row counts
+  for `leads` and `shops`; `curl` against `https://yhvnhzkwbvbfpozofjnw.supabase.co/rest/v1/<table>`
+  with the project's publishable anon key, printing only status codes and the truncated error body;
+  `python3 scripts/agent_log_check.py` -> OK. No key is written into this file, the repository or chat
+- Tests: none run, and none needed: no executable file changed. The last full run stands at AG-0063 -
+  backend 436 pass / 14 by-design failures, frontend 243 of 243 across 23 suites, build compiles, CI green
+  on GitHub in three jobs
+- Decisions / approvals: (a) Read-only, because applying DDL to a hosted database is prohibited by
+  `AGENTS.md` and, as it turns out, unnecessary: `0012` was already applied. (b) The anon probe was
+  included because "RLS is on" is a configuration fact while "the public key is refused" is the outcome
+  a person cares about, and the two can differ when grants are wide. (c) ROADMAP's A9 row is marked
+  resolved with the evidence beside it rather than deleted, so the next reader can see it was closed by
+  measurement rather than by optimism
+- Blockers / risks: A9 is closed. The genuine remaining blockers are unchanged and none of them are
+  database credentials: SMTP is still unset in production (D2), nothing watches `/api/health` (A2), there
+  is no real partner (D1), and the scheduler is unarmed (A7). Backup retention on the Supabase project
+  is still unknown and A8 remains unexercised
+- Next action: SMTP (D2) so a quote link can reach a driver, then A2 (an uptime and error signal on
+  `/api/health`), then A3 (lead paging and CSV export on the cohort definitions AG-0063 established)
 - Snapshot updated: yes
