@@ -1,0 +1,65 @@
+"""The operator's day, in one read.
+
+The shop is not buying software. It is buying a pre-qualified driver with money in hand, a size, a
+budget and a day - an appointment that is ready to be won. So the desk is not a table of records; it is
+a short list of things that turn into appointments, in the order they expire.
+
+Everything here is composition. The queue's ordering, the fairness rotation, the receipt's numbers and
+the freshness window all keep their own rules in their own modules; this file only puts them on one
+screen and adds the arithmetic an operator would otherwise do in their head at 9am.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy.orm import Session
+
+import receipt as receipt_rules
+import relay
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def today(session: Session, city_slug: Optional[str] = None) -> dict:
+    """The whole day: what expires, what is owed, what the numbers add up to."""
+    queue = relay.queue(session, city_slug)
+    receipts = receipt_rules.receipts_due(session, city_slug)
+
+    # What the operator would otherwise work out by hand: how much of the day is a phone call, how much
+    # is one email, and how many shops are owed an explanation of their own value.
+    chase = queue["counts"]["chase"]
+    waiting = queue["counts"]["waiting"]
+    due = receipts["due_count"]
+    can_email = sum(1 for item in queue["awaiting_shop"] if not item["chase"])
+
+    if chase:
+        headline = queue["next_action"]
+    elif waiting:
+        headline = queue["next_action"]
+    elif due:
+        headline = (f"No driver is waiting. {due} shop{'s' if due != 1 else ''} "
+                    f"{'are' if due != 1 else 'is'} owed a receipt this week.")
+    else:
+        headline = "Nothing waiting and no receipt owed. The week is closed."
+
+    return {
+        "city": queue["city"],
+        "city_slug": queue["city_slug"],
+        "checked_at": _now().isoformat(),
+        "headline": headline,
+        "counts": {**queue["counts"], "receipts_due": due,
+                   "receipts_sendable": sum(1 for item in receipts["due"])},
+        "calls_now": chase,
+        "one_email": can_email,
+        # The day's work, in the order it expires. Same objects as the queue, so there is one set of
+        # rules and no second interpretation of it.
+        "chase": [item for item in queue["awaiting_shop"] if item["chase"]],
+        "waiting": queue["waiting"],
+        "awaiting_shop": [item for item in queue["awaiting_shop"] if not item["chase"]],
+        "nudge": queue["nudge"],
+        "no_offer": queue["no_offer"],
+        "receipts": {"due": receipts["due"], "skipped": receipts["skipped"]},
+    }

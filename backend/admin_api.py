@@ -23,6 +23,7 @@ import interest
 import leads
 import offers
 import notifications
+import desk as desk_rules
 import relay
 import photos as photo_rules
 import prospects as prospect_rules
@@ -599,6 +600,21 @@ async def set_shop_listing(shop_id: UUID, request: Request, session: Session = D
     return {"shop_id": str(shop.id), "shop_name": shop.name,
             "offer_slot_limit": shop.offer_slot_limit,
             "capacity": intake.slot_capacity(session, shop)}
+
+
+@router.get("/desk")
+def desk(city: str = Query("", max_length=120), session: Session = Depends(get_session)):
+    """The operator's day in one read: what expires, what is owed, and the one thing to do first.
+
+    Composition only - the queue keeps its ordering and the receipt keeps its numbers. Read-only, so
+    the desk can never become a second way to write to a lead.
+    """
+    try:
+        return desk_rules.today(session, city or None)
+    except routing.RoutingError as exc:
+        _routing_error(exc)
+    except receipt_rules.ReceiptError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
 
 @router.get("/receipts/due")

@@ -946,6 +946,28 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
   production build compiles.
 - Status: Implemented locally. Not deployed; Supabase remains at `0004`.
 
+### 2026-12-09 — The admin section becomes an operator's day, not a set of tables
+
+- Checkpoint: 9 (shop side), the admin surface Sam asked to round out
+- Type: Scope addition
+- Proposed by: Sam, in the working thread: "cover all angles in the admin section that logically fits
+  the build to a T", with the reason stated plainly - a shop buys pre-qualified, ready-to-buy
+  appointments, not software
+- Approved by: Sam (asked directly in the thread; nothing deployed)
+- Approved at: 2026-12-09 (thread request, sandbox clock 07:10 UTC)
+- Reason: the queue, the receipts and the freshness report were routes with no screen, so the day
+  needed curl. That is the difference between a build that works and a build that runs. The desk is
+  also the place where the pitch to a shop becomes visible in the product itself: each waiting request
+  is shown as a driver with a size, a budget and a day, beside the shop's price for it.
+- Impact: `backend/desk.py` (new, composition only - the queue keeps its ordering, the receipt keeps
+  its numbers) and `GET /api/admin/desk`; `frontend/src/pages/AdminDeskPage.jsx` at `/admin/desk` with
+  `src/lib/deskApi.js`, `src/components/admin/AdminNav.jsx` added to the four admin screens, and the
+  route in `App.js`. Two actions only: copy the exact ask, and send the receipts that are owed. A lead
+  is still changed only on its own panel. Read-only endpoint; no public surface changes.
+- Verified: backend 319 pass / 14 by-design failures; frontend 181 pass across 16 suites; production
+  build compiles.
+- Status: Implemented locally. Not deployed; Supabase remains at `0004`.
+
 ### 2026-11-24 — Checkpoint 3 development authorized
 
 - Checkpoint: 3, Vehicle and tire size.

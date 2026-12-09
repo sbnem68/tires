@@ -3,15 +3,15 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 02:05 EST (AG-0034 - the weekly receipt run: who is owed a receipt, who is
-skipped and why, and one confirmed call that sends each shop once and never twice in a week; see
-`AGENT_LOG.md` AG-0034 for the newest entry and its Status Snapshot for the one-screen version of this
+Updated: 2026-12-09, 02:25 EST (AG-0035 - the operator's Today screen: the queue, the receipts owed
+and the fading prices on one read, with the exact ask one copy away; see `AGENT_LOG.md` AG-0035 for the newest entry and its Status Snapshot for the one-screen version of this
 file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0034 commit (the weekly receipt run; before it AG-0033, the shop's receipt
+- Current main HEAD: the AG-0035 commit (the operator's Today screen; before it AG-0034's weekly
+  receipt run, then AG-0033, the shop's receipt
   and the driver's freshness line, then AG-0032's handoff and `848fc12`, the four-price listing and the
   operator queue). Earlier: the AG-0019
   commit (the driver's picture strip on the offer cards and the quote page,
@@ -56,8 +56,8 @@ file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0034): frontend 175 of 175 across 15 suites; backend
-  312 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0035): frontend 181 of 181 across 16 suites; backend
+  319 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
@@ -100,6 +100,12 @@ file)
   the section; 11 backend tests. The driver side of the same slice: `freshnessLine` puts "Confirmed by
   the shop today / yesterday / N days ago" on every card, above ask copy that says a person rings the
   set in and that details go to us, not the shop. 3 frontend tests.
+- The operator's Today screen (AG-0035, local only): `/admin/desk` renders `GET /api/admin/desk` -
+  calls to make now, requests one message away with their recommended shop and price, requests with no
+  price behind them, shops whose prices are fading, and the receipts owed - with the day's headline
+  naming whatever expires first. Only two actions: copy the exact ask (the words the shop would
+  receive) and send the receipts that are owed. A lead is still changed only on `/admin/leads`.
+  `AdminNav` links the four admin screens. 6 page tests, 7 backend tests.
 - The Monday run (AG-0034, local only): `GET /api/admin/receipts/due` lists the shops owed a receipt
   with their two numbers and the sentence they would receive, plus every skip with its reason (no email,
   paused, demo, already sent); `POST /api/admin/receipts/run` is a dry run unless `?confirm=true`, and
@@ -111,10 +117,8 @@ file)
   shops to nudge, in one read-only response; the shop's page shows how much of its listing is used and
   offers more slots instead of a dead add button. Nothing was deployed and the Supabase project was not
   migrated.
-- Approved next action: work the admin backend's operational gap - the queue, the receipts and the
-  freshness report are routes with no screen, so the operator still needs curl. The desk page that
-  consumes `GET /api/admin/relay/queue`, `GET /api/admin/receipts/due` and the receipt is the next
-  slice. The two conversion items still unbuilt are the demand signal on the shop page
+- Approved next action: the one-tap reply in the ask email (Yes / Change / Gone), then a per-shop page
+  that holds its listing, its receipt and its link, then a demand signal on the shop's own page. The two conversion items still unbuilt are the demand signal on the shop page
   ("11 drivers in Hamilton wanted 205/55R16 and you had no price") and a one-tap reply in the ask email
   (Yes / Change / Gone), which is the highest-leverage change to the answer rate. Beyond those: either
   put one real phone photograph of a real set through the operator screen

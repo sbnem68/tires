@@ -72,6 +72,37 @@ learn what shops actually say, what their prices really mean all-in, and which o
 The queue makes that manual work fast; it does not pretend to automate it. Automation is earned per
 shop, once that shop has shown it answers reliably through its own link.
 
+## The Today screen
+
+`/admin/desk` is the only screen an operator needs to open first. It is one read
+(`GET /api/admin/desk`) and one short ordered list: calls to make now, requests one message away,
+requests with no price behind them, shops whose prices are about to leave the site, and receipts owed.
+The headline is always the thing that expires first, never the thing that is easiest to count.
+
+Why it is laid out that way: the shop is not buying software. It is buying a pre-qualified driver with
+a size, a budget and a day - an appointment that is already warm. So the desk is written in those terms.
+Each waiting request shows the driver's size, budget band and timing beside the shop's price for it, and
+"Copy the ask" puts the exact words on the clipboard so the email, the text and the phone call all say
+the same thing. The operator never paraphrases a request into existence.
+
+Two actions live on the screen, and only two: copying the ask, and sending the receipts that are owed.
+A lead is still changed on its own panel, in one place, so the desk can never become a quieter second
+way to write to one.
+
+Admin hull, and what is still missing:
+
+| Screen | What it runs on |
+|---|---|
+| `/admin/desk` | today: the queue, the receipts owed, the prices fading |
+| `/admin/leads` | one request: assign, ask, record the answer, quote, book |
+| `/admin/offers` | prices and photographs, publish and pause |
+| `/admin/prospects` | the shop call list, in demand order |
+
+Still missing, in the order they matter: a one-tap reply in the ask email (Yes / Change / Gone), a
+per-shop page that shows its listing, its receipt and its link in one place, a demand signal on the
+shop's own page ("11 drivers wanted this size and you had no price"), and a scheduler for the Monday
+run. None of them needs a new rule; they need a screen or a link.
+
 ## The Monday receipt - the reason a shop stays
 
 Unpaid work is what a shop is being asked for: four prices kept true every week, and a reply to every
@@ -149,6 +180,7 @@ shop's own link rather than a phone call.
 | `PATCH /api/admin/shops/{id}/listing` | operator | Raise a shop's listing |
 | `GET /api/admin/shops/{id}/receipt` | operator | What the listing produced, counted |
 | `POST /api/admin/shops/{id}/receipt/send` | operator | Email that receipt to the shop |
+| `GET /api/admin/desk` | operator | The day in one read: calls, messages, receipts, fading prices |
 | `GET /api/admin/receipts/due` | operator | Who is owed a receipt, and why anyone is skipped |
 | `POST /api/admin/receipts/run` | operator | Dry run by default; `?confirm=true` sends them all once |
 | `GET /api/shop/{token}` | shop | The shop's whole page in one request, including its own week |

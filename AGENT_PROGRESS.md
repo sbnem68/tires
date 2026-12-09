@@ -178,6 +178,8 @@ manual flow or start Checkpoint 4.
 
 Times marked ~ are approximate (taken before the first commit of this session); the rest match commit times.
 
+| 2026-12-09 ~07:10 | AG-0035: the operator's Today screen. Full backend suite, the new desk suite, full frontend suite, production build | `cd backend && DATABASE_URL="postgresql://postgres@/tires?host=/tmp/pgdata" APP_ENV=staging NOTIFY_TRANSPORT=console python -m pytest -n 0 -q`; `... tests/test_checkpoint9_desk.py`; `cd frontend && CI=true npx craco test --watchAll=false`; `CI=true npx craco build` | Backend 319 passed, 14 failed (the same by-design 9 in `test_checkpoint0` and 5 in `test_checkpoint1`); desk suite 7 of 7; frontend 181 of 181 across 16 suites; build compiles. Nothing deployed |
+
 | 2026-12-09 ~06:45 | AG-0034: the weekly receipt run. Full backend suite on the three-city seed plus demo offers, the receipts suite alone, full frontend suite | `cd backend && DATABASE_URL="postgresql://postgres@/tires?host=/tmp/pgdata" APP_ENV=staging NOTIFY_TRANSPORT=console python -m pytest -n 0 -q`; `... tests/test_checkpoint9_receipt.py`; `cd frontend && CI=true npx craco test --watchAll=false` | Backend 312 passed, 14 failed (the same by-design 9 in `test_checkpoint0` and 5 in `test_checkpoint1`); receipts 20 of 20; frontend 175 of 175 across 15 suites. Local migration `0007` applied; nothing deployed |
 
 | 2026-12-09 ~06:20 | AG-0033 slice: the shop's receipt and the driver's freshness line. Full backend suite on the three-city seed plus demo offers; the receipt suite alone; full frontend suite; production build | `cd backend && DATABASE_URL="postgresql://postgres@/tires?host=/tmp/pgdata" APP_ENV=staging NOTIFY_TRANSPORT=console python -m pytest -n 0 -q`; `... -q tests/test_checkpoint9_receipt.py`; `cd frontend && CI=true npx craco test --watchAll=false`; `CI=true npx craco build` | Backend 303 passed, 14 failed (the same by-design 9 in `test_checkpoint0` and 5 in `test_checkpoint1`); receipt suite 11 of 11; frontend 175 of 175 across 15 suites; build compiles. No hosted migration, nothing deployed |
@@ -419,3 +421,28 @@ produce one email. The runbook section is in `OPERATOR_DESK.md`.
 
 Test log: backend 312 pass with the same 14 by-design failures; receipts suite 20 of 20; frontend
 unchanged at 175 across 15 suites; build compiles. Nothing deployed.
+
+## 2026-12-09 07:15 UTC — The admin section becomes an operator's day
+
+Sam's framing is the right one: a shop is not buying software, it is buying a pre-qualified driver with
+a size, a budget and a day. So the admin section needed to stop being four tables reachable only by
+curl and start being the day itself.
+
+`backend/desk.py` is composition and nothing else - `GET /api/admin/desk` returns the queue plus the
+receipts owed, with a headline that names whatever expires first. It does not re-rank anything; the
+queue keeps its ordering and the fairness rotation, the receipt keeps its numbers, and a test holds the
+two to the same counts so the screen and the rule can never drift.
+
+`/admin/desk` is the screen. Calls to make now with a tappable number and a link to record the answer;
+requests one message away with the driver's size, budget band and timing beside the shop's price for
+it, and "Copy the ask" putting the exact words on the clipboard; requests with no price behind them;
+shops whose prices are fading; receipts owed with their summary sentence, a per-shop Send and a Send all
+that goes through the confirmed run. Only two actions: copy the ask, send the receipts. A lead is still
+changed on its own panel, so the desk cannot become a second, quieter way to write to one. `AdminNav`
+links the four screens.
+
+Test log: backend 319 pass with the same 14 by-design failures; desk suite 7 of 7; frontend 181 across
+16 suites; build compiles. Nothing deployed.
+
+Still missing, in order: a one-tap reply in the ask email (Yes / Change / Gone), a per-shop page holding
+its listing, receipt and link, a demand signal on the shop's page, and a scheduler for the Monday run.

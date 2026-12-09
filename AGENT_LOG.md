@@ -72,38 +72,36 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 06:55 by AG-0034 (sandbox clock; the earlier entries were stamped from the
+- Updated (UTC): 2026-12-09 07:15 by AG-0035 (sandbox clock; the earlier entries were stamped from the
   user's machine, which reads about 45 minutes ahead of it)
-- Branch / HEAD: `main` at AG-0034's commit (its parent is `438d04b`)
+- Branch / HEAD: `main` at AG-0035's commit (its parent is `c402b54`)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
   offer photographs end to end. CP8 is governed by the binding product model in `ROADMAP.md` section 1a.
-  CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033 and AG-0034 built the shop side and the
-  receipt routine Sam asked for in this thread
+  CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033, AG-0034 and AG-0035 built the shop
+  side, the receipt routine and the operator's day Sam asked for in this thread
 - Public API: read-only except the approved admin routes, three named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`) and
   the shop routes under `/api/shop/{token}`, which can only touch that one shop's own offers. All are
-  asserted by name in `tests/test_checkpoint2_no_writes.py`, including the new admin receipt send and
-  the weekly run
-- Test state (local, last full run, AG-0034): frontend 175 of 175 across 15 suites; backend 312 pass /
+  asserted by name in `tests/test_checkpoint2_no_writes.py`
+- Test state (local, last full run, AG-0035): frontend 181 of 181 across 16 suites; backend 319 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
-  `test_no_public_write_endpoints_exist`); production build compiles (`main.dd2be77f.js`)
+  `test_no_public_write_endpoints_exist`); production build compiles
 - Migration head: `0007_shop_receipt_sent_at` locally (single head, applied to the local test database
   only). Supabase is still at `0004` and has not been migrated
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0034 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0035 was
   deployed
-- Data state (Supabase preview, project `yhvnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
+- Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: the desk page, because the queue, the receipts and the freshness report are
-  routes with no screen and the operator still needs curl to work the day. After it, the one-tap reply
-  in the ask email, which is the change most likely to move the answer rate
+- Approved next action: the one-tap reply in the ask email (Yes / Change / Gone), then a per-shop page
+  that holds its listing, its receipt and its link, then a demand signal on the shop's own page
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
-  sandbox; SMTP being unset here, so every shop email goes to the console transport and nothing reaches
-  a real address; no scheduler exists, so the Monday run is a call an operator makes; this sandbox's
+  sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
+  the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
   `yarn` absence (the frontend suite runs through `npx craco` after `npm install --legacy-peer-deps`,
   and `ajv@8` must be installed locally for the build)
 - Working rule: push every completed, tested change immediately
@@ -1572,4 +1570,45 @@ read the "Half-written" block before you touch code.
   is a judgement. Nothing deployed, Supabase still at `0004`
 - Next action: the desk page that consumes `GET /api/admin/relay/queue`, `GET /api/admin/receipts/due`
   and the receipt, because the operator still needs curl to work the day
+- Snapshot updated: yes
+
+### AG-0035 — 2026-12-09 07:15 UTC — The admin section becomes an operator's day
+
+- Agent / session: Perplexity Computer (`/root`), continuing this thread in the cloud sandbox
+- Branch / base / HEAD: `main` from `c402b54`, ended at this entry's commit
+- Checkpoint / authorisation: none closed. Sam asked in this thread to cover every angle of the admin
+  section that logically fits the build, with the reason given plainly: a shop buys pre-qualified,
+  ready-to-buy appointments, not software. Local build and tests only
+- Scope claimed: the operator's Today screen and the read that feeds it - `backend/desk.py` (new),
+  `backend/admin_api.py` (`GET /api/admin/desk`), `frontend/src/pages/AdminDeskPage.jsx` (new),
+  `frontend/src/lib/deskApi.js` (new), `frontend/src/components/admin/AdminNav.jsx` (new), `App.js`,
+  the three existing admin pages (nav only), their tests, and the documents plus this log. Not touching:
+  the queue's ordering and fairness rotation, the receipt's numbers, quotes, payments, prices, the
+  public API, the lead panel's actions
+- Files changed: `backend/desk.py` (new: `today`, composition only), `backend/admin_api.py` (the desk
+  route), `backend/tests/test_checkpoint9_desk.py` (new, 7 tests),
+  `frontend/src/pages/AdminDeskPage.jsx` (new), `frontend/src/pages/AdminDeskPage.test.jsx` (new,
+  6 tests), `frontend/src/lib/deskApi.js` (new), `frontend/src/components/admin/AdminNav.jsx` (new),
+  `frontend/src/App.js` (route), `frontend/src/pages/AdminLeadsPage.jsx`, `AdminOffersPage.jsx`,
+  `AdminProspectsPage.jsx` (nav only), `OPERATOR_DESK.md` (the Today screen, the admin hull and what is
+  still missing), `ROADMAP.md` (change log), `WORKSPACE_STATE.md`, `AGENT_PROGRESS.md`, and this entry
+- Commands run: `python -m pytest -n 0 -q tests/test_checkpoint9_desk.py` -> 7 passed; full backend
+  `python -m pytest -n 0 -q` -> 319 passed, 14 failed (the same by-design set); `cd frontend && CI=true
+  npx craco test --watchAll=false` -> 181 passed across 16 suites; `CI=true npx craco build` ->
+  compiles
+- Tests: backend 319 pass / 14 by-design failures; desk suite 7 of 7; frontend 181 pass / 16 suites;
+  build compiles. Two corrections during the work: the desk test had to set `lead.shop_alert_sent_at`
+  as well as writing the event, because the queue reads the timestamp and the event is the audit trail;
+  and the page's success notice had to be set after the reload, because loading clears it
+- Decisions / approvals: the desk is composition and holds no rules of its own, with a test asserting
+  it cannot disagree with the queue; the headline names whatever expires first, never the easiest
+  number to count; the only two actions on the screen are copying the exact ask and sending the
+  receipts that are owed, so a lead is still changed in exactly one place; each waiting request is
+  shown as the appointment it is - size, budget band, timing, and the shop's price for it - because
+  that is what a shop is being sold
+- Blockers / risks: no scheduler, so the Monday run is still a click; the admin surface is still one
+  shared token rather than accounts; SMTP is unset here so every send goes to the console transport.
+  Nothing deployed, Supabase still at `0004`
+- Next action: the one-tap reply in the ask email (Yes / Change / Gone), which is the change most
+  likely to move the answer rate, then a per-shop page holding the listing, the receipt and the link
 - Snapshot updated: yes

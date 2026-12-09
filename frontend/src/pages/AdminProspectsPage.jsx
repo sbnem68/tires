@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import AdminNav from "@/components/admin/AdminNav";
 import {
   adminConvertProspect,
   adminImportProspects,
@@ -127,6 +128,7 @@ export default function AdminProspectsPage() {
   return (
     <main className="mx-auto max-w-5xl p-4 sm:p-8" data-testid="admin-prospects">
       <meta name="robots" content="noindex" />
+      <AdminNav />
       <h1 className="text-2xl font-bold">Shop onboarding</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         Import a shop list, then work it in the order below. Drivers waiting with no shops yet come

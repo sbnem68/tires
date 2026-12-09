@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AdminNav from "@/components/admin/AdminNav";
 import OfferPhotoPanel from "@/components/admin/OfferPhotoPanel";
 import { adminImportCsv, adminListOffers, adminPauseOffer, adminPublishOffer } from "@/lib/offersApi";
 import { formatPrice } from "@/lib/offers";
@@ -39,6 +40,7 @@ export default function AdminOffersPage() {
   return (
     <main className="mx-auto max-w-5xl p-4 sm:p-8" data-testid="admin-offers">
       <meta name="robots" content="noindex" />
+      <AdminNav />
       <h1 className="text-2xl font-bold">Offers admin</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         CSV is intake only. Imported rows become drafts; nothing is public until you publish it.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import AdminNav from "@/components/admin/AdminNav";
 import { useSearchParams } from "react-router-dom";
 import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
 import { adminListInterest } from "@/lib/interestApi";
@@ -93,6 +94,7 @@ export default function AdminLeadsPage() {
   return (
     <main className="mx-auto max-w-5xl p-4 sm:p-8" data-testid="admin-leads">
       <meta name="robots" content="noindex" />
+      <AdminNav />
       <h1 className="text-2xl font-bold">Lead inbox</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Driver requests, newest first. Read-only: reply from your own phone, then update the driver directly.
