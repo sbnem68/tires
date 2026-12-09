@@ -109,3 +109,32 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ---- Optional static frontend -------------------------------------------------------------
+# A single-service deployment (the preview on Railway) sets STATIC_DIR to the built React
+# bundle. The same process then answers the site and the API from one origin, so the
+# browser's relative /api calls resolve with no CORS and no second host to keep in sync.
+# Left unset, this block does nothing: local development keeps using the dev server proxy.
+_static_root = os.environ.get("STATIC_DIR", "").strip()
+if _static_root and os.path.isdir(_static_root):
+    from fastapi.staticfiles import StaticFiles
+    from starlette.responses import FileResponse
+
+    _asset_dir = os.path.join(_static_root, "static")
+    if os.path.isdir(_asset_dir):
+        app.mount("/static", StaticFiles(directory=_asset_dir), name="static")
+
+    _static_root_abs = os.path.abspath(_static_root)
+    _index_file = os.path.join(_static_root_abs, "index.html")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_site(full_path: str):
+        """Serve a built file when it exists, otherwise let the React router take over."""
+        if full_path.startswith(("api/", "static/")):
+            raise HTTPException(status_code=404, detail="Not found")
+        if full_path:
+            candidate = os.path.abspath(os.path.join(_static_root_abs, full_path))
+            if candidate.startswith(_static_root_abs + os.sep) and os.path.isfile(candidate):
+                return FileResponse(candidate)
+        return FileResponse(_index_file)

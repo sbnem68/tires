@@ -1,0 +1,17 @@
+.git
+.gitignore
+.github
+**/node_modules
+frontend/build
+frontend/.env
+backend/.env
+backend/.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+test_reports
+docs
+.eemergent
+.emergent
+*.md
+!.dockerignore

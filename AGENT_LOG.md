@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 07:25 by AG-0019
+- Updated (UTC): 2026-12-09 04:45 by AG-0020
 - Branch / HEAD: `main` at this entry's commit (`56a3f67` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -88,9 +88,12 @@ Updated by the most recent entry. Keep to one screen.
   failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
   compiles
-- Migration head: `0004_offer_photos` (single head, applied locally only)
-- Deployment: nothing deployed by any session. The Railway preview still serves the frontend with no
-  working database - `/api/health` is 503 "Database unavailable or not migrated"
+- Migration head: `0004_offer_photos` (single head). Applied locally only; the Supabase preview
+  database is still at `0002` and the new image applies `0003` and `0004` on its first boot
+- Deployment: `t4.up.railway.app` serves a bundle built 2026-12-06 with an API reporting `0002` and
+  postgres connected; it is behind `main`. The repository now carries a `Dockerfile` + `railway.json`
+  that deploy the current build as one service. Not yet built by Railway: the CLI cannot sign in from
+  the sandbox (`auth.railway.com` 502), so the deploy waits on Sam connecting the service to the repo
 - Approved next action: nothing new claimed. The pictures are done end to end, so the next slice is
   the first Checkpoint 9 item (the quote card's own booking detail) or Sam's call between that and a
   real photograph from a real shop. Separately, fix the preview database
@@ -964,4 +967,44 @@ write `none` rather than leaving a field blank.
 - Next action: put a real photograph of a real set through the pipeline before trusting the strip with
   it - one phone photo, one upload through the operator screen, one look at the card and the quote - or,
   if Sam would rather keep building, the quote card's own remaining detail in Checkpoint 9
+- Snapshot updated: yes
+### AG-0020 — 2026-12-09 04:45 UTC — The repository becomes a deployable single service
+
+- Agent / session: Perplexity Computer (`/root`), continuing the handoff at `2d1e7b9`; repository at
+  `~/workspace/tires`, GitHub CLI authenticated as `sbnem68`
+- Branch / base / HEAD: `main` from `2d1e7b9`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Sam asked for "the making of the project available up to
+  date on t4.up.railway.app" and chose to connect the Railway service to this repository, which
+  authorises packaging the build for that host. No checkpoint scope, no tag, no migration run here
+- Scope claimed: deployment packaging only. Added a root `Dockerfile` (Node 20 build of the frontend,
+  then the FastAPI image serving that bundle), a root `railway.json` naming that Dockerfile and
+  `/api/health`, a `.dockerignore`, and an opt-in static block at the end of `backend/server.py`.
+  Deliberately left alone: models, migrations, routes, tests, seeds, checkpoint behaviour
+- Files changed: added `Dockerfile`, `railway.json`, `.dockerignore`; modified `backend/server.py`
+  (static block, gated on `STATIC_DIR`, no effect when the variable is unset), this file
+- Why the image exists: the preview at `t4.up.railway.app` serves a prebuilt bundle dated 2026-12-06
+  plus an API reporting migration `0002`, and `backend/server.py` mounts no static files, so pointing
+  the service at `backend` alone would delete the site. One image now answers both from one origin,
+  which is also why the frontend needs no `REACT_APP_BACKEND_URL`
+- Commands run: `yarn install --frozen-lockfile` and `CI=true yarn build` in `frontend` (exit 0,
+  `build/static/js/main.52afc1d1.js`); `uvicorn server:app --port 8099` with `STATIC_DIR` set to that
+  build, then `curl` on `/`, `/static/js/main.*.js`, `/toronto`, `/api/health`, `/api/nope`
+- Tests: no pytest run — this sandbox has no Postgres, so the suite cannot start, and the entry says
+  so rather than implying green. What was verified: `server.py` parses and imports (9 routes);
+  `/` and `/toronto` return the built `index.html` (SPA fallback), the hashed JS chunk returns 200,
+  `/api/nope` returns a JSON 404, and `/api/health` returns 503 only because the sample
+  `DATABASE_URL` pointed at nothing. Frontend production build compiles
+- Decisions / approvals: the static block is opt-in so local development and the existing tests are
+  untouched; the container runs `alembic upgrade head && python seed.py` on boot exactly as
+  `backend/railway.json` already did, so the hosted database reaches `0004` on the first deploy; the
+  image does not default `APP_ENV`, so an unset value still fails closed to production behaviour
+- Blockers / risks: the Railway CLI cannot sign in from this sandbox — `auth.railway.com` answers 502
+  to every request, so the device-code approval Sam completes never reaches the CLI. Deployment
+  therefore depends on the service being connected to this repository in the Railway dashboard (root
+  directory `/`, builder from `railway.json`). Two unknowns remain on the host: whether
+  `DATABASE_URL` points at the Supabase pooler on a port psycopg survives, and whether `APP_ENV` is
+  `staging` (it reports staging today). No demo offers are loaded by `python seed.py`, so the preview
+  will show the 28-city directory but no offer cards until a shop's offers exist
+- Next action: Sam connects the service to `sbnem68/tires`, branch `main`, root directory `/`; the
+  first build then runs the migrations and the seed, and `/api/health` should report `0004`
 - Snapshot updated: yes

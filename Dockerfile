@@ -1,0 +1,44 @@
+# One image for the whole product: the built React bundle and the FastAPI API in one container.
+# The preview on Railway runs one service, so the browser's relative /api calls and the site
+# share an origin. The database is external (Postgres / Supabase) and is reached over TLS.
+
+# ---- Stage 1: build the React frontend ----
+FROM node:20-slim AS web
+WORKDIR /web
+
+# Yarn 1 is pinned in package.json (packageManager). Use the same version here.
+RUN corepack enable && corepack prepare yarn@1.22.22 --activate
+
+# Install first, on the lockfile alone, so source edits do not refetch the world.
+COPY frontend/package.json frontend/yarn.lock ./
+RUN yarn install --frozen-lockfile --network-timeout 600000
+
+COPY frontend/ ./
+ENV CI=true
+ENV DISABLE_ESLINT_PLUGIN=true
+RUN yarn build
+
+
+# ---- Stage 2: the API, serving that bundle ----
+FROM python:3.12-slim AS api
+WORKDIR /app
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install -r requirements.txt
+
+COPY backend/ ./
+COPY --from=web /web/build ./static
+
+# The API serves the bundle from here (see the static block at the end of server.py).
+ENV STATIC_DIR=/app/static
+
+EXPOSE 8080
+
+# Migrations and the idempotent location seed run on boot, then the API and the site come up.
+# APP_ENV is deliberately not defaulted here: the host sets it, and an unset value fails closed
+# to production behaviour rather than exposing staging data.
+CMD ["sh", "-c", "alembic upgrade head && python seed.py && exec uvicorn server:app --host 0.0.0.0 --port ${PORT:-8080}"]
