@@ -72,7 +72,14 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 20:05 by AG-0098 (Sam: "is everything logged for the following agent in the
+- Updated (UTC): 2026-12-09 20:35 by AG-0099 (Sam: "merge only those pr that are in scope of the project
+  and effectively moves us forward". One PR was open and it was closed, not merged: #4 is 135 commits
+  behind, carries the old `{"shop": {...}}` offers shape, and its premise is already false on `main`, so
+  merging it would move backwards. **No PR is open, no branch but `main` is on the remote.** `ROADMAP.md`
+  now states the merge rule (§11), the current measurement (§12), and the next three slices in order
+  (§12e): make one hosted shop reachable, give the quote page its resend, then a paste-a-list intake for
+  shops. Nothing deployed, no code changed)
+- Updated (previous, AG-0098) (Sam: "is everything logged for the following agent in the (Sam: "is everything logged for the following agent in the
   repo". Mostly yes, and the parts that were not are fixed: the Status Snapshot's static Branch/HEAD, Test
   state and Migration head bullets still pointed at `build/email-settings` and `0017`, and
   `WORKSPACE_STATE.md`'s current baseline still said `main` at `1fa4ad7` with four build branches on the
@@ -269,6 +276,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0096 | Perplexity Computer `/root` | The self-publish band retuned from a flat 30% to a percentage with a floor and a ceiling (`intake.inside_publish_band`, 20% / $25 / $300), the held-change sentence, the two frontend lines that promised review, and two tests pinning the numbers and the wiring | `build/price-band` | 2026-12-09 19:50 | done, this commit |
 | AG-0097 | Perplexity Computer `/root` | PR #21 merged and the deploy verified: the served bundle carries the new change-price copy and none of the old, health `0018` | `main` | 2026-12-09 19:40 | done, this commit |
 | AG-0098 | Perplexity Computer `/root` | Documentation sync so the next agent reads truth: the snapshot's Branch/HEAD, Test state and Migration head bullets refreshed to AG-0097, and `WORKSPACE_STATE.md`'s current baseline and handoff head rewritten. No code, no tests re-run | `main` | 2026-12-09 20:05 | done, this commit |
+| AG-0099 | Perplexity Computer `/root` | Triage of the open pull requests: #4 closed as superseded rather than merged (reasoning in its comment), no PR left open; `ROADMAP.md` §11 merge rule, §12 measurement refresh, §12b note, §12d progress and new §12e with the next three slices | `main` | 2026-12-09 20:35 | done, this commit |
 
 ---
 
@@ -4935,4 +4943,46 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   address, and the desk key is not in this session
 - Next action: put one shop's email on the host (`PATCH /api/admin/shops/{id}`), configure the mailbox at
   `/admin/settings`, then walk ask -> shop reply -> receipt there; or hand this session the desk key
+- Snapshot updated: yes
+
+### AG-0099 — 2026-12-09 20:35 UTC — The open PR was not in scope, so it is closed; the roadmap is re-aimed
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "merge only those pr that are in scope of the
+  project and effectively moves us forward towards completion. logically make the call what needs to be
+  and what doesn't at this point so we can move on in the roadmap. also update what needs to be done in
+  th roamap and give advice of next steps"
+- Branch / base / HEAD: `main` at `939da50` (AG-0098), level with `origin/main`
+- Checkpoint / authorisation: CP7 build scope as approved. Sam delegated the call on which PRs to merge;
+  none qualified to merge, so this entry merges nothing and changes no product code
+- Scope claimed: read every open PR, decide merge or close, act on the decision, and re-aim `ROADMAP.md`
+  at what actually comes next
+- Files changed: `ROADMAP.md` (§11 gate, §12 measurement, §12b note, §12d progress, new §12e and its
+  change-log entry), `AGENT_LOG.md`, `WORKSPACE_STATE.md`. One GitHub action: PR #4 closed with a comment
+- Commands run: `gh pr list --state open`, `gh pr view 4 --json ...`, `gh api
+  repos/sbnem68/tires/compare/main...hamilton-demo-offers` (135 behind, 3 ahead, diverged), `grep` for
+  `is_demo` and `LocalOffers` on `main`, two read-only `curl`s against the host, `gh pr close 4
+  --comment`, `python3 scripts/agent_log_check.py`
+- Tests: none run, and none are implied - no product code changed. The counts quoted in `ROADMAP.md` §12e
+  are AG-0097's and were green in CI on `2f18a5d` and `939da50`
+- The decision, with the evidence it rests on:
+  - **#4 is closed, not merged.** It is 135 commits behind `main` and diverged by three. Its public route
+    returns the older nested `{"shop": {...}}` shape where `main` answers a flat `shop_name`, and its
+    wizard step is one `main` has since rebuilt, so the conflicts are semantic rather than textual. Its
+    premise - a Hamilton driver seeing nothing - is already false: `seed.py` ships demo shops behind
+    `is_demo`, and the host returns five offers from `Demo Hamilton Tire South` and `Demo Hamilton Tire
+    North` in the current shape. Its one unique asset, twelve shops, is priced from imagination (the
+    source sheet has no inventory), and more fictional shops do not move D1. It also fails three older
+    checkpoint tests that assert "no city is live, no shops" on a loaded database, so it was never
+    mergeable without touching those tests. The branch is left in place so the dataset is recoverable
+  - **Nothing else was open.** PRs #10-#21 are all merged and every merge branch is deleted; `main` is the
+    only branch on the remote. So "merge what is in scope" resolved to "close the one that is not"
+- Decisions / approvals: closing rather than deleting keeps the dataset without keeping the liability.
+  `ROADMAP.md` §11 now says plainly that each merge needs its own explicit word from Sam, because merging
+  deploys and Railway runs `alembic upgrade head` on deploy
+- Blockers / risks: the roadmap's new ordering puts the hosted relay walk first, and that walk needs two
+  things this session does not have - SMTP credentials and the desk key (or Sam's hands). If those do not
+  arrive, the honest next-best slice is the quote-page resend, which needs neither
+- Next action: set one shop's email on the host and configure the mailbox at `/admin/settings`, then walk
+  ask -> shop reply -> receipt on `t4.up.railway.app`. If credentials cannot be supplied now, build the
+  quote-page resend (`ROADMAP.md` §12e item 2) instead
 - Snapshot updated: yes

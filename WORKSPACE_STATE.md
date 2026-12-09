@@ -3,7 +3,14 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 14:40 EST (AG-0097 - PR #21 **merged** as `2f18a5d` and deployed: the host serves
+Updated: 2026-12-09, 15:35 EST (AG-0099 - PR triage on Sam's "merge only those pr that are in scope". One PR
+was open, #4, and it was closed rather than merged: 135 commits behind, the old offers shape, and its
+premise already true on `main`, so merging it would move backwards. **No PR and no branch but `main` is
+open.** `ROADMAP.md` gained §12e, the next three slices in order: make one hosted shop reachable (set an
+email, configure the mailbox, walk ask -> reply -> receipt), give the quote page its "we emailed you" and
+resend, then a paste-a-list intake for shops. No code changed, nothing deployed)
+
+Updated (previous): 2026-12-09, 14:40 EST (AG-0097 - PR #21 **merged** as `2f18a5d` and deployed: the host serves
 `main.71a56baf.js` with the new change-price copy, so the self-publish band there is 20% with a $25 floor
 and a $300 ceiling (AG-0096). `/api/health` reports `0018`. Main is at this commit. Still blocking a hosted
 walkthrough: no shop on the host has an email address, and the desk key is not in this session)

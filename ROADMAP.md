@@ -1155,6 +1155,28 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
   production build compiles.
 - Status: Implemented locally. Not deployed; Supabase remains at `0004`.
 
+### 2026-12-09 — The open pull requests are triaged, and the roadmap is re-aimed (AG-0099)
+
+- Checkpoint: 7 onward. Sam's instruction: "merge only those pr that are in scope of the project and
+  effectively moves us forward towards completion"
+- Type: Triage, no product code
+- Outcome: one PR was open (#4) and it was **closed, not merged**. It is 135 commits behind and diverged
+  by 3; it carries the older `{"shop": {...}}` public-offers shape where `main` returns a flat
+  `shop_name`, and an older wizard step `main` has rebuilt; its premise (a Hamilton driver seeing no
+  offers) is already false, because `seed.py` ships demo shops behind `is_demo` and the host returns five
+  offers from `Demo Hamilton Tire South` and `Demo Hamilton Tire North`; and its only unique asset is
+  twelve shops whose prices are invented, because the source sheet has no inventory. The branch is kept
+  for the dataset, the PR is closed with that reasoning in its comment
+- Impact: no PR is open, no branch other than `main` is on the remote. `ROADMAP.md` §11 states the merge
+  rule (one explicit word per PR, because merging deploys and Railway migrates on deploy); §12's
+  measurement is refreshed to `0018` and the deployed bundle; §12b records that the shop loop is now
+  walked end to end; §12d is marked up with what has landed; and a new §12e names the next three slices
+  in order with the one open product question beside them
+- Measured: nothing was run beyond `gh pr view`, `gh api .../compare`, read-only `curl` against the host
+  and `python3 scripts/agent_log_check.py`. Suite counts are AG-0097's: backend 561 / 14 by-design
+  deselected, frontend 293 / 28 suites, both green in CI
+- Status: docs pushed to `main`; no code, nothing deployed
+
 ### 2026-12-09 — The self-publish band becomes a shape, not a percentage (AG-0096)
 
 - Checkpoint: 7 onward. Sam's instruction: "if the 30 % doesn't make sense set logical parameters"
@@ -1591,7 +1613,12 @@ A checkpoint is complete only when:
 
 No agent may begin the next checkpoint without Sam's explicit approval of the current checkpoint.
 
-**Current gate:** Checkpoints 3 to 6 are approved. Checkpoint 7 needs its own approval before work starts, and no deployment is authorized.
+**Current gate (2026-12-09):** Checkpoints 0, 1 and 3-8 are approved; Checkpoint 2 is approved for
+development only, and Checkpoint 7 is approved with its conditions (the driver flow stays logical and
+high-converting, and shop onboarding stays in view). No checkpoint beyond 8 has been proposed. Merging a
+PR is what deploys, so every merge needs Sam's explicit word for that PR - "merge all" is not a standing
+authorisation, and Railway runs `alembic upgrade head` on deploy, so a PR carrying a migration changes the
+hosted database too.
 
 ## 12. Where the build actually stands, and what it still cannot do (2026-12-09)
 
@@ -1610,6 +1637,12 @@ the project behind it measures `0017`, 4 shops and 40 offers (all demo), 1 lead,
 installs and admin accounts. One further fact that measurement had not stated: **none of the four shops has
 an email address**, so `routing.send_alert` refuses every ask with "add an email address before asking" -
 the relay cannot reach a shop on the hosted data at all today.
+
+Measured again by AG-0093 and AG-0097 after PRs #19, #20 and #21 deployed: the host reports `0018` with
+`database: connected`, and serves bundle `main.71a56baf.js`, carrying the auto-activating first price, the
+honest copy on the prices page and the 20% / $25 / $300 self-publish band. The four shops are still demo,
+still have no email address, and there are still no quotes, installs or admin accounts - no branch has
+carried a migration since `0018`.
 
 Two consequences follow, and they are the reason this section exists. Anything that says `0012`, `0010`,
 "28 cities", "nothing is deployed" or "the host returns a 404" is stale and must be re-measured rather
@@ -1634,6 +1667,12 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | D8 | Wheel-Size sizes cannot be captured automatically until the domain is authorised, so a driver types a size that a widget could read off their car. | `ROADMAP.md` Checkpoint 3 note; widget shows "Domain Not Authorized" | domain authorisation, then capture the widget selection into the size field | M, external |
 
 ### 12b. The shop (the supply side, also a person, not an admin)
+
+The shop side is the one that has now been walked end to end, in tests and in a browser: link -> the four
+first-ten-minutes beats -> first price going live -> the weekly tap -> a small change publishing itself and
+a big one waiting -> pause -> adding a size, plus the ask answered and the receipt read. AG-0092 closed the
+three silences that walk found; AG-0094 closed two false sentences on the prices page; AG-0096 retuned the
+self-publish band. What remains below is capability, not wiring.
 
 | # | Shortcoming | Evidence | What "available" means | Effort |
 |---|---|---|---|---|
@@ -1689,15 +1728,57 @@ appears (D3, no call tracking), a repeat customer looks like a new one (no custo
 > what order so each slice makes the next one useful - is `RELAY_AUTOMATION_PLAN.md` §8. Where the two
 > disagree on order, that document wins; nothing here is contradicted.
 
-1. ~~**A9**~~ — resolved in AG-0064 by Sam's answer and a direct measurement: the host reads Supabase,
-   which is at `0012` and closed to anon.
-2. **D2** (email that actually sends) plus the error half of **A2**. A1 landed first, in AG-0063, because a
-   suite nobody runs cannot protect a funnel nobody checks, and the uptime half of A2 landed in AG-0065
-   because it needed no credentials while SMTP does.
-3. ~~**D4** before any city is promoted.~~ Done in AG-0063.
+1. ~~**A9**~~ - resolved in AG-0064.
+2. **D2** (email that actually sends, and the resend on the quote page). The mailbox is now a screen
+   (`/admin/settings`, AG-0090) so this is configuration plus one small frontend piece. A1 and the uptime
+   half of A2 landed in AG-0063 and AG-0065.
+3. ~~**D4**~~ - done in AG-0063, minus the bot check.
 4. **D1**, because it is the only item that turns a demo into a business.
 5. **A3 + A7**, the two small things that make the operator's day answerable.
 6. Then **D6/D7** for launch, and **S1** once a real shop asks for it.
+
+### 12e. Where the build actually is now, and the next three slices (2026-12-09, AG-0099)
+
+Everything below was measured, not remembered. `main` is at `939da50`; the last deploy is `2f18a5d`
+(PR #21); the host is at `0018`; backend **561 passed / 14 by-design deselected**; frontend **293 across
+28 suites**; no branch is open on the remote and no PR is open (PR #4 was closed in AG-0099 as
+superseded - see its comment for why it could not have merged).
+
+**What the last seven entries settled.** The shop's own loop is verified end to end, in tests and in a
+browser: the first price goes live and activates the shop (AG-0092), the four beats stop nagging, the
+opening price carries a tire type, the prices page no longer claims showing when nothing is (AG-0094), and
+a change publishes itself only when it is small in both percentage and dollars (AG-0096).
+
+**What it did not settle.** Every one of those walks ran against a local database and a local build. The
+one hop that has never run on the deployed host is the relay to a shop - and it cannot, because no shop
+there has an email address and the desk key is not in the session that does the walking.
+
+**The next three slices, in order of what they unblock:**
+
+1. **S4 + D2, together: make one hosted shop reachable.** Set one shop's `email` (`PATCH
+   /api/admin/shops/{id}` accepts it), configure the mailbox at `/admin/settings` (AG-0090 already built
+   the screen and the test-send), then walk ask -> shop reply -> receipt on `t4.up.railway.app`. This is
+   the cheapest slice on the list and it is the only one that tests whether the whole product works where
+   it will actually run. Blocked on Sam only in two ways: SMTP credentials, and the desk key (or the
+   willingness to be the person who clicks). Effort S. Everything else should wait behind it, because
+   every later claim inherits whatever this walk finds.
+2. **D2's remainder: the quote page tells the driver we emailed them, and offers a resend.** Today a
+   driver whose mail is delayed or filtered has no way back to the price, and the operator has no lever.
+   The transport already exists; this is a sentence, a token-scoped resend and a test. Effort S.
+3. **S1: a shop can paste a list instead of typing thirty forms.** This is the item that decides whether
+   the model survives contact with a real shop: the weekly ritual is cheap, but onboarding a shop with
+   thirty sizes is thirty forms at four prices. It is behind the hosted walk because the paste path must
+   be validated by the same rules the walk proves. Effort M.
+
+Then, in the order the dependencies allow: **D1** (a real partner - commercial, and the only item that
+turns this from a demo into a business), **A3 + A7** (operator paging and scheduler visibility), **D5**
+(a driver can change or cancel - M), and only then **D6/D7** for a real launch with verified tax.
+
+**One open product question, recorded so it is not lost:** a price change outside the band lands as
+`draft`, which takes the shop's *live* price off the site until an operator approves - one misplaced digit
+costs a shop its visibility for a day. The obvious fix (keep the old price live while the new one waits)
+needs a pending-price column and therefore a migration, so it is deliberately not done. It is a decision,
+not a defect: AG-0094 raised it and it is still unanswered.
 
 ## Recovery implementation note (2026-12-09)
 
