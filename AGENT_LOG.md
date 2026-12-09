@@ -72,8 +72,8 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 14:55 by AG-0069 (a proposal, not a build: the shop nudge scheduler and the
-  slot upsell, judged against what already exists)
+- Updated (UTC): 2026-12-09 15:25 by AG-0070 (proposal revision two: the on/off switch, the deep link,
+  `confirm-all`, and the two gates that stop a shop's update reaching a driver)
 - Branch / HEAD: `main` at `68073a6` (the PR #8 merge), verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
@@ -106,6 +106,9 @@ Updated by the most recent entry. Keep to one screen.
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each
 - Where the build stands: the item-by-item list Sam set on 2026-12-09 lives in `WORKSPACE_STATE.md` and in
   AG-0046 onward. AG-0068 moved none of those items; it made the surfaces those items describe legible
+- Open item sharpened (AG-0070): the proposal now states that the email-to-driver loop cannot be closed
+  without two decisions - whether a shop's own price change inside +/-30% publishes without review, and
+  whether a shop activates on its first live price. Both are Sam's call, both are recorded in section 10
 - Open item recorded, deliberately not built (AG-0069): "the deck offer page" is still ambiguous. There is
   no `/deck` route in this repository, so AG-0068 rebuilt the offer deck inside the wizard. If Sam meant a
   separate page, it is unstarted work, not a shipped one
@@ -140,6 +143,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0067 | Perplexity Computer `/root` | Documentation audit after Sam asked whether the logs and repository are current: `WORKSPACE_STATE.md` brought to AG-0066, `AGENT_PROGRESS.md` given the AG-0064-to-0066 narrative | `main` | 2026-12-09 16:55 | done, this commit |
 | AG-0068 | Perplexity Computer `/root` | Interface pass on the public driver surfaces: design tokens and primitives in `index.css`, home, city hero, shell, sections, wizard layout and summary rail, vehicle and preferences steps, offer deck, request step, size-widget states; merged to `main` and deployed | `main` | 2026-12-09 13:05 | done, PR #8, this commit |
 | AG-0069 | Perplexity Computer `/root` | Proposal only: the shop nudge scheduler and the slot/pair upsell - `PROPOSAL_SHOP_NUDGES.md`; also records the deck-offer-page item as outstanding | `docs/agent-log-ag-0068` | 2026-12-09 14:55 | done, this commit |
+| AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
 
 ---
 
@@ -3328,4 +3332,60 @@ seconds; a real outage outlives twenty.
 - Next action: Sam answers section 9, then P0 (SMTP proven, the link added to the receipt) lands before P1
   is started. Separately, the deck-offer-page ambiguity is now recorded in the snapshot as outstanding
   work rather than as something shipped
+- Snapshot updated: yes
+
+### AG-0070 — 2026-12-09 15:25 UTC — The nudge plan, revised: one switch, one link, and the two gates behind it
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "use your best judgement with
+  conversion of shops by value they feel is clearly evident of the feature. lets make it so it is easy to
+  link in from email that we will setup automations for that allow them to stay on top of wanting to
+  change the 4 offers if they feel that it is easier somthing that can be toggled on and give an
+  infrequent link in email to update offers that will appear for users(drivers/buyers)... lets update the
+  plan and push to repository for any other agents"
+- Branch / base / HEAD: `docs/agent-log-ag-0068`, on top of AG-0069
+- Checkpoint / authorisation: proposal still. No code, no route, no migration, no email
+- Scope claimed: `PROPOSAL_SHOP_NUDGES.md` revision two, plus this entry, the claim row and the snapshot
+- Files changed: `PROPOSAL_SHOP_NUDGES.md`, `AGENT_LOG.md`
+
+**What revision two settled without asking** (Sam delegated the judgement call)
+
+- **The switch is on/off, not a cadence menu.** `shops.nudge_opt_in`, default true, on the shop page and
+  reachable by one tap from every email footer (`/shop/{token}/quiet`, with "turn them back on" on the
+  same page). Infrequency is enforced by the system - one nudge per shop per 7 days, only when a database
+  condition holds - because a frequency picker is a settings screen and settings screens are not second
+  nature. The switch never stops the Monday numbers email; that is a report of requests, not marketing
+- **One deep link, and it already has a landing place.** `/shop/{token}#shop-needing` exists today
+  (`ShopPage.jsx:391`) and the page already lists needing-a-tap offers first. One new button finishes the
+  job: "These are still right - confirm all four", one route, skipping drafts and paused offers
+- **Conversion is chased through visible value, not price.** Every email leads with the two numbers the
+  shop page already computes: how many of its prices are showing, and how many requests it received last
+  week (`receipt.week_numbers`). A new shop's honest number is "0 of 4 showing"
+- **Nothing is sold.** Concierge extra slots stay free and every request for more is logged, so the
+  pricing question gets answered by evidence later. The honest upsells remain pair-to-set-of-four and
+  filling empty slots from real per-city demand
+
+**The finding that matters more than any email, and was not in revision one**
+
+A shop's update cannot reach a driver today, for two reasons that are both deliberate and both in the way:
+
+1. `intake.confirm_offer` sends any changed price to `status=draft` ("sent for publishing",
+   `intake.py:330-342`), so it waits for an operator.
+2. `public_offers_query` refuses any offer from a shop whose `status != "active"` (`offers.py:365`), and
+   `prospects.convert` creates the shop as `onboarding`. A shop with four perfect prices can still be
+   invisible.
+
+Proposed, and put to Sam as two of the five decisions: a `PRICE_SELF_PUBLISH_BAND = 0.30` so a shop's own
+repricing inside a band publishes immediately and anything wilder holds for review; and activation on the
+first fresh confirmed price plus install capacity plus an address, so the first week is not silent. The
+sequence now carries a P0.5 "close the loop" phase between SMTP and the nudge module, because emails that
+end in a queue are worse than no emails.
+
+- Commands run: `grep`/`sed` over `backend/intake.py`, `backend/offers.py`, `backend/shop_api.py`,
+  `frontend/src/pages/ShopPage.jsx`; `python3 scripts/agent_log_check.py`
+- Tests: none run - no executable file changed
+- Decisions / approvals: five decisions still with Sam in section 10; the publish band and the activation
+  rule are new to that list and are the two that unblock the loop
+- Blockers / risks: SMTP (D2) still gates every send; a self-publish band is a real trust decision about
+  a signed shop's own number; the anchor `#shop-needing` is only a deep link once the page scrolls to it
+- Next action: on Sam's answers, P0 then P0.5 then P1. Nothing here is built
 - Snapshot updated: yes

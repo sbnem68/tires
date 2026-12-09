@@ -7,11 +7,16 @@ and tell me whether any of this is already upgradeable or even a good edge."*
 
 Nothing here is built. This is a plan and an honest verdict, not a deploy.
 
+Revision two, after Sam's steer: the switch is on/off and reminders are infrequent by construction, the
+link from every email lands on a page that can finish the job in one tap, the update a shop makes must
+reach drivers without waiting for us (section 3.3), and conversion is chased through value the shop can
+see rather than a bigger bill (section 6.3).
+
 ## 1. The verdict first
 
 **The nudge is the edge. The upsell is not, yet — and one of them is blocked.**
 
-Three findings, in order of how much they matter:
+Four findings, in order of how much they matter:
 
 1. **A signed shop can currently be invisible and nobody tells it.** Onboarding creates the shop with
    `status=onboarding` and issues a link, but no email is sent at that moment (`prospects.convert` writes
@@ -26,12 +31,25 @@ Three findings, in order of how much they matter:
 3. **SMTP is still unset in production**, so `notifications.transport_name()` returns `none` and every
    message is recorded as skipped (roadmap D2). Until that is armed, no scheduler — this one included —
    sends anything. It is the gate on the whole idea, not a detail.
+4. **A price the shop changes from the email does not reach a driver without us.** Two gates stand
+   between "shop updated an offer" and "a driver sees it", and neither is a bug:
+   `intake.confirm_offer` sends any price *change* to `status=draft` with the message "sent for
+   publishing" (`intake.py:329-342`), so it waits for an operator; and `public_offers_query` refuses every
+   offer from a shop whose `status != "active"` (`offers.py:365`), while `prospects.convert` creates the
+   shop as `onboarding`. So the loop in the sentence "email them a link, they update the four offers,
+   the offers appear to drivers" has two steps that stop and wait for a person. An email nudge that ends
+   in a queue is a worse experience than no email, because it costs the shop a tap and shows them
+   nothing. These two gates, not the emails, are the real work.
 
-On upsell: the current 4-slot limit is a *product* constraint before it is a revenue lever. It exists
-because four prices is what a driver needs to see a real choice and what a shop can keep true in a
-minute a week (`intake.py:SLOTS_PER_PACKAGE`). Selling more slots before there is traffic sells listing
-space that does not convert, and every extra slot is another price that can go stale and quietly hurt
-the thing the scheduler exists to protect. The upsell that *is* honest is narrower: fill the two empty
+On upsell, decided rather than deferred: **the conversion this build should chase is value the shop can
+see, not a bigger bill.** Every email opens with the two numbers the shop's own page already computes —
+how many of its prices are showing to drivers, and how many requests it received last week
+(`receipt.week_numbers`). That is what makes keeping four prices current feel worth a minute: not a
+discount, not a slot price, not a "most shops upgrade" line. The 4-slot limit is a *product*
+constraint before it is a revenue lever: four prices is what a driver needs to see a real choice and
+what a shop can keep true in a minute a week (`intake.SLOTS_PER_PACKAGE`). Selling more slots before
+there is traffic sells listing space that does not convert, and every extra slot is one more price that
+can go stale and quietly hurt the thing the scheduler exists to protect. The upsell that *is* honest is narrower: fill the two empty
 slots with sizes drivers in this city are actually asking for, and convert a pair buyer to a set of four.
 Both can be built from data already in the database.
 
@@ -53,11 +71,78 @@ Both can be built from data already in the database.
 What does **not** exist: any onboarding email, any reminder about prices, any per-shop send history, any
 notion of a paid extra slot, and any delivery/bounce handling.
 
-## 3. The scheduler, designed around one action per email
+## 3. One switch, one link, and the loop it has to complete
 
-Four emails, each carrying exactly one thing to do and one link. Never two asks in one message.
+Sam's ask, said back: make it second nature, let a shop turn the reminders on or off, keep them
+infrequent, and put a link in the email that lands on something they can actually change — with the
+change showing to drivers.
 
-### 3.1 `onboarded` — the minute the shop says yes
+That is three pieces of product and one honest constraint.
+
+### 3.1 The switch
+
+One boolean on the shop: `nudge_opt_in`, default `true` for new shops, because a shop that has just
+agreed to list four prices has already said yes to being told when one is about to lapse.
+
+- Shown on the shop page as a plain switch: **"Remind me when a price needs a tap"**, with the sentence
+  under it: *"At most once a week, and only when something is actually about to stop showing."*
+- Every automated email carries the same footer link, one tap, no login: **"Remind me less often"** →
+  `/shop/{token}/quiet` → confirmation page **"Reminders are off. Your weekly numbers still arrive"**,
+  with a **"Turn them back on"** button. Reversible in the same number of taps.
+- What the switch does not do: it never stops the Monday numbers email, because that email is the report
+  of requests we sent them and answering "how did my listing do" is not marketing. It only stops the
+  reminders.
+- Why a switch and not a cadence picker (weekly / fortnightly / monthly): a frequency menu is a settings
+  screen, and settings screens are the opposite of second nature. The system enforces infrequency — hard
+  ceiling of one nudge per shop per 7 days, and only when a database condition is true. The shop's only
+  decision is yes or no.
+
+### 3.2 The link, and what it lands on
+
+One canonical deep link in every email: `/shop/{token}#shop-needing`. That anchor already exists in
+`ShopPage.jsx` (`aria-labelledby="shop-needing"`), and the page already lists needing-a-tap offers first,
+above "Showing now". So the link does not need a new page; it needs the page to open at the right place.
+
+Two additions make the landing page finish the job in one tap:
+
+- **"These are still right — confirm all four."** One button, one route
+  (`POST /api/shop/{token}/offers/confirm-all`), which confirms every active, unconfirmed offer the shop
+  owns and skips drafts and paused ones, reporting how many it confirmed. The weekly action becomes: open,
+  tap once, done. Prices that genuinely changed are still edited one at a time, below the button.
+- **Each email row links to its own card.** `#offer-{id}` anchors beside each of the four offers, so a
+  shop with one changed price goes straight to it and is not walked through the other three.
+
+Also needed for the link to be worth clicking: the same URL must be what the receipt and the operator
+screen use. Today `admin_api._intake_url` builds it in one place; the nudge, the receipt and the operator
+should call one helper in `intake.py`, so a token rotation is a single change and no email in anyone's
+inbox is quietly dead.
+
+### 3.3 The two gates, or the link leads nowhere
+
+Verified in the code, not assumed:
+
+1. **Publishing.** `intake.confirm_offer` turns any changed price into a draft and answers "sent for
+   publishing". Correct for a first listing; wrong for a shop that tapped "edit" in an email because the
+   price moved. Proposed rule: a change inside a ±30% band of the price the shop last confirmed
+   publishes immediately, stamped `confirmed_via="intake"`, because the shop is standing behind its own
+   number and a normal repricing is not a market event. Anything outside the band holds for review, and
+   the shop is told so in the page, in one sentence, not a spinner. The band is one constant
+   (`PRICE_SELF_PUBLISH_BAND = 0.30`), visible in the code, and the operator keeps unpublish.
+2. **Activation.** A shop stays `onboarding` after conversion, and `onboarding` cannot show prices to
+   anyone. So even a perfect four-price shop is invisible. Proposed rule: the shop flips to `active` when
+   it has at least one fresh confirmed price, `install_capacity_per_day > 0`, and an address — the three
+   facts that make a listing real. The operator screen shows "went live at 14:02" rather than requiring
+   the flip by hand. If Sam prefers the manual gate, the onboarding email must ask for capacity and the
+   operator must activate the same day, or the first week is silent either way.
+
+Without 3.3, sections 4.1 to 4.5 are notification theatre. With it, they are the loop Sam described.
+
+## 4. The scheduler, designed around one action per email
+
+Five emails, each carrying exactly one thing to do and one link. Never two asks in one message, and
+never more than one of them in a shop's week.
+
+### 4.1 `onboarded` — the minute the shop says yes
 
 Sent when the shop is created from a prospect (or when the operator first issues its link, whichever is
 first), once.
@@ -68,34 +153,37 @@ first), once.
   showing to drivers — said plainly, because it is the reason to come back); one question the operator
   actually needs answered: *"how many installs a day can you take?"* (`install_capacity_per_day`, already
   a column, already gates visibility in `offers.py:131`).
+- Two numbers, taken from `receipt.week_numbers` and the page's own summary, never invented: how many of
+  its four prices are showing, and how many requests the city has seen. A brand-new shop's honest number
+  is "0 of 4 showing", which is the most persuasive sentence in the whole system.
 - No price, no logo, no pictures, no "welcome to the family". It is an operating instruction with a link.
 
-### 3.2 `first_price_missing` — 48 hours later, only if the shop still has nothing
+### 4.2 `first_price_missing` — 48 hours later, only if the shop still has nothing
 
 - Subject: `One price is enough to start`
 - One sentence, the link, and the honest consequence: a shop with no prices cannot appear in results.
 - Suppressed forever once the shop has one offer, or if it has visited its page and been sent the
   onboarding mail less than 48 hours ago.
 
-### 3.3 `weekly_confirm` — Monday, beside the receipt rather than instead of it
+### 4.3 `weekly_confirm` — Monday, beside the receipt rather than instead of it
 
 Today the receipt is the only weekly touch, and it is a *report*. Split the two jobs:
 
 - The receipt stays as it is (numbers, one ask line) and finally includes the link.
 - On the same Monday run, a shop whose prices are unconfirmed gets one line at the top of the same email:
   *"4 prices need a tap this week"* with a link straight to the confirm list
-  (`/shop/{token}#needs-confirmation`). One email, two jobs, still one action.
+  (`/shop/{token}#shop-needing`, the anchor that already exists). One email, two jobs, still one action.
 - This is the part that makes it "second nature": the shop never has to remember a schedule, it only has
   to answer the thing that arrives with the numbers it already wants to read.
 
-### 3.4 `stale_reminder` — Wednesday, only if it matters
+### 4.4 `stale_reminder` — Wednesday, only if it matters
 
 Sent Wednesday 09:00 local to a shop that (a) still has unconfirmed prices that will fall out of the
 window before the weekend, and (b) received at least one request in the last seven days. This is the only
 "nag", and it earns its place because a driver was sent to that shop and would arrive to a price that is
 no longer listed.
 
-### 3.5 `dormant` — 21 days with no page visit and no confirmed price
+### 4.5 `dormant` — 21 days with no page visit and no confirmed price
 
 One email, then silence until they act. The page visit is already recorded (`intake_last_seen_at`), so
 this needs no tracking pixel and no open rate.
@@ -103,23 +191,35 @@ this needs no tracking pixel and no open rate.
 Deliberately absent: every email that exists to "stay top of mind". Each of the five above has a trigger
 in the database, and a shop that has done its week receives nothing.
 
-### 3.6 Suppression rules (the part that keeps it from becoming spam)
+### 4.6 Suppression rules (the part that keeps it from becoming spam)
 
 1. One nudge per shop per 24 hours, of any kind.
-2. One `weekday`-class email (3.3, 3.4) per shop per week.
-3. Nothing is sent to a shop whose `status` is not `onboarding` or `active`, or that `is_demo`.
-4. Nothing is sent to a shop with no `email`.
-5. A shop that has acted since the trigger was evaluated gets the email skipped, with the reason recorded
+2. One `weekday`-class email (4.3, 4.4) per shop per week.
+3. Nothing is sent to a shop whose `nudge_opt_in` is false — that is the switch in 3.1, and it is
+   checked at send time, not at scheduling time, so a shop that turned reminders off five minutes ago
+   gets nothing. The Monday numbers email is exempt because it is not a reminder.
+4. Nothing is sent to a shop whose `status` is not `onboarding` or `active`, or that `is_demo`.
+5. Nothing is sent to a shop with no `email`.
+6. A shop that has acted since the trigger was evaluated gets the email skipped, with the reason recorded
    — the same "who is due, and who is not, and why" shape as `receipts_due`.
-6. A reply containing "stop" is honoured by hand until there is a real unsubscribe path; the log records
+7. A reply containing "stop" is honoured by hand until there is a real unsubscribe path; the log records
    it, and the `shop_nudges` table carries a `suppressed` row so the next agent can see why nothing went.
 
-## 4. How it is built (small, and in the grain of the receipt run)
+## 5. How it is built (small, and in the grain of the receipt run)
 
 - **`backend/nudges.py`** — pure functions, no HTTP: `nudges_due(session, now)` returning `due` and
   `skipped` with a reason each, `nudge_text(session, shop, kind)` building subject and body, and
   `run_nudges(session, confirm)` sending and stamping. It reads `intake.slot_capacity`, `offers.state`
   and `receipt.week_numbers`; it never recomputes those rules.
+- **Three small product changes that make the link worth clicking** (sections 3.3 and 3.2), each
+  smaller than the nudge module itself: `POST /api/shop/{token}/offers/confirm-all`;
+  `POST /api/shop/{token}/quiet` plus `GET /shop/{token}/quiet` for the one-tap off link and its
+  "turn them back on"; and `PRICE_SELF_PUBLISH_BAND` inside `intake.confirm_offer` so a shop's own
+  repricing publishes instead of queueing.
+- **`shops.nudge_opt_in`**: one boolean, default true, on the same migration. Not a cadence enum — see
+  3.1 for why.
+- **The activation rule** for a shop's first live price, kept in `offers.py` beside `shop_visibility_reason`
+  so the operator screen and the conversion both read the same rule.
 - **`shop_nudges` table** (migration `0013`): `id`, `shop_id`, `kind`, `sent_at`, `outcome`,
   `reason`, `payload jsonb`. A table rather than one more column on `shops`, because the interesting
   questions are "which email actually got the price updated" and "why did this shop get nothing for three
@@ -137,20 +237,21 @@ in the database, and a shop that has done its week receives nothing.
   acted, demo and non-active shops are never mailed, a failed send leaves the shop due, and the link in
   the body is the current token after a rotation.
 
-Effort: **S–M.** Roughly one session for P0, one to two for P1, in the same pattern as the Monday run.
+Effort: **S–M.** One session for P0 (SMTP plus the receipt link), half a session for P0.5 (the three
+small changes and a test each), one to two for P1, in the same pattern as the Monday run.
 
-## 5. The upsell, narrowly defined
+## 6. The upsell, narrowly defined
 
 Two conversions, and only these two until there is traffic to justify more.
 
-### 5.1 Pair buyer → set of four (driver side)
+### 6.1 Pair buyer → set of four (driver side)
 
 Already half-built: when no pair is posted, `OffersResults` offers sets of four from the same shops. What
 is missing is the case where *both* exist. Add, next to a pair result, one honest line built from the same
 shop's own set price when it has one: *"this shop's set of four works out to $X a tire"*. No urgency, no
 invented saving, no "most drivers". If the shop has no set listed, the line does not appear.
 
-### 5.2 Empty slots filled with real demand (shop side)
+### 6.2 Empty slots filled with real demand (shop side)
 
 `shop.top_sizes` exists and is currently only a seed value. The empty-slot nudge fills it with something
 true: the three sizes drivers in that city actually asked for in the last 30 days and the shop does not
@@ -159,12 +260,16 @@ list, counted from `lead.tire_size_normalized`. One line, one link, three pre-fi
 This is the upside worth having: it raises the shop's exposure without raising its slot count, and it
 cannot make a price stale that was not already being kept.
 
-### 5.3 More than four prices — not yet, and if sold, sold honestly
+### 6.3 More than four prices — not yet, and if sold, sold honestly
 
 The current limit is enforced in `intake._check_capacity` with a "reply to this email and we will add
-more" escape hatch. Three options, in order of preference:
+more" escape hatch. **Decided for this build: nothing is sold.** Sam asked for best judgement on converting shops by value
+they can see, and the value that converts a shop here is its own four prices showing to drivers plus the
+requests they bring. Charging for a fifth slot before that loop has been observed once would be selling
+the absence of a product. Concierge stays, free, and the log records every request for more so the price
+question is answered by evidence later. For reference, the three options that were on the table:
 
-1. **Keep it concierge** (recommended for now): the shop replies, the operator raises `offer_slot_limit`
+1. **Keep it concierge** (this build): the shop replies, the operator raises `offer_slot_limit`
    in the admin screen, and the receipt line changes automatically (`_slots_line` already handles any
    limit). Zero new code, honest, and it tells you what shops will actually pay for before you price it.
 2. **Sell it** later, as a per-slot monthly price, only to shops with `install_capacity_per_day` high
@@ -175,7 +280,7 @@ more" escape hatch. Three options, in order of preference:
 The guardrails matter more than the price: no slot upsell to a shop with capacity 4 or less, none to a
 shop that has missed two requests, and none before the shop has confirmed a price at least twice.
 
-## 6. Is it a good edge? The honest answer
+## 7. Is it a good edge? The honest answer
 
 **Yes for freshness, and it is closer to table stakes than to clever.** The product's whole claim is a
 price a shop stood behind this week. A shop that forgets is not a slow shop, it is a shop that does not
@@ -194,17 +299,18 @@ real shops with real request volume, and the numbers to prove which slots earned
 **And the prerequisite is external.** SMTP credentials (D2) are the difference between this being a
 system and being a table of rows that says `skipped`. That should be fixed before P1 is built, not after.
 
-## 7. Sequence
+## 8. Sequence
 
 | Phase | What | Effort | Needs |
 |---|---|---|---|
 | P0 | SMTP armed and proven end to end; the shop link added to the receipt email; `intake_url` moved to `intake.py` | S | SMTP credentials in Railway |
-| P1 | `nudges.py`, `shop_nudges` table, two scheduler routes, daily workflow, `onboarded` + `first_price_missing` + `weekly_confirm` | M | P0 |
-| P2 | `stale_reminder` + `dormant`; empty-slot nudge with real demand counts | S–M | P1 |
+| P0.5 | **Close the loop**: `confirm-all`, `quiet` link, `PRICE_SELF_PUBLISH_BAND`, activation on first live price | S–M | the band and activation decisions in 3.3 |
+| P1 | `nudges.py`, `shops.nudge_opt_in`, `shop_nudges` table, two scheduler routes, daily workflow, `onboarded` + `first_price_missing` + `weekly_confirm` | M | P0, P0.5 |
+| P2 | `stale_reminder` + `dormant`; empty-slot nudge with real demand counts; `#offer-{id}` anchors | S–M | P1 |
 | P3 | Driver-side pair → set-of-four line, only where the shop has both prices | S | none |
-| P4 | Paid extra slots, if the evidence says shops want them | M | traffic, pricing decision |
+| P4 | Paid extra slots — explicitly not this build; revisit only with evidence | M | traffic, Sam's call |
 
-## 8. How success is measured without tracking anyone
+## 9. How success is measured without tracking anyone
 
 No pixels, no open rates, no link shorteners — none of that is allowed here. Everything is counted from
 rows the product already writes:
@@ -213,22 +319,35 @@ rows the product already writes:
 - share of live offers confirmed inside the window (the freshness number `receipts_due` already knows);
 - median days from onboarding to first published price;
 - nudge sends per confirmed price, per kind (the `shop_nudges` table makes this a query);
+- **per-send outcome**: did the shop confirm or change a price within 48 hours of a given send? That is
+  a join between `shop_nudges.sent_at` and `shop_offers.confirmed_at`, computed from our own rows. It is
+  the only conversion number that matters here, and it needs no pixel, no open rate and no cookie;
 - requests per shop per week, after the nudge versus before.
 
 If the last number does not move, the emails are getting read and the supply is not improving, which is a
 different product problem than the one this plan solves.
 
-## 9. Decisions needed from Sam
+## 10. Decisions needed from Sam
 
-1. **Extra slots:** concierge for now (recommended), or price them?
-2. **Cadence:** Monday-only (receipt + confirm line), or add the Wednesday reminder for shops that had
-   requests? Wednesday is the one email that could feel like nagging.
-3. **Who the mail is from:** `Sam, Tires4Today` as today, or a plain `Tires4Today` address for the
-   automated ones?
-4. **STOP handling:** honour by hand until there is an unsubscribe route, or build the route in P1?
-5. **Demo shops:** confirm they stay excluded from every nudge, so the demo city cannot mail anyone.
+Settled here, in the build, without asking: the switch is on/off rather than a cadence menu; the
+hard ceiling is one nudge per shop per 7 days; the switch never stops the Monday numbers email; nothing is
+sold; the email leads with the shop's own live numbers.
 
-## 10. What this document does not do
+Still Sam's call, because each changes what a shop experiences:
+
+1. **The publish band.** Is a shop's own price change inside ±30% allowed to go live without review? If
+   no, the email link ends in your queue and the "second nature" claim is not true. If yes, the shop is
+   trusted with its own number inside a band you can read in one line of code.
+2. **Activation.** Flip a shop to `active` automatically on its first fresh confirmed price plus capacity
+   plus an address, or keep the manual gate and accept that a new shop's first week is silent?
+3. **Wednesday reminder.** Monday-only is calmer; Wednesday is the one email that could feel like
+   nagging but also the one that saves a request already in flight. Recommend Monday-only for the first
+   month, then look at the per-send outcome numbers.
+4. **Sender and STOP.** Who the mail is from (`Sam, Tires4Today` or a plain `Tires4Today`), and whether
+   STOP is honoured by hand until there is a route, or the route ships in P1.
+5. **Demo shops.** Confirm they stay excluded from every nudge, so the demo city cannot mail anyone.
+
+## 11. What this document does not do
 
 It does not add a checkpoint, a route, a migration or an email. `AGENTS.md` requires Sam's approval before
 Checkpoint 7 onward work, and this is a proposal inside that rule. The one thing that should happen
