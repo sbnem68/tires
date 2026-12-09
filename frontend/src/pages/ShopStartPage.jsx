@@ -43,6 +43,17 @@ const TIER_OPTIONS = [
   { value: "semi_known", label: "Lesser-known brand" },
 ];
 
+// The same five the prices page offers. Without one, the first price is stored as "unknown", which the
+// shop's own card then renders as "type not set" and which a driver filtering for all-season or winter
+// never matches: a price that is live and unfindable at the same time.
+const TIRE_TYPE_OPTIONS = [
+  { value: "all_season", label: "All-season" },
+  { value: "winter", label: "Winter" },
+  { value: "summer", label: "Summer" },
+  { value: "performance", label: "Performance" },
+  { value: "unknown", label: "Not sure" },
+];
+
 const firstBeat = (view) => Math.min(Math.max(view?.onboarding_step || 1, 1), 4);
 
 export default function ShopStartPage() {
@@ -62,6 +73,7 @@ export default function ShopStartPage() {
     tire_size: "",
     brand: "",
     brand_tier: "well_known",
+    tire_type: "all_season",
     price_all_in: "",
   });
 
@@ -88,6 +100,26 @@ export default function ShopStartPage() {
   }, [token]);
 
   useEffect(() => load(), [load]);
+
+  // The last beat is the end of the first ten minutes, and `intake.ONBOARDING_LAST_STEP` is 5 - but the
+  // beats themselves only ever numbered 1 to 4, so nothing ever wrote 5 and the shop's own page kept a
+  // "You haven't finished setting up" banner over a shop that had finished everything. Reaching beat four
+  // is finishing: it is the last thing the four steps have to say. Written once, and never a reason to
+  // interrupt the shop if it fails - the banner is a convenience, the prices are the point.
+  useEffect(() => {
+    if (beat !== 4 || !view || (view.onboarding_step || 0) >= 5) return;
+    let live = true;
+    const finish = async () => {
+      try {
+        const result = await setStep(token, 5);
+        if (live) setView((current) => (current ? { ...current, onboarding_step: result.onboarding_step } : current));
+      } catch {
+        // Nothing here is worth an error message: the prices are saved, the banner is a convenience.
+      }
+    };
+    finish();
+    return () => { live = false; };
+  }, [beat, token, view]);
 
   const goTo = async (next) => {
     setBeat(next);
@@ -423,6 +455,19 @@ export default function ShopStartPage() {
                         data-testid="shop-start-tier"
                       >
                         {TIER_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-sm font-medium">
+                      Tire type
+                      <select
+                        className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                        value={form.tire_type}
+                        onChange={(event) => setForm({ ...form, tire_type: event.target.value })}
+                        data-testid="shop-start-type"
+                      >
+                        {TIRE_TYPE_OPTIONS.map((option) => (
                           <option key={option.value} value={option.value}>{option.label}</option>
                         ))}
                       </select>

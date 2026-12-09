@@ -72,7 +72,16 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 18:40 by AG-0091 (PR #18 **merged** as `a90f276` on Sam's "merge . approved.";
+- Updated (UTC): 2026-12-09 19:10 by AG-0092 (the shop's own journey walked end to end: a new
+  `backend/tests/test_shop_journey_end_to_end.py` (3 tests, no stubs) plus three real defects found by
+  walking it - `offers.has_live_price` read a stale relationship so a shop's **first price never went
+  live**, the four onboarding beats never wrote step 5 so a finished shop kept "You haven't finished
+  setting up" over its prices, and the first-ten-minutes price form sent no tire type, so the opening
+  price was live but unmatched by any driver who filters by type. All three fixed, with tests. Backend
+  **559 passed / 14 by-design deselected**, frontend **291 passed across 28 suites**, build compiles.
+  Also verified in a real browser against a local build, not only in tests. Next: the shop's weekly loop
+  against the hosted host, which still cannot email any shop (no shop has an address))
+- Updated (previous, AG-0091): 2026-12-09 18:40 by AG-0091 (PR #18 **merged** as `a90f276` on Sam's "merge . approved.";
   the deploy applied `0018` to the hosted database and `GET /api/health` now reports `0018` with
   `email_settings` present and empty. Main is at this commit; the mailbox screen is live and unconfigured.
   Next: the shop's own journey walked end to end, as if it had been onboarded)
@@ -4551,4 +4560,72 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   named accounts
 - Next action: walk the shop's experience end to end as if it had been onboarded - intake link, the first
   ten minutes, prices, the ask, the reply, the receipt - and record what breaks
+- Snapshot updated: yes
+
+### AG-0092 — 2026-12-09 19:10 UTC — The shop's journey walked end to end, and three silences closed
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "then continue to testing the shops experience
+  fully from login and use as if it has been onboarded"
+- Branch / base / HEAD: `main` at `a2709b9` (AG-0091's log commit), level with `origin/main` before this
+  entry
+- Checkpoint / authorisation: 7 onward. Read-only against the hosted project; nothing deployed, nothing
+  migrated there. Fixes here are ordinary code changes inside the already-approved shop-onboarding scope,
+  and the first of them is a defect in code that is already live
+- Scope claimed: walk the shop's whole experience - the welcome link, the four beats, its own prices, the
+  weekly tap, the ask, the reply, the receipt, "send me my link again" - in one test and in a real browser,
+  then fix what the walk found. `test_relay_end_to_end.py` covers the same loop from the driver's side;
+  this one sits where the shop does
+- Files changed: `backend/tests/test_shop_journey_end_to_end.py` (new, 3 tests, no stubs except
+  `NOTIFY_TRANSPORT=console`), `backend/offers.py` (`has_live_price`), `backend/tests/test_checkpoint11_shop_onboarding.py`
+  (one assertion corrected, see below), `frontend/src/pages/ShopStartPage.jsx` (+`ShopStartPage.test.jsx`
+  +3 tests), `AGENT_LOG.md`, `ROADMAP.md`, `WORKSPACE_STATE.md`
+- Commands run: `pytest -n 0 -q tests/test_shop_journey_end_to_end.py` (3 passed);
+  `pytest -n 0 -q $(14 CI deselects)` -> **559 passed, 14 deselected**; `CI=true yarn test --watchAll=false`
+  -> **291 passed across 28 suites**; `CI=false yarn build` compiles; then a local `uvicorn` + the built
+  bundle, walked in a browser: the link opens, beat 1 saves the profile and the numbers, beat 2 puts up a
+  price, beat 3 says "Nothing needed a tap this week.", beat 4 shows $8,640 of work a month, the prices
+  page shows "1 of 1 prices are showing to drivers" and "Michelin · new · winter", and
+  `GET /api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16&tire_type=winter` returns it
+- Defects found and fixed (each one silent in production, none of them caught by 559 tests):
+  1. **A shop's first price never went live.** `offers.has_live_price` iterated `shop.offers`, the
+     relationship loaded when the request started, so the one request that had just inserted the price
+     saw an empty collection, `maybe_activate` returned False, and the shop stayed `onboarding` with its
+     price saved and invisible. The shop's own screen was told "That is your first price, and it is saved."
+     - honest, and not what the four beats had promised one screen earlier. Now a database query on
+     `ShopOffer` (active, priced, unexpired, fresh), so the caller sees the row it just wrote.
+     `test_checkpoint11_shop_onboarding.py::test_a_shop_signed_this_way_can_actually_be_seen_by_a_driver`
+     had asserted the old behaviour ("still onboarding after the first price, an operator flips it") and
+     was passing *because* of the bug; it now asserts the documented behaviour - the first fresh price,
+     an address and a capacity are what make a listing real (`offers.maybe_activate`, AG-0047) - and that
+     the operator can still pause the shop back down. No other test's intent was changed
+  2. **A finished shop was told it had not finished.** `intake.ONBOARDING_LAST_STEP` is 5 and the shop's
+     page hides its setup banner below 5, but the four beats only ever numbered 1 to 4, so nothing wrote 5
+     and the banner sat over a live shop forever. Reaching the last beat is now recorded as step 5, once,
+     and failing to record it costs nothing
+  3. **The first price was live and unfindable.** Beat 2 sent no `tire_type`, so the offer stored
+     `unknown`: the shop's own card read "type not set", and a driver who filters for all-season or winter
+     never matched it. Beat 2 now offers the same five types as the prices page, defaulting to all-season.
+     Verified end to end: a winter price posted through the form is returned by the public query filtered
+     on `tire_type=winter`
+- Tests: backend **559 passed / 14 by-design deselected** (556 before: +3 journey tests); frontend
+  **291 passed across 28 suites** (288 before: +3); production build compiles. One caution for the next
+  agent: the 17 failures seen mid-slice were the two shops this walkthrough created in the *local*
+  database, not code - `test_offers.py` and `test_scenario_open_city.py` assert on exactly the size a
+  walkthrough price occupies. Delete the walkthrough shops (`slug like 'walk-%'`) before running the suite
+- Decisions / approvals: (a) `has_live_price` asks the database rather than trusting a collection, because
+  the caller that matters most holds a stale one; the alternative - refreshing the relation at five call
+  sites - leaves the same trap for the sixth. (b) The stale checkpoint-11 assertion is corrected in the
+  same commit as the fix, with the reason in its docstring, rather than deleted or skipped: the test's
+  purpose (the shop must be visible to a driver) is unchanged, only the obsolete intermediate state is.
+  (c) Step 5 is written when the last beat renders, not on a button, because a shop that closes the tab
+  after reading the last beat has still finished. (d) The tire type is a visible field, not a silent
+  default of `all_season`, because a winter-only shop is a real shop in Hamilton in December
+- Blockers / risks: the hosted host still cannot email any shop - all four shops there have
+  `email = null`, so `routing.send_alert` refuses every ask with its 409. That is unchanged by this entry
+  and is the one thing standing between the product and a live relay. The walkthrough ran against a local
+  database and a local build; nothing here has been exercised on Railway, and no hosted shop token was
+  read for it
+- Next action: on the host, fill in one shop's email address (`PATCH /api/admin/shops/{id}`) and configure
+  the mailbox at `/admin/settings`, then walk the shop's weekly loop there - ask, reply, receipt - which
+  is the only hop that has never run against the deployed host
 - Snapshot updated: yes
