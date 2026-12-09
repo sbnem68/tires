@@ -7,12 +7,12 @@ Imports create drafts only. The lead inbox is read-only; the only lead routes th
 that record a conversation with a shop, a quote, or a booking that follows from it.
 """
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from db import get_session
@@ -40,7 +40,8 @@ import visits as visit_rules
 # The only two paths a `scheduler` account may reach. The Monday run needs both: one to see what is due
 # and one to send it. Any other admin route is closed to it, so an unattended credential that leaks can
 # start a receipt run and cannot read a lead, change a shop or hand out access.
-SCHEDULER_PATHS = frozenset({"/api/admin/receipts/due", "/api/admin/receipts/run"})
+SCHEDULER_PATHS = frozenset({"/api/admin/receipts/due", "/api/admin/receipts/run",
+                            "/api/admin/nudges/due", "/api/admin/nudges/run"})
 
 
 def require_admin(request: Request, authorization: str = Header(default=""),
@@ -653,6 +654,40 @@ def issue_intake_link(shop_id: UUID, session: Session = Depends(get_session)):
             "intake_url": _intake_url(token), "issued_at": shop.intake_issued_at.isoformat()}
 
 
+@router.get("/nudges/due")
+def nudges_preview(session: Session = Depends(get_session)):
+    """Who is owed a reminder today, and why everyone else is not. Writes nothing."""
+    import nudges as nudge_rules
+    return nudge_rules.nudges_due(session)
+
+
+@router.post("/nudges/run")
+def nudges_run(confirm: bool = Query(False), session: Session = Depends(get_session)):
+    """Send the reminders. Without `confirm` this is the same read as the preview, plus a sentence."""
+    import nudges as nudge_rules
+    result = nudge_rules.run_nudges(session, confirm=confirm)
+    if confirm:
+        session.commit()
+    return result
+
+
+@router.get("/nudges/recent")
+def nudges_recent(limit: int = Query(20, ge=1, le=100), session: Session = Depends(get_session)):
+    """The last few decisions with their reasons - what the desk reads before asking why a shop went quiet."""
+    import nudges as nudge_rules
+    return {"nudges": nudge_rules.recent(session, limit)}
+
+
+@router.post("/shops/{shop_id}/nudge-stop")
+def nudge_stop(shop_id: UUID, session: Session = Depends(get_session)):
+    """A shop replied "stop". Honour it now and leave the reason in the record rather than in a mailbox."""
+    import nudges as nudge_rules
+    shop = _shop_or_404(session, shop_id)
+    result = nudge_rules.suppress(session, shop)
+    session.commit()
+    return result
+
+
 @router.post("/shops/{shop_id}/welcome")
 def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = Depends(get_session)):
     """Send the shop its link, while the person who said yes is still on the phone.
@@ -675,7 +710,39 @@ def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = 
             "message_id": result["id"]}
 
 
-def _shop_row(shop: Shop, now: datetime) -> dict:
+def _demand(session: Session, shop: Shop, now: datetime, days: int = 30) -> dict:
+    """Sizes drivers in this shop's city asked for and this shop has no live price against.
+
+    Counted from `leads`, which are rows the product writes anyway - no tracking, no estimate. It exists
+    because a shop's best reason to add a fifth price is that eleven people in its own city asked for a
+    size it does not list, and that is a fact the desk can say out loud only if it is counted.
+    """
+    live = set()
+    for offer in shop.offers or []:
+        if offer.status == "active" and offers.is_fresh(offer, now):
+            live.update(offer.tire_sizes or [])
+    rows = session.execute(
+        select(Lead.tire_size_normalized, func.count(Lead.id))
+        .where(Lead.requested_city_id == shop.city_id)
+        .where(Lead.created_at >= now - timedelta(days=days))
+        .where(Lead.status.notin_(("closed", "lost", "booked", "completed", "cancelled", "declined")))
+        .where(Lead.tire_size_normalized.isnot(None))
+        .group_by(Lead.tire_size_normalized)
+        .order_by(func.count(Lead.id).desc())
+        .limit(5)
+    ).all()
+    wanted = [{"tire_size": size, "drivers": count} for size, count in rows if size not in live]
+    top = wanted[0] if wanted else None
+    return {
+        "days": days,
+        "sizes": wanted,
+        "sentence": (f"{top['drivers']} driver{'s' if top['drivers'] != 1 else ''} in {shop.city.name if shop.city else 'this city'} "
+                     f"asked for {top['tire_size']} in the last {days} days and you have no price for it."
+                     if top else None),
+    }
+
+
+def _shop_row(session: Session, shop: Shop, now: datetime) -> dict:
     """One shop, as the operator's supply list needs it: its link, its prices, and why they show.
 
     `showing` is the number of prices a driver could actually see right now, which is zero whenever the
@@ -684,7 +751,20 @@ def _shop_row(shop: Shop, now: datetime) -> dict:
     active = [o for o in (shop.offers or []) if o.status == "active"]
     fresh = [o for o in active if offers.is_fresh(o, now)]
     reason = offers.shop_visibility_reason(shop)
+    # The publish band means a shop can change a price with no operator in the loop (AG-0073). This is the
+    # short list that makes that safe to allow: anything it published itself in the last week, so a decimal
+    # point in the wrong place cannot sit unnoticed.
+    self_published = [o for o in (shop.offers or [])
+                      if (o.confirmed_via == "intake" and o.confirmed_at is not None
+                          and o.confirmed_at >= now - timedelta(days=7))]
     return {
+        "went_live_at": shop.went_live_at.isoformat() if shop.went_live_at else None,
+        "self_published_7d": [
+            {"offer_id": str(o.id), "brand": o.brand, "tire_size": (o.tire_sizes or [None])[0],
+             "price_all_in_cents": o.price_all_in_cents, "at": o.confirmed_at.isoformat()}
+            for o in self_published
+        ],
+        "demand": _demand(session, shop, now),
         "id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
         "city": shop.city.name if shop.city else None,
         "city_slug": shop.city.slug if shop.city else None,
@@ -718,7 +798,7 @@ def list_shops(city: str = Query("", max_length=120), status: str = Query("", ma
         q = q.join(City, City.id == Shop.city_id).where(City.slug == city.lower())
     shops = session.scalars(q).unique().all()
     now = datetime.now(timezone.utc)
-    out = [_shop_row(shop, now) for shop in shops]
+    out = [_shop_row(session, shop, now) for shop in shops]
     return {"shops": out, "count": len(out),
             "window_days": offers.FRESHNESS_WINDOW_DAYS, "checked_at": now.isoformat()}
 
@@ -766,7 +846,7 @@ async def update_shop(shop_id: UUID, request: Request, session: Session = Depend
                             detail="Send install_capacity_per_day, status or email.")
     session.commit()
     session.refresh(shop)
-    return {"shop": _shop_row(shop, datetime.now(timezone.utc)), "changed": changed}
+    return {"shop": _shop_row(session, shop, datetime.now(timezone.utc)), "changed": changed}
 
 
 @router.get("/offers/freshness")

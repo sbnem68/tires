@@ -4,7 +4,7 @@ import OfferPhotos from "@/components/site/OfferPhotos";
 import { fetchPublicOffers } from "@/lib/offersApi";
 import { DESK_PROMISE } from "@/lib/desk";
 import {
-  apiNeedFor, offerTitle, formatPrice, freshnessLine, packageForNeed,
+  apiNeedFor, offerTitle, formatPrice, fourForLine, freshnessLine, packageForNeed,
   packageWord, tireCountFor, tireCountLabel,
 } from "@/lib/offers";
 
@@ -19,7 +19,7 @@ const BADGE_STRONG = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--
  * the title on every card, so five offers can be compared by scanning one edge of the deck instead of
  * reading five paragraphs.
  */
-function OfferCard({ offer, showLowestBadge, onRequest, index }) {
+function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
   const tireCount = tireCountFor(offer.package_type);
   const word = packageWord(offer.package_type);
   const freshness = freshnessLine(offer);
@@ -71,6 +71,15 @@ function OfferCard({ offer, showLowestBadge, onRequest, index }) {
             alt={`${offer.brand} ${offer.package_label} at ${offer.shop_name}`}
           />
         </div>
+      )}
+
+      {/* The same shop, the same tires, four of them. Shown only when that price exists and matches,
+          and only compared against this card's own two-tire price, so the arithmetic is checkable. */}
+      {four && (
+        <p className="mt-3 text-[13px] font-medium text-[hsl(var(--t4t-slate))]" data-testid="offer-four-line">
+          The same shop does four of these for {formatPrice(four.set_price_cents)} all-in
+          {four.saving_cents > 0 ? ` — ${formatPrice(four.saving_cents)} less than two pairs.` : "."}
+        </p>
       )}
 
       <ul className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-[hsl(var(--t4t-slate))]" data-testid="offer-includes">
@@ -154,6 +163,9 @@ export default function OffersResults({
   const [showOverBudget, setShowOverBudget] = useState(false);
   // Filled only when a pair search finds nothing and the same shops offer sets of four instead.
   const [biggerPackage, setBiggerPackage] = useState(null);
+  // The same shops' four-tire prices, fetched only when a pair search has results, so a pair card can
+  // point at the set of four without a second screen.
+  const [fourSets, setFourSets] = useState([]);
   const package_ = packageForNeed(need);
   // Only ever the bigger package. A driver who asked for four is not helped by being talked down to
   // two tires, but a driver who asked for two may well take four rather than walk away.
@@ -167,6 +179,7 @@ export default function OffersResults({
 
     setResult({ status: "loading", offers: [] });
     setBiggerPackage(null);
+    setFourSets([]);
     (async () => {
       try {
         const offers = await fetchPublicOffers({ ...base, maxPriceCents: cap });
@@ -190,6 +203,16 @@ export default function OffersResults({
           if (affordable.length > 0) setBiggerPackage(affordable);
         }
         if (!cancelled) setResult({ status: "done", offers });
+        // A pair with results may still be the smaller half of a better deal next door. Same budget,
+        // same size: if this read fails the deck simply shows what it already had.
+        if (!cancelled && offers.length > 0 && apiNeedFor(need) === "buy_2_tires") {
+          try {
+            const sets = await fetchPublicOffers({ ...base, need: "buy_4_tires", maxPriceCents: cap });
+            if (!cancelled) setFourSets(sets || []);
+          } catch {
+            if (!cancelled) setFourSets([]);
+          }
+        }
       } catch {
         if (!cancelled) setResult({ status: "error", offers: [] });
       }
@@ -325,6 +348,7 @@ export default function OffersResults({
               index={index}
               showLowestBadge={index === 0 && offers.length > 1}
               onRequest={onRequestOffer}
+              four={fourForLine(offer, fourSets)}
             />
           ))}
 

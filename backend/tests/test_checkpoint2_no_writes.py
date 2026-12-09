@@ -116,6 +116,9 @@ def test_every_api_route_is_read_only():
                             # The wire (AG-0075): one operator action that sends one digest. It writes
                             # an email record and nothing else - no lead, no offer, no shop.
                             "/api/admin/emails/digest",
+                            # The nudges run (AG-0078): dry by default, sends only on ?confirm=true.
+                            "/api/admin/nudges/run",
+                            "/api/admin/shops/{shop_id}/nudge-stop",
                             # The link a shop is given while it is still on the phone with us.
                             "/api/admin/shops/{shop_id}/welcome",
                             "/api/admin/shops/{shop_id}/intake-link",

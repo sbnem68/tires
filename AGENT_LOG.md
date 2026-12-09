@@ -72,38 +72,36 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 16:40 by AG-0077 (the three slices merged onto `main` - the first ten minutes,
-  the email wire, and the after-the-call profile check - with both suites and the build re-run on the merged
-  branch, and the live host measured rather than assumed)
-- Branch / HEAD: `main` at `b03a08e` (PR #13). `1e5ea79` is PR #11 and `b710a94` is PR #12. The three build
-  branches remain on the remote, unmerged-into-anything, for history. The only other open PR is #4
-  (`hamilton-demo-offers`, test data), untouched
+- Updated (UTC): 2026-12-09 16:55 by AG-0078 (the plan's last three slices built - the nudge scheduler, the
+  operator's half of the shop list, and the driver's pair line - with two of five proposed nudge triggers
+  deliberately not built as out of sync)
+- Branch / HEAD: `build/shop-nudges` off `main` at `8927dd0`. On `main` before it: `8927dd0` (AG-0077 docs),
+  `b03a08e` (PR #13), `b710a94` (PR #12), `1e5ea79` (PR #11). The three build branches remain on the remote
+  for history. PR #4 (`hamilton-demo-offers`, test data) is still open and untouched
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
   CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 to
-  AG-0077 are all build work inside that scope
-- Merge authority: PR #10, then #11/#12/#13 were merged on Sam's explicit instruction. Nothing merges
-  itself; the next slice needs its own answer
-- Public API on `main`: `POST /api/shop/{token}/profile`, `POST /api/shop/{token}/numbers`,
-  `POST /api/shop/{token}/step`, `POST /api/shop/{token}/offers/confirm-all`,
-  `POST /api/shop/{token}/quiet`, `POST /api/admin/emails/digest`, `POST /api/admin/shops/{id}/welcome` are
-  the named writes, all on the allow-lists in `test_checkpoint2_no_writes.py`. Reads: `/api/shop/{token}/start`,
-  `/api/admin/emails`. No public route was added and no existing route changed shape
-- CI: `.github/workflows/tests.yml` runs on `main` now. Not yet observed green on this merge
-- Test state (merged `main`, re-run in this entry): backend 491 passed / 14 by-design failures; frontend
-  269 of 269 across 26 suites; production build compiles with `DISABLE_ESLINT_PLUGIN=true CI=false npx
-  craco build`
-- Migration head: `0015_email_messages`, both locally and on the live host - `GET /api/health` reports
-  `migration_revision: "0015"`, measured this entry. This supersedes the older `0010` and `0013` notes in
-  this file and in `WORKSPACE_STATE.md`
-- Deployment: Railway builds `main`. `https://t4.up.railway.app/api/health` is `ok`, database connected,
-  and both new admin routes answer `401` rather than `404`, so the host carries the merged code. No
-  deployment was triggered by hand
-- Data state (hosted): 28 cities, hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten
-  active offers each - unchanged by this merge, no seed was run against the host
-- Outstanding: the two emails `SHOP_AFTER_THE_CALL.md` §11 names (a 24-hour welcome reminder, a
-  shop-facing "your prices stopped showing") need `shop_nudges` (migration `0016`); the prospect form still
-  does not prompt for a counter contact or capacity during the call; sending needs SMTP (D2) and an
-  `EMAIL_REPLY_TO` mailbox
+  AG-0078 are all build work inside that scope
+- Merge authority: PRs #10 to #13 were merged on Sam's explicit instruction. AG-0078 was completed and
+  merged under the conditional approval in the request itself - in-sync scope only, which is why two of the
+  five proposed nudge triggers were dropped
+- Public API on `main`: the seven named writes from AG-0077 plus `POST /api/admin/nudges/run` and
+  `POST /api/admin/shops/{id}/nudge-stop`, all on the allow-lists in `test_checkpoint2_no_writes.py`. Reads
+  added: `GET /api/admin/nudges/due`, `GET /api/admin/nudges/recent`, plus `went_live_at`,
+  `self_published_7d` and `demand` on the existing `GET /api/admin/shops`. No public route was added and no
+  existing route changed shape
+- CI: `.github/workflows/tests.yml` on `main`; `.github/workflows/shop-nudges.yml` is new and daily at 13:00
+  UTC, dry unless dispatched with send
+- Test state (this branch, run in this entry): backend **511 passed / 14 by-design failures** (the named
+  checkpoint0/1 set, untouched); frontend **274 of 274 across 26 suites**; production build compiles with
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
+- Migration head: `0016_shop_nudges` locally, applied in this entry. The live host still reports `0015` -
+  `0016` has not been run against Supabase or Railway and doing so is Sam's step
+- Deployment: none by hand. Railway builds `main`
+- Data state (hosted): unchanged by this entry - no seed, no migration, no write
+- Outstanding: `0016` needs applying to the hosted database; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox are
+  still needed before a nudge can reach a shop (`shop_nudges` records `held` until then); `SHOP_AFTER_THE_CALL.md`
+  §11's 24-hour welcome reminder exists only in substance (`first_price_missing`, two days); the prospect form
+  still does not prompt for a counter contact or capacity during the call
 
 ## Active Claims
 
@@ -136,6 +134,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
 | AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
 | AG-0077 | Perplexity Computer `/root` | Merge PRs #11, #12, #13 onto `main`, retargeting as each landed; both suites and the build re-run on merged `main`; host health and route presence measured; log, state and plan refreshed | `main` | 2026-12-09 16:35 | done, this commit |
+| AG-0078 | Perplexity Computer `/root` | The unbuilt plan finished where it still fits: `backend/nudges.py` + `shop_nudges` (migration `0016`) + three triggers + four admin routes + `shop-nudges.yml`; the operator's half of `/admin/shops` (went-live, self-published, demand); the pair-to-set-of-four line on the driver deck | `build/shop-nudges` | 2026-12-09 16:55 | done, this commit |
 | AG-0076 | Perplexity Computer `/root` | After-the-call flow: the shop checks the details the desk wrote down (`intake.save_profile`, `POST /{token}/profile`, beat 1 of `ShopStartPage`), the link emailed during the call (`emails.shop_welcome`, `POST /shops/{id}/welcome`, **Email it**), and `SHOP_AFTER_THE_CALL.md` | `build/shop-profile` | 2026-12-09 16:00 | done with its entry |
 | AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
@@ -3851,3 +3850,76 @@ force-push, no setting changed.
   slice 5's pair-to-set line
 - Snapshot updated: yes
 
+### AG-0078 — 2026-12-09 16:55 UTC — The unbuilt plan, finished where it still fits: nudges, the operator's half, and the pair line
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "look over to find logs concerning
+  uncompleted and i approve you to complete and merge as long as the scope you find described is in line
+  with logic of what we have done if out of sync"
+- Branch / base / HEAD: `build/shop-nudges` off `main` at `8927dd0`
+- Checkpoint / authorisation: CP7/CP8 build work, and the approval is conditional exactly as written -
+  complete what the plan describes only where it is still in line with what the product now is. That
+  condition is what cut two of five proposed triggers (below). No credential used, no Railway setting
+  touched, no migration run against any hosted database
+- Scope claimed: `ONBOARDING_BUILD_PLAN.md` slices 3, 4 and 5 - `backend/nudges.py` with `shop_nudges`
+  (migration `0016`), the operator's half of `/admin/shops`, and the pair-to-set-of-four line on the
+  driver deck
+- Files changed: `backend/nudges.py` (new), `backend/alembic/versions/0016_shop_nudges.py` (new),
+  `backend/models.py`, `backend/emails.py`, `backend/admin_api.py`,
+  `backend/tests/test_checkpoint9_nudges.py` (new), `backend/tests/test_checkpoint2_no_writes.py`,
+  `.github/workflows/shop-nudges.yml` (new), `frontend/src/lib/offers.js`,
+  `frontend/src/components/site/OffersResults.jsx`, `frontend/src/pages/AdminShopsPage.jsx`, both of
+  their tests, `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `ONBOARDING_BUILD_PLAN.md`, `PROPOSAL_SHOP_NUDGES.md`
+
+**What the logs described, and what was judged out of sync.** `ONBOARDING_BUILD_PLAN.md` slices 3, 4 and 5
+were the only unbuilt build items; `PROPOSAL_SHOP_NUDGES.md` §4 names five nudge triggers. Three were built.
+Two were not: `onboarded` is already `emails.shop_welcome` (AG-0076) and a second email saying the same thing
+is noise, and `weekly_confirm` belongs inside the weekly receipt that already goes out, not beside it.
+Sending a duplicate to make a proposal look fully delivered would have made the shop's inbox worse, which is
+the opposite of what the plan was for. `shop_nudges` therefore carries three kinds, and §4 of the proposal
+now opens with what was built and what was not, so the next reader does not rebuild it.
+
+**Slice 3 built.** `backend/nudges.py` holds the triggers and the anti-spam rules itself: one nudge per shop
+per 24 hours, opt-in checked at send time, and demo, closed and emailless shops excluded - every decision
+written to `shop_nudges` with its outcome (`sent`, `failed`, `held`, `skipped`, `suppressed`) and a reason, so
+a shop that says "you never told me" can be answered from rows rather than memory. Triggers are
+`first_price_missing` (two days after sign-up with no live price), `request_waiting` (a driver's ask sitting
+six hours with the shop's price gone stale) and `dormant` (twenty-one days quiet). `nudges_due` and
+`run_nudges` follow the `receipt.receipts_due` / `run_receipts` shape exactly, including dry-run by default.
+Routes: `GET /api/admin/nudges/due`, `POST /api/admin/nudges/run`, `GET /api/admin/nudges/recent`,
+`POST /api/admin/shops/{id}/nudge-stop`; `.github/workflows/shop-nudges.yml` runs the dry list daily at
+13:00 UTC and sends only on the schedule. Both write routes are on the `test_checkpoint2_no_writes.py`
+allow-lists, so the "public API is read-only except named routes" rail is still enforced by a test.
+
+**Slice 4 built.** `_shop_row` now carries `went_live_at`, anything the shop published itself in the last
+seven days (`confirmed_via == "intake"`), and a `demand` block counted from `leads.tire_size_normalized` -
+sizes drivers in the shop's own city asked for that the shop has no live price against. `AdminShopsPage`
+renders that as one line under the visibility line and only when it exists, because the operator's screen is
+a working list, not a report: "11 drivers in Hamilton asked for 205/55R16 in the last 30 days and you have no
+price for it." Nothing on that line is estimated; it is a count from rows the product already writes.
+
+**Slice 5 built.** `fourForLine` in `frontend/src/lib/offers.js` matches a pair against a set of four only on
+the same shop, brand, condition and size, so the comparison is never across different tires. When both
+exist, the pair card says "The same shop does four of these for $570 all-in - $70 less than two pairs", the
+$70 being this card's own two-tire price doubled and subtracted. The set prices are fetched once, only when a
+pair search returned results, and under the same budget cap - so a driver whose budget hid the fours is not
+shown one they already said they could not afford.
+
+- Commands run: `alembic upgrade head` (local only, `0016`), `python -m pytest -n 0 -q`,
+  `CI=true npx craco test --watchAll=false`, `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`,
+  `python3 scripts/agent_log_check.py`
+- Tests: backend **511 passed / 14 by-design failures** - the named checkpoint0/1 set, unchanged, no test or
+  seed touched. 20 new in `test_checkpoint9_nudges.py`, all passing. Frontend **274 of 274 across 26 suites**
+  (5 new: two on the operator line, three on the pair line). Production build compiles
+- Decisions / approvals: three of five proposed nudge triggers built, two cut as out of sync (above).
+  `shop_nudges` counts `held` as sent for the 24-hour quiet rule, because a deployment without SMTP holds
+  every message and a rule that ignored held rows would send the same nudge five times. No new public route
+- Blockers / risks: nudges cannot reach a shop until SMTP (D2) and an `EMAIL_REPLY_TO` mailbox exist; until
+  then `shop_nudges` records `held` and the module is testable but silent. The hosted database is still at
+  `0015` - `0016` is applied locally only, and applying it to Supabase or Railway remains Sam's step. A pair
+  search now makes two read calls instead of one; both are the same public GET for a different package
+- Next action: Sam applies `0016` and sets SMTP, then `shop-nudges.yml` moves from dry to sending with one
+  variable. Of the two emails `SHOP_AFTER_THE_CALL.md` §11 names, `dormant` is the "your prices stopped
+  showing" note; the 24-hour welcome reminder is covered in substance but not in timing by
+  `first_price_missing` at two days, and a separate 24-hour trigger was not added because a shop that has
+  not opened one email has not shown it will open a second
+- Snapshot updated: yes

@@ -55,6 +55,11 @@ KINDS: dict[str, dict] = {
         "label": "The link, sent after the call",
         "about": "Sent while the shop is still on the phone, so it arrives before they hang up.",
     },
+    "shop_nudge": {
+        "audience": "shop",
+        "label": "A reminder with one thing to do",
+        "about": "Composed by `nudges.py`: no price yet, a driver waiting, or a shop gone quiet.",
+    },
     "shop_went_live": {
         "audience": "shop",
         "label": "You are showing to drivers",

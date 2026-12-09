@@ -91,7 +91,9 @@ test("display-only: no request button, no server write, no appointment promise",
   expect(c.querySelector('[data-testid="offer-request"]')).toBeNull();
   expect(c.querySelectorAll("button")).toHaveLength(1);  // only the optional back button
   expect(axios.post).not.toHaveBeenCalled();
-  expect(fetchPublicOffers).toHaveBeenCalledTimes(1);  // the only network call is the read
+  // Both calls are the same read, for the pair and for the set of four beside it; neither writes.
+  expect(fetchPublicOffers.mock.calls.map(([args]) => args.need).sort())
+    .toEqual(["buy_2_tires", "buy_4_tires"]);
   expect(c.textContent).not.toMatch(/booked|appointment|in stock|request this offer/i);  // shop availability_note is never rendered
 });
 
@@ -263,4 +265,30 @@ test("the heading names the tire count, not just the shop word", async () => {
   fetchPublicOffers.mockResolvedValue([setForm("pair")]);
   const c = await render({ need: "buy_2_tires" });
   expect(c.querySelector("#wizard-results-heading").textContent).toBe("2 tires for 205/55R16");
+});
+
+test("a pair card points at the same shop's set of four when it is the better buy", async () => {
+  const pair = { ...setForm("pair"), price_all_in_cents: 32000 };
+  const four = { ...setForm("set_of_4"), id: "4", price_all_in_cents: 57000 };
+  fetchPublicOffers.mockResolvedValueOnce([pair]).mockResolvedValueOnce([four]);
+  const c = await render({ need: "buy_2_tires", onRequestOffer: () => {} });
+  const line = c.querySelector('[data-testid="offer-four-line"]').textContent;
+  expect(line).toContain("four of these for $570 all-in");
+  // $320 x 2 = $640, so four at $570 is $70 less. The number is this card's own arithmetic.
+  expect(line).toContain("$70 less than two pairs");
+  expect(fetchPublicOffers.mock.calls.some(([args]) => args.need === "buy_4_tires")).toBe(true);
+});
+
+test("no four line when the shop does not list the same tires as a set", async () => {
+  const pair = { ...setForm("pair"), price_all_in_cents: 32000 };
+  const otherBrand = { ...setForm("set_of_4"), id: "5", brand: "Michelin", price_all_in_cents: 57000 };
+  fetchPublicOffers.mockResolvedValueOnce([pair]).mockResolvedValueOnce([otherBrand]);
+  const c = await render({ need: "buy_2_tires", onRequestOffer: () => {} });
+  expect(c.querySelector('[data-testid="offer-four-line"]')).toBeNull();
+});
+
+test("a set of four search never fetches four-tire prices a second time", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
+  await render({ need: "buy_4_tires" });
+  expect(fetchPublicOffers).toHaveBeenCalledTimes(1);
 });

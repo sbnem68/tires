@@ -139,21 +139,23 @@ fixing itself through `offers.maybe_activate`. Delivery of the link during the c
 `POST /api/admin/shops/{id}/welcome` behind an **Email it** button. The whole flow, call to quiet shop, is
 written down in `SHOP_AFTER_THE_CALL.md`, including the two emails still missing.
 
-### Slice 3 — the nudges (its delivery layer is built and merged: `emails.py`, AG-0075, PR #12)
+### Slice 3 — the nudges (built in AG-0078; delivery layer merged earlier as AG-0075, PR #12)
 
 `backend/nudges.py`, `shop_nudges` table (migration `0016`), `GET /api/admin/nudges/due`,
 `POST /api/admin/nudges/run`, `shop-nudges.yml`, the suppression rules as tests. Its first two messages are
 named in `SHOP_AFTER_THE_CALL.md` §11: a 24-hour reminder for a shop that never opened its welcome link,
-and a shop-facing "your prices stopped showing" note carrying the one tap that fixes it. **Blocked on SMTP for
-sending**, not for building: the module and its tests run on the console transport.
+and a shop-facing "your prices stopped showing" note carrying the one tap that fixes it. **Built**, with
+three triggers rather than five: `onboarded` duplicates `emails.shop_welcome` (AG-0076) and `weekly_confirm`
+belongs inside the weekly receipt, so both were dropped rather than sent twice. **Still blocked on SMTP for
+sending**: `shop_nudges` records `held` and the module runs on the console transport.
 
-### Slice 4 — the operator's half
+### Slice 4 — the operator's half (built in AG-0078)
 
 `/admin/shops` gains "went live at", anything self-published in the last seven days, and the demand
 signal ("11 drivers in Hamilton wanted 205/55R16 and you had no price") counted from
 `lead.tire_size_normalized`.
 
-### Slice 5 — the driver's half
+### Slice 5 — the driver's half (built in AG-0078)
 
 The pair → set-of-four line where the same shop has both prices. Small, and last because it needs no
 approval and no credential.

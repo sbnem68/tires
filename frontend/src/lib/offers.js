@@ -47,3 +47,28 @@ export const tireCountLabel = (packageType) => {
 
 /** "a pair" / "a set of four" — the word, for sentences that already carry the number. */
 export const packageWord = (packageType) => PACKAGE_WORD[packageType] || null;
+
+/**
+ * When a driver is looking at a pair and the same shop also lists a set of four for the same brand,
+ * size and condition, four tires is one line of arithmetic away from being worth it. This finds that
+ * offer so the card can say so. Matching is strict on purpose: a different brand or condition is a
+ * different tire, and a comparison there would be a claim the product cannot stand behind.
+ */
+export const fourForLine = (pairOffer, setOffers = []) => {
+  if (!pairOffer || pairOffer.package_type !== "pair") return null;
+  const match = (setOffers || []).find((set) =>
+    set?.package_type === "set_of_4" &&
+    set.shop_name === pairOffer.shop_name &&
+    set.brand === pairOffer.brand &&
+    set.condition === pairOffer.condition &&
+    set.tire_size === pairOffer.tire_size
+  );
+  if (!match) return null;
+  const twoPairs = pairOffer.price_all_in_cents * 2;
+  const saving = twoPairs - match.price_all_in_cents;
+  return {
+    set_price_cents: match.price_all_in_cents,
+    two_pairs_cents: twoPairs,
+    saving_cents: saving > 0 ? saving : 0,
+  };
+};

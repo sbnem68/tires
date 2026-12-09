@@ -538,6 +538,11 @@ class Quote(Base, Timestamps):
 # nothing else. Keeping it a role rather than a second shared secret means it is revoked like anyone
 # else, and a leaked cron credential cannot read a lead or hand out access.
 EMAIL_STATUSES = ("sent", "failed", "held", "skipped")
+# The three nudges that have a trigger in the database. A fourth - "you never opened your welcome email
+# and it is tomorrow" - is deliberately absent: the welcome message already carries the link and the
+# promise, and a second copy of it would be a nag carrying nothing new.
+NUDGE_KINDS = ("first_price_missing", "request_waiting", "dormant")
+NUDGE_OUTCOMES = ("sent", "failed", "held", "skipped", "suppressed")
 
 ADMIN_ROLES = ("owner", "operator", "scheduler")
 
@@ -569,6 +574,37 @@ class AdminUser(Base, Timestamps):
     created_by: Mapped[Optional[str]] = mapped_column(String(120))
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class ShopNudge(Base, Timestamps):
+    """One nudge the product evaluated for one shop, and what it did about it.
+
+    The list is the point, not a status flag. `kind` says which of the three triggers fired, `outcome`
+    says whether anything left, and `reason` holds the sentence an operator would need - "a driver asked
+    11 hours ago and the price for that size has lapsed". `payload` keeps the handful of facts the
+    decision was made from, so a decision can be re-read later without re-deriving it from rows that have
+    since moved on.
+
+    It is also the idempotency guard: one row per kind per shop per period. See migration `0016`.
+    """
+
+    __tablename__ = "shop_nudges"
+    __table_args__ = (
+        CheckConstraint(_in("kind", NUDGE_KINDS), name="ck_shop_nudges_kind"),
+        CheckConstraint(_in("outcome", NUDGE_OUTCOMES), name="ck_shop_nudges_outcome"),
+        Index("ix_shop_nudges_shop_created", "shop_id", "created_at"),
+        Index("ix_shop_nudges_kind", "kind"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    shop_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(40))
+    outcome: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[Optional[str]] = mapped_column(String(200))
+    subject: Mapped[Optional[str]] = mapped_column(String(300))
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+
+    shop: Mapped["Shop"] = relationship()
 
 
 class EmailMessage(Base, Timestamps):

@@ -1,0 +1,116 @@
+# The daily nudge run: the clock that turns three database facts into three short emails.
+#
+# The logic lives in backend/nudges.py and the endpoints are idempotent - a nudge that was sent is written
+# to shop_nudges, and a shop is never nudged twice inside a day - so a second run in the same hour sends
+# nothing. What this workflow supplies is only the trigger: one narrow credential (a `scheduler` account,
+# which the admin API refuses on every route except the receipt and nudge endpoints) and no business logic.
+#
+# Two repository secrets arm it, the same two the Monday run uses:
+#   ADMIN_BASE_URL     e.g. https://t4t.up.railway.app   (no trailing slash)
+#   SCHEDULER_TOKEN    the token printed once by: python -m adminauth --name "Daily nudges" \
+#                                                      --role scheduler
+# Until both exist the workflow stops at the first step with a sentence rather than a stack trace.
+name: Shop nudges
+
+on:
+  schedule:
+    # 13:00 UTC daily. Late morning in Toronto, which is when a shop owner is at the counter and a
+    # one-line email gets read rather than buried overnight.
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Actually send. Leave false to preview who is due."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shop-nudges
+  cancel-in-progress: false
+
+jobs:
+  nudges:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: ${{ secrets.ADMIN_BASE_URL }}
+      TOKEN: ${{ secrets.SCHEDULER_TOKEN }}
+    steps:
+      - name: Check the run is armed
+        run: |
+          set -eu
+          missing=""
+          [ -n "${BASE_URL}" ] || missing="${missing} ADMIN_BASE_URL"
+          [ -n "${TOKEN}" ] || missing="${missing} SCHEDULER_TOKEN"
+          if [ -n "${missing}" ]; then
+            echo "::error::The nudge run is not armed: missing repository secret(s):${missing}"
+            echo "Create the account with 'python -m adminauth --name \"Daily nudges\" --role scheduler'" \
+                 "from backend/ and store the printed token as SCHEDULER_TOKEN; store the app's URL as ADMIN_BASE_URL." >&2
+            exit 1
+          fi
+          echo "BASE_URL=${BASE_URL%/}" >> "$GITHUB_ENV"
+
+      - name: Who is due, and who is not
+        run: |
+          set -eu
+          code=$(curl -sS -o due.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/nudges/due" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::Could not read the nudge list (HTTP ${code})."
+            cat due.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os
+          body = json.load(open("due.json"))
+          due, skipped = body.get("due", []), body.get("skipped", [])
+          print(f"Due: {len(due)}   Skipped: {len(skipped)}")
+          for row in due:
+              print(f"  DUE     {row['shop_name']} ({row['city']}) - {row['kind']}")
+          for row in skipped:
+              print(f"  skipped {row['shop_name']} - {row['reason']}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"## Shop nudges\n\nDue: **{len(due)}**, skipped: {len(skipped)}\n\n")
+              for row in due:
+                  summary.write(f"- {row['shop_name']} ({row['city']}) - {row['kind']}: {row['subject']}\n")
+              for row in skipped:
+                  summary.write(f"- skipped: {row['shop_name']} - {row['reason']}\n")
+          PY
+
+      - name: Send
+        if: github.event_name == 'schedule' || inputs.confirm
+        run: |
+          set -eu
+          code=$(curl -sS -o sent.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/nudges/run?confirm=true" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::The run was refused (HTTP ${code})."
+            cat sent.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os, sys
+          body = json.load(open("sent.json"))
+          sent, failed = body.get("sent", []), body.get("failed", [])
+          print(f"Sent: {len(sent)}   Failed: {len(failed)}")
+          for row in sent:
+              print(f"  sent   {row['shop_name']} - {row['kind']} ({row['transport']})")
+          for row in failed:
+              print(f"  FAILED {row['shop_name']} - {row.get('error')}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"\nSent: **{len(sent)}**, failed: **{len(failed)}**\n")
+              for row in failed:
+                  summary.write(f"- failed: {row['shop_name']} - {row.get('error')}\n")
+          # A failed send leaves the shop due on the next run; failing the job is how somebody notices
+          # that the mailbox is not working. A held message is not a failure - there is no SMTP yet, and
+          # the words are kept in email_messages for the day there is.
+          if failed:
+              sys.exit(1)
+          PY
