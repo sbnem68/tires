@@ -111,7 +111,6 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0030 | Perplexity Computer (`/root`) | The shop listing cap and the operator's queue: `backend/relay.py`, `backend/intake.py`, `backend/alembic/versions/0006_shop_listing_slots.py`, three admin routes, `frontend/src/pages/ShopPage.jsx` and its test, `OPERATOR_DESK.md`. Not touching: `backend/routing.py`'s assign / ask / answer behaviour, quotes, photographs, payments | `main` | 2026-12-09 05:30 | Building |
 | AG-0019 | Perplexity Computer (`/root`) | The driver-facing picture strip (`frontend/src/components/site/OfferPhotos.jsx`, `OffersResults.jsx`, `QuotePage.jsx`), the operator uploader (`frontend/src/components/admin/OfferPhotoPanel.jsx`, `AdminOffersPage.jsx`, `frontend/src/lib/offersApi.js`), and demo photographs in `backend/scenario_open_city.py`. Not touching: `backend/photos.py`, the photo migration, the public photo route, object storage | `main` | 2026-12-09 06:40 | Building - claim row written after the code it covers (recorded honestly in AG-0019) |
 
 ---
