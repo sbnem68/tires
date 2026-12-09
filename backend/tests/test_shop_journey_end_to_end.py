@@ -355,3 +355,59 @@ def test_the_shop_is_asked_answers_and_sees_its_own_week(client, session):
     linked = session.query(EmailMessage).filter_by(kind="shop_link").all()
     assert linked and linked[-1].to_address == "counter@bartonauto.test"
     assert token in linked[-1].body
+
+
+def test_the_publish_band_has_a_floor_and_a_ceiling_not_only_a_percentage():
+    # The band decides whether a shop's own price change reaches a driver unread. A bare percentage is
+    # the wrong shape at both ends of a price list: it polices a $99 pair harder than a $2,000 set of
+    # four, and 20% of $2,400 is a $480 promise nobody looked at. These are the numbers, so a later
+    # change to them has to argue with a test rather than slip through.
+    assert intake.PRICE_SELF_PUBLISH_BAND == 0.20
+    assert intake.PRICE_SELF_PUBLISH_FLOOR_CENTS == 2500
+    assert intake.PRICE_SELF_PUBLISH_CEILING_CENTS == 30000
+
+    # A rounding, whatever the percentage: $99 -> $124 is 25% and still nobody's business but the shop's.
+    assert intake.inside_publish_band(9900, 12400) is True
+    # One cent past the floor and it is a change, not a rounding: 26% on a cheap pair waits.
+    assert intake.inside_publish_band(9900, 12500) is False
+
+    # The ordinary case: a fifth up or down on a normal price.
+    assert intake.inside_publish_band(20000, 24000) is True
+    assert intake.inside_publish_band(20000, 16000) is True
+    assert intake.inside_publish_band(20000, 24100) is False
+
+    # The ceiling is what stops a percentage becoming a large unread promise.
+    assert intake.inside_publish_band(200000, 230000) is True      # $300 exactly
+    assert intake.inside_publish_band(200000, 230100) is False     # $301 of a $2,000 set
+    assert intake.inside_publish_band(240000, 288000) is False     # 20% of $2,400 is $480: held
+
+    # A dropped decimal in either direction waits, because both are promises a shop cannot keep.
+    assert intake.inside_publish_band(120000, 12000) is False      # 1200.00 -> 120.00
+    assert intake.inside_publish_band(120000, 1200000) is False    # 1200.00 -> 12000.00
+    assert intake.inside_publish_band(0, 48000) is False           # no previous price to compare
+
+
+def test_a_cheap_pair_may_move_twenty_percent_but_an_expensive_set_may_not(client, session):
+    # The same percentage is a different amount of money at each end of the list, so the page has to
+    # treat them differently: this is the wiring, not just the constant.
+    shop = signed_shop(session, status="active", capacity=4, offers=2)
+    token = intake.issue_token(session, shop)
+    cheap, pricey = session.query(ShopOffer).filter_by(shop_id=shop.id).order_by(
+        ShopOffer.price_all_in_cents).all()
+    cheap.price_all_in_cents = 20000
+    pricey.price_all_in_cents = 240000
+    session.flush()
+
+    # $200 -> $240 is the whole allowance and publishes.
+    up = client.post(f"/api/shop/{token}/offers/{cheap.id}/confirm", json={"price_all_in": "240.00"})
+    assert up.status_code == 200, up.text
+    assert up.json()["offer"]["state"] == "live"
+    assert "showing to drivers" in up.json()["message"]
+
+    # $2,400 -> $2,880 is the same 20% and waits, because $480 is not a change anyone should publish
+    # unread.
+    held = client.post(f"/api/shop/{token}/offers/{pricey.id}/confirm", json={"price_all_in": "2880.00"})
+    assert held.status_code == 200, held.text
+    assert held.json()["offer"]["state"] == "draft"
+    assert "we will check it" in held.json()["message"]
+    assert held.json()["offer"]["price_all_in_cents"] == 288000

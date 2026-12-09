@@ -130,8 +130,8 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
             data-testid={`shop-offer-price-input-${offer.id}`}
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            A small change goes up straight away. A big jump we check first, because a misplaced
-            decimal is a promise.
+            Most changes go up straight away. One big enough to look like a misplaced decimal waits
+            for a person to check it first.
           </p>
         </div>
       )}

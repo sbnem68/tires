@@ -23,7 +23,7 @@ A shop is usable when all eight of these are true without an operator touching t
 | 2 | Open the link and see only its own prices | `/shop/{token}`, `intake.shop_from_token` | built |
 | 3 | Put a first price in | `POST /api/shop/{token}/offers` (lands as draft) | built, but needs an operator to publish |
 | 4 | Be visible to drivers the moment it has one honest price | activation rule (§3.1) | built in AG-0073 |
-| 5 | Change a price and have the change reach drivers | `PRICE_SELF_PUBLISH_BAND` (§3.2) | built in AG-0073 |
+| 5 | Change a price and have the change reach drivers | `PRICE_SELF_PUBLISH_BAND` with a floor and a ceiling (§3.2), retuned in AG-0096 | built in AG-0073 |
 | 6 | Confirm all four prices in one tap | `POST /api/shop/{token}/offers/confirm-all` | built in AG-0073 |
 | 7 | Turn reminders off and on | `shops.nudge_opt_in`, `/shop/{token}/quiet` | built in AG-0073 |
 | 8 | Receive a request, answer it, be quoted, be paid per install, receive a receipt | `routing`, `shop_reply`, `quotes`, `visits`, `receipt` | built, unproven with a real shop |

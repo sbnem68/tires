@@ -336,6 +336,6 @@ test("changing a price says what actually happens, small change or big jump", as
 
   await click("shop-offer-change-o1");
 
-  expect(text()).toContain("A small change goes up straight away");
+  expect(text()).toContain("Most changes go up straight away");
   expect(text()).not.toContain("goes to us to check before it shows");
 });
