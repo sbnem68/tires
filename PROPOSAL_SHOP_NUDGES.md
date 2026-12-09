@@ -146,8 +146,16 @@ Without 3.3, sections 4.1 to 4.5 are notification theatre. With it, they are the
 
 ## 4. The scheduler, designed around one action per email
 
-Five emails, each carrying exactly one thing to do and one link. Never two asks in one message, and
-never more than one of them in a shop's week.
+Five emails were proposed, each carrying exactly one thing to do and one link. Never two asks in one
+message, and never more than one of them in a shop's week.
+
+**Revision four, after the build (AG-0078): three were built, two were not.** `4.1 onboarded` is already
+`emails.shop_welcome` (AG-0076) - sending a second email at the same moment to say the same thing would make
+the shop's inbox worse, which is the opposite of the point. `4.3 weekly_confirm` is a line inside the weekly
+receipt rather than a second message on the same Monday, and it belongs in `receipt.py` where the receipt is
+composed. The built set is `first_price_missing`, `request_waiting` and `dormant`, in `backend/nudges.py`
+with `shop_nudges` (migration `0016`). The two sections below are kept as written so the reasoning can be
+read, not as work still owed.
 
 ### 4.1 `onboarded` — the minute the shop says yes
 

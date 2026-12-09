@@ -107,6 +107,20 @@ function ShopCard({ shop, token, highlighted, onChanged }) {
         </p>
       )}
 
+      {/* One line, and only when it is worth a person's attention: a size drivers in this city asked
+          for that the shop does not list, or a price the shop changed itself this week. */}
+      {(shop.demand?.sentence || (shop.self_published_7d?.length || 0) > 0) && (
+        <p className="mt-1 text-sm text-muted-foreground" data-testid="admin-shop-demand">
+          {[
+            shop.demand?.sentence,
+            (shop.self_published_7d?.length || 0) > 0
+              ? `The shop changed ${shop.self_published_7d.length} price${shop.self_published_7d.length === 1 ? "" : "s"} itself this week.`
+              : null,
+            shop.went_live_at ? `Live since ${String(shop.went_live_at).slice(0, 10)}.` : null,
+          ].filter(Boolean).join(" ")}
+        </p>
+      )}
+
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
           The shop&apos;s link

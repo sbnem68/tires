@@ -145,3 +145,31 @@ test("a new link replaces the one on screen and says the old one stopped working
   expect(container.querySelector('[data-testid="admin-shop-notice"]').textContent)
     .toContain("old one stopped working");
 });
+
+test("a shop is told about a size drivers asked for and it does not list", async () => {
+  adminListShops.mockResolvedValueOnce({
+    shops: [{
+      ...SHOP,
+      went_live_at: "2026-12-02T14:05:00+00:00",
+      self_published_7d: [{ offer_id: "o1", brand: "Michelin", tire_size: "205/55R16", price_all_in_cents: 89900 }],
+      demand: {
+        days: 30,
+        sizes: [{ tire_size: "205/55R16", drivers: 11 }],
+        sentence: "11 drivers in Hamilton asked for 205/55R16 in the last 30 days and you have no price for it.",
+      },
+    }],
+    count: 1,
+  });
+  await render();
+  await load();
+  const line = container.querySelector('[data-testid="admin-shop-demand"]').textContent;
+  expect(line).toContain("11 drivers in Hamilton asked for 205/55R16");
+  expect(line).toContain("changed 1 price itself this week");
+  expect(line).toContain("Live since 2026-12-02");
+});
+
+test("a quiet shop shows no extra line", async () => {
+  await render();
+  await load();
+  expect(container.querySelector('[data-testid="admin-shop-demand"]')).toBeNull();
+});
