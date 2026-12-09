@@ -72,7 +72,12 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 19:10 by AG-0092 (the shop's own journey walked end to end: a new
+- Updated (UTC): 2026-12-09 18:50 by AG-0093 (PR #19 **merged** as `991f811` on Sam's "merge is
+  approved" and deployed: the host serves the new bundle (it contains `shop-start-type`), `/api/health`
+  reports `0018` with the database connected, a bogus shop token still answers its own 404 sentence, and
+  the demo city still returns five results. The shop's first price now goes live. Still blocking a hosted
+  shop walkthrough: no shop on the host has an email address, and the desk key is not in this session)
+- Updated (previous, AG-0092) (the shop's own journey walked end to end: a new
   `backend/tests/test_shop_journey_end_to_end.py` (3 tests, no stubs) plus three real defects found by
   walking it - `offers.has_live_price` read a stale relationship so a shop's **first price never went
   live**, the four onboarding beats never wrote step 5 so a finished shop kept "You haven't finished
@@ -4628,4 +4633,37 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: on the host, fill in one shop's email address (`PATCH /api/admin/shops/{id}`) and configure
   the mailbox at `/admin/settings`, then walk the shop's weekly loop there - ask, reply, receipt - which
   is the only hop that has never run against the deployed host
+- Snapshot updated: yes
+
+### AG-0093 — 2026-12-09 18:50 UTC — PR #19 merged and deployed; the shop's first price is live on the host
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "if it allows for better understanding during
+  tests, yes merge is approved"
+- Branch / base / HEAD: `main` at `991f811` (the PR #19 merge of `d663d3d`), level with `origin/main`
+- Checkpoint / authorisation: Sam gave explicit merge approval for PR #19 in the thread. The branch
+  carries no migration, so merging deploys code only; the hosted database stays at `0018`
+- Scope claimed: merge PR #19, verify the deploy actually carries the shop fix, and record the state.
+  No new code in this entry
+- Files changed: `AGENT_LOG.md` only (the branch is deleted after the merge)
+- Commands run: `gh pr merge 19 --merge`, `git checkout main && git pull --ff-only`, six
+  `curl -s https://t4.up.railway.app/api/health` twenty seconds apart, `curl` for the deployed bundle and
+  three read-only hosted requests
+- Tests: no code changed, so the suites are AG-0092's, already green in CI on the merged commit (backend,
+  frontend and log all passed on the PR). Verified instead: `/api/health` stayed `0018` with
+  `database: connected` through the redeploy, with no 502 this time; the served bundle
+  (`/static/js/main.0258f31c.js`) contains `shop-start-type`, which only exists in the merged frontend, so
+  the deploy is the new code and not a cached build; `GET /api/shop/not-a-real-token` answers
+  `404 {"detail": "That link is not valid. Ask us for a new one."}`, and `/shop/not-a-real-token` serves
+  the app shell with 200; `GET /api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16` returns
+  the same five demo results as before
+- Decisions / approvals: merge strategy `--merge`, matching PRs #10-#19. Branch
+  `fix/shop-journey-silences` is deleted after the merge
+- Blockers / risks: the shop-side loop still cannot be walked *on the host*. Two reasons, both outside
+  this session: no shop there has an email address (so `routing.send_alert` refuses every ask), and the
+  desk key is not available here, so no shop token can be issued or read. The 404 copy on the host says
+  "Ask us for a new one" where one test fixture says "fresh"; the host is the source of truth and the
+  fixture is only a mock string, so nothing is changed for it
+- Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the mailbox
+  at `/admin/settings`, then walk ask -> shop reply -> receipt there, which is the one hop that has never
+  run against the deployed host; or hand this session the desk key and it can do the walkthrough itself
 - Snapshot updated: yes
