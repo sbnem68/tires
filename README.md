@@ -204,9 +204,11 @@ bootstrap token need `ADMIN_ALLOW_SHARED_TOKEN=1` set, or a fresh database.
 `.github/workflows/uptime.yml` (AG-0065) probes the hosted service every fifteen minutes: `/api/health`
 must answer 200 with `database: connected` and a migration revision, and `/`, `/api/public/config` and
 `/api/public/locations` must answer 200. A failure turns the run red and GitHub emails the repository's
-watchers. It is a synthetic check only - no cookies, no visitor data, no third party - and it proves the
-site is up rather than healthy: a 500 storm on one form still passes. Set `BASE_URL` in that file if the
-service ever moves.
+watchers. Every check is retried three times, fifteen seconds apart, before it is called a failure, so
+the 502 that a redeploy produces for a few seconds does not read as an outage - the first manual run
+caught exactly that, live. It is a synthetic check only - no cookies, no visitor data, no third party -
+and it proves the site is up rather than healthy: a 500 storm on one form still passes. Set `BASE_URL` in
+that file if the service ever moves.
 
 ### Conversion metrics
 

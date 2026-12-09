@@ -72,10 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 16:20 by AG-0065 (a fifteen-minute uptime probe on the hosted service, so an
-  outage is noticed by a clock instead of by a driver. Times are indicative - treat the sequence of
-  entries, not the clock, as the order)
-- Branch / HEAD: `main` at AG-0064's commit `4ffffcd`, verified identical to `origin/main` before this
+- Updated (UTC): 2026-12-09 16:40 by AG-0066 (the uptime probe retries through a redeploy, after its first
+  live run correctly caught a deploy-time 502 and would have cried wolf on every push. Times are
+  indicative - treat the sequence of entries, not the clock, as the order)
+- Branch / HEAD: `main` at AG-0065's commit `644f2f8`, verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -208,6 +208,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0063 | Perplexity Computer `/root` | Conversion funnel (`backend/metrics.py`, `GET /api/admin/metrics`, desk panel), public-write ceiling on the two public POSTs, test CI workflow, `requirements.txt` made installable | `main` | 2026-12-09 15:00 | done, this commit |
 | AG-0064 | Perplexity Computer `/root` | A9 resolved and measured: the host reads Supabase; that database is at `0012` with RLS on, zero policies and no anon grants. Documentation corrected in three places | `main` | 2026-12-09 15:55 | done, this commit |
 | AG-0065 | Perplexity Computer `/root` | Uptime probe workflow (A2 uptime half): health, frontend root, public config and locations every 15 minutes, red on failure | `main` | 2026-12-09 16:20 | done, this commit |
+| AG-0066 | Perplexity Computer `/root` | Uptime probe retries three times, fifteen seconds apart, so a redeploy's brief 502 does not read as an outage; verified against a live dispatch | `main` | 2026-12-09 16:40 | done, this commit |
 
 ---
 
@@ -3196,4 +3197,43 @@ README rather than left for someone to discover during an incident.
   the quote link only exists as a page
 - Next action: D2 (SMTP credentials, then one live send through the console transport's real path and a
   quote link that arrives), then A3 (lead paging and CSV export)
+- Snapshot updated: yes
+
+### AG-0066 — 2026-12-09 16:40 UTC — The probe was too honest about deploys
+
+- Agent / session: Perplexity Computer `/root`, this thread, immediately after AG-0065's workflow was
+  dispatched for the first time
+- Branch / base / HEAD: `main` from `644f2f8`, ended at this entry's commit
+- Checkpoint / authorisation: none opened. One workflow file and its documentation; no product code
+- Scope claimed: `.github/workflows/uptime.yml` (retries), `README.md` (the Uptime section), this entry
+- Files changed: `.github/workflows/uptime.yml`, `README.md`, `AGENT_LOG.md`
+
+**What happened**
+
+The first manual dispatch went red in eight seconds: `GET /api/health returned 502`. The host was not
+down in any meaningful sense - it was restarting, because this service redeploys on every push to `main`
+and the push that added the workflow was the thing being deployed. Three curls a minute later were all
+200.
+
+That is the probe working, and it is also a design flaw: left alone, every deploy would produce a red run
+and an email, and a signal that cries wolf on every push is a signal people start ignoring. So each check
+now tries three times, fifteen seconds apart, before it is called a failure. A redeploy outage is
+seconds; a real outage outlives twenty.
+
+- Commands run: `gh run view 48273991321 --log-failed` -> `##[error]GET /api/health returned 502` at
+  09:45:18Z; `curl` on `/api/health` three times, ten seconds apart -> 200, 200, 200; the retry loop run
+  locally against the host with the exact shell body -> `/`, `/api/public/config`, `/api/public/locations`
+  all 200, exit 0; `yaml.safe_load` on the workflow -> parses; `python3 scripts/agent_log_check.py` ->
+  OK; the workflow dispatched again after the push and watched to green (ten seconds)
+- Tests: no application file changed, so no application suite was re-run; the last full run stands at
+  AG-0063, and AG-0065's push job (`Tests`, run 48273987985) was green on the backend, frontend and log
+  jobs
+- Decisions / approvals: (a) Retry rather than ignore a class of failures, because the difference between
+  "restarting" and "down" is exactly twenty seconds and a probe can wait for it. (b) The failure output
+  now says `FAILED:` in the step summary as well as `::error::`, so the artifact of a bad night reads
+  clearly after the fact. (c) The 502 was recorded rather than quietly retried away: the next agent
+  should know a deploy window looks like this
+- Blockers / risks: unchanged. SMTP (D2) is still the next item and still needs credentials. The error
+  sink half of A2 remains open
+- Next action: D2 (SMTP credentials from Sam), then A3 (lead paging and CSV export)
 - Snapshot updated: yes

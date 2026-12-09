@@ -16,6 +16,12 @@
 #     `/api/health` answers 200 will pass here. Error-rate watching needs a log drain and is still open.
 #   - The email lands with the repository's watchers, not with a phone. If that is not enough, the next
 #     step is a proper pager, not a longer cron.
+#
+# Every check is retried three times, fifteen seconds apart, before it is called a failure. The reason is
+# specific and was observed: this service redeploys on every push to `main`, so `/api/health` answers 502
+# for the few seconds the container is restarting. The first manual run of this workflow caught exactly
+# that and went red, which is the probe working and not an outage. A real outage outlives twenty seconds;
+# a deploy does not.
 name: Uptime
 
 on:
@@ -40,11 +46,21 @@ jobs:
       - name: Health, frontend and config
         run: |
           set -eu
-          fail() { echo "::error::$1"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          fail() { echo "::error::$1"; echo "- FAILED: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          # Three attempts, fifteen seconds apart: a redeploy takes seconds, an outage does not.
+          fetch() {
+            path="$1"; out="$2"; code=""
+            for attempt in 1 2 3; do
+              code=$(curl -sS -o "$out" -w "%{http_code}" -m 20 "${BASE_URL}${path}" || true)
+              if [ "$code" = "200" ]; then return 0; fi
+              echo "attempt ${attempt} for ${path} -> ${code}"
+              if [ "$attempt" != "3" ]; then sleep 15; fi
+            done
+            return 1
+          }
           echo "## Uptime $(date -u +%Y-%m-%dT%H:%MZ)" >> "$GITHUB_STEP_SUMMARY"
 
-          code=$(curl -sS -o health.json -w "%{http_code}" -m 20 "${BASE_URL}/api/health" || true)
-          [ "$code" = "200" ] || fail "GET /api/health returned ${code}"
+          fetch "/api/health" health.json || fail "GET /api/health never returned 200"
 
           python3 - <<'PY' || exit 1
           import json, os, sys
@@ -68,8 +84,7 @@ jobs:
           PY
 
           for path in "/" "/api/public/config" "/api/public/locations"; do
-            code=$(curl -sS -o /dev/null -w "%{http_code}" -m 20 "${BASE_URL}${path}" || true)
-            echo "${path} -> ${code}"
-            echo "- \`${path}\` -> ${code}" >> "$GITHUB_STEP_SUMMARY"
-            [ "$code" = "200" ] || fail "GET ${path} returned ${code}"
+            fetch "$path" /dev/null || fail "GET ${path} never returned 200"
+            echo "${path} -> 200"
+            echo "- \`${path}\` -> 200" >> "$GITHUB_STEP_SUMMARY"
           done
