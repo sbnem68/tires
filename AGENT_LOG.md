@@ -72,15 +72,16 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 17:40 by AG-0087 (PR **#16** opened for AG-0086; CI green on `e001c4d` for
-  backend, frontend and log, and green again on `dd568d2`; PR is `MERGEABLE` / `CLEAN`. Awaiting Sam's word
-  to merge, because merging applies `0017` to the hosted database. AG-0086 before it built the access portal: an emailed,
+- Updated (UTC): 2026-12-09 17:50 by AG-0088 (PR #16 **merged** as `ca1e8c9` on Sam's explicit "Merge it
+  now"; the hosted database is at `0017`, `/api/access/state` answers `can_email: false`,
+  `transport: console`, `accounts: 0`, `/access` serves 200, and an unknown token now gets its own
+  sentence. `main` at this commit. AG-0086 before it built the access portal: an emailed,
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
-- Branch / HEAD: `build/access-portal` at `ab9f74f`, cut from `a6f639a` (AG-0085), which sits on `1fa4ad7` (the PR #15
-  merge, carrying `64cd583` AG-0082 and `df3da85` AG-0083) and `d8844ca` (AG-0084). `main` is unchanged at
-  `a6f639a` and the hosted database remains at `0016`. Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
+- Branch / HEAD: `main` at this commit, on top of `ca1e8c9` (PR #16 merge) and `a6f639a` (AG-0085), which
+  sits on `1fa4ad7` (the PR #15 merge, carrying `64cd583` AG-0082 and `df3da85` AG-0083) and `d8844ca`
+  (AG-0084). The `build/access-portal` branch is deleted; the hosted database is at `0017`. Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
   `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs). The reconciliation branch is deleted
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
   CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 to
@@ -98,7 +99,7 @@ Updated by the most recent entry. Keep to one screen.
   `POST /api/admin/shops/{id}/nudge-stop`, all on the allow-lists in `test_checkpoint2_no_writes.py`. Reads
   added: `GET /api/admin/nudges/due`, `GET /api/admin/nudges/recent`, plus `went_live_at`,
   `self_published_7d` and `demand` on the existing `GET /api/admin/shops`.
-- Public API on `build/access-portal` (AG-0086, not yet on `main`): three new tokenless writes -
+- Public API on `main` since AG-0088 (was on `build/access-portal` only): three tokenless writes -
   `POST /api/access/admin`, `POST /api/access/shop`, `POST /api/access/verify` - and one read,
   `GET /api/access/state`. All four are on the allow-lists in `test_checkpoint2_no_writes.py` with a
   comment saying why a public route is the right shape here: a person who cannot get in cannot present a
@@ -106,13 +107,12 @@ Updated by the most recent entry. Keep to one screen.
 - CI: green on `fc965d5`, `028e53b` and `1fa4ad7` (backend, frontend and log jobs). PR #15 was red on its first
   push - a renamed test lost its deselect entry (AG-0083) - and green after the fix.
   `.github/workflows/shop-nudges.yml` is daily at 13:00 UTC, dry unless dispatched to send
-- Test state (`main` at `028e53b`): backend **511 passed / 14 by-design failures** (the named checkpoint0/1
-  set, untouched); frontend **274 of 274 across 26 suites**; production build compiles.
-  On `build/access-portal` (AG-0086), run locally against PostgreSQL 18.7 with the CI deselect list:
-  backend **521 passed, 14 deselected**; frontend **279 of 279 across 27 suites**; `yarn build` compiles
-- Migration head: `0016_shop_nudges` on `main` and on the live host (`GET /api/health` reports `0016`);
-  `0017_access_links` exists on `build/access-portal` and on a local database only. It reaches the hosted
-  database when this branch is merged, because `backend/railway.json` runs `alembic upgrade head`
+- Test state (`main` at this commit, AG-0088): backend **522 passed / 14 by-design failures** (the named
+  checkpoint0/1 set, untouched) run locally against PostgreSQL 18.7 with the CI deselect list; frontend
+  **279 of 279 across 27 suites**; production build compiles. CI before the merge: green on `e001c4d`,
+  `dd568d2` and `6ee003d`; the merge commit's own run is watched in AG-0088
+- Migration head: `0017_access_links`, locally **and on the live host** (`GET /api/health` reports `0017`
+  after the Railway deploy of `ca1e8c9`)
 - Deployment: none by hand. Railway builds `main` and runs its own start command
 - Data state (hosted, measured 2026-12-09 16:50Z): 14 groups, **45 cities** (2 `live`, 1 `onboarding`,
   42 `planned`, none indexable), **1,500 prospects** from the Overture import (all `not_contacted`, 44
@@ -123,9 +123,10 @@ Updated by the most recent entry. Keep to one screen.
   `EMAIL_REPLY_TO`, the first owner account, the §5.2 gate numbers, whether rung 3 ever auto-quotes, the
   tax table, post-install feedback). Two code defects are scheduled there as slice A: a recheck has no row
   on the desk, and a "gone" answer promises alternatives that are never sent
-- Outstanding: **merge `build/access-portal`** (AG-0086) - it is green locally but unmerged, so the portal
-  is on no host, and merging it applies `0017`; then SMTP, which is the only thing standing between that
-  portal and a working sign-in. Close or rebuild PR #4; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox before a nudge can reach a
+- Outstanding: **SMTP, which is now the only thing between the deployed portal and a working sign-in** -
+  `/access` is live and answers honestly (`can_email: false`, console transport) until `SMTP_*` and
+  `EMAIL_REPLY_TO` are set; then the first owner account, because `accounts: 0` means the shared token is
+  still the only key. Close or rebuild PR #4; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox before a nudge can reach a
   shop (`shop_nudges` records `held` until then); `SHOP_AFTER_THE_CALL.md` §11's 24-hour welcome reminder
   exists only in substance (`first_price_missing`, two days); the prospect form still does not prompt for a
   counter contact or capacity during the call
@@ -169,6 +170,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
 | AG-0082 | Perplexity Computer `/root` | Reconcile repository with the measured hosted database: 45-city directory in `seed_data.py` (17 Overture-import markets), directory-count assertions, `README.md` / `ROADMAP.md` / `CHECKPOINTS.md` checkpoint and migration truth, `WORKSPACE_STATE.md`, this log | `reconcile/state-20261209` | 2026-12-09 22:05 | in this commit |
+| AG-0088 | Perplexity Computer `/root` | PR #16 merged and the deploy measured at `0017`; a follow-up copy fix so an unknown token is told apart from a spent one, with a test. No schema, route shape or seed change | `main` | 2026-12-09 17:50 | in this commit |
 | AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
 | AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
@@ -4295,4 +4297,53 @@ the desk, and an honest "gone" answer).
   session ends here, the resume point is PR #16: merge it, set SMTP and `EMAIL_REPLY_TO`, create the first
   owner, then slice A
 - Next action: Sam merges PR #16 (or says not to), then SMTP, then the first owner account
+- Snapshot updated: yes
+
+### AG-0088 — 2026-12-09 17:50 UTC — The access portal is deployed at `0017`, and an unknown token gets its own sentence
+
+- Agent / session: Perplexity Computer `/root`, this thread. Sam answered the merge question with "Merge it
+  now", having been told that a merge to `main` deploys the Railway host and runs `alembic upgrade head`
+  against the shared Supabase database
+- Branch / base / HEAD: `main`, merged `ca1e8c9` (PR #16) and ended at this commit. `build/access-portal`
+  deleted on merge
+- Checkpoint / authorisation: checkpoint 12, the AG-0086 slice, now shipped. Authorisation was Sam's
+  "Merge it now" for the deploy and the migration; the copy fix below was inside the same approved slice
+- Scope claimed: merge and verification of the portal, plus one sentence corrected. No schema change, no
+  route added or removed, no seed change, no frontend change
+- Files changed: `backend/access.py` (one branch, one sentence), `backend/tests/test_access_portal.py` (one
+  test), plus `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `ROADMAP.md` and `README.md` state lines
+
+**The merge and what it did.** PR #16 merged as `ca1e8c9`; the branch was deleted. Railway rebuilt `main`
+and ran its own start command, so `0017_access_links` applied itself - no migration was run by hand. Measured
+afterwards on `https://t4.up.railway.app`: `/api/health` returns `ok`, `database: connected`,
+`migration_revision: "0017"`, `environment: "staging"`; `/access` serves 200; `GET /api/access/state` returns
+`{"can_email": false, "transport": "console", "accounts": 0, "desk_open": false}` - which is the honest
+picture, and exactly what the page prints. A `POST /api/access/admin` for an address nobody has returns the
+preview sentence rather than a claim of delivery. The seed re-ran and changed nothing this migration touches:
+`0017` creates two tables and adds no seed rows.
+
+**The one correction.** The live check showed that a token we never issued answered "That link has already
+been used", which is false and confusing - the usual cause is a link copied in halves. `access.confirm` now
+tells the two apart: `link is None` is "That link is not valid. Ask for a fresh one." and a spent row is
+still "That link has already been used." One new test pins the difference, and the sentence is deliberately
+distinct because a person who half-copied a link should not go looking for who used it.
+
+- Commands run: `gh pr merge 16 --merge --delete-branch`, `git checkout main`, `git pull`,
+  `curl /api/health` (polled until `0017`), `curl /access`, `curl /api/access/state`,
+  `curl -X POST /api/access/admin`, `curl -X POST /api/access/verify`, `python3 -m pytest -n 0 -q` with the
+  fourteen CI deselects, `python3 scripts/agent_log_check.py`
+- Tests: **backend 522 passed / 14 deselected** locally (one more than AG-0086 for the new test), frontend
+  unchanged at 279 across 27 suites, `yarn build` compiles. CI: green on `6ee003d` (the branch's last
+  commit) for backend, frontend and log; this commit's own run is the next thing to check, and the merge
+  commit's deploy is the one measured above
+- Decisions / approvals: the merge was Sam's explicit instruction. Nothing else was decided for him: SMTP is
+  still unset and no owner account was created, because both need information only he has
+- Blockers / risks: **the portal cannot deliver a link until `SMTP_*` and `EMAIL_REPLY_TO` are set** - it is
+  deployed, honest and useless for its purpose until then, which is the state the page describes. `accounts:
+  0` means `ADMIN_TOKEN` is still the only key to the desk. The two throttles are in-process, so they count
+  per worker if this ever runs with several
+- Next action: set `SMTP_HOST`/`SMTP_USER`/`SMTP_PASSWORD`/`EMAIL_FROM`/`EMAIL_REPLY_TO` on Railway, create the
+  first owner account (`cd backend && python -m adminauth --name "Name" --role owner --email you@example.com`),
+  then open `/access`, type that address and confirm the emailed link opens `/admin/desk`. After that,
+  `RELAY_AUTOMATION_PLAN.md` slice A
 - Snapshot updated: yes

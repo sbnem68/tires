@@ -3,16 +3,29 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 12:40 EST (AG-0087 - AG-0086 is PR **#16**, open against `main` and **green in CI** on
-`e001c4d` for backend, frontend and log. Nothing is merged, so `main` is still `a6f639a` and the hosted
-database is still at `0016`. Resume point if this session ends: merge #16, set SMTP + `EMAIL_REPLY_TO`,
-create the first owner account, then `RELAY_AUTOMATION_PLAN.md` slice A)
+Updated: 2026-12-09, 12:50 EST (AG-0088 - PR #16 merged as `ca1e8c9` on Sam's "Merge it now". The access
+portal is **deployed**: the host reports `migration_revision: "0017"`, `/access` serves 200, and
+`/api/access/state` answers `can_email: false, transport: console, accounts: 0, desk_open: false`. One
+sentence corrected so an unissued token is told apart from a spent one. The portal cannot actually email
+until SMTP is set, and there are still no owner accounts - `ADMIN_TOKEN` is the only key)
 
-Updated before it: 2026-12-09, 12:55 EST (AG-0086 - the access portal is built on `build/access-portal`: an email
-link instead of a password for the desk, a re-send instead of a new credential for a shop, migration
-`0017`, four public routes and `/access`. Backend 521 passed / 14 by-design; frontend 279 across 27
-suites; build compiles. Not merged, so the hosted database is still at `0016`, and the portal cannot
-deliver a link until SMTP is configured - it says so on the page rather than pretending)
+## Latest state (2026-12-09, AG-0088) - the portal is live, and the build's last blocker is a mailbox
+
+Merged and measured, not assumed. `ca1e8c9` deployed through Railway's own start command, so
+`0017_access_links` applied itself and the seed re-ran without touching anything the migration owns.
+`GET https://t4.up.railway.app/api/health` → `ok`, `database: connected`, `0017`, `staging`. `/access`
+serves 200. `GET /api/access/state` → `{"can_email": false, "transport": "console", "accounts": 0,
+"desk_open": false}`: the portal is honest about its own state on the live host, which is the property it
+was built for.
+
+What that means in practice: **the desk's way in exists but cannot deliver a message yet.** Setting
+`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` and `EMAIL_REPLY_TO` on Railway turns the same code
+from honest refusal into working sign-in - there is no second build. Then the first owner account, because
+`accounts: 0` keeps `ADMIN_TOKEN` as the only key to every admin screen.
+
+Corrected in this slice: `POST /api/access/verify` with a token we never issued used to say "already been
+used", which is false and sends a person looking for who used it. It now says "not valid" and keeps
+"already been used" for a genuinely spent link. One test pins both.
 
 ## Latest state (2026-12-09, AG-0086) - the way in is an email, not a password
 

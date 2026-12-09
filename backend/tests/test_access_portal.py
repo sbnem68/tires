@@ -157,6 +157,14 @@ def test_a_link_signs_a_person_in_once_and_expires(client, session):
     assert "already been used" in again.json()["detail"]
 
 
+def test_an_unknown_token_is_told_apart_from_a_spent_one(client, session):
+    """Both are refusals, but a half-copied link is the common cause and deserves its own sentence."""
+    response = client.post("/api/access/verify", json={"token": "never-issued"})
+    assert response.status_code == 410
+    assert "not valid" in response.json()["detail"]
+    assert "already been used" not in response.json()["detail"]
+
+
 def test_an_expired_link_is_refused(client, session):
     owner = make_owner(session)
     link = AccessLink(purpose="admin", email=owner.email, admin_user_id=owner.id,

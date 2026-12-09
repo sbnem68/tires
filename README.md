@@ -200,7 +200,7 @@ applies the migrations, seeds the three-city preview plus demo offers, runs the 
 `scripts/agent_log_check.py`. It deploys nothing and needs no secret. A local run must match it:
 
 ```bash
-cd backend && python -m pytest -n 0 -q          # 521 passed, 14 by-design failures
+cd backend && python -m pytest -n 0 -q          # 522 passed, 14 by-design failures
 ```
 
 One operational note: the shared `ADMIN_TOKEN` stops working as soon as the first owner account exists
@@ -362,7 +362,7 @@ full-directory integrity tests and three-city preview tests.
 ## Deployment notes
 
 A Railway staging host exists and is measured, not assumed: `https://t4.up.railway.app` serves the
-built frontend, `GET /api/health` returns `ok` with `database: connected`, `migration_revision: "0016"`
+built frontend, `GET /api/health` returns `ok` with `database: connected`, `migration_revision: "0017"`
 and `environment: "staging"`, and that database is the Supabase project. `main` deploys itself - Railway
 builds the branch and runs `alembic upgrade head && python seed.py` on start, so merging to `main` is
 also a migration and a seed. Production traffic is not approved: indexing is off, every offer is demo,

@@ -223,7 +223,11 @@ def confirm(session: Session, token: str, now: Optional[datetime] = None) -> dic
         raise AccessError("That link is incomplete. Ask for a fresh one.", 410)
 
     link = session.scalar(select(AccessLink).where(AccessLink.token_hash == _hash(cleaned)))
-    if link is None or link.used_at is not None:
+    if link is None:
+        # Not "used": this token was never one of ours, which is a different sentence and a more useful
+        # one - a half-copied link is the usual cause, and it says so.
+        raise AccessError("That link is not valid. Ask for a fresh one.", 410)
+    if link.used_at is not None:
         raise AccessError("That link has already been used. Ask for a fresh one.", 410)
     if _aware(link.expires_at) <= moment:
         raise AccessError("That link has expired. Ask for a fresh one.", 410)

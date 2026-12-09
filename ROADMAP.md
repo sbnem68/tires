@@ -912,8 +912,9 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
 - Verified: backend 521 passed / 14 by-design failures locally against PostgreSQL 18 with the CI
   deselects; the no-writes contract extended deliberately (`/api/access/*` on both allow-lists, with a
   comment); frontend 279 passed across 27 suites; production build compiles.
-- Status: Implemented on `build/access-portal`. Not deployed; the hosted database stays at `0016` until
-  this is merged, and the portal is only real once SMTP is set.
+- Status: **Deployed** (AG-0088). PR #16 merged as `ca1e8c9`; Railway applied `0017` and the host reports it
+  on `/api/health`. Not merged by hand and no migration run by hand. The portal is only usable once SMTP is
+  configured, and the page says so on the live host.
 
 
 ### 2026-12-09 — The driver can ask for a fresh check in one tap
