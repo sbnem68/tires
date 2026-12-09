@@ -38,7 +38,7 @@ function OfferCard({ offer, showLowestBadge }) {
       <p className="mt-1 text-xs text-muted-foreground">Taxes, mounting, balancing and disposal included. Nothing added at the counter.</p>
 
       <p className="mt-4 text-sm font-semibold">Included</p>
-      <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2" data-testid="offer-includes">
+      <ul className="mt-2 grid grid-cols-2 gap-1.5 text-sm" data-testid="offer-includes">
         {offer.includes.map((item) => (
           <li key={item} className="flex items-center gap-2">
             <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
@@ -156,7 +156,9 @@ export default function OffersResults({
       {package_ && result.status === "done" && offers.length > 0 && (
         <div className="mt-5 grid gap-4" data-testid="results-list">
           <p className="text-sm text-muted-foreground" data-testid="results-count">
-            {offers.length} confirmed {offers.length === 1 ? "offer" : "offers"}, lowest all-in price first.
+            {offers.length === 1
+              ? "1 confirmed offer in your city."
+              : `${offers.length} confirmed offers, lowest all-in price first.`}
             {showOverBudget && " Your budget cap is lifted."}
           </p>
           {offers.map((offer, index) => (
