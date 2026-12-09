@@ -55,6 +55,8 @@ that tab.
 - The header names who is signed in and offers **Sign out**. If a token is revoked while the tab is open,
   the next page load asks you to sign in again instead of failing button by button.
 - **Accounts** only appears for an owner, and the API refuses it for anyone else.
+- Eight wrong tokens in five minutes from one address buys a wait (429, five minutes). One good sign-in
+  clears the count, so a working shift never notices it.
 - The first owner is made in a shell, once: `python -m adminauth --name "Name" --role owner --email
   you@example.com` from `backend/`. It prints the token once. From the moment that owner exists the old
   shared `ADMIN_TOKEN` stops opening the desk - that is the bootstrap window closing, not a bug.
@@ -228,8 +230,10 @@ still in `backend/receipt.py`. If the schedule and this page ever disagree, `rec
 Arming it, once, takes two repository secrets:
 
 - `ADMIN_BASE_URL` - the app's public address, no trailing slash (for example `https://t4t.up.railway.app`).
-- `SCHEDULER_TOKEN` - from a machine account that can do one thing. Create it against the deployed
-  database, from `backend/`:
+- `SCHEDULER_TOKEN` - from a machine account that can do one thing. Since AG-0055 the simplest way is
+  the Accounts screen: sign in as an owner, name it "Monday receipts", choose Scheduler, and copy the
+  token it shows once. The shell route still works and is the one to use when the deployed app is not
+  reachable:
 
   ```
   python -m adminauth --name "Monday receipts" --role scheduler

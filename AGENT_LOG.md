@@ -100,7 +100,7 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0054): frontend 233 of 233 across 22 suites; backend 410 pass /
+- Test state (local, last full run, AG-0055): frontend 235 of 235 across 22 suites; backend 420 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -133,7 +133,10 @@ Updated by the most recent entry. Keep to one screen.
      shared token keeps working only until the first owner exists; the person's name lands on the
      quote, the booking and the recorded visit. One sign-in now covers all six screens (AG-0054): the
      gate verifies the token against `GET /api/admin/me` before a screen renders, the tab holds it so a
-     refresh does not lose a shift, and Accounts is owner-only in both the nav and the API.
+     refresh does not lose a shift, and Accounts is owner-only in both the nav and the API. Sign-in
+     failures are now counted per caller (8 in 5 minutes, AG-0055), a role can be changed without
+     reissuing the token, and a `scheduler` account can be made from the Accounts screen so the Monday
+     workflow can be armed without a shell.
   3. **A Monday scheduler for the receipt run** - DONE (AG-0051). `.github/workflows/monday-receipts.yml`
      fires at 13:00 UTC on Mondays, reads what is due, then sends, and fails the job when a send fails. It
      signs in as a `scheduler` account (migration `0011`), which the admin API refuses on every route
@@ -168,8 +171,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0050 | Perplexity Computer `/root` | Wheel-Size attribution demoted from `h3` to a 14px credit line; component and its test | `main` | 2026-12-09 08:15 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0051 | Perplexity Computer `/root` | Monday receipt scheduler: workflow, `scheduler` role, migration `0011`, gate in `require_admin`, 7 tests | `main` | 2026-12-09 08:30 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0052 | Perplexity Computer `/root` | Supabase state corrections: migration head, RLS table count, absent remediation SQL | `main` | 2026-12-09 09:00 | done, pushed with its entry (row recorded late - see AG-0053) |
-| AG-0054 | Perplexity Computer `/root` | One admin sign-in: `GET /api/admin/me`, `AdminGate`, `adminSession`, six pages lose their own token boxes, owner-only Accounts | `main` | 2026-12-09 10:10 | in progress (this commit) |
-| AG-0055 | Perplexity Computer `/root` | Sign-in hardening and account management: failed-attempt throttle, role change, creating a `scheduler` account from the screen | `main` | 2026-12-09 10:10 | claimed, not started |
+| AG-0054 | Perplexity Computer `/root` | One admin sign-in: `GET /api/admin/me`, `AdminGate`, `adminSession`, six pages lose their own token boxes, owner-only Accounts | `main` | 2026-12-09 10:10 | done, pushed as `5da911a` |
+| AG-0055 | Perplexity Computer `/root` | Sign-in hardening and account management: failed-attempt throttle, role change, creating a `scheduler` account from the screen | `main` | 2026-12-09 10:10 | done, this commit |
 | AG-0056 | Perplexity Computer `/root` | RLS migration for the 18 public Supabase tables, with a documented rollback, applied only after review | `main` | 2026-12-09 10:10 | claimed, not started |
 
 ---
@@ -2600,4 +2603,52 @@ read the "Half-written" block before you touch code.
 - Next action: AG-0055 - a failed-attempt throttle on the gate's own endpoint, a role change that cannot
   demote the last owner, and creating a `scheduler` account from the Accounts screen so the Monday
   workflow can be armed without a shell
+- Snapshot updated: yes
+
+### AG-0055 — 2026-12-09 11:20 UTC — Guessing costs something, and a role is a dropdown
+
+- Agent / session: Perplexity Computer `/root`, this thread, continuing the gap-closing Sam approved
+- Branch / base / HEAD: `main` from `5da911a` (AG-0054), ended at this entry's commit
+- Checkpoint / authorisation: none opened. Sam's instruction of this thread authorises changes that move
+  the build towards ready-to-go; no deploy, no Railway migration, no settings change
+- Scope claimed: three gaps that the sign-in of AG-0054 made visible. (1) A gate in front of a bearer
+  token answered forever and identically, so a wrong token cost nothing. (2) A person's role could only
+  be chosen at creation; changing it meant revoking and reissuing. (3) The Monday workflow's `scheduler`
+  account could only be made in a shell. Deliberately left alone: the token format, the hash, the revoke
+  path, and the scheduler's two-path allow-list
+- Files changed: `backend/throttle.py` (new), `backend/admin_api.py` (throttle in `require_admin`,
+  `PATCH /api/admin/accounts/{id}`, `roles` in the accounts list), `backend/adminauth.py` (`set_role`),
+  `backend/tests/conftest.py` (new: reset the in-process counter between tests),
+  `backend/tests/test_checkpoint12_admin_signin.py` (+10 tests), `backend/tests/test_checkpoint2_no_writes.py`
+  (429 added to the allowed refusal set, with the reason), `frontend/src/lib/accountsApi.js`,
+  `frontend/src/pages/AdminAccountsPage.jsx` (+2 tests), `AGENT_LOG.md`, `OPERATOR_DESK.md`
+- Commands run: backend `pytest -n 0 -q` -> 420 passed, 14 by-design failures (unchanged set);
+  frontend `CI=true npx craco test --watchAll=false` -> 235 of 235 across 22 suites; live server on
+  `127.0.0.1:8001`: a scheduler account created over the API -> 200 on `/receipts/due`, 403 on `/desk`;
+  last owner demoting itself -> 409 with the sentence; unknown role -> 400; nine wrong tokens in a row ->
+  `401 401 401 401 401 401 401 401 429`, with `Retry-After: 300`
+- Tests: 10 new backend, 2 new frontend, all green
+- Decisions / approvals: (a) The throttle counts failures only and is cleared by one success. A working
+  shift never trips it and the Monday run never trips it; eight mistakes in five minutes is a typo, a
+  stale token or someone trying, and all three want the same wait. (b) It lives in process memory, which
+  is honest for a single-service deployment and is written down as such in the module: with several
+  workers each would count its own share, and the fix then is a shared store, not a bigger dict. (c) The
+  forwarded address is used because behind Railway the socket belongs to the proxy; a forged header buys
+  a fresh count, which is why this is a speed bump and not the wall - the token is still the wall. (d) A
+  role change does not reissue the token: the same key opens more or fewer doors, which is the point of
+  naming a role. (e) Only the last owner is stuck. With a second owner in place, stepping down is a
+  handover rather than a lockout, and the test says so. (f) The screen's role list comes from the API
+  (`roles` in the accounts payload), so it cannot offer a role the API would refuse. (g) The existing
+  checkpoint-2 route-inventory test now accepts 429 alongside 401/403: a few dozen tokenless attempts
+  from one address is precisely what the throttle stops, and no row is written either way
+- Blockers / risks: (i) The throttle is per process; a second worker doubles the effective limit. (ii) It
+  also covers the `scheduler` credential, so a workflow with a stale secret will now get 429 after eight
+  failed runs rather than 401s - the job still fails loudly, which is the behaviour that matters. (iii)
+  `AG-0056` (RLS on the 18 Supabase tables) is still the open item; it needs a written migration and a
+  review before anything is applied
+- Progress against Sam's build order: items 1, 1b, 2 and 3 done and pushed, with item 2 now covering
+  role change and scheduler creation. Item 4 (RLS) claimed as AG-0056 and not started. Item 5 (SMS)
+  blocked outside code. The listing-clarity slice is still not started
+- Next action: AG-0056 - write the RLS migration with a documented rollback, review it, then apply it to
+  Supabase `yhvnhzkwbvbfpozofjnw` when Sam is satisfied with the policies
 - Snapshot updated: yes

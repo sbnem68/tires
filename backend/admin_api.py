@@ -30,6 +30,7 @@ import prospects as prospect_rules
 import receipt as receipt_rules
 import quotes as quote_rules
 import routing
+import throttle
 import visits as visit_rules
 
 
@@ -47,9 +48,17 @@ def require_admin(request: Request, authorization: str = Header(default=""),
     owner. Nothing about which tokens exist is revealed: every refusal is the same 401.
     """
     supplied = authorization[7:] if authorization.lower().startswith("bearer ") else ""
+    caller = throttle.caller_key(request.headers, request.client)
+    wait = throttle.attempts.wait_for(caller)
+    if wait > 0:
+        # Refused before the token is even looked at: past the limit, every answer is the same wait.
+        raise HTTPException(status_code=429, headers={"Retry-After": str(int(wait) + 1)},
+                            detail="Too many failed sign-in attempts. Wait a few minutes and try again.")
     who = adminauth.who_from_token(session, supplied) if supplied else None
     if who is None:
+        throttle.attempts.fail(caller)
         raise HTTPException(status_code=401, detail="Admin token required")
+    throttle.attempts.clear(caller)
     if who.role == "scheduler" and request.url.path.rstrip("/") not in SCHEDULER_PATHS:
         # 403, not 401: the credential is real, it is simply not allowed to be here.
         raise HTTPException(status_code=403,
@@ -544,6 +553,8 @@ def list_accounts(who: adminauth.Who = Depends(require_owner),
             "still_works": adminauth.shared_token(session) is not None,
         },
         "active_owners": live_owners,
+        # Said here so the screen never grows an option the API would refuse.
+        "roles": list(adminauth.ADMIN_ROLES),
     }
 
 
@@ -560,6 +571,23 @@ async def create_account(request: Request, who: adminauth.Who = Depends(require_
     session.commit()
     return {"account": adminauth.serialize(user), "token": token,
             "once": "This token is shown once. Give it to the person and do not keep a copy."}
+
+
+@router.patch("/accounts/{account_id}")
+async def change_account_role(account_id: UUID, request: Request,
+                              who: adminauth.Who = Depends(require_owner),
+                              session: Session = Depends(get_session)):
+    """Move an account between operator, owner and scheduler without handing out a new token."""
+    body = await _body(request)
+    user = session.get(adminauth.AdminUser, account_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+    try:
+        adminauth.set_role(session, user, (body.get("role") or "").strip(), who)
+    except adminauth.AdminAuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    session.commit()
+    return {"account": adminauth.serialize(user)}
 
 
 @router.delete("/accounts/{account_id}")

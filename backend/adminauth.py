@@ -150,6 +150,30 @@ def who_from_token(session: Session, token: str) -> Optional[Who]:
     return None
 
 
+def set_role(session: Session, user: AdminUser, role: str, by: Who) -> AdminUser:
+    """Move an account between roles without reissuing its token.
+
+    The two refusals are the ones that would lock the door from the inside: demoting yourself out of
+    the only role that can hand out access, and demoting the last owner so nobody can. An owner may
+    demote another owner while a second one exists - that is a handover, not a lockout.
+    """
+    if role not in ADMIN_ROLES:
+        raise AdminAuthError(f"Role must be one of: {', '.join(ADMIN_ROLES)}.", 400)
+    if user.revoked_at is not None:
+        raise AdminAuthError("That account is revoked. Create a new one instead.", 409)
+    if role == user.role:
+        return user
+    if user.role == "owner" and role != "owner" and active_owners(session) <= 1:
+        # Only the last owner is stuck: with a second owner in place, stepping down is a handover.
+        if by.user_id and str(user.id) == by.user_id:
+            raise AdminAuthError("You are the last owner, so you cannot change your own role. "
+                                 "Make another owner first.", 409)
+        raise AdminAuthError("This is the last owner. Make another owner first.", 409)
+    user.role = role
+    session.flush()
+    return user
+
+
 def revoke(session: Session, user: AdminUser, by: Who) -> AdminUser:
     if user.revoked_at is not None:
         raise AdminAuthError("That account is already revoked.", 409)

@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminAccountsPage from "@/pages/AdminAccountsPage";
-import { adminCreateAccount, adminListAccounts, adminRevokeAccount } from "@/lib/accountsApi";
+import { adminCreateAccount, adminListAccounts, adminRevokeAccount, adminSetRole } from "@/lib/accountsApi";
 // The token now lives in the tab's session rather than in a box on each screen, so a test signs in
 // the way the gate does: once, before the screen mounts.
 const signIn = (token = "secret") =>
@@ -15,6 +15,7 @@ jest.mock("@/lib/accountsApi", () => ({
   adminListAccounts: jest.fn(),
   adminCreateAccount: jest.fn(),
   adminRevokeAccount: jest.fn(),
+  adminSetRole: jest.fn(),
 }));
 
 const OWNER = {
@@ -36,6 +37,7 @@ const LIST = {
   you: { name: "Sam", role: "owner", legacy: false },
   shared_token: { configured: true, still_works: false },
   active_owners: 1,
+  roles: ["owner", "operator", "scheduler"],
 };
 
 let container;
@@ -151,4 +153,36 @@ test("the page says whether the old shared token still works", async () => {
   await load();
   expect(container.querySelector('[data-testid="admin-accounts-shared"]').textContent)
     .toContain("still works");
+});
+
+test("a role can be changed without handing out a new token", async () => {
+  await render();
+  await load();
+  const row = container.querySelectorAll('[data-testid="admin-account"]')[1];
+  const select = row.querySelector('[data-testid="admin-account-role-select"]');
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+    setter.call(select, "owner");
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  expect(adminSetRole).toHaveBeenCalledWith("secret", "acc-2", "owner");
+  expect(row.querySelector('[data-testid="admin-account-notice"]').textContent)
+    .toContain("token still works");
+});
+
+test("a scheduler account can be made from this screen, because the Monday run needs one", async () => {
+  await render();
+  await load();
+  expect(container.querySelector('[data-testid="admin-accounts-scheduler-note"]').textContent)
+    .toContain("SCHEDULER_TOKEN");
+
+  await setValue('[data-testid="admin-accounts-name"]', "Monday receipts");
+  await setValue('[data-testid="admin-accounts-role"]', "scheduler");
+  await click('[data-testid="admin-accounts-create"]');
+  expect(adminCreateAccount).toHaveBeenCalledWith("secret", {
+    name: "Monday receipts",
+    email: null,
+    role: "scheduler",
+  });
 });

@@ -14,6 +14,11 @@ export const adminListAccounts = (token) =>
 export const adminCreateAccount = (token, { name, email, role }) =>
   axios.post(`${API}/admin/accounts`, { name, email, role }, admin(token)).then((r) => r.data);
 
+// Moving someone between operator, owner and scheduler does not reissue their token: the same key opens
+// more or fewer doors, which is the point of naming the role instead of handing out a new secret.
+export const adminSetRole = (token, accountId, role) =>
+  axios.patch(`${API}/admin/accounts/${accountId}`, { role }, admin(token)).then((r) => r.data);
+
 // Revoking stops that token immediately. The name stays on what the person already recorded.
 export const adminRevokeAccount = (token, accountId) =>
   axios.delete(`${API}/admin/accounts/${accountId}`, admin(token)).then((r) => r.data);

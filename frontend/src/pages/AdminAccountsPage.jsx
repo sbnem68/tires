@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/admin/AdminNav";
-import { adminCreateAccount, adminListAccounts, adminRevokeAccount } from "@/lib/accountsApi";
+import { adminCreateAccount, adminListAccounts, adminRevokeAccount, adminSetRole } from "@/lib/accountsApi";
 import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
@@ -20,10 +20,31 @@ const when = (value) => {
 
 const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
 
+const ROLE_LABELS = {
+  operator: "Operator - works the desk",
+  owner: "Owner - can also add and revoke",
+  scheduler: "Scheduler - starts the Monday receipt run only",
+};
+
 function AccountRow({ account, token, you, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const isYou = you && you.name === account.name;
+
+  const changeRole = async (role) => {
+    if (!role || role === account.role) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await adminSetRole(token, account.id, role);
+      setNotice(`Role changed to ${role}. Their token still works, with the new doors.`);
+      onChanged?.();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const revoke = async () => {
     setBusy(true);
@@ -67,6 +88,18 @@ function AccountRow({ account, token, you, onChanged }) {
           >
             Revoke
           </button>
+          <select
+            className="t4t-focus min-h-9 rounded-lg border bg-background px-2 text-sm"
+            value={account.role}
+            onChange={(event) => changeRole(event.target.value)}
+            disabled={busy}
+            aria-label={`Role for ${account.name}`}
+            data-testid="admin-account-role-select"
+          >
+            {Object.entries(ROLE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
           <span className="text-xs text-muted-foreground">
             Revoking stops this token. What they already recorded keeps their name.
           </span>
@@ -97,6 +130,8 @@ export default function AdminAccountsPage() {
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  // Which roles this API will actually accept, so the screen never offers one it would refuse.
+  const roles = data?.roles || [];
 
   const load = useCallback(async () => {
     if (!token) {
@@ -176,6 +211,14 @@ export default function AdminAccountsPage() {
         </p>
       )}
 
+      {data?.roles?.includes("scheduler") && (
+        <p className="mt-3 text-sm text-muted-foreground" data-testid="admin-accounts-scheduler-note">
+          A scheduler account is a machine's key: it can see what receipts are due and start the run, and
+          nothing else. Make one for the Monday workflow and put its token in the repository secret
+          SCHEDULER_TOKEN.
+        </p>
+      )}
+
       {data?.shared_token && (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="admin-accounts-shared">
           {data.shared_token.still_works
@@ -238,8 +281,9 @@ export default function AdminAccountsPage() {
             onChange={(event) => setRole(event.target.value)}
             data-testid="admin-accounts-role"
           >
-            <option value="operator">Operator - works the desk</option>
-            <option value="owner">Owner - can also add and revoke</option>
+            {(roles.length ? roles : ["operator", "owner"]).map((value) => (
+              <option key={value} value={value}>{ROLE_LABELS[value] || value}</option>
+            ))}
           </select>
         </label>
         <div className="flex items-end">

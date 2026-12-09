@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import adminauth  # noqa: E402
+import throttle  # noqa: E402
 import server  # noqa: E402
 from db import engine, get_session  # noqa: E402
 
@@ -98,8 +99,110 @@ def test_a_revoked_account_stops_being_a_person_immediately(client, session):
     _, auth = account(session)
     assert client.get("/api/admin/me", headers=auth).status_code == 200
 
-    user = session.query(adminauth.AdminUser).filter_by(email="atireok@gmail.com").one()
+    user = session.query(adminauth.AdminUser).filter_by(name="Ade Okoro").one()
     adminauth.revoke(session, user, adminauth.Who(name="Owner", role="owner", user_id="someone-else"))
     session.flush()
 
     assert client.get("/api/admin/me", headers=auth).status_code == 401
+
+
+# --------------------------------------------------------------------------- the cost of guessing
+def test_a_streak_of_wrong_tokens_earns_a_wait_rather_than_an_endless_free_guess(client):
+    for _ in range(throttle.LIMIT):
+        assert client.get("/api/admin/me", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+    blocked = client.get("/api/admin/me", headers={"Authorization": "Bearer nope"})
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) >= 1
+    # And it stays shut for the right token too: the wait is about the caller, not the guess.
+    assert client.get("/api/admin/me").status_code == 429
+
+
+def test_one_good_sign_in_clears_the_streak(client, session):
+    _, auth = account(session)
+    for _ in range(throttle.LIMIT - 1):
+        client.get("/api/admin/me", headers={"Authorization": "Bearer nope"})
+    assert client.get("/api/admin/me", headers=auth).status_code == 200
+
+    # The count is gone, so the next mistake starts from zero instead of from the limit.
+    assert client.get("/api/admin/me", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_the_units_count_failures_per_caller_and_forget_them(client):
+    attempts = throttle.Attempts(limit=2, window=60, clock=lambda: 1000.0)
+    attempts.fail("a")
+    attempts.fail("a")
+    assert attempts.wait_for("a") > 0
+    assert attempts.wait_for("b") == 0
+    attempts.clear("a")
+    assert attempts.wait_for("a") == 0
+
+
+def test_the_window_closes_on_its_own():
+    now = [1000.0]
+    attempts = throttle.Attempts(limit=1, window=60, clock=lambda: now[0])
+    attempts.fail("a")
+    assert attempts.wait_for("a") > 0
+    now[0] += 61
+    assert attempts.wait_for("a") == 0
+
+
+# --------------------------------------------------------------------------- roles, without a new token
+def test_an_owner_moves_an_operator_to_owner_without_reissuing_the_token(client, session):
+    _, owner_auth = account(session, name="First Owner", role="owner", email="first@example.com")
+    other, other_auth = account(session, name="Second", role="operator", email="second@example.com")
+
+    response = client.patch(f"/api/admin/accounts/{other.id}", json={"role": "owner"}, headers=owner_auth)
+    assert response.status_code == 200
+    assert response.json()["account"]["role"] == "owner"
+    # The same token still works, now with more (or fewer) doors open.
+    assert client.get("/api/admin/accounts", headers=other_auth).status_code == 200
+
+
+def test_a_scheduler_account_can_be_created_from_the_screen(client, session):
+    _, owner_auth = account(session, name="First Owner", role="owner", email="first@example.com")
+    response = client.post("/api/admin/accounts",
+                           json={"name": "Monday receipts", "role": "scheduler"},
+                           headers=owner_auth)
+    assert response.status_code == 201
+    assert response.json()["account"]["role"] == "scheduler"
+    token = response.json()["token"]
+    assert client.get("/api/admin/receipts/due",
+                      headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    assert client.get("/api/admin/desk",
+                      headers={"Authorization": f"Bearer {token}"}).status_code == 403
+
+
+def test_a_bad_role_is_refused_by_name(client, session):
+    _, owner_auth = account(session, name="First Owner", role="owner", email="first@example.com")
+    other, _ = account(session, name="Second", role="operator", email="second@example.com")
+    response = client.patch(f"/api/admin/accounts/{other.id}", json={"role": "superuser"},
+                            headers=owner_auth)
+    assert response.status_code == 400
+    assert "owner, operator, scheduler" in response.json()["detail"]
+
+
+def test_the_last_owner_cannot_demote_themselves_or_anyone_else(client, session):
+    owner, owner_auth = account(session, name="Only Owner", role="owner", email="only@example.com")
+    mine = client.patch(f"/api/admin/accounts/{owner.id}", json={"role": "operator"}, headers=owner_auth)
+    assert mine.status_code == 409
+    assert "your own role" in mine.json()["detail"]
+
+
+def test_a_second_owner_may_hand_over_and_step_down(client, session):
+    first, first_auth = account(session, name="First", role="owner", email="first@example.com")
+    second, _ = account(session, name="Second", role="owner", email="second@example.com")
+
+    # Two owners exist, so the first may demote themselves: the door does not close behind them.
+    response = client.patch(f"/api/admin/accounts/{first.id}", json={"role": "operator"},
+                            headers=first_auth)
+    assert response.status_code == 200
+    assert response.json()["account"]["role"] == "operator"
+
+
+def test_an_operator_cannot_move_roles_at_all(client, session):
+    account(session, name="First Owner", role="owner", email="first@example.com")
+    _, op_auth = account(session, name="Operator", role="operator", email="op@example.com")
+    other, _ = account(session, name="Third", role="operator", email="third@example.com")
+    assert client.patch(f"/api/admin/accounts/{other.id}", json={"role": "owner"},
+                        headers=op_auth).status_code == 403

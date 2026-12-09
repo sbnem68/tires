@@ -170,7 +170,9 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
             assert response.status_code in (404, 422), response.text
             continue
         # 405 is legitimate: PATCH-only admin routes refuse a POST before any token check runs.
-        assert response.status_code in (401, 403, 404, 405, 503), \
+        # 429 is legitimate too (AG-0055): this loop is a few dozen tokenless attempts from one address,
+        # which is exactly what the failed-attempt throttle exists to stop. No row is touched either way.
+        assert response.status_code in (401, 403, 404, 405, 429, 503), \
             f"POST {path} returned {response.status_code}"
     assert record_counts() == before
 
