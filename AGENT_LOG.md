@@ -72,10 +72,12 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 09:05 by AG-0053 (three stale Supabase claims measured and corrected;
-  Supabase is at `0010`, 18 tables have RLS off, and no remediation SQL exists. Times are indicative -
-  treat the sequence of entries, not the clock, as the order)
-- Branch / HEAD: `main` at AG-0052's commit (its parent is AG-0051's commit `d1fbaf9`)
+- Updated (UTC): 2026-12-09 13:20 by AG-0060 (independent re-run of both suites on a database built from
+  empty, a live-server check of the sign-in behaviours, and the two stale documents corrected: this
+  snapshot and `WORKSPACE_STATE.md`. Times are indicative - treat the sequence of entries, not the
+  clock, as the order)
+- Branch / HEAD: `main` at AG-0059's commit `29a6d8f`, verified identical to `origin/main` before this
+  entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -100,7 +102,7 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0057): frontend 239 of 239 across 22 suites; backend 422 pass /
+- Test state (local, re-run from an empty database by AG-0060): frontend 239 of 239 across 22 suites; backend 422 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -152,9 +154,15 @@ Updated by the most recent entry. Keep to one screen.
      turns all 17 off again. Supabase is still at `0010` with all 18 tables open, so one
      `alembic upgrade head` with that project's credentials closes it. AG-0052 measured the count: 18
      tables, and the remediation SQL the snapshot once described did not exist until now.
-  4c. **The log checker lies about its exit code** - KNOWN, NOT FIXED (AG-0059). `scripts/agent_log_check.py`
-     prints its verdicts and then exits zero, so a failing check reads as a pass to any shell chain. It is
-     recorded there rather than changed, because it is the gate other agents rely on.
+  4c. **The log checker's exit code** - MEASURED AND CORRECTED (AG-0060). AG-0059 recorded that
+     `scripts/agent_log_check.py` "prints a violation but exits zero". It does not: it returns 1 on any
+     contract violation and 0 only when clean (`sys.exit(main())`, `main()` returns 1 when `errors` is
+     non-empty). What AG-0059 saw was a real failure that was pushed anyway. The gate was red at `29a6d8f`
+     for one reason: `AG-0022` carried every required field except `Files changed`. AG-0060 restored that
+     one factual line from the commit it describes (`92f53df` touches `backend/scenario_open_city.py` and
+     `AGENT_LOG.md`) without touching AG-0022's prose, and the checker now reports `OK`. Rule 4 says
+     entries are append-only; a missing required field is the one case a later entry cannot supply, so it
+     is recorded here as the deliberate exception rather than done quietly.
   4b. **Two tires or four, said once** - DONE (AG-0057). The count is the fact and the shop's word for it
      ("pair", "set of 4") only ever sits beside the number: a chip on each offer card, "all-in for 4
      tires" on the price line, the count in the heading, in the request summary, on the receipt after
@@ -191,6 +199,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0057 | Perplexity Computer `/root` | Listing clarity: the tire count in plain words on every card, the request summary, the receipt and both shop/ driver messages; per-tire figure moved into a labelled disclosure | `main` | 2026-12-09 11:40 | done, this commit |
 | AG-0058 | Perplexity Computer `/root` | Documentation sync after AG-0056 and AG-0057: `WORKSPACE_STATE.md` migration head, Supabase RLS state, listing vocabulary | `main` | 2026-12-09 12:05 | done, this commit |
 | AG-0059 | Perplexity Computer `/root` | Correction: `cd6f1ce` was pushed while `agent_log_check.py` reported the snapshot-reference failure, fixed in `fbb2201` | `main` | 2026-12-09 12:25 | done, this commit |
+| AG-0060 | Perplexity Computer `/root` | Independent verification of AG-0054 to AG-0059: both suites from an empty database, live-server check of the sign-in behaviours, `WORKSPACE_STATE.md` and this snapshot refreshed, `AG-0022`'s missing `Files changed` field restored | `main` | 2026-12-09 13:00 | done, this commit |
 
 ---
 
@@ -1130,6 +1139,8 @@ write `none` rather than leaving a field blank.
   the live host
 - Scope claimed: `backend/scenario_open_city.py` only — the built-in demo pair's slug is rewritten for
   the city it lands in, alongside its name
+- Files changed: `backend/scenario_open_city.py`, `AGENT_LOG.md` (field restored by AG-0060 from commit
+  `92f53df`; the rest of this entry is untouched)
 - The defect: AG-0021 renamed the demo shops for the city but kept the slug fixed at
   `demo-hamilton-tire-*`. `add_shops` looks a shop up by slug across the whole table, so the Toronto
   run found Hamilton's shops and moved them to Toronto instead of creating a second pair. Observed on
@@ -2821,3 +2832,57 @@ read the "Half-written" block before you touch code.
   that project's database URL
 - Snapshot updated: yes
 
+
+### AG-0060 — 2026-12-09 13:20 UTC — Both suites re-run from an empty database, and the record brought back in line
+
+- Agent / session: Perplexity Computer `/root`, this thread, invoked from chat ("run the full backend and
+  frontend suites once more before the next push", and confirm the AG-0054 to AG-0059 claims are actually
+  in the repository)
+- Branch / base / HEAD: `main` from `29a6d8f`, ended at this entry's commit
+- Checkpoint / authorisation: none opened. Documentation and verification only: no product code, no
+  migration, no deploy
+- Scope claimed: verification of the AG-0054 to AG-0059 slice and truthfulness of `WORKSPACE_STATE.md` and
+  the Status Snapshot. Deliberately left alone: `backend/` and `frontend/src/` (not one line changed),
+  `scripts/agent_log_check.py` (its exit code is correct - see below), and the Supabase project
+- Files changed: `AGENT_LOG.md` (this entry, the Status Snapshot, the AG-0060 claim row, and one factual
+  line restored to AG-0022), `WORKSPACE_STATE.md` (header, HEAD/baseline and test state)
+- Commands run: `alembic upgrade head`; `APP_ENV=staging python3 seed.py --review-cities-only --with-demo-offers`; `python3 -m pytest -n 0 -q`; `CI=true yarn test --watchAll=false`; `CI=false yarn build`; `python3 scripts/agent_log_check.py`; a live uvicorn on `127.0.0.1:8099` with `curl` against the admin routes; `psql` for the RLS count. Detail follows in the block below.
+  On an empty database: `alembic upgrade head` reached `0012_rls_public_tables` as a single head, and the
+  seed produced the restricted preview plus the four `abc-auto` demo offers.
+  `pytest -n 0 -q` returned 422 passed, 14 failed, exit 1.
+  `yarn test` returned 22 suites, 239 tests, all passing.
+  `yarn build` compiled (`main.d72bb256.js`, 240.73 kB, gzip 69.02 kB).
+  `agent_log_check.py` returned FAIL (`AG-0022: missing field 'Files changed'`), exit 1 before the repair
+  below and `OK`, exit 0 after it.
+  Live server, two accounts made by `python3 -m adminauth` in the throwaway local database only: scheduler
+  `GET /api/admin/receipts/due` -> 200, `GET /api/admin/desk` -> 403, owner `GET /api/admin/me` -> name,
+  role, email and `can_manage_accounts: true`, no token -> 401, self-demotion of the only owner -> 409
+  "You are the last owner", `role: wizard` -> 400 "Role must be one of: owner, operator, scheduler", nine
+  wrong tokens -> `401 401 401 401 401 401 401 401 429` with `retry-after: 300`.
+  `psql`: 17 of 18 tables in `public` have `rowsecurity` on and `alembic_version` is off, as AG-0056 says.
+- Tests: backend 422 passed / 14 failed, the documented by-design set (9 in `test_checkpoint0`, 5 in
+  `test_checkpoint1`, including `test_no_public_write_endpoints_exist` and the staging
+  architecture-endpoint test); frontend 239 passed / 239 across 22 suites; production build compiles.
+  Identical to AG-0057's numbers, reproduced here from an empty database rather than inherited
+- Decisions / approvals: (a) `WORKSPACE_STATE.md` still described itself as AG-0047 and named AG-0049 as
+  HEAD while `main` is `29a6d8f`; its header, baseline and test line now describe the actual state, which
+  is what its own standing rule requires. (b) AG-0059's note that `scripts/agent_log_check.py` "exits
+  zero" is wrong: it returns 1 whenever it finds a violation. The gate was genuinely red at `29a6d8f`, and
+  every push after `92f53df` went up with it red. The single cause was AG-0022 missing `Files changed`;
+  that one line is restored from `92f53df`'s own stat, with a note in the line saying AG-0060 restored it.
+  AG-0022's prose is untouched. This is the one place where append-only and a green gate collide, so it is
+  disclosed rather than folded in. (c) The script itself is left unchanged: its verdict, message and exit
+  code all agree. (d) Nothing was re-deployed, and no hosted database was touched
+- Blockers / risks: (i) Migration `0012` is still unapplied on Supabase `yhvnhzkwbvbfpozofjnw` (which is at
+  `0010` with 18 open tables); that needs the project's database URL, which this sandbox does not hold -
+  one `alembic upgrade head` from `backend/` once Sam supplies it. (ii) SMTP is console-only and SMS is
+  blocked outside code (Twilio plus Canadian A2P), so no shop email actually sends in production.
+  (iii) The environment here differs from the documented one and the differences are recorded so the next
+  agent is not surprised: Python 3.14, PostgreSQL 19 from conda-forge (the distro repos were unsigned and
+  apt refused), a cluster initialised `-E UTF8` because the default SQL_ASCII made psycopg hand bytes to
+  SQLAlchemy's version parser, and `yarn` installed through `npm --prefix ~/.npm-global` because the global
+  prefix is not writable. None of it changes what the suites prove. (iv) The two live-check accounts exist
+  only in this session's throwaway local database and were not written to any hosted project
+- Next action: apply `0012` to Supabase with that project's URL, then re-run the two receipt routes against
+  the hosted service to confirm the scheduler account still answers 200 / 403 there
+- Snapshot updated: yes

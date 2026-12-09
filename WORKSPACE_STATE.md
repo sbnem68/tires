@@ -3,35 +3,52 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 04:05 EST (AG-0047 - a shop signed from the call list can now be given its link,
-launched, and seen by drivers, and every shop that is hidden says why; see `AGENT_LOG.md` AG-0047 for the
-newest entry and its Status Snapshot for the one-screen version of this file and the build-order list)
+Updated: 2026-12-09, 08:20 EST (AG-0060 - both suites re-run from an empty database, the sign-in behaviours
+checked against a live server, and this file brought back in line with `main`; see `AGENT_LOG.md` AG-0060 for
+the newest entry and its Status Snapshot for the one-screen version of this file and the build-order list)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0049 commit (documentation sync; before it AG-0048's named admin accounts; before that AG-0047's shop onboarding route,
-  AG-0046's came / did not come, AG-0045's promise line, AG-0044's notice line; and before those
-  AG-0037's shop one-tap reply to an ask; before it AG-0036's log
-  correction, AG-0035's operator Today screen, AG-0034's weekly
-  receipt run, then AG-0033, the shop's receipt
-  and the driver's freshness line, then AG-0032's handoff and `848fc12`, the four-price listing and the
-  operator queue). Earlier: the AG-0019
-  commit (the driver's picture strip on the offer cards and the quote page,
-  the operator's uploader, and demo galleries in the scenario). Earlier still: `56a3f67` (the photograph
-  backend), `2df3721` (the staging scenario city, the offers-not-shops results copy and two quote-page
-  corrections, plus a recorded walkthrough of the whole driver journey), `2fee545`
-  (the driver notification), `f4e616f`
-  (the driver's quote page), `8eda7a8`
-  (quote and booking), `f9d1d0c`
-  (workspace-snapshot rule in `AGENTS.md`), `88e0093` (Checkpoint 8, operator screen), `d05c884`
+- Current main HEAD: the AG-0060 commit (documentation verification on top of AG-0059's `29a6d8f`;
+  before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
+  AG-0054's one sign-in for the six admin screens, AG-0049's documentation sync, AG-0048's named admin
+  accounts, AG-0047's shop onboarding route, AG-0046's came / did not come, AG-0045's promise line and
+  AG-0044's notice line; earlier, AG-0037's shop one-tap reply, AG-0036's log correction, AG-0035's
+  operator Today screen, AG-0034's weekly receipt run, AG-0033's shop receipt and driver freshness line,
+  AG-0032's handoff and `848fc12`, the four-price listing and the operator queue, and AG-0019's picture
+  strip. Earlier still: `56a3f67` (the photograph backend), `2df3721` (the staging scenario city and two
+  quote-page corrections, plus a recorded walkthrough of the driver journey), `2fee545` (the driver
+  notification), `f4e616f` (the driver's quote page), `8eda7a8` (quote and booking), `f9d1d0c` (the
+  workspace-snapshot rule in `AGENTS.md`), `88e0093` (Checkpoint 8, operator screen), `d05c884`
   (availability conversation), `1a24584` (product model), `ba44dc5` (prospect status + sign shop),
   `960fdc2` (admin shop-onboarding page), `1fa8217` (prospect intake), `6c3d98e` and `118a585`
   (Checkpoint 7 close-out), `e5b1b64` (log rules). Recovery merge: `db315c0` (PR #7, squash).
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
-- Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0047): the shop onboarding route. Signing a prospect now sets
+- Latest push (2026-12-09): `main` at https://github.com/sbnem68/tires through AG-0059's `29a6d8f`, with AG-0060's commit on top. Before AG-0060 the clone was 0 ahead / 0 behind `origin/main`, so every slice from AG-0054 to AG-0059 was pushed with its own `AGENT_LOG.md` entry and its own commit.
+- Latest slice (2026-12-09, AG-0060): verification, not new product. Both suites were re-run from an empty
+  database (`alembic upgrade head`, three-city seed with demo offers): backend 422 passed / 14 by-design
+  failures, frontend 239 of 239 across 22 suites, production build compiles - the same numbers AG-0057
+  recorded, reproduced rather than inherited. A live server confirmed the sign-in contract from AG-0054 and
+  AG-0055: scheduler 200 on `/api/admin/receipts/due` and 403 on `/api/admin/desk`, owner `/api/admin/me`
+  returns a name and `can_manage_accounts`, no token 401, last-owner self-demotion 409, `role: wizard` 400,
+  and nine wrong tokens give eight 401s then 429 with `Retry-After`. 17 of the 18 tables in `public` have RLS
+  on with `alembic_version` off, as AG-0056 wrote it. This file and the log's Status Snapshot were both
+  describing AG-0047 / AG-0049 while `main` was `29a6d8f`; both now describe the real state, and AG-0022's
+  missing `Files changed` line was restored so the log gate passes again. No code, migration or deploy
+- Previous slice (2026-12-09, AG-0057): two tires or four, said once. The count is the fact and the shop's
+  word for it only sits beside it: a 2 / 4 tire chip on every offer card, "all-in for 4 tires" on the price
+  line, the count in the heading, in the request summary, on the receipt, in the driver's confirmation and
+  in both lines of the shop's message; the per-tire figure moved into a disclosure that calls itself a
+  guide for comparing. Migration `0012` (AG-0056) turns RLS on for the 17 application tables with no
+  policies, default deny, proved locally including the downgrade; Supabase is still at `0010`. No deploy
+- Previous slice (2026-12-09, AG-0054 / AG-0055): one sign-in for the six admin screens, verified against
+  `GET /api/admin/me` before a screen renders, held in `sessionStorage` only, with a Sign out, an email that
+  must match the token's own, Accounts owner-only in nav and API, failed sign-ins counted per caller (8 in
+  five minutes -> 429 with `Retry-After`), a role change that does not reissue the token, and a `scheduler`
+  account creatable from the Accounts screen
+- Earlier slice (2026-12-09, AG-0047): the shop onboarding route. Signing a prospect now sets
   `install_capacity_per_day` (default 4) - the gate the public results apply, which `convert` used to
   leave NULL, making a signed shop with published prices invisible to every driver. `PATCH
   /api/admin/shops/{id}` sets capacity, status and the receipt email; `GET /api/admin/shops` returns each
