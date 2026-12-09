@@ -3,10 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 06:40 EST (AG-0043 - a yes from the shop can now carry an optional time window,
-resolved to a real date, and the driver's quote shows it; see
-`AGENT_LOG.md` AG-0043 for the newest entry and its Status Snapshot for the one-screen version of this
-file)
+Updated: 2026-12-09, 02:35 EST (AG-0044 - the driver is told how much notice a shop needs, as a
+sentence drawn from one default, and nothing is enforced; see `AGENT_LOG.md` AG-0044 for the newest
+entry and its Status Snapshot for the one-screen version of this file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
@@ -30,7 +29,16 @@ file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0043): the yes can carry a time. When a shop taps "Yes, still
+- Latest slice (2026-12-09, AG-0044): how much notice a shop needs, said out loud and enforced nowhere.
+  The driver's intake confirmation and the quote page both print "Most shops need about a day's notice,
+  so the earliest this can usually be fitted is Thursday, December 10." Both read it from
+  `routing.notice_line()`, so the two screens cannot drift, and the weekday roll means a Friday request
+  reads Monday rather than a Saturday night. One constant, no column, no field on the shop's intake
+  link, no rule that refuses anything: a test confirms a shop can still name a time two hours out and be
+  recorded. 6 backend tests, 2 frontend tests. Nothing deployed. Suite rebuilt from an empty database
+  this session (`alembic upgrade head`, `seed.py --review-cities-only --with-demo-offers`), which
+  reproduces the documented 357/14 baseline at the parent commit, then 363 pass / 14 by design
+- Previous slice (2026-12-09, AG-0043): the yes can carry a time. When a shop taps "Yes, still
   available" the reply page offers four optional chips - today morning, today afternoon, tomorrow
   morning, tomorrow afternoon - and the one it taps resolves to a real date at that moment, so the
   driver reads "Thu 10 Dec, morning" instead of a word that goes stale. Windows already past are not

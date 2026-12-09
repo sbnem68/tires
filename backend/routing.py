@@ -18,8 +18,9 @@ guess how a booking came about.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -54,6 +55,14 @@ ROUTING_REASONS = {"shop_link": "the driver arrived from this shop's link",
 
 MAX_PRICE_CENTS = 1_000_000
 
+# A shop has to have the rubber on the rack before it can fit it, and nobody has told us how long
+# that takes. One day is the honest default until a shop says otherwise. This is display only, on
+# purpose: it never refuses a request, never hides a window the shop offered, and never becomes a
+# field the shop has to keep true every week. It is the sentence that stops a driver asking for a
+# time two hours out and hearing yes from a shop that needs a day.
+MIN_NOTICE_HOURS = 24
+DRIVER_TZ = ZoneInfo("America/Toronto")
+
 
 class RoutingError(Exception):
     def __init__(self, message: str, status_code: int = 422):
@@ -69,6 +78,33 @@ def package_for(lead: Lead) -> Optional[str]:
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# --------------------------------------------------------------- when it could realistically happen
+
+def earliest_realistic(now: Optional[datetime] = None) -> datetime:
+    """The soonest a partner shop could plausibly have the tires and fit them.
+
+    Notice is counted in real hours, then pushed forward to the next weekday: a request made on a
+    Friday afternoon lands on Monday morning, not on a Saturday night. Nothing is refused by this
+    - the shop can still name any time it likes - so the answer is a sentence, not a gate.
+    """
+    local = (now or _now()).astimezone(DRIVER_TZ) + timedelta(hours=MIN_NOTICE_HOURS)
+    while local.weekday() >= 5:
+        local = (local + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+    return local
+
+
+def earliest_label(at: datetime) -> str:
+    """A date a driver reads at a glance: "Thursday, December 10"."""
+    local = at.astimezone(DRIVER_TZ) if at.tzinfo else at
+    return f"{local:%A, %B} {local.day}"
+
+
+def notice_line(now: Optional[datetime] = None) -> str:
+    """The one sentence both driver screens say, so the copy can never drift between them."""
+    return ("Most shops need about a day's notice, so the earliest this can usually be fitted is "
+            f"{earliest_label(earliest_realistic(now))}.")
 
 
 def _active_offers(session: Session, lead: Lead, package: str) -> list[ShopOffer]:

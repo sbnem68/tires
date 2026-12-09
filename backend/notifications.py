@@ -89,10 +89,16 @@ def driver_confirmation_text(lead, city_name: str) -> str:
         "email": "We'll email you shortly with the all-in installed options we can confirm.",
         "call": "We'll call you shortly with the all-in installed options we can confirm.",
     }.get(lead.preferred_contact_method, "We'll text you shortly with the all-in installed options we can confirm.")
+    # Said before anyone has confirmed anything, and computed from a single default rather than
+    # from the shop's answer, because the honest thing at this moment is a range: a shop needs time
+    # to have the tires, and the driver should plan around that instead of hoping for this afternoon.
+    import routing as routing_rules
+
     return (
         f"{greeting} Your Tire Match request has been received.\n\n"
         f"We're checking available options for: {detail}.\n\n"
         f"{channel}"
+        f"\n\n{routing_rules.notice_line()}"
         f"\n\nIf the one you picked has just gone, we'll send the closest alternatives."
     )
 

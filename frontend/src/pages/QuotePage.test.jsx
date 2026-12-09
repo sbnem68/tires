@@ -243,3 +243,34 @@ test("shows the shop's phone readably and calls the time the shop's, not the dri
   expect(text()).toContain("Time the shop offered");
   expect(text()).not.toContain("asked for");
 });
+
+test("says how much notice a shop needs when no time has been set", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    appointment_at: null,
+    earliest_notice: {
+      hours: 24,
+      at: "2026-12-10T15:00:00+00:00",
+      label: "Thursday, December 10",
+      line: "Most shops need about a day's notice, so the earliest this can usually be fitted is Thursday, December 10.",
+    },
+  }) });
+  await render();
+  const line = container.querySelector('[data-testid="quote-earliest-notice"]');
+  expect(line.textContent).toContain("No time set yet.");
+  expect(line.textContent).toContain("a day's notice");
+  expect(line.textContent).toContain("Thursday, December 10");
+  // It is a sentence about the shop's notice, not a promise of a slot.
+  expect(line.textContent.toLowerCase()).not.toContain("booked");
+  expect(container.querySelector('[data-testid="quote-appointment"]')).toBeNull();
+});
+
+test("says nothing about notice once the shop has named a time", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    earliest_notice: { hours: 24, at: "2026-12-10T15:00:00+00:00", label: "Thursday, December 10",
+                       line: "Most shops need about a day's notice." },
+  }) });
+  await render();
+  expect(container.querySelector('[data-testid="quote-earliest-notice"]')).toBeNull();
+  expect(container.querySelector('[data-testid="quote-appointment"]').textContent)
+    .toContain("Friday, December 11");
+});

@@ -217,6 +217,13 @@ export default function QuotePage() {
                 </p>
               )}
               <Row label="Time the shop offered" value={when(quote.appointment_at)} testId="quote-appointment" />
+              {/* Only while the shop has not named a time. The sentence is the backend's, so the
+                  intake confirmation and this page can never disagree about the notice we assume. */}
+              {!quote.appointment_at && quote.earliest_notice?.line && (
+                <p className="mt-3 text-sm text-muted-foreground" data-testid="quote-earliest-notice">
+                  No time set yet. {quote.earliest_notice.line}
+                </p>
+              )}
               <Row label="Contact at the shop" value={shop?.counter_contact_name} testId="quote-contact" />
             </section>
 

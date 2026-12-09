@@ -161,6 +161,9 @@ def test_the_link_carries_nothing_about_the_pipeline(client, session):
         "inclusions", "checked",
         # The driver's one-tap fresh-check request (AG-0039): its own state, nothing about the pipeline.
         "recheck",
+        # How much notice a shop needs, when no time has been named (AG-0044). One default and a
+        # sentence about it: no lead, no shop internals, no promise of a slot.
+        "earliest_notice",
     }
 
 

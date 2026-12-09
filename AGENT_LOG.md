@@ -72,9 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 11:40 by AG-0043 (sandbox clock, which reads about 45 minutes behind the
-  user's machine; AG-0043's commit is the one that matters)
-- Branch / HEAD: `main` at AG-0043's commit (its parent is `06a74fe`, AG-0042)
+- Updated (UTC): 2026-12-09 07:35 by AG-0044 (this sandbox's clock now matches Sam's; the 11:xx
+  stamps on AG-0041 to AG-0043 came from a clock running about four hours fast, which is why they
+  read later than the commits they describe)
+- Branch / HEAD: `main` at AG-0044's commit (its parent is `dfb66c9`, AG-0043)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -84,7 +85,8 @@ Updated by the most recent entry. Keep to one screen.
   one-tap shop reply, AG-0038 made a recorded confirmation draw and send its own quote, AG-0039 gave
   the driver one tap to ask for an aged price to be checked again, AG-0040 appraised the
   shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`, AG-0041 put the vehicle on the shop's ask,
-  AG-0042 put the meaning of "all-in" there, and AG-0043 let the yes carry a time
+  AG-0042 put the meaning of "all-in" there, AG-0043 let the yes carry a time, and AG-0044 says how
+  much notice a shop needs - as a sentence, enforced nowhere
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -92,24 +94,28 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0043): frontend 203 of 203 across 17 suites; backend 357 pass /
+- Test state (local, last full run, AG-0044): frontend 205 of 205 across 17 suites; backend 363 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
-  `test_no_public_write_endpoints_exist`); production build compiles
+  `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
+  empty database in this session: `alembic upgrade head`, `seed.py --review-cities-only
+  --with-demo-offers`, which reproduces the documented 357/14 baseline at the parent commit
 - Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
   database only). Supabase is still at `0004` and has not been migrated. AG-0041 to AG-0043 added no
-  migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON
+  migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
+  added none either: the notice is one constant, not a column
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0043 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0044 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
 - Approved next action: Sam approved the reasoning and asked that nothing be made harder than it needs
-  to be, which is why AG-0041 to AG-0043 are an email line, a caption and an optional chip row. Next in
-  the proposal's order: minimum notice as display only, then recording came / did not come. Deliberately
-  not built, with reasons in AG-0042: an exclusions editor and a deposit. Still unanswered: migrations
-  `0005`-`0009` on Supabase, SMS, and the alternatives a "gone" answer deserves
+  to be, which is why AG-0041 to AG-0044 are an email line, a caption, an optional chip row and one
+  sentence. Next in the proposal's order, and the last item on it: recording came / did not come, for
+  the receipt. Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
+  Still unanswered: migrations `0005`-`0009` on Supabase, SMS, and the alternatives a "gone" answer
+  deserves
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -124,7 +130,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0043 | Perplexity Computer `/root` | the optional time window on the shop's yes (shop_reply, routing, quotes, public_api, ShopReplyPage, QuotePage) and its tests | `main` | 2026-12-09 11:05 | done, pushed with its entry |
+| AG-0044 | Perplexity Computer `/root` | minimum notice as display only (routing, notifications, quotes, QuotePage) and its tests | `main` | 2026-12-09 07:15 | done, pushed with its entry |
 
 ---
 
@@ -2003,4 +2009,65 @@ read the "Half-written" block before you touch code.
 - Deployment: none. Supabase still at `0004`; no migration was needed
 - Next action: minimum notice as display only - show the driver the earliest a shop could realistically
   take them, without turning it into a field the shop must maintain - then recording came / did not come
+- Snapshot updated: yes
+
+### AG-0044 — 2026-12-09 07:35 UTC — how much notice a shop needs, said out loud and enforced nowhere
+
+- Agent / session: Perplexity Computer `/root`, working in the repo through `gh` from a fresh sandbox
+  (no local Postgres, so this session built one and proved the seed recipe)
+- Branch / base / HEAD: `main` from `dfb66c9` (AG-0043), ended at this commit
+- Checkpoint / authorisation: CP8 remains the open checkpoint under the binding product model in
+  `ROADMAP.md` section 1a; CP9 is still not opened. Sam approved the reasoning behind
+  `PROPOSAL_SHOP_RELAY.md` and asked that nothing be made harder than it needs to be, and AG-0043's
+  entry names this as the next action: "minimum notice as display only - show the driver the earliest
+  a shop could realistically take them, without turning it into a field the shop must maintain"
+- Scope claimed: item D of the proposal, smallest version. One default notice, printed on the driver's
+  intake confirmation and on the quote page. Deliberately left alone: no column, no field on the shop's
+  intake link, no rule that refuses a request or hides a window, and nothing at all on the shop's reply
+  page - a test asserts that page is unchanged
+- Files changed: `backend/routing.py` (`MIN_NOTICE_HOURS = 24`, `DRIVER_TZ`, `earliest_realistic`,
+  `earliest_label`, `notice_line`; one import of `timedelta` and `ZoneInfo`),
+  `backend/notifications.py` (`driver_confirmation_text` carries the sentence),
+  `backend/quotes.py` (`public_state` exposes `earliest_notice`: hours, date, label and line),
+  `frontend/src/pages/QuotePage.jsx` (one line under "Where and when", only when the shop named no
+  time), `backend/tests/test_checkpoint8_quote_link.py` (the public allow-list names the new field,
+  which is the gate that exists for exactly this), `backend/tests/test_checkpoint10_notice.py` (new,
+  6 tests), `frontend/src/pages/QuotePage.test.jsx` (2 tests), plus this file and the state documents
+- What the driver reads now: the request confirmation says "Most shops need about a day's notice, so
+  the earliest this can usually be fitted is Thursday, December 10." The quote page prints the same
+  sentence under "No time set yet." when the shop has not named a window. Both come from one function,
+  so the two screens cannot drift
+- Why a default and not a field: a shop that has to keep a notice window true every week will stop
+  keeping it, and the proposal's own verdict on item D is that a gate duplicates the step the relay
+  already has (the shop answers the time). One constant is the smallest thing that removes the
+  objection "I asked for this afternoon and they couldn't". Business hours vary by shop, so this is a
+  sentence about a typical shop, not a claim about this one
+- The weekend rule: notice is counted in real hours and then pushed to the next weekday morning, so a
+  Friday-afternoon request reads Monday, not a Saturday night. A shop may still offer, and the page
+  will still honour, any time it likes - a test confirms a time two hours out is recorded rather than
+  refused
+- Commands run: `python3 -m venv`, `pip install -r requirements.txt` filtered to drop the unused
+  `google*`/`grpcio*` pins (they cannot resolve together on Python 3.14 and nothing imports them),
+  `alembic upgrade head` (0001 -> 0009), `python seed.py --review-cities-only --with-demo-offers`,
+  `python -m pytest -n 0 -q backend/tests` (363 pass, 14 by-design failures), `npm install
+  --legacy-peer-deps`, `CI=true npx craco test --watchAll=false` (205 pass, 17 suites), `npm install
+  --no-save --legacy-peer-deps ajv@8` then `CI=true npx craco build` (compiles), then
+  `git checkout frontend/yarn.lock` and `rm frontend/package-lock.json`
+- Tests: 6 new backend tests - the arithmetic (a day later, and Friday lands on Monday at 9am), the
+  sentence (names the date, says "a day's notice", and none of locked/booked/reserved/confirm appears),
+  the confirmation carries it once after the promise to come back, the quote publishes it when no time
+  was named, a time inside the notice is still honoured, and the shop's reply page gains nothing. 2 new
+  frontend tests - the line renders when `appointment_at` is absent, and is gone once the shop has named
+  a time. Totals moved 357 -> 363 backend and 203 -> 205 frontend with the 14 by-design failures
+  unchanged
+- Decisions / approvals: no new question is put to Sam. The copy avoids every word the product model
+  forbids, and the notice is never described as a gate in either the code or the UI
+- Blockers / risks: the default is a guess until a real shop says otherwise - if partner shops need two
+  days, the sentence understates it, and the fix is to raise one constant, not to add a field. With no
+  scheduler, nobody reminds anyone of the notice. Supabase remains at `0004`; no migration was needed
+  and none was run
+- Deployment: none
+- Next action: the last item on the proposal's list - record whether the driver came or did not come,
+  so the receipt at `/admin/shops/{id}/receipt` can tell a tire-kicker from a customer, and leave
+  section 1a unchanged
 - Snapshot updated: yes

@@ -623,6 +623,14 @@ def public_state(session: Session, quote: Quote) -> dict:
         "price_all_in_cents": quote.price_all_in_cents,
         "price_display": f"${quote.price_all_in_cents / 100:,.2f}",
         "appointment_at": _aware(quote.appointment_at).isoformat() if quote.appointment_at else None,
+        # What to say when the shop has not named a time: the same sentence the intake confirmation
+        # used, drawn from the one notice default. The page prints it; nothing here enforces it.
+        "earliest_notice": {
+            "hours": routing.MIN_NOTICE_HOURS,
+            "at": routing.earliest_realistic().isoformat(),
+            "label": routing.earliest_label(routing.earliest_realistic()),
+            "line": routing.notice_line(),
+        },
         "expires_at": expires_at.isoformat() if expires_at else None,
         "expires_in_seconds": seconds_left,
         "accepted_at": _aware(quote.accepted_at).isoformat() if quote.accepted_at else None,
