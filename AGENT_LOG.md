@@ -72,15 +72,18 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0011
-- Branch / HEAD: `main`, based on `d05c884`, this entry's commit on top
+- Updated (UTC): 2026-12-08 by AG-0012
+- Branch / HEAD: `main` at `88e0093` when this snapshot was refreshed
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
-  CP8 approved 2026-12-08, first slice (prospect intake) built; CP8 is now governed by the binding
-  product model in `ROADMAP.md` section 1a
+  CP8 approved 2026-12-08 and in progress: prospects, the availability conversation and its operator
+  panel are built; quotes, booking and lead status past `matched` remain. CP8 is governed by the
+  binding product model in `ROADMAP.md` section 1a
 - Test state (local, last full run): frontend 92 of 92 (9 suites); backend 181 pass / 14 by-design
-  failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
-  architecture endpoint test); production build compiles
+  failures, proved unchanged against a stashed baseline (9 full-28-city directory tests in
+  `test_checkpoint0`, 4 in `test_checkpoint1` including a `test_no_public_write_endpoints_exist` that
+  predates the Checkpoint 7 public routes, and the staging architecture-endpoint test); production
+  build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
 - Approved next action: continue CP8 under section 1a - quotes and booking on top of a recorded
@@ -545,4 +548,34 @@ write `none` rather than leaving a field blank.
   book" with nothing to click. Real shops hold no agreed offers in the local database
 - Next action: quotes and booking - create a quote from a recorded confirmation with its 72-hour
   expiry, then a booking that the backend refuses without a confirmation
+- Snapshot updated: yes
+
+### AG-0012 — 2026-12-08 — Handoff currency check: the environment snapshot was three checkpoints behind
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0011
+- Branch / base / HEAD: `main` from `88e0093`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved. Sam asked whether every log was current before a
+  possible handoff, so this is a documentation-only slice: no code, no behaviour, no tests changed
+- Scope claimed: reconcile the files a next agent reads before acting. `AGENT_LOG.md` was current;
+  `WORKSPACE_STATE.md`, `CHECKPOINTS.md` and `plan.md` were not. Deliberately left alone: the
+  long-form historical reports (`RECOVERY_PLAN.md`, the two `*_REPORT.md` files, `replit.md`,
+  `test_result.md`), which describe past checkpoints and are not read as current state
+- Files changed: `WORKSPACE_STATE.md`, `CHECKPOINTS.md`, `plan.md`, this file
+- Commands run: `git status -sb`, `git log origin/main --oneline -1`, `grep` over the checkpoint and
+  plan files to find stale claims, `python3 scripts/agent_log_check.py`, `git commit`,
+  `git push origin main`
+- Tests: none changed and none needed - this slice edits documentation only. The stated test numbers
+  were taken from the runs recorded in AG-0010 and AG-0011 in this same session
+- Decisions / approvals: `WORKSPACE_STATE.md` is the environment snapshot a new agent reads second, so
+  it now carries the real HEAD, the real test counts, the real local paths (`~/work/tires`,
+  `python3`, no `/tmp/venv`), and the note that a stale API process serves 404 for new routes;
+  `CHECKPOINTS.md` gained a Checkpoint 8 section stating what is built and, just as important, what is
+  not; `plan.md` had two contradictory CP8 lines (one checked, one unchecked) which are now one line
+  marked in progress; the by-design failure count was re-stated by name and count after a stashed
+  baseline run proved the 14 failures predate this work
+- Blockers / risks: none technical. The risk this slice addresses is the one Sam named: an agent
+  reading stale state could rebuild the prospect import or claim the availability conversation is
+  unbuilt. The Railway `DATABASE_URL` and real shop offer data are still the two live blockers
+- Next action: quotes and booking on top of a recorded confirmation - quote with 72-hour expiry, then a
+  booking the backend refuses without a confirmation
 - Snapshot updated: yes

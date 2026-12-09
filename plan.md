@@ -19,9 +19,8 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - [x] CP4 APPROVED 2026-12-08 — Preferences (priority, budget cap, urgency), browser-only draft, hands off to Step 5
 - [x] CP5 APPROVED 2026-12-08 — Offer pipeline, publish/pause rules, admin API + page (token-gated, not account sign-in), `--with-demo-offers` ABC Auto demo partner + 4 offers, production guard
 - [x] CP6 APPROVED 2026-12-08 — Offer matching & display (exact size, package, city, condition, tire type, budget cap, no-match state); display only until CP7
-- [x] CP8 APPROVED 2026-12-08 — Lead routing and shop workflow. Prospect import from Sam's shop master list with the onboarding order (prospects vs drivers waiting), call recording, and prospect-to-shop conversion
+- [~] CP8 APPROVED 2026-12-08, IN PROGRESS — Lead routing and shop workflow. Built: prospect import from Sam's shop master list with the onboarding order, call recording, prospect-to-shop conversion, the availability conversation (`backend/routing.py`), and the operator panel on `/admin/leads`. Remaining: quotes with 72-hour expiry, booking, and lead status transitions past `matched`. A booking is impossible before a recorded shop confirmation.
 - [x] CP7 APPROVED 2026-12-08 (conditional on driver conversion and shop onboarding framing) — Lead capture (step 6), attribution, driver confirmation + operator alert (email), read-only admin lead inbox, idempotency, real coming-soon interest registration with demand-by-city for shop onboarding
-- [ ] CP8 Lead routing & shop workflow (statuses; no booking before shop confirmation)
 - [ ] CP9 Quote card, 72h expiry, acceptance, booking trail
 - [ ] CP10 Installs, referral fees ($45 / $22.50), Friday reconciliation, weekly statement
 - [ ] CP11 Admin dashboard polish (filters, search, mobile) + location management view + expansion gate

@@ -14,7 +14,7 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 5 | Shop and offer database, admin | Approved; demo data only | 2026-12-08 |
 | 6 | Offer matching and display | Approved | 2026-12-08 |
 | 7 | Lead capture and operator alert | Approved, conditional on driver conversion and shop onboarding | 2026-12-08 |
-| 8 | Lead routing and shop workflow | Not started | — |
+| 8 | Lead routing and shop workflow | In progress: prospects, availability conversation and operator screen built; quotes and booking next | 2026-12-08 |
 | 9 | Quote card and booking | Not started | — |
 | 10 | Install and referral reconciliation | Not started | — |
 | 11 | Admin dashboard polish | Not started | — |
@@ -282,3 +282,43 @@ only after Checkpoint 1 is approved.
   70 of 70 across 7 suites; production build compiles. The no-writes test was amended to allow exactly
   two public write routes, the lead and the interest route.
 - **Held:** Tag, merge to `main`, deployment.
+
+---
+
+## Checkpoint 8 — Lead routing and shop workflow
+
+- **Status:** In progress (three of five deliverables built)
+- **Approved date:** 2026-12-08
+- **Governing model:** `ROADMAP.md` section 1a — the driver finds the tires first, the request is the
+  gate, and availability is confirmed with the shop after the ask. Read it before changing this area.
+
+**Scope.** Routing and operator assignment; shop alert and confirmation recording; quote creation and
+acceptance; booking after confirmation; lead status tracking.
+
+**Built**
+- Prospect intake from Sam's 348-shop master list: preview, per-row reasons, duplicate detection by
+  name or phone per city, call-stage mapping, the onboarding order (cities with drivers waiting and no
+  shops first), call recording, and prospect-to-shop conversion into an `onboarding` shop.
+- `backend/routing.py`: ranks what can answer a request (linked shop, then the offer the driver picked,
+  then cheapest agreed price), records the assignment and its reason, sends one private message to the
+  shop that carries no driver details, accepts a phone call as "asked", and records the answer as still
+  available (price required), a different set (what changed required), gone, or no answer.
+- A signed shop may hold agreed offers before it launches. Agreeing a price and being visible to
+  drivers are two separate gates: `offers.evaluate_offer` versus its `for_public` mode.
+- Booking gate: `routing.booking_blocked_reason` returns why a booking cannot happen, and
+  `availability_state.can_book` is false until a confirmation is recorded.
+- `/admin/leads?lead=<id>` availability panel: offers to ask about, the ask (email or phone), the four
+  answers with price, appointment and note, the conversation trail, and either "Booking blocked:
+  reason" or "Availability confirmed time".
+
+**Not built**
+- Quotes and their 72-hour expiry, booking, and lead status transitions past `matched`.
+- Any publishing or driver contact from this checkpoint's actions: a confirmation opens the gate, it
+  does not message anyone.
+
+**Verification (local, 2026-12-08)**
+- Backend 181 passed, 14 by-design failures unchanged (same set as before this checkpoint's slices).
+  35 availability tests and 10 panel tests are new.
+- Frontend 92 of 92 across 9 suites; production build compiles.
+
+**Held:** tag, deployment, migrations against any hosted database.
