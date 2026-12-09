@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 05:05 by AG-0024
+- Updated (UTC): 2026-12-09 05:20 by AG-0025
 - Branch / HEAD: `main` at this entry's commit (`92f53df` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -1149,4 +1149,29 @@ write `none` rather than leaving a field blank.
   the note shows them what was read, so they can correct it. The preview still serves demo data only
 - Next action: confirm on `t4.up.railway.app` that the tire step reads "Any (New / Used)", has no
   condition or vehicle fields, and that typing `225 65 17` fills itself in to `225/65R17`
+- Snapshot updated: yes
+
+### AG-0025 — 2026-12-09 05:20 UTC — Confirm the new tire step on the live host
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 to AG-0024
+- Branch / base / HEAD: `main` from `6d5928f`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Documentation of the check AG-0024 left as its next action
+- Scope claimed: `AGENT_LOG.md` only
+- Files changed: `AGENT_LOG.md`
+- Commands run: `curl` on `https://t4.up.railway.app/` until the bundle changed from `main.52afc1d1.js`
+  to `main.7ce68fc5.js` (four polls over about a minute), then a browser session: loaded
+  `/tire-match`, pressed "Change tire size", typed `225 65 17` into the size field and tabbed out
+- Tests: no pytest run (no Postgres here); frontend suite unchanged from AG-0024 at 153 of 153. Verified
+  live: the step heading eyebrow reads "TIRE SIZE"; the type select offers exactly "Any (New / Used)",
+  "Winter", "All-season", "Summer", "Performance" with Any selected; there is no current-condition
+  select and no "Add vehicle details" disclosure; the submit button reads "Save tire size". Typing
+  `225 65 17` and leaving the field filled it in as `225/65R17` and showed "We read "225 65 17" as
+  225/65R17. Check it matches the sidewall." Saving and continuing reached the offers step with three
+  offers at $232, $249 and $396 for 225/65R17
+- Decisions / approvals: no new approvals
+- Blockers / risks: the first browser load after the deploy still ran the old bundle from cache, which
+  is why the check above reloads before trusting what the page shows. A returning driver may see the old
+  step once; a reload fixes it. Everything on the preview is still demo data
+- Next action: Sam walks the new step himself. The next build slice is still the first Checkpoint 9
+  item, the quote card's own booking detail
 - Snapshot updated: yes
