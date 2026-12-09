@@ -130,7 +130,8 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
             data-testid={`shop-offer-price-input-${offer.id}`}
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            A new price goes to us to check before it shows — the current price stays up until then.
+            A small change goes up straight away. A big jump we check first, because a misplaced
+            decimal is a promise.
           </p>
         </div>
       )}
@@ -423,11 +424,22 @@ export default function ShopPage() {
                   </p>
                 </div>
               )}
-              {view.visibility && view.visibility.showing && (
+              {view.visibility && view.visibility.showing && summary.live > 0 && (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-visibility">
                   {view.visibility.went_live_at
                     ? "Your prices are showing to drivers. This listing went live on the day you confirmed your first price."
                     : "Your prices are showing to drivers."}
+                </p>
+              )}
+              {/* A shop with nothing confirmed this week is structurally visible and showing nothing, and
+                  the line above used to claim otherwise directly over a list of prices marked "Hidden until
+                  you confirm this price for this week". The two facts are separate, so they are said
+                  separately. */}
+              {view.visibility && view.visibility.showing && summary.live === 0 && (
+                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-visibility">
+                  {summary.needs_confirmation > 0
+                    ? "Nothing is showing to drivers right now, because no price has been confirmed this week. One tap below brings them back."
+                    : "Nothing is showing to drivers right now."}
                 </p>
               )}
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border p-3">

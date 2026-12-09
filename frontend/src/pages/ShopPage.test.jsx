@@ -307,3 +307,35 @@ test("a shop that finished the first ten minutes is not nagged", async () => {
   await render();
   expect(container.querySelector('[data-testid="shop-start-banner"]')).toBeNull();
 });
+
+test("a shop with nothing confirmed this week is not told its prices are showing", async () => {
+  // Structurally visible (an address, a capacity, an active status) and showing nothing, because every
+  // price lapsed. The page used to claim "Your prices are showing to drivers" directly above cards marked
+  // "Hidden until you confirm this price for this week".
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      visibility: { showing: true, reason: null, went_live_at: "2026-12-01T14:02:00+00:00" },
+      summary: { total: 2, live: 0, needs_confirmation: 2, drafts: 0, checked_at: "2026-12-09T12:00:00+00:00", window_days: 7 },
+      offers: [offer({ state: "expired", needs_confirmation: true, state_label: "Hidden until you confirm this price for this week." })],
+    }),
+  });
+  await render();
+
+  const line = container.querySelector('[data-testid="shop-visibility"]').textContent;
+  expect(line).toContain("Nothing is showing to drivers right now");
+  expect(line).not.toContain("Your prices are showing to drivers");
+  expect(container.querySelector('[data-testid="shop-summary-live"]').textContent.trim()).toBe("0");
+});
+
+test("changing a price says what actually happens, small change or big jump", async () => {
+  // The backend self-publishes a change inside the band (`intake.PRICE_SELF_PUBLISH_BAND`) and holds a
+  // bigger one for review. This card used to promise review for every change, so a shop that made a small
+  // one was told it would wait and watched it appear instead.
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  await click("shop-offer-change-o1");
+
+  expect(text()).toContain("A small change goes up straight away");
+  expect(text()).not.toContain("goes to us to check before it shows");
+});
