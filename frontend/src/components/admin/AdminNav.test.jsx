@@ -36,12 +36,14 @@ afterEach(async () => {
   window.sessionStorage.clear();
 });
 
-test("an owner sees all six screens, in the order the day runs", async () => {
+test("an owner sees every screen, in the order the day runs", async () => {
   await renderAs({ token: "t", name: "Owner", role: "owner" });
-  expect(labels()).toEqual(["Today", "Requests", "Offers", "Shops", "Shops to call", "Accounts"]);
+  expect(labels()).toEqual([
+    "Today", "Requests", "Offers", "Shops", "Shops to call", "Accounts", "Email",
+  ]);
 });
 
-test("an operator gets the five they can use, not the one that would fail", async () => {
+test("an operator gets the five they can use, not the two that would fail", async () => {
   await renderAs({ token: "t", name: "Operator", role: "operator" });
   expect(labels()).toEqual(["Today", "Requests", "Offers", "Shops", "Shops to call"]);
 });

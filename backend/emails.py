@@ -85,6 +85,11 @@ KINDS: dict[str, dict] = {
         "label": "The page link, asked for again",
         "about": "A shop asking to be re-sent the link it already has. No new credential is made.",
     },
+    "settings_test": {
+        "audience": "admin",
+        "label": "A test of the mailbox",
+        "about": "Sent from /admin/settings, through the real transport, to prove the wire works.",
+    },
 }
 
 

@@ -1,0 +1,366 @@
+import { useCallback, useEffect, useState } from "react";
+import AdminNav from "@/components/admin/AdminNav";
+import { readAdminToken } from "@/lib/adminSession";
+import { adminGetEmailSettings, adminSaveEmailSettings, adminTestEmail } from "@/lib/settingsApi";
+
+/**
+ * The mailbox, owned from the desk.
+ *
+ * Every message the product sends - the ask to a shop, the quote to a driver, the sign-in link, the
+ * Monday receipt - leaves through one transport, and until this screen existed that transport could
+ * only be changed by whoever had the host's environment. The consequence was measurable: a desk that
+ * could say "the ask did not send" and had no way to fix it.
+ *
+ * So the form is deliberately literal. Each field shows the value in use, and where that value came
+ * from: saved here, taken from the deployment's environment, or not set at all. Clearing a field is
+ * not a way to switch something off by accident - it hands the setting back to the environment.
+ * The password is the one field that never comes back: blank means "keep the saved one", and there is
+ * a separate, deliberate button to remove it.
+ */
+
+const msg = (error) => {
+  const detail = error?.response?.data?.detail;
+  if (error?.response?.status === 403) {
+    return "Only an owner can change the mailbox. Ask an owner to make the change.";
+  }
+  if (error?.response?.status === 401) return "That session ended. Sign in again.";
+  if (detail && typeof detail === "object" && detail.message) {
+    return detail.field ? `${detail.message}` : detail.message;
+  }
+  if (typeof detail === "string") return detail;
+  return "The settings could not be saved. Check the connection and try again.";
+};
+
+const when = (value) => {
+  if (!value) return "never";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+};
+
+const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+
+const SOURCE_WORDS = {
+  saved: "saved here",
+  environment: "from the deployment",
+  auto: "automatic",
+  unset: "not set",
+};
+
+const SOURCE_TONE = {
+  saved: "border-emerald-300 bg-emerald-50 text-emerald-900",
+  environment: "border-sky-300 bg-sky-50 text-sky-900",
+  auto: "border-muted text-muted-foreground",
+  unset: "border-amber-300 bg-amber-50 text-amber-900",
+};
+
+const BLANK = {
+  transport: "auto",
+  smtp_host: "",
+  smtp_port: "",
+  smtp_user: "",
+  smtp_password: "",
+  smtp_use_tls: true,
+  email_from: "",
+  email_reply_to: "",
+  desk_email: "",
+  public_app_url: "",
+};
+
+function Field({ label, hint, source, children, testId }) {
+  return (
+    <label className="block" data-testid={testId}>
+      <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+        {label}
+        {source && (
+          <span className={`rounded-full border px-2 py-0.5 text-xs font-normal ${SOURCE_TONE[source] || ""}`}>
+            {SOURCE_WORDS[source] || source}
+          </span>
+        )}
+      </span>
+      {hint && <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>}
+      <span className="mt-1 block">{children}</span>
+    </label>
+  );
+}
+
+export default function AdminSettingsPage() {
+  const [token] = useState(readAdminToken);
+  const [state, setState] = useState(null);
+  const [form, setForm] = useState(BLANK);
+  const [notice, setNotice] = useState("");
+  const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [testTo, setTestTo] = useState("");
+  const [testResult, setTestResult] = useState(null);
+
+  const apply = useCallback((payload) => {
+    setState(payload);
+    const fields = payload?.fields || {};
+    setForm({
+      transport: fields.transport?.saved || fields.transport?.value || "auto",
+      smtp_host: fields.smtp_host?.saved || "",
+      smtp_port: fields.smtp_port?.saved ?? "",
+      smtp_user: fields.smtp_user?.saved || "",
+      smtp_password: "",
+      smtp_use_tls: payload?.tls !== false,
+      email_from: fields.email_from?.saved || "",
+      email_reply_to: fields.email_reply_to?.saved || "",
+      desk_email: fields.desk_email?.saved || "",
+      public_app_url: fields.public_app_url?.saved || "",
+    });
+    setTestTo(fields.desk_email?.value || "");
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    try {
+      apply(await adminGetEmailSettings(token));
+    } catch (error) {
+      setNotice(msg(error));
+    }
+  }, [token, apply]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const set = (name) => (event) => {
+    const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
+    setForm((current) => ({ ...current, [name]: value }));
+    setSaved("");
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    setSaved("");
+    try {
+      const payload = { ...form, smtp_port: form.smtp_port === "" ? null : form.smtp_port };
+      const next = await adminSaveEmailSettings(token, payload);
+      apply(next);
+      setSaved(
+        next.transport === "smtp" && next.delivers
+          ? "Saved. Email now leaves the server: the next message to a shop or a driver uses this mailbox."
+          : next.transport === "smtp"
+            ? "Saved, but nothing can leave yet: a host and a password are still missing."
+            : `Saved. Messages are recorded but not delivered while the transport is ${next.transport}.`
+      );
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setBusy(true);
+    setNotice("");
+    setTestResult(null);
+    try {
+      const body = await adminTestEmail(token, testTo.trim());
+      setTestResult(body);
+      setState(body.settings || state);
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fields = state?.fields || {};
+  const source = (name) => fields[name]?.source;
+  const valueOf = (name) => fields[name]?.value || "";
+
+  return (
+    <main className="mx-auto max-w-3xl p-4 sm:p-8" data-testid="admin-settings">
+      <meta name="robots" content="noindex" />
+      <AdminNav />
+      <h1 className="text-2xl font-bold">Email and delivery</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Every message the product sends leaves through this mailbox: asks to shops, quotes to drivers,
+        sign-in links and the Monday receipts. Saving here changes how the next message is sent, without
+        a redeploy.
+      </p>
+
+      <section
+        className="mt-5 rounded-xl border p-4"
+        data-testid="settings-status"
+        aria-live="polite"
+      >
+        <p className="text-sm font-semibold">
+          {state?.delivers
+            ? "Email is leaving the server. A message sent now reaches an inbox."
+            : state?.transport === "console"
+              ? "Development transport: messages are written to the log and kept, not delivered."
+              : state?.transport === "none"
+                ? "No transport: messages are recorded and quietly skipped."
+                : "Mailbox incomplete: messages are recorded but nothing leaves the server yet."}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Transport: {state?.transport || "loading"} · Password on file:{" "}
+          {state?.has_password ? "yes" : "no"} · Last changed: {state?.updated_by || "never"}
+          {state?.updated_at ? ` (${when(state.updated_at)})` : ""}
+        </p>
+      </section>
+
+      <form className="mt-6 space-y-5" onSubmit={save}>
+        <section className="rounded-xl border p-4">
+          <h2 className="font-bold">The mailbox</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            The account the product sends as. A host alone is not enough: most providers need a
+            username and an app password.
+          </p>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="Transport" hint="Auto follows the deployment: SMTP if a host is set." source={source("transport")} testId="settings-transport-field">
+              <select className={input} value={form.transport} onChange={set("transport")} data-testid="settings-transport">
+                <option value="auto">Auto (follow the deployment)</option>
+                <option value="smtp">SMTP (send real email)</option>
+                <option value="console">Console (record only, development)</option>
+                <option value="none">None (record and skip)</option>
+              </select>
+            </Field>
+
+            <Field label="Server host" hint="For example smtp.postmarkapp.com" source={source("smtp_host")} testId="settings-host-field">
+              <input className={input} value={form.smtp_host} onChange={set("smtp_host")}
+                placeholder="smtp.example.com" data-testid="settings-host" />
+            </Field>
+
+            <Field label="Port" hint="587 for STARTTLS, 465 for implicit TLS." source={source("smtp_port")} testId="settings-port-field">
+              <input className={input} inputMode="numeric" value={form.smtp_port} onChange={set("smtp_port")}
+                placeholder="587" data-testid="settings-port" />
+            </Field>
+
+            <Field label="Username" hint="Usually the full email address." source={source("smtp_user")} testId="settings-user-field">
+              <input className={input} value={form.smtp_user} onChange={set("smtp_user")}
+                autoComplete="off" data-testid="settings-user" />
+            </Field>
+
+            <Field
+              label="Password"
+              hint={state?.has_password
+                ? "A password is on file. Leave this blank to keep it."
+                : "An app password from the provider, not the login password."}
+              testId="settings-password-field"
+            >
+              <input className={input} type="password" value={form.smtp_password} onChange={set("smtp_password")}
+                autoComplete="new-password" placeholder={state?.has_password ? "•••••••• (kept)" : ""}
+                data-testid="settings-password" />
+            </Field>
+
+            <label className="flex items-start gap-2 text-sm" data-testid="settings-tls-field">
+              <input type="checkbox" checked={!!form.smtp_use_tls} onChange={set("smtp_use_tls")}
+                className="mt-1 h-4 w-4" data-testid="settings-tls" />
+              <span>
+                Use STARTTLS
+                <span className="block text-xs text-muted-foreground">
+                  Keep this on unless the provider says otherwise.
+                </span>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-xl border p-4">
+          <h2 className="font-bold">What the messages say they are from</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            A driver replying to a quote and a shop replying to an ask both need somewhere real to land.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="From address" hint="What the recipient sees, for example Tires4Today <no-reply@tires4today.ca>" source={source("email_from")} testId="settings-from-field">
+              <input className={input} value={form.email_from} onChange={set("email_from")}
+                placeholder="Tires4Today <no-reply@tires4today.ca>" data-testid="settings-from" />
+            </Field>
+            <Field label="Reply-To" hint="Where a reply actually arrives. Leave blank and replies go nowhere." source={source("email_reply_to")} testId="settings-replyto-field">
+              <input className={input} value={form.email_reply_to} onChange={set("email_reply_to")}
+                placeholder="sam@tires4today.ca" data-testid="settings-replyto" />
+            </Field>
+          </div>
+        </section>
+
+        <section className="rounded-xl border p-4">
+          <h2 className="font-bold">Who hears from it</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Shops are written to at the address on their own shop record, and drivers at the address they
+            gave on the request. This is the desk's own address, used for new-request alerts and the daily
+            digest alongside every named account.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="Desk address" hint="Alerts and the digest go here as well as to named accounts." source={source("desk_email")} testId="settings-desk-field">
+              <input className={input} value={form.desk_email} onChange={set("desk_email")}
+                placeholder="sam@tires4today.ca" data-testid="settings-desk" />
+            </Field>
+            <Field label="Public app URL" hint="Every link in an email is built from this, so it must be the live address." source={source("public_app_url")} testId="settings-url-field">
+              <input className={input} value={form.public_app_url} onChange={set("public_app_url")}
+                placeholder="https://t4.up.railway.app" data-testid="settings-url" />
+            </Field>
+          </div>
+          <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-3" data-testid="settings-audience">
+            <div>
+              <dt className="text-muted-foreground">Named desk accounts</dt>
+              <dd className="font-semibold">{state?.audience?.desk_accounts ?? 0}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Shops that can be written to</dt>
+              <dd className="font-semibold">
+                {state?.audience?.shops_with_email ?? 0} of {state?.audience?.shops_total ?? 0}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Drivers</dt>
+              <dd className="font-semibold">at the address on their request</dd>
+            </div>
+          </dl>
+          {state?.audience?.shops_missing_email?.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground" data-testid="settings-missing-email">
+              No address yet on: {state.audience.shops_missing_email.join(", ")}
+            </p>
+          )}
+        </section>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="t4t-btn-primary t4t-focus" disabled={busy} data-testid="settings-save">
+            {busy ? "Saving…" : "Save settings"}
+          </button>
+          <span className="text-xs text-muted-foreground">Changes apply to the next message sent.</span>
+        </div>
+        {notice && <p className="text-sm font-medium text-destructive" role="alert" data-testid="settings-notice">{notice}</p>}
+        {saved && <p className="text-sm font-medium" data-testid="settings-saved">{saved}</p>}
+      </form>
+
+      <section className="mt-6 rounded-xl border p-4">
+        <h2 className="font-bold">Prove it before a driver waits on it</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          This sends one real message through the same path every other message takes, and records it
+          with the rest. If it fails, the sentence below says what the server said.
+        </p>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input className={input} value={testTo} onChange={(event) => setTestTo(event.target.value)}
+            placeholder="you@example.com" aria-label="Send the test to" data-testid="settings-test-to" />
+          <button type="button" className="t4t-btn-secondary t4t-focus" disabled={busy}
+            onClick={sendTest} data-testid="settings-test">
+            Send a test
+          </button>
+        </div>
+        {testResult && (
+          <p
+            className={`mt-3 text-sm font-medium ${testResult.result?.ok ? "text-emerald-700" : "text-destructive"}`}
+            data-testid="settings-test-result"
+          >
+            {testResult.result?.ok
+              ? `Accepted by the transport (${testResult.result?.transport}) for ${testResult.result?.to}.`
+              : `Not sent: ${testResult.result?.error || "the transport refused it"}.`}
+          </p>
+        )}
+        {state?.last_tested_at && (
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="settings-last-test">
+            Last test {when(state.last_tested_at)}: {state.last_test_ok ? "delivered" : "failed"}
+            {state.last_test_error ? ` (${state.last_test_error})` : ""}
+          </p>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground">
+          A message the desk already sent can be read in the desk's own email panel, with its status.
+        </p>
+      </section>
+    </main>
+  );
+}

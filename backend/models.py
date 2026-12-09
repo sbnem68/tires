@@ -750,3 +750,45 @@ class InterestRegistration(Base):
     locale: Mapped[str] = mapped_column(String(10), default="en-CA", server_default="en-CA")
     attribution_raw: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EmailSettings(Base, Timestamps):
+    """The one row that turns "no mailbox configured" into a working desk, without a shell.
+
+    Until now the transport was decided by environment variables alone, so changing who the desk
+    writes to, or which mailbox it writes from, needed a redeploy and somebody with host access. This
+    table is the same settings, owned from the admin area: one row, edited by an owner, read by
+    `email_settings` and consulted by `notifications` before the environment.
+
+    It is deliberately a single row rather than a key/value store: every field below is one the wire
+    needs, and a schema that can hold anything is a schema nobody can review. `transport` is `auto` by
+    default, which means "use the environment, as before" - so an untouched deployment behaves exactly
+    as it did on the day before this table existed.
+
+    The SMTP password is stored here because the product has to authenticate as itself between
+    requests; it is never returned by the API (see `email_settings.serialize`), and an empty write
+    means "leave it alone" rather than "erase it".
+    """
+
+    __tablename__ = "email_settings"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_email_settings_single_row"),
+        CheckConstraint(_in("transport", ("auto", "smtp", "console", "none")),
+                        name="ck_email_settings_transport"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    transport: Mapped[str] = mapped_column(String(12), default="auto", server_default="auto")
+    smtp_host: Mapped[Optional[str]] = mapped_column(String(200))
+    smtp_port: Mapped[Optional[int]] = mapped_column(Integer)
+    smtp_user: Mapped[Optional[str]] = mapped_column(String(200))
+    smtp_password: Mapped[Optional[str]] = mapped_column(Text)
+    smtp_use_tls: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    email_from: Mapped[Optional[str]] = mapped_column(String(200))
+    email_reply_to: Mapped[Optional[str]] = mapped_column(String(200))
+    desk_email: Mapped[Optional[str]] = mapped_column(String(200))
+    public_app_url: Mapped[Optional[str]] = mapped_column(String(200))
+    updated_by: Mapped[Optional[str]] = mapped_column(String(120))
+    last_tested_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_test_ok: Mapped[Optional[bool]] = mapped_column(Boolean)
+    last_test_error: Mapped[Optional[str]] = mapped_column(String(200))

@@ -72,7 +72,15 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 22:40 by AG-0089 (Slice A of `RELAY_AUTOMATION_PLAN.md` on `build/slice-a`:
+- Updated (UTC): 2026-12-10 00:35 by AG-0090 (the relay walked end to end in one test on
+  `build/email-settings`, plus a mailbox an owner can configure: `email_settings` + migration `0018`
+  (local only), `GET/PUT /api/admin/settings/email`, `POST .../email/test`, the `settings_test` email
+  kind, and `/admin/settings` behind the owner gate. Hosted project re-measured read-only: `0017`, 4
+  shops, 40 offers, 1 lead, 0 quotes, 0 emails, 0 admin accounts, 0 installs - and **none of the four
+  shops has an email address**, so no ask can be emailed there yet. Backend 556 passed / 14 by-design,
+  frontend 288 across 28 suites, build compiles. **Awaiting Sam's word to merge; merging applies
+  `0018` to the hosted database.**)
+- Updated (previous, AG-0089): 2026-12-09 22:40 (Slice A of `RELAY_AUTOMATION_PLAN.md` on `build/slice-a`:
   the recheck has a row at the top of Today (`relay._recheck`, ordered ahead of the chase list) and a
   "gone" answer now carries up to three real alternatives from `routing.candidates` with the shop that
   said no excluded (`relay._gone`), takes the lead off the chase list, and two copy lines were corrected to
@@ -85,7 +93,8 @@ Updated by the most recent entry. Keep to one screen.
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
-- Branch / HEAD: `build/slice-a` at this commit, cut from `191ecdc` on `main` (AG-0088's snapshot commit,
+- Branch / HEAD: `build/email-settings`, cut from `main` at `b130905` (the PR #17 merge of AG-0089)
+- Branch / HEAD (previous): `build/slice-a` at this commit, cut from `191ecdc` on `main` (AG-0088's snapshot commit,
   on top of `d0e5804` and `ca1e8c9`, the PR #16 merge). `main` is unchanged by this slice
 - Branch / HEAD (previous): `main` at AG-0088's commit, on top of `ca1e8c9` (PR #16 merge) and `a6f639a` (AG-0085), which
   sits on `1fa4ad7` (the PR #15 merge, carrying `64cd583` AG-0082 and `df3da85` AG-0083) and `d8844ca`
@@ -115,6 +124,11 @@ Updated by the most recent entry. Keep to one screen.
 - CI: green on `fc965d5`, `028e53b` and `1fa4ad7` (backend, frontend and log jobs). PR #15 was red on its first
   push - a renamed test lost its deselect entry (AG-0083) - and green after the fix.
   `.github/workflows/shop-nudges.yml` is daily at 13:00 UTC, dry unless dispatched to send
+- Test state (`build/email-settings`, AG-0090): backend **556 passed / 14 by-design deselected** (539
+  before; +14 in `tests/test_settings_email.py`, +3 in `tests/test_relay_end_to_end.py`) against PostgreSQL
+  16.16 with the fourteen CI deselects applied; frontend **288 passed across 28 suites** (282 before, +6);
+  production build compiles. `tests/test_checkpoint2_no_writes.py` gained the two new write routes on its
+  allow-list, with the reason written beside them
 - Test state (`build/slice-a`, AG-0089): backend **539 passed / 14 by-design failures** (the same named
   checkpoint0/1 set, untouched) with the CI deselect list against PostgreSQL 18.7; 17 of those tests are new
   (`tests/test_checkpoint9_desk_recheck.py`, `tests/test_checkpoint9_desk_gone.py`). Frontend **282 of 282
@@ -123,7 +137,9 @@ Updated by the most recent entry. Keep to one screen.
   checkpoint0/1 set, untouched) run locally against PostgreSQL 18.7 with the CI deselect list; frontend
   **279 of 279 across 27 suites**; production build compiles. CI: green on `e001c4d`, `dd568d2` and
   `6ee003d` before the merge, and **green on `main` at `d0e5804`** after it (backend, frontend and log)
-- Migration head: `0017_access_links`, locally **and on the live host** (`GET /api/health` reports `0017`
+- Migration head: `0018_email_settings` locally; the **live host is at `0017`** and stays there until Sam
+  says merge, because Railway's start command runs `alembic upgrade head`
+- Migration head (previous): `0017_access_links`, locally **and on the live host** (`GET /api/health` reports `0017`
   after the Railway deploy of `ca1e8c9`)
 - Deployment: none by hand. Railway builds `main` and runs its own start command
 - Data state (hosted, measured 2026-12-09 16:50Z): 14 groups, **45 cities** (2 `live`, 1 `onboarding`,
@@ -188,6 +204,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 | AG-0089 | Perplexity Computer `/root` | Slice A of `RELAY_AUTOMATION_PLAN.md`: the recheck row on the desk (`relay._recheck`, count, first in `next_action` precedence, `desk.today` section) and an honest "gone" answer (`relay._gone` with real alternatives from `routing.candidates`, the lead leaves the chase list, two copy lines corrected) | `build/slice-a` | 2026-12-09 18:20 | done, this commit |
+| AG-0090 | Perplexity Computer `/root` | The relay walked end to end in one test, plus a DB-backed email settings layer (`email_settings` model, migration `0018`, `email_settings.py`, `notifications.py` wired through it, three owner-only routes, `settings_test` kind, `/admin/settings` on the frontend) and `RELAY_WIRING_AUDIT.md` | `build/email-settings` | 2026-12-09 23:10 | done, this commit |
 
 ---
 
@@ -4433,4 +4450,73 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   `shop_confirmation`) is still not on the desk - that is G-something in the plan, not this slice
 - Next action: open the PR against `main`, watch CI (backend, frontend, log), then ask Sam for the word to
   merge - merging deploys, and this slice needs no migration
+- Snapshot updated: yes
+
+### AG-0090 — 2026-12-10 00:35 UTC — The relay in one test, and the mailbox as a screen
+
+- Agent / session: Perplexity Computer `/root`, on Sam's instruction in the working thread
+- Branch / base / HEAD: `build/email-settings`, cut from `main` at `b130905` (the PR #17 merge of
+  AG-0089). One commit, pushed with this entry
+- Checkpoint / authorisation: checkpoint 8 and 11 territory (the relay, the desk, the shop's page) plus
+  a new owner-only settings surface. Sam asked for exactly this in the thread - "work through use of the
+  admin from login all the way to test all features that allow for the use case medium relay to the shop
+  and back to user to make sure the wiring is sound and working. for any email setups create the setup /
+  settings input". Read-only against the hosted Supabase project; no deployment, no hosted migration, no
+  tag, no force-push, no secret in a file or a commit
+- Scope claimed: (1) one end-to-end test of the relay, request to receipt; (2) a DB-backed email settings
+  layer, its three owner-only routes and its screen; (3) a hop-by-hop audit document. Not in scope: the
+  quote page's own alternatives (AG-0089's remaining item), SMS, automation gates in
+  `RELAY_AUTOMATION_PLAN.md` section 5
+- Files changed: `backend/models.py` (`EmailSettings`, one row, `id = 1`, transport CHECK);
+  `backend/alembic/versions/0018_email_settings.py` (new, down_revision `0017`, no seed row);
+  `backend/email_settings.py` (new: 15-second cache, saved value first and the
+  environment second, `value`, `saved_value`, `port`, `use_tls`, `has_password`, `can_deliver`, `source_of`,
+  `normalize`, `update`, `serialize`, `_audience`, `send_test`, `SettingsError`); `backend/notifications.py`
+  (`transport_name`, `operator_email`, `email_from`, `email_reply_to`, `public_app_url` and the SMTP block
+  now read through `email_settings`); `backend/emails.py` (one new kind, `settings_test`, audience
+  `admin`); `backend/admin_api.py` (`GET/PUT /api/admin/settings/email`,
+  `POST /api/admin/settings/email/test`, `_settings_error`, all `require_owner`);
+  `backend/tests/test_settings_email.py` (new, 14 tests); `backend/tests/test_relay_end_to_end.py` (new,
+  3 tests); `backend/tests/test_checkpoint2_no_writes.py` (two allow-list entries with their reason);
+  `frontend/src/lib/settingsApi.js` (new); `frontend/src/pages/AdminSettingsPage.jsx` (new);
+  `frontend/src/pages/AdminSettingsPage.test.jsx` (new, 6 tests); `frontend/src/App.js` (the route behind
+  `<AdminGate role="owner">`); `frontend/src/components/admin/AdminNav.jsx` and its test (the seventh
+  link, owner-only, "Email"); `RELAY_WIRING_AUDIT.md` (new); `README.md`, `ROADMAP.md`,
+  `WORKSPACE_STATE.md` and this log
+- Commands run: `python -m alembic upgrade head` against a local PostgreSQL 16.16;
+  `python -m pytest -n 0 -q` with the fourteen `--deselect` nodes copied from
+  `.github/workflows/tests.yml`; `python -m pytest -n 0 -q tests/test_relay_end_to_end.py`;
+  `python -m pytest -n 0 -q tests/test_settings_email.py`; `CI=true corepack yarn test --watchAll=false`;
+  `CI=false corepack yarn build`; `python3 scripts/agent_log_check.py`; read-only SQL against the hosted
+  Supabase project (`alembic_version`, `shops`, `shop_offers`, `leads`, `quotes`, `email_messages`,
+  `admin_users`, `installs`)
+- Tests: **backend 556 passed / 14 by-design deselected** (539 before: +14 settings, +3 end to end);
+  **frontend 288 passed across 28 suites** (282 before: +6); `yarn build` compiles. The end-to-end test
+  walks `POST /api/public/leads` -> desk queue -> `assign` -> `ask` -> `POST /api/public/shop-reply/{token}`
+  "confirmed" -> the automatic quote and its email -> `POST /api/public/quotes/{token}/accept` -> booking
+  from `lead.shop_confirmation["appointment_at"]` -> `visit` with `came: true` -> the shop's receipt
+  showing one install and `owed_cents = 4000`. Two assertions were wrong on the first run and fixed:
+  the public request response carries no id (look the lead up by `idempotency_key`), and
+  `receipt["installs"]` is a count with the money under `receipt["referral"]`, not a block
+- Decisions / approvals: (a) `email_settings` is a single row rather than a key/value table, because
+  there is exactly one mailbox and a row makes the "what is configured" question one read. (b) A saved
+  value wins over the environment, a blank field returns that setting to the environment, and `auto`
+  reproduces the previous behaviour exactly - so an operator can undo a change without a deploy. (c) The
+  password is write-only: blank keeps it, `clear_password: true` removes it, and no response ever carries
+  it. (d) The test-send goes through `emails.send` as a real kind instead of a bespoke SMTP probe, so what
+  the desk proves is what the product does. (e) Owner-only, because the form edits credentials and the
+  address the whole desk is written to. (f) The two new write routes went on the
+  `test_checkpoint2_no_writes.py` allow-list with a reason rather than around it - that file is the
+  guardrail, not an obstacle
+- Blockers / risks: **the hosted project cannot email a shop today.** All four shops there have
+  `email = null`, so `routing.send_alert` refuses every ask with its "add an email address, or record a
+  phone call" 409. The new screen counts it ("0 of 4 shops have an address"); filling it in is a
+  `PATCH /api/admin/shops/{id}` edit. `0018` is local only - merging this branch applies it to the hosted
+  database through `backend/railway.json`'s `alembic upgrade head`, which is why the branch is unmerged.
+  The settings cache is process-wide and 15 seconds long, so a save is visible to the next request rather
+  than instant in a second worker; the tests reset it around each case. The live host has zero named
+  accounts, so `/api/admin/me` still resolves the shared token to "shared token", owner
+- Next action: open the PR against `main`, watch CI (backend, frontend, log), then ask Sam for the word
+  to merge - and, separately, for the shop email addresses, since without them no ask can leave the
+  building even with a perfect mailbox
 - Snapshot updated: yes

@@ -26,6 +26,7 @@ import metrics as metrics_rules
 import offers
 import notifications
 import desk as desk_rules
+import email_settings
 import emails as email_rules
 import relay
 import photos as photo_rules
@@ -1033,3 +1034,49 @@ def send_shop_receipt(shop_id: UUID, days: int = Query(7, ge=1, le=90),
     return {"shop_id": str(shop.id), "sent_at": datetime.now(timezone.utc).isoformat(),
             "transport": result["transport"], "subject": message["subject"],
             "text": message["text"], "receipt": message["receipt"]}
+
+
+# ---- The wire's own settings: the mailbox the desk sends through ----
+
+def _settings_error(exc: "email_settings.SettingsError"):
+    raise HTTPException(status_code=exc.status_code,
+                        detail={"message": exc.message, "field": exc.field})
+
+
+@router.get("/settings/email")
+def get_email_settings(who: adminauth.Who = Depends(require_owner),
+                       session: Session = Depends(get_session)):
+    """The saved mailbox, every effective value, and whether a message sent now would actually land.
+
+    Owner-only because the form edits credentials and the address the whole desk is written to. The
+    password itself is never in this response - only whether one is on file.
+    """
+    return email_settings.serialize(session.get(email_settings.EmailSettings, 1))
+
+
+@router.put("/settings/email")
+async def save_email_settings(request: Request, who: adminauth.Who = Depends(require_owner),
+                              session: Session = Depends(get_session)):
+    """Save the form. An empty field returns that setting to the environment; a blank password keeps it."""
+    body = await _body(request)
+    try:
+        state = email_settings.update(session, body, actor=who.name)
+    except email_settings.SettingsError as exc:
+        session.rollback()
+        _settings_error(exc)
+    session.commit()
+    return state
+
+
+@router.post("/settings/email/test")
+async def test_email_settings(request: Request, who: adminauth.Who = Depends(require_owner),
+                              session: Session = Depends(get_session)):
+    """Send one real message through the same path every other message takes, and record the outcome."""
+    body = await _body(request)
+    try:
+        result = email_settings.send_test(session, body.get("to"), actor=who.name)
+    except email_settings.SettingsError as exc:
+        session.commit()
+        _settings_error(exc)
+    session.commit()
+    return result
