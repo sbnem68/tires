@@ -146,10 +146,17 @@ Updated by the most recent entry. Keep to one screen.
      signs in as a `scheduler` account (migration `0011`), which the admin API refuses on every route
      except the two receipt ones. Inert until `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` are set, and send
      nothing in production until SMTP is configured.
-  4. **RLS on Supabase** - NOT STARTED. All 18 public tables have RLS disabled; backend-only access
-     today. The snapshot used to say 17 and that "the remediation SQL exists" - AG-0052 checked: it is 18
-     tables, and no remediation SQL exists anywhere in the repository. It has to be written before it can
-     be reviewed.
+  4. **RLS on Supabase** - WRITTEN AND PROVED, NOT YET APPLIED (AG-0056, AG-0058). Migration `0012`
+     enables RLS on the 17 application tables in `public` with no policies, which is default deny, and
+     was proved on the local database: the owner sees rows a granted stranger cannot, and the downgrade
+     turns all 17 off again. Supabase is still at `0010` with all 18 tables open, so one
+     `alembic upgrade head` with that project's credentials closes it. AG-0052 measured the count: 18
+     tables, and the remediation SQL the snapshot once described did not exist until now.
+  4b. **Two tires or four, said once** - DONE (AG-0057). The count is the fact and the shop's word for it
+     ("pair", "set of 4") only ever sits beside the number: a chip on each offer card, "all-in for 4
+     tires" on the price line, the count in the heading, in the request summary, on the receipt after
+     sending, in the driver's confirmation and in both lines of the shop's message. The per-tire figure
+     moved into a disclosure that says it is a guide for comparing, not a second charge.
   5. **SMS** - NOT STARTED, and blocked outside code: Twilio, Canadian A2P registration and a stop
      policy. Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
   Ops work that is not a build item but blocks a real driver tomorrow: SMTP is console-only (no email
