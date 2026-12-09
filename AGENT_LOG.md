@@ -72,11 +72,11 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 18:05 by AG-0081 ("merge and update" checked: nothing from AG-0073 to AG-0080 is
-  unmerged, `main` is clean and CI green, and PR #4 was assessed and deliberately not merged)
-- Branch / HEAD: `main` at `028e53b`, level with `origin/main`, working tree clean. Before it `62a2d92`
-  (AG-0079), `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs), `b03a08e` (PR #13), `b710a94` (PR #12),
-  `1e5ea79` (PR #11). Four build branches remain on the remote for history
+- Updated (UTC): 2026-12-09 22:40 by AG-0083 (CI caught one renamed test; see AG-0083 for AG-0082's slice) (repository, hosted database and plan reconciled: the seed now
+  carries all 45 directory cities, and the checkpoint, migration and deployment statements in `README.md`,
+  `ROADMAP.md` and `CHECKPOINTS.md` were corrected to what was measured)
+- Branch / HEAD: `main` at `88d3fb8` plus the AG-0082 commit on `reconcile/state-20261209`, merged to `main`.
+  Before it `028e53b` (AG-0081), `62a2d92` (AG-0080), `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
   CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 to
   AG-0081 are all build, merge and record work inside that scope
@@ -100,8 +100,11 @@ Updated by the most recent entry. Keep to one screen.
   set, untouched); frontend **274 of 274 across 26 suites**; production build compiles
 - Migration head: `0016_shop_nudges`, locally and on the live host (`GET /api/health` reports `0016`)
 - Deployment: none by hand. Railway builds `main` and runs its own start command
-- Data state (hosted): `seed.py` re-runs on every deploy and is idempotent; `/api/public/locations` returns
-  the same city list, hamilton and toronto `live`, ottawa `onboarding`
+- Data state (hosted, measured 2026-12-09 16:50Z): 14 groups, **45 cities** (2 `live`, 1 `onboarding`,
+  42 `planned`, none indexable), **1,500 prospects** from the Overture import (all `not_contacted`, 44
+  cities), 4 shops and 40 offers all `is_demo`, 120 demo photos, 1 real lead, and **0** admin accounts,
+  emails, quotes, installs and nudges. `seed.py` re-runs on every deploy and is idempotent; the seed now
+  defines the same 45 cities, so a fresh environment reproduces production
 - Outstanding: close or rebuild PR #4; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox before a nudge can reach a
   shop (`shop_nudges` records `held` until then); `SHOP_AFTER_THE_CALL.md` §11's 24-hour welcome reminder
   exists only in substance (`first_price_missing`, two days); the prospect form still does not prompt for a
@@ -145,6 +148,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0076 | Perplexity Computer `/root` | After-the-call flow: the shop checks the details the desk wrote down (`intake.save_profile`, `POST /{token}/profile`, beat 1 of `ShopStartPage`), the link emailed during the call (`emails.shop_welcome`, `POST /shops/{id}/welcome`, **Email it**), and `SHOP_AFTER_THE_CALL.md` | `build/shop-profile` | 2026-12-09 16:00 | done with its entry |
 | AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
+| AG-0082 | Perplexity Computer `/root` | Reconcile repository with the measured hosted database: 45-city directory in `seed_data.py` (17 Overture-import markets), directory-count assertions, `README.md` / `ROADMAP.md` / `CHECKPOINTS.md` checkpoint and migration truth, `WORKSPACE_STATE.md`, this log | `reconcile/state-20261209` | 2026-12-09 22:05 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 
 ---
@@ -4046,4 +4050,51 @@ still holds that `main` does not is the twelve-shop Hamilton demo dataset with i
 - Blockers / risks: #4 stays open as a draft and will keep looking like owed work. One word from Sam closes
   it. SMTP (D2) and `EMAIL_REPLY_TO` are still the only thing between the nightly nudge run and a real email
 - Next action: close #4, or ask for the demo dataset to be rebuilt on current `main`; then SMTP
+- Snapshot updated: yes
+
+### AG-0082 — 2026-12-09 22:10 UTC — The documents agree with the database again: 45 cities, and the status tables tell the truth
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "look over the entire repository and supabase database… solve the discrepancies in a manner that complements the build and its stated value/usecase goals"
+- Branch / base / HEAD: `reconcile/state-20261209`, branched from `main` at `88d3fb8`
+- Checkpoint / authorisation: no approval is claimed and no product behaviour changed. This is a truth-and-parity slice: it makes the repository describe, and reproduce, what the hosted database already holds. Everything it touches is either a document or the directory data that the documents describe
+- Scope claimed: read-only measurement of the Supabase project and `https://t4.up.railway.app`; `backend/seed_data.py` directory parity; six directory-count assertions in `backend/tests/test_checkpoint0.py` and `test_checkpoint1.py`; checkpoint and migration statements in `README.md`, `ROADMAP.md`, `CHECKPOINTS.md`, `AGENTS.md`, `BUILD_STATE_AND_ROADMAP_RECONCILIATION_REPORT.md`; `WORKSPACE_STATE.md`; this log. No route, model, migration, workflow or frontend file changed
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `README.md`, `ROADMAP.md`, `CHECKPOINTS.md`, `AGENTS.md`, `BUILD_STATE_AND_ROADMAP_RECONCILIATION_REPORT.md`, `backend/seed_data.py`, `backend/tests/test_checkpoint0.py`, `backend/tests/test_checkpoint1.py`
+
+**What was measured.** The hosted Supabase project (`yhvnhzkwbvbfpozofjnw`) and the live host were read directly, not recalled: `alembic_version = 0016`, 14 market groups, **45 cities** (Hamilton and Toronto `live`, Ottawa `onboarding`, 42 `planned`, none `seo_indexable`), **1,500 prospects** from `overture-2026-11-18` across 44 cities, all `not_contacted`, 4 shops and 40 offers all `is_demo`, 120 demo photos, one real lead (`new`, never actioned), and zero rows in `admin_users`, `email_messages`, `quotes`, `installs`, `shop_nudges` and `interest_registrations`. `GET /api/health` returns `ok`, database connected, `migration_revision: "0016"`, `environment: "staging"`.
+
+**The five disagreements, and how each was resolved.** Every one was resolved toward the driver-and-shop product model in `ROADMAP.md` section 1a, never by weakening the text:
+
+1. **Directory: 45 in production, 28 in the seed.** `seed_data.py` defined the brief's 28 cities; the hosted database held 45 because the 2026-11-18 Overture shop import created 17 further Ontario markets to hold its prospects (Cornwall, Halton Hills, Brantford, Caledon, Newmarket, Sarnia, St. Thomas, Woodstock, Chatham, Simcoe, Orillia, Lindsay, Belleville, Ajax, Thunder Bay, North Bay, Sault Ste. Marie). Resolved by carrying all 45 in the seed, in the same groups and order the database uses, so a fresh environment reproduces production and every imported prospect has a city that a deploy would create. All 17 are `planned` and unlisted, exactly like the original 25 non-review cities: nothing in the driver-facing launch set moves.
+2. **Planning counts versus prospects.** 348 is the brief's planning total and stays 348; `prospects` holds 1,500 rows. These were never meant to agree and the documents now say so, in `seed_data.py`'s docstring, `ROADMAP.md` section 7A and the README.
+3. **Checkpoint status.** `README.md` and `ROADMAP.md` section 4 said Checkpoints 8 to 14 were "not started" while `CHECKPOINTS.md`, the log and the code carried 8 (built), 9 (built and merged) and 10 and 11 (partly built). Both tables now match the code, and 9, 10 and 11 remain explicitly unapproved — no approval was invented for them.
+4. **Migration state.** `ROADMAP.md` section 12 and older notes said `0012`; host and database both measure `0016`. Corrected with the measurement time, and the migration history line in the README now runs `0001` to `0016`.
+5. **Deployment.** "Not deployed" and "the host returns a Railway 404" were wrong. The README, `ROADMAP.md` section 12 and the recovery note now say what is true: `https://t4.up.railway.app` (not `t4t`) serves `main` as staging, reads the Supabase project, is at `0016`, and is not approved for production traffic.
+
+**One decision, not a document error.** The hosted database has zero admin accounts, so the bootstrap `ADMIN_TOKEN` is the only key to `/api/admin/*`. Creating the first owner writes a named credential into a live database and needs Sam's own name and address, so it was recorded in `ROADMAP.md` section 12 and `WORKSPACE_STATE.md` rather than done. It is the one thing standing between the desk and working it as a person.
+
+**Why these choices serve the product.** The build's value is that a driver sees a real all-in price at a shop that can fit it, and that the shop's onboarding is what produces it. A seed that describes a smaller map than production means a fresh environment, a preview, or a test database cannot reproduce the directory the shop list is organised against - which is exactly the supply side the revenue depends on. A status table that says "not started" for work that exists invites a later agent to rebuild the shop loop or the quote card. Correcting both costs no product risk: no route, migration, model or screen was touched, and the only data change a deploy makes is rewriting `sort_order` on cities that already exist.
+- Commands run: `gh repo clone`, `git ls-files`, `git log`, `python3` against `seed_data` for group/city/slug/priority integrity, `supabase_list_projects`, `supabase_list_tables`, and `supabase_execute_sql` reads against `alembic_version`, `pg_stat_user_tables`, `cities`, `market_groups`, `shops`, `shop_offers`, `prospects`, `leads`, `admin_users`, `quotes`, `installs`, `shop_nudges`, `email_messages`, `interest_registrations` and `information_schema.columns`; `curl /api/health`, `/api/public/config`, `/api/public/offers`; `python3 scripts/agent_log_check.py`
+- Tests: **not run.** This sandbox has no PostgreSQL server and no SQLAlchemy/FastAPI installed, so `python -m pytest` cannot execute here. What was run instead: a static check that the edited `seed_data.py` imports, that groups are 14, cities 45, city names unique, slugs unique and `priority_order` unique, and that planning totals still sum to 348; plus `scripts/agent_log_check.py`. Every changed assertion was traced by hand to the number it pins (45 cities, 46 after the added-city test, 44 non-Ottawa statuses, the corridor's 7 cities, the architecture totals dict). **CI on this pull request is the measurement**, and a red result must be treated as this slice being wrong, not the seed. Note the workflow seeds the three-city preview and deselects the full-directory tests, so the changed assertions are not exercised there: they need a full-seed database, which this sandbox cannot provide
+- Decisions / approvals: adopting the 17 markets into the seed rather than deleting them from production, because they are where 1,500 real prospects live and deleting them would orphan the supply-side list; keeping 348 as the brief's planning figure rather than restating it as 1,500, because they measure different things; marking 9, 10 and 11 unapproved rather than promoting them on the strength of merged code; recording the absent admin account as a decision instead of creating a credential unprompted
+- Blockers / risks: the seed change makes a merge to `main` rewrite `sort_order` on existing cities (the upsert does not touch `launch_status` or `public_listing_enabled`, which `test_04b_rerunning_seed_preserves_launch_state` pins). If CI is red on the assertion set, the fix belongs in the assertion or the seed, never in weakening the test. The bigger risk is unchanged: no real shop, no SMTP, no admin account, so the product still cannot serve a driver end to end
+- Next action: merge once CI is green; then the three moves that convert this from demo to business, in order - create the first owner account in the hosted database, set SMTP and `EMAIL_REPLY_TO`, and get one signed shop's three prices in as `is_demo = false`
+- Snapshot updated: yes
+
+### AG-0083 — 2026-12-09 22:40 UTC — CI caught the rename, and the deselect list was the thing that was stale
+
+- Agent / session: Perplexity Computer `/root`, this thread, following AG-0082's pull request
+- Branch / base / HEAD: `reconcile/state-20261209`, on top of `64cd583` (AG-0082)
+- Checkpoint / authorisation: same slice as AG-0082, same authorisation; no product behaviour changed
+- Scope claimed: PR #15 CI repair only - the test name and the workflow's deselect list
+- Files changed: `backend/tests/test_checkpoint0.py`, `.github/workflows/tests.yml`, `AGENT_LOG.md`
+
+**What CI proved.** The backend job ran `1 failed, 511 passed, 13 deselected`: everything that existed before this slice passed, and the only failure was `test_01` asserting `3 == 14` against the three-city preview seed. The cause is not the seed. `.github/workflows/tests.yml` deselects the fourteen by-design failures **by node id**, and AG-0082 renamed `test_01_seed_has_exactly_14_groups_and_28_cities`, so the renamed test stopped matching its own deselection and ran against a database that has three market groups on purpose.
+
+**The fix, and why the name changed again.** The node id was updated in the workflow, and the test was renamed to `test_01_seed_has_exactly_14_groups_and_the_full_directory`, dropping the city count from its name. A name that embeds a number has to be edited every time the directory grows, and each edit silently breaks a deselect list that lives in another file - which is exactly how this failed. The assertion still pins the integer (45); only the name stopped carrying it.
+
+- Commands run: `gh pr checks 15`, `gh run view --log-failed`, `grep` over `.github/workflows/tests.yml`, `python3 -m py_compile`, `python3 scripts/agent_log_check.py`
+- Tests: backend CI re-run after the fix - see the PR's checks. The full-directory assertions still are not exercised by this workflow, because it seeds the three-city preview; that limitation is unchanged and recorded in AG-0082
+- Decisions / approvals: no new authorisation. The alternative - renaming the test back to its old 28-city id - would have made the name false, so the deselect list was moved instead
+- Blockers / risks: a rename is a cross-file change in this repository. Any future rename of a checkpoint0/1 test must move its node id in `tests.yml` in the same commit
+- Next action: merge PR #15 once green, then the three moves that turn this from demo to business - first owner account, SMTP with `EMAIL_REPLY_TO`, one signed shop's three real prices
 - Snapshot updated: yes

@@ -26,7 +26,13 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | 5 | Shop and offer database, admin API and page | Approved 2026-12-08; demo data only, admin access is now named accounts (AG-0048) |
 | 6 | Offer matching and display | Approved 2026-12-08 |
 | 7 | Lead capture, driver confirmation, operator alert, admin lead inbox | Approved 2026-12-08, conditional on driver conversion |
-| 8–14 | Routing, quotes, installs, admin polish, multi-city, deployment | Not started |
+| 8 | Lead routing and shop workflow | Built (all five deliverables), awaiting approval |
+| 9 | Quote card and booking | Built (quote, 72-hour expiry, acceptance, booking, visit outcome), awaiting approval |
+| 10 | Install and referral reconciliation | Partly built: the install and the shop's referral term are recorded when a driver is marked as arrived, and the receipt reports owed and paid; bulk reconciliation is not built |
+| 11 | Admin dashboard polish | Partly built: the operator's Today, the conversion funnel, the accounts screen, the shop screen and the shop's own first ten minutes exist |
+| 12 | Toronto multi-city test | Not started |
+| 13 | WordPress embed and deployment | Not started; a Railway staging host serves `main` and is not approved for production traffic |
+| 14 | Final end-to-end test | Not started |
 
 ## Stack
 
@@ -56,7 +62,7 @@ backend/
   settings.py            Environment-driven settings (APP_ENV, SITE_INDEXING_ENABLED)
   db.py                  Engine + session (reads DATABASE_URL)
   models.py              All tables
-  seed_data.py           Location directory data (14 groups, 28 cities, 3 subareas)
+  seed_data.py           Location directory data (14 groups, 45 cities, 3 subareas)
   seed.py                Idempotent seed
   alembic/versions/      Versioned migrations (never edited after approval; add a new one instead)
   tests/                 pytest acceptance tests, one file per checkpoint
@@ -160,7 +166,7 @@ alembic revision --autogenerate -m "describe change"   # create a new migration 
 alembic check                        # verify models and database match
 ```
 
-Migration history: `0001` initial schema → `0002` Checkpoint 1 flags and review-city listing → `0003` unique index for live offers (Checkpoint 5/6) → `0004` offer photos → `0005` email-first leads and offer freshness → `0006` shop listing slots → `0007` shop receipt timestamp → `0008` the shop's one-tap reply token → `0009` the driver's recheck request → `0010` named admin accounts → `0011` the `scheduler` role → `0012` RLS on the 17 application tables in `public`, default deny (`alembic_version` deliberately outside it; one Alembic head).
+Migration history: `0001` initial schema → `0002` Checkpoint 1 flags and review-city listing → `0003` unique index for live offers (Checkpoint 5/6) → `0004` offer photos → `0005` email-first leads and offer freshness → `0006` shop listing slots → `0007` shop receipt timestamp → `0008` the shop's one-tap reply token → `0009` the driver's recheck request → `0010` named admin accounts → `0011` the `scheduler` role → `0012` RLS on the 17 application tables in `public`, default deny (`alembic_version` deliberately outside it) → `0013` a shop goes live on its first price → `0014` the shop's first ten minutes → `0015` one record per outbound email → `0016` the shop nudge ledger (one Alembic head).
 Approved migrations are never edited or deleted; changes are made in a new migration.
 
 ### Seed commands
@@ -184,7 +190,7 @@ python -m pytest tests/test_checkpoint1.py
 ```
 
 Tests run against `DATABASE_URL`. Tests that write do so inside a transaction that is rolled back.
-Run serially with `-n 0`. `test_checkpoint0.py` and `test_checkpoint1.py` assert the full 28-city
+Run serially with `-n 0`. `test_checkpoint0.py` and `test_checkpoint1.py` assert the full 45-city
 directory, so 14 of them fail against the three-city preview seed and are the documented by-design
 baseline; the Checkpoint 2 files pass on either.
 
@@ -194,7 +200,7 @@ applies the migrations, seeds the three-city preview plus demo offers, runs the 
 `scripts/agent_log_check.py`. It deploys nothing and needs no secret. A local run must match it:
 
 ```bash
-cd backend && python -m pytest -n 0 -q          # 436 passed, 14 by-design failures
+cd backend && python -m pytest -n 0 -q          # 511 passed, 14 by-design failures
 ```
 
 One operational note: the shared `ADMIN_TOKEN` stops working as soon as the first owner account exists
@@ -340,23 +346,28 @@ There are two seeds, and two kinds of backend test:
 
 | | Full directory seed (`python seed.py`) | Three-city preview seed (`python seed.py --review-cities-only`) |
 |---|---|---|
-| Contents | 14 market groups, 28 cities, 3 Toronto subareas, 348 planning total, Ontario and Quebec | Ottawa, Toronto, Hamilton; 3 parent groups with zero counts; Ontario only |
+| Contents | 14 market groups, 45 cities, 3 Toronto subareas, 348 planning total, Ontario and Quebec | Ottawa, Toronto, Hamilton; 3 parent groups with zero counts; Ontario only |
 | Used for | Staging and production | Checkpoint 2 preview only |
-| Full-directory integrity tests (`test_checkpoint0.py`, `test_checkpoint1.py`) | Expected to pass | 13 fail by design |
+| Full-directory integrity tests (`test_checkpoint0.py`, `test_checkpoint1.py`) | Expected to pass | 14 fail by design |
 | Three-city preview tests (`test_checkpoint2_seed.py`, `test_checkpoint2_no_writes.py`) | `test_checkpoint2_seed.py` refuses to run over a full directory | Pass |
 
-The 13 failures on the preview seed are expected and are not defects: those tests assert all 14 groups,
-all 28 cities, the Toronto subareas, the 348 planning total and the Gatineau/Quebec rows. Do not change
+The failures on the preview seed are expected and are not defects: those tests assert all 14 groups,
+all 45 cities, the Toronto subareas, the 348 planning total and the Gatineau/Quebec rows. The directory
+counts the brief's 28 cities plus the 17 markets the Overture shop import placed prospects in; see
+`backend/seed_data.py` for the list and the reason each added city is `planned` and unlisted. Do not change
 the seed or the tests merely to make them pass. **The three-city preview is not production-ready.**
 Before public launch, either restore the full location seed or split the suites explicitly into
 full-directory integrity tests and three-city preview tests.
 
 ## Deployment notes
 
-Not deployed to Railway or Vercel yet (on hold by instruction). The preview address `t4t.up.railway.app`
-currently returns a Railway "Application not found" page, so there is no hosted preview to review. All
-checkpoint evidence was produced against a local stack (FastAPI on `127.0.0.1:8001`, Postgres on
-`127.0.0.1:5432`, dev frontend on `127.0.0.1:3000`).
+A Railway staging host exists and is measured, not assumed: `https://t4.up.railway.app` serves the
+built frontend, `GET /api/health` returns `ok` with `database: connected`, `migration_revision: "0016"`
+and `environment: "staging"`, and that database is the Supabase project. `main` deploys itself - Railway
+builds the branch and runs `alembic upgrade head && python seed.py` on start, so merging to `main` is
+also a migration and a seed. Production traffic is not approved: indexing is off, every offer is demo,
+and no shop has signed. Vercel is not used. Earlier notes here said nothing was deployed; they were
+wrong and are corrected by this line.
 
 Demo offers are loaded with `python seed.py --review-cities-only --with-demo-offers`. That command
 creates the `is_demo` partner ABC Auto and four offers, refuses to run when `APP_ENV` is not `staging` or

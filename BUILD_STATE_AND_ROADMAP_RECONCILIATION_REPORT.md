@@ -8,6 +8,26 @@
 
 ---
 
+## 0. Superseded in part — read this before the audit below (added 2026-12-09, AG-0082)
+
+Everything from section 1 onward describes the tree as it stood at `d49df04` on 2026-12-08. It is kept
+because its branch archaeology is still useful, and it is wrong about the following, which were measured
+again on 2026-12-09 and are the state that matters:
+
+| Claim below | What is true now |
+|---|---|
+| "`main` is not the approved build"; approved Checkpoint 2 never merged | Superseded. `main` is at `88d3fb8` (AG-0081) and carries Checkpoints 2 through 8 plus the built, unapproved slices of 9, 10 and 11. PR #7, #8 and #10 to #14 are merged; the only open PR, #4, was assessed as superseded (AG-0081). |
+| PostHog and `emergent-main.js` still load on `main` | Superseded. Removed 2026-11-24; `noAnalytics.test.js` and browser test 19 fail if any tracker returns. |
+| Strict city precedence not implemented | Superseded. URL city, then saved progress, then nothing, is implemented and tested in `lib/tireMatchWizard.js`. |
+| Only Checkpoint 1 verified | Superseded. Measured on merged `main` at AG-0079: backend 511 passed / 14 by-design, frontend 274 across 26 suites, production build compiles. |
+| Tires4Today has no verified deployment; `asb1` is a different app | Half superseded. `asb1` is still unrelated and must not be touched. Tires4Today is served at `https://t4.up.railway.app` (not `t4t`), staging, `migration_revision: 0016`, database connected, reading the Supabase project. Production traffic is not approved. |
+| Location directory is 14 groups / 28 cities | Superseded. 14 groups and **45** cities: the brief's 28 plus the 17 markets the Overture shop import placed prospects in (all `planned`, unlisted). The seed now carries all 45. |
+
+Where this report and `AGENT_LOG.md` disagree, the log wins for "what is happening right now" and
+`ROADMAP.md` section 12 wins for "what is measured".
+
+---
+
 ## 1. Executive summary
 
 1. **`main` is not the approved build.** Checkpoints 0 and 1 are on `main` and tagged. The Checkpoint 2 on `main` is the earlier, unverified Replit-agent wizard. It is byte-identical in `tireMatchWizard.js` to branch `checkpoint-2-tire-match-wizard`. The Checkpoint 2 that Sam conditionally approved, then approved subject to follow-ups, lives only on `checkpoint-2-wizard-steps-1-2-continuation` (and its backups) and has **never been merged**.

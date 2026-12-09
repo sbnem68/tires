@@ -100,9 +100,10 @@ def test_offers_and_shops_have_no_free_text_city():
 
 # ------------------------------------------------------------------ seed (Addendum J)
 
-def test_01_seed_has_exactly_14_groups_and_28_cities(session):
+def test_01_seed_has_exactly_14_groups_and_the_full_directory(session):
+    # 45: the brief's 28 plus the 17 markets the Overture shop import placed prospects in.
     assert count(session, MarketGroup) == 14
-    assert count(session, City) == 28
+    assert count(session, City) == 45
 
 
 def test_02_toronto_has_exactly_the_three_supplied_subareas(session):
@@ -116,7 +117,7 @@ def test_03_planning_counts_total_348_without_duplication(session):
     # The count lives on the group only; cities carry no count to duplicate.
     assert "planning_prospect_count" not in {c["name"] for c in inspect(engine).get_columns("cities")}
     corridor = session.scalars(select(MarketGroup).where(MarketGroup.slug == "burlington-corridor")).one()
-    assert corridor.planning_prospect_count == 47 and len(corridor.cities) == 4
+    assert corridor.planning_prospect_count == 47 and len(corridor.cities) == 7
 
 
 def test_04_rerunning_seed_creates_no_duplicates(session):
@@ -195,7 +196,7 @@ def test_14_new_city_is_configured_with_data_only(session):
     session.flush()
     new_city = city(session, "testville")
     assert new_city.launch_status == "planned" and new_city.public_listing_enabled is False
-    assert count(session, City) == 29
+    assert count(session, City) == 46
 
 
 # ------------------------------------------------------------------ guard rails in the schema
@@ -256,7 +257,7 @@ def test_architecture_endpoint_is_hidden_in_production(monkeypatch):
 
     monkeypatch.setattr(settings, "APP_ENV", "staging")
     body = client.get("/api/system/architecture").json()
-    assert body["totals"] == {"market_groups": 14, "cities": 28, "subareas": 3, "planning_prospects": 348}
+    assert body["totals"] == {"market_groups": 14, "cities": 45, "subareas": 3, "planning_prospects": 348}
     assert "DATABASE_URL" not in str(body) and "postgresql://" not in str(body)
     monkeypatch.setattr(settings, "APP_ENV", "production")
     assert client.get("/api/system/architecture").status_code == 404

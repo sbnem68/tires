@@ -15,9 +15,9 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 6 | Offer matching and display | Approved | 2026-12-08 |
 | 7 | Lead capture and operator alert | Approved, conditional on driver conversion and shop onboarding | 2026-12-08 |
 | 8 | Lead routing and shop workflow | Built: prospects, availability conversation, operator screen, quote card, quote link and booking. Approval still pending | 2026-12-08 |
-| 9 | Quote card and booking | In progress (unapproved): the shop's own link with a one-week price window, the four-price listing and the operator's relay queue are built; the quote card and booking detail are not closed out | — |
-| 10 | Install and referral reconciliation | Not started | — |
-| 11 | Admin dashboard polish | Not started | — |
+| 9 | Quote card and booking | Built and merged, awaiting approval: the quote drawn from a confirmation with its 72-hour expiry, the driver's token page at `/q/{token}`, acceptance, the booking gate, and the visit outcome | — |
+| 10 | Install and referral reconciliation | Partly built, unapproved: an install and the shop's referral term are recorded when a driver is marked as arrived, and the weekly receipt reports owed and paid; bulk reconciliation is not built | — |
+| 11 | Admin dashboard polish | Partly built, unapproved: the operator's Today, the conversion funnel, the accounts screen, the shop screen, the shop's first ten minutes, email records and the nudge scheduler | — |
 | 12 | Toronto multi-city test | Not started | — |
 | 13 | WordPress embed and deployment | Not started | — |
 | 14 | Final end-to-end test | Not started | — |
@@ -37,8 +37,10 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 - Migration `0001`: 15 tables — shops, shop_offers, leads, quotes, installs, market_groups, cities,
   location_subareas, prospects, expansion_overrides, interest_registrations, province_configs,
   shop_service_cities, lead_additional_cities, lead_events.
-- Idempotent seed: 14 market groups, 28 cities, 3 Toronto subareas, planning counts totalling 348
-  (group-level metadata only; no prospect rows).
+- Idempotent seed: 14 market groups, 45 cities, 3 Toronto subareas, planning counts totalling 348
+  (group-level metadata only; no prospect rows). The directory was 28 cities until the Overture shop
+  import of 2026-11-18 placed prospects in 17 further Ontario markets; those cities are now in the seed,
+  all `planned` and unlisted, so the code and the hosted database agree.
 - `/api/health`, staging-only `/api/system/architecture`, internal review page.
 - 21 automated tests.
 
@@ -186,7 +188,7 @@ only after Checkpoint 1 is approved.
 - `.emergent/` holds Emergent workspace settings committed automatically by the workspace (for example
   `ca726a1`); they are not application files.
 - Fonts are loaded from Google Fonts (font files only).
-- Thirteen Checkpoint 0/1 backend tests assert the full 28-city directory and fail against the approved
+- Fourteen Checkpoint 0/1 backend tests assert the full 45-city directory and fail against the approved
   three-city preview seed. This is expected; they were not changed and the full seed was not run. The
   three-city preview is not production-ready: before public launch restore the full seed or split the
   suites into full-directory integrity tests and three-city preview tests (see README).

@@ -3,7 +3,42 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 13:05 EST (AG-0078 and AG-0079 - the plan's last three slices built and merged as PR #14, `main` at `fc965d5`: the nudge scheduler with
+Updated: 2026-12-09, 17:05 EST (AG-0082 - the repository, the hosted database and the plan brought back into
+agreement, with no product behaviour changed. `main` at `88d3fb8` plus the AG-0082 commit; the seed now
+carries all 45 directory cities; the checkpoint tables, migration state and measured host/database numbers
+in `README.md`, `ROADMAP.md` and `CHECKPOINTS.md` were corrected to what is actually true)
+
+## Latest state (2026-12-09, AG-0082) - the documents agree with the database again
+
+Read-only measurement of the Supabase project and the live host produced five disagreements with the
+repository's own documents, and all five were resolved in the direction the product needs, not by
+softening the text:
+
+- **Directory.** The hosted database held 45 cities; `seed_data.py` defined 28. The 17 extra markets
+  (Cornwall, Halton Hills, Brantford, Caledon, Newmarket, Sarnia, St. Thomas, Woodstock, Chatham, Simcoe,
+  Orillia, Lindsay, Belleville, Ajax, Thunder Bay, North Bay, Sault Ste. Marie) arrived with the Overture
+  shop import of 2026-11-18, which placed 1,500 prospects in 44 of the 45 cities. They are now in the
+  seed, all `planned` and unlisted, so a fresh environment reproduces production and every prospect has a
+  city a deploy would create. The driver-facing launch set is unchanged: Hamilton and Toronto `live`,
+  Ottawa `onboarding`, 42 `planned`, none indexable. Six assertions that pin directory counts were moved
+  with it (45 cities, 46 after adding one, 44 planned, the corridor's seven).
+- **Planning numbers.** 348 is the brief's planning total and stays 348; `prospects` holds 1,500 rows from
+  the import. The documents now say both, and say they are not supposed to agree.
+- **Checkpoint status.** `README.md` and `ROADMAP.md` section 4 still said Checkpoints 8 to 14 were "not
+  started" while the code, the log and `CHECKPOINTS.md` carried 8 (built), 9 (built and merged) and 10 and
+  11 (partly built). The tables now match the code. No approval was invented: 9, 10 and 11 remain
+  unapproved and are marked as such.
+- **Migration state.** `ROADMAP.md` section 12 and several older notes said `0012`; the host and the
+  database both measure `0016`. Corrected, with the measurement date.
+- **Deployment.** "Not deployed" and "the host returns a 404" were wrong. `main` deploys itself to
+  `https://t4.up.railway.app` as staging, reading the Supabase project, at `0016`; production traffic is
+  still not approved, indexing is off and every offer is demo.
+
+One finding is a decision, not a document error: **the hosted database has zero admin accounts**, so the
+bootstrap `ADMIN_TOKEN` is the only key to `/api/admin/*`. The desk needs one named owner created with the
+documented command before anyone can work it as themselves.
+
+ - the plan's last three slices built and merged as PR #14, `main` at `fc965d5`: the nudge scheduler with
 `shop_nudges` and migration `0016`, the operator's half of the shop list, and the driver's pair-to-set line.
 Two of five proposed nudge triggers were deliberately not built because they are no longer in sync with what
 the product already emails. Backend 511 passed / 14 by-design, frontend 274 across 26 suites, build compiles.
@@ -53,7 +88,7 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `main` at `028e53b`, level with `origin/main` and clean, carrying AG-0073 to AG-0081. The only open PR is #4, which AG-0081 assessed as superseded (108 commits behind, four conflicts, an older public offers route shape) and did not merge. The four build branches remain on the remote for history, and no work is stacked on an unmerged base.
+- Current branch: `main` at `88d3fb8` plus the AG-0082 reconciliation commit, carrying AG-0073 to AG-0082. The only open PR is #4, which AG-0081 assessed as superseded (108 commits behind, four conflicts, an older public offers route shape) and did not merge. The four build branches remain on the remote for history, and no work is stacked on an unmerged base.
 - Current main HEAD: `028e53b` (AG-0081) on `62a2d92` (the AG-0080 correction commit), on `fc965d5` (the PR #14 merge), on `8927dd0` (AG-0077 docs) and `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
