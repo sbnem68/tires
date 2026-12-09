@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 05:55 by AG-0031 (sandbox clock; the earlier entries were stamped from
+- Updated (UTC): 2026-12-09 06:05 by AG-0032 (handoff entry, work in progress) (sandbox clock; the earlier entries were stamped from
   the user's machine, which reads about 45 minutes ahead of it)
 - Branch / HEAD: `main` at this entry's commit (`66d0f9b` before the documentation check)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
@@ -114,6 +114,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0019 | Perplexity Computer (`/root`) | The driver-facing picture strip (`frontend/src/components/site/OfferPhotos.jsx`, `OffersResults.jsx`, `QuotePage.jsx`), the operator uploader (`frontend/src/components/admin/OfferPhotoPanel.jsx`, `AdminOffersPage.jsx`, `frontend/src/lib/offersApi.js`), and demo photographs in `backend/scenario_open_city.py`. Not touching: `backend/photos.py`, the photo migration, the public photo route, object storage | `main` | 2026-12-09 06:40 | Building - claim row written after the code it covers (recorded honestly in AG-0019) |
 
 ---
+
+| AG-0032 | Perplexity Computer (`/root`) | Driver-side freshness and the shop receipt: `frontend/src/lib/offers.js`, `frontend/src/components/site/OffersResults.jsx`, `backend/receipt.py`, `backend/admin_api.py`, `backend/intake.py`, `frontend/src/pages/ShopPage.jsx`, their tests. Not touching: `backend/routing.py` behaviour, quotes, payments, `offers.py`'s public visibility rule | `main` | 2026-12-09 06:05 | Building |
 
 ## Entries
 
@@ -1425,4 +1427,50 @@ write `none` rather than leaving a field blank.
 - Blockers / risks: the chain is only as current as the last agent's discipline - `AGENT_PROGRESS.md` is
   the document most likely to drift, because `AGENT_LOG.md` is enforced by a script and it is not
 - Next action: Sam to walk `/api/admin/relay/queue?city=hamilton` and a shop link
+- Snapshot updated: yes
+
+### AG-0032 — 2026-12-09 06:05 UTC — HANDOFF (in progress): the driver's trust line and the shop's receipt
+
+This entry is pushed mid-slice on purpose, so an interruption costs nothing. If you are the next agent,
+read the "Half-written" block before you touch code.
+
+- Agent / session: Perplexity Computer (`/root`), same Perplexity thread; GitHub CLI in the cloud
+  sandbox with the local `embedded_postgres` database
+- Branch / base / HEAD: `main` from `cea13f8`, ended at this entry's commit
+- Checkpoint / authorisation: none closed. Sam asked, in this thread, to make the product convert both
+  sides - "make this project fantastic and see all angles" - after a review that found two gaps: the
+  weekly confirmation is enforced in the query and then made invisible to the driver, and a shop gets no
+  evidence of what the listing produced. This slice is those two. No deploy, no hosted migration
+- Scope claimed: the claim row above
+- Files changed so far: `frontend/src/lib/offers.js` (new `freshnessLine`), 
+  `frontend/src/components/site/OffersResults.jsx` (per-card "Confirmed by the shop..." line, the ask
+  copy now says a person rings the set in and that details go to us, not the shop, and the trust strip
+  says "Re-checked with the shop every week"), `backend/receipt.py` (new: `week_numbers`,
+  `shop_receipt`, `receipt_text`, `summary_line`, `ask_line`), `backend/admin_api.py`
+  (`GET /shops/{id}/receipt`, `POST /shops/{id}/receipt/send`), `backend/intake.py` (`shop_view` gains a
+  `week` block), plus this log
+- Commands run: `python3 -c "import receipt"`, `import admin_api, intake` -> both import clean. No test
+  suite has been run since the code was written
+- Tests: NOT RUN for this slice. The last full green run stands from AG-0030: backend 292 pass / 14
+  by-design failures, frontend 170 across 15 suites
+- Half-written, in the order to finish it:
+  1. `backend/tests/test_checkpoint9_receipt.py` does not exist. Cover: zero-request receipt still reads
+     honestly; asked/answered counted from `lead_events` only for this shop; an answer to another shop's
+     request not counted; outcomes, quotes, booked, installs and referral owed/paid; `receipt_text`
+     naming no driver contact detail; the 409 when the shop has no email; the 502 path.
+  2. `POST /api/admin/shops/{shop_id}/receipt/send` is a new write route and is NOT yet named in the
+     allow-list in `backend/tests/test_checkpoint2_no_writes.py`, so
+     `test_every_api_route_is_read_only` will fail until it is. `GET .../receipt` is read-only.
+  3. `frontend/src/pages/ShopPage.jsx` does not yet display the new `week` block, and
+     `ShopPage.test.jsx` has no test for it.
+  4. `OffersResults.test.js` has no test for `data-testid="offer-freshness"`; `freshnessLine` is untested
+     for the today / yesterday / N days / this week branches.
+  5. No `WORKSPACE_STATE.md`, `ROADMAP.md` or `OPERATOR_DESK.md` update yet for the receipt.
+- Decisions / approvals: the receipt is counted, never estimated, and shows the zero case on purpose; it
+  contains no driver name, phone, email or a note that a driver went elsewhere; the driver's trust line
+  states who checked and when and still promises nothing about stock, per the binding product model in
+  `ROADMAP.md` section 1a
+- Blockers / risks: none technical. The receipt's answer-rate threshold in `ask_line` (70%) is a guess
+- Next action: write `backend/tests/test_checkpoint9_receipt.py`, add the send route to the no-writes
+  allow-list, then run the backend suite
 - Snapshot updated: yes

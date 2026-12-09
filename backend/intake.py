@@ -35,6 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 import offers as offer_rules
+import receipt
 from models import City, Shop, ShopOffer
 
 TOKEN_BYTES = 24  # 32 url-safe characters
@@ -233,6 +234,9 @@ def shop_view(session: Session, shop: Shop) -> dict:
         },
         "offers": rows,
         "capacity": slot_capacity(session, shop),
+        # What the listing did for the shop recently. Two numbers, not a dashboard: this is the reason
+        # to keep answering, and the shop should not have to wait for an email to see it.
+        "week": receipt.week_numbers(session, shop),
         "can_add": EDITABLE_FIELDS,
     }
 

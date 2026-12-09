@@ -16,3 +16,17 @@ export const offerTitle = (offer) => `${offer.package_label} — ${offer.brand} 
 
 // "Set of 4 — Goodyear 205/55R16 — $570 all-in", for contexts without the price block (titles, a11y).
 export const offerFullTitle = (offer) => `${offerTitle(offer)} — ${formatPrice(offer.price_all_in_cents)} all-in`;
+
+// How current a price is. The backend only returns offers the shop has stood behind inside the window,
+// so this is a trust line, not a warning: it says who checked and when, and never implies stock.
+export const freshnessLine = (offer) => {
+  const confirmedAt = offer?.freshness?.confirmed_at || offer?.confirmed_at;
+  if (!confirmedAt) return null;
+  const checked = new Date(confirmedAt);
+  if (Number.isNaN(checked.getTime())) return null;
+  const days = Math.floor((Date.now() - checked.getTime()) / 86400000);
+  if (days <= 0) return "Confirmed by the shop today";
+  if (days === 1) return "Confirmed by the shop yesterday";
+  if (days < 7) return `Confirmed by the shop ${days} days ago`;
+  return "Confirmed by the shop this week";
+};

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ShieldCheck, Tag, Wrench } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { fetchPublicOffers } from "@/lib/offersApi";
-import { apiNeedFor, offerTitle, formatPrice, packageForNeed } from "@/lib/offers";
+import { apiNeedFor, offerTitle, formatPrice, freshnessLine, packageForNeed } from "@/lib/offers";
 
 // Per-tire figures are exact division results, so they keep cents: $142.50, never $142.5.
 const formatPerTire = (cents, count) => `$${(cents / count / 100).toFixed(2)}`;
@@ -11,6 +11,9 @@ const CARD_BADGE = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--t4
 
 function OfferCard({ offer, showLowestBadge, onRequest }) {
   const perTire = offer.package_type === "pair" ? 2 : offer.package_type === "set_of_4" ? 4 : null;
+  // The whole difference between this and a classified ad: a person at the shop stood behind this price
+  // inside the last week. It says who checked and when, and still promises nothing about stock.
+  const freshness = freshnessLine(offer);
   return (
     <article
       className="rounded-xl border bg-card p-5 shadow-sm sm:p-6"
@@ -56,8 +59,14 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
 
       <p className="mt-3 border-t pt-3 text-sm" data-testid="offer-shop">
         <span className="font-semibold">{offer.shop_name}</span>
-        <span data-testid="offer-city"> &middot; gave us this price &middot; Installed in {offer.city_name}</span>
+        <span data-testid="offer-city"> &middot; Installed in {offer.city_name}</span>
       </p>
+      {freshness && (
+        <p className="mt-1 text-xs font-medium text-[hsl(var(--t4t-cta))]" data-testid="offer-freshness">
+          <ShieldCheck className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+          {freshness}
+        </p>
+      )}
 
       {onRequest && (
         <button
@@ -72,8 +81,9 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
       )}
       {onRequest && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid="offer-ask-note">
-          Asking sends your details so we can check this {offer.package_type === "pair" ? "pair" : "set"}{" "}
-          with the shop and reply with it, or with the closest alternatives.
+          Asking sends your details to us, not to the shop. A person rings this{" "}
+          {offer.package_type === "pair" ? "pair" : "set"} in and replies with a yes, or with the
+          closest alternatives.
         </p>
       )}
     </article>
@@ -239,8 +249,9 @@ export default function OffersResults({
             {showOverBudget && " Your budget cap is lifted."}
           </p>
           <p className="-mt-3 text-xs text-muted-foreground" data-testid="results-availability">
-            These are posted offers, not locked stock. We confirm availability with the shop when you
-            ask, and if it has just gone we send the closest alternatives.
+            Every price here is one a shop stood behind this week. That is not the same as locked
+            stock: when you ask, a person checks the set with the shop and comes back with a yes, or
+            with the closest alternatives.
           </p>
           {offers.map((offer, index) => (
             <OfferCard
@@ -268,7 +279,7 @@ export default function OffersResults({
         <ul className="mt-5 grid gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground sm:grid-cols-3" data-testid="results-trust">
           <li className="flex items-start gap-2"><Tag className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />One all-in price</li>
           <li className="flex items-start gap-2"><Wrench className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Installed by the shop</li>
-          <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />No obligation, no deposit</li>
+          <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Re-checked with the shop every week</li>
         </ul>
       )}
 

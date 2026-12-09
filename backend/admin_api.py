@@ -26,6 +26,7 @@ import notifications
 import relay
 import photos as photo_rules
 import prospects as prospect_rules
+import receipt as receipt_rules
 import quotes as quote_rules
 import routing
 
@@ -598,3 +599,33 @@ async def set_shop_listing(shop_id: UUID, request: Request, session: Session = D
     return {"shop_id": str(shop.id), "shop_name": shop.name,
             "offer_slot_limit": shop.offer_slot_limit,
             "capacity": intake.slot_capacity(session, shop)}
+
+
+@router.get("/shops/{shop_id}/receipt")
+def shop_receipt(shop_id: UUID, days: int = Query(7, ge=1, le=90),
+                 session: Session = Depends(get_session)):
+    """What the listing brought this shop: requests, answers, quotes, installs, referral owed.
+
+    Counted from `lead_events` and `installs`, never estimated, and it includes the zero case on
+    purpose - a shop that can check the number is a shop that believes it.
+    """
+    shop = _shop_or_404(session, shop_id)
+    return receipt_rules.shop_receipt(session, shop, days)
+
+
+@router.post("/shops/{shop_id}/receipt/send")
+def send_shop_receipt(shop_id: UUID, days: int = Query(7, ge=1, le=90),
+                      session: Session = Depends(get_session)):
+    """Email the receipt to the shop. The words are the ones the operator would have typed by hand."""
+    shop = _shop_or_404(session, shop_id)
+    if not shop.email:
+        raise HTTPException(status_code=409,
+                            detail=f"Add an email address for {shop.name} before sending a receipt.")
+    message = receipt_rules.receipt_text(session, shop, days)
+    result = notifications._send(shop.email, message["subject"], message["text"])
+    if not result["ok"]:
+        raise HTTPException(status_code=502,
+                            detail=f"The receipt to {shop.name} did not send: {result.get('error')}.")
+    return {"shop_id": str(shop.id), "sent_at": datetime.now(timezone.utc).isoformat(),
+            "transport": result["transport"], "subject": message["subject"],
+            "text": message["text"], "receipt": message["receipt"]}

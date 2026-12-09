@@ -1,0 +1,216 @@
+"""What the listing actually brought the shop, counted from the events that already exist.
+
+Why this is a product feature and not a report
+----------------------------------------------
+A shop's half of the deal is unpaid work: four prices kept current every week, and a reply to every
+request inside a few hours. The other half is "we send you drivers". Until this module, the shop had to
+take that second half on faith, and faith does not survive a renewal conversation.
+
+So the receipt is the answer to the only question a shop owner actually asks: *what did this do for me
+last week?* It is counted from `lead_events` and `installs`, never estimated, and it says plainly when
+the number is zero - because a zero that the operator can then explain is worth more than a number the
+shop stops believing.
+
+What it deliberately does not contain: any driver's name, phone, email, or the fact that a driver went
+somewhere else. The shop sees its own work and its own result. Nothing else.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from models import Install, Lead, LeadEvent, Quote, Shop
+
+# The receipt covers the price week plus the days since, because a shop thinks in weeks and asks on a
+# Monday. Seven days is what the shop can actually remember, which is what makes the number checkable.
+DEFAULT_DAYS = 7
+
+# Events that mean the shop was asked, and events that mean it answered. Counted separately because
+# "we asked you six times and you answered twice" is the conversation the operator needs to have.
+ASK_EVENTS = ("shop_alert_sent", "shop_asked_by_operator")
+ANSWER_EVENTS = ("shop_availability_confirmed", "shop_alternative_offered",
+                 "shop_availability_gone", "shop_did_not_answer")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _window(days: int, now: Optional[datetime] = None) -> tuple[datetime, datetime]:
+    now = now or _now()
+    return now - timedelta(days=max(1, min(days, 90))), now
+
+
+def _event_lead_ids(session: Session, shop_id, event_types: tuple, since: datetime,
+                    until: datetime) -> set:
+    """Distinct leads this shop saw one of these events for. One query per event family."""
+    rows = session.scalars(
+        select(LeadEvent.lead_id)
+        .where(LeadEvent.event_type.in_(event_types),
+               LeadEvent.created_at >= since, LeadEvent.created_at <= until,
+               LeadEvent.payload["shop_id"].astext == str(shop_id))
+        .distinct()
+    ).all()
+    return set(rows)
+
+
+def week_numbers(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
+                 now: Optional[datetime] = None) -> dict:
+    """The two numbers worth putting in front of a shop mid-week: asked, answered."""
+    since, until = _window(days, now)
+    asked = _event_lead_ids(session, shop.id, ASK_EVENTS, since, until)
+    # Only answers to something we actually asked this shop count; an answer to another shop's request
+    # is a different conversation and would flatter the number.
+    answered = _event_lead_ids(session, shop.id, ANSWER_EVENTS, since, until) & asked
+    return {
+        "days": days,
+        "asked": len(asked),
+        "answered": len(answered),
+        "open": max(0, len(asked) - len(answered)),
+        "since": since.isoformat(),
+    }
+
+
+def shop_receipt(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
+                 now: Optional[datetime] = None) -> dict:
+    """Everything the shop did and everything it got, for one period, plus a sentence to email."""
+    now = now or _now()
+    since, until = _window(days, now)
+
+    asked = _event_lead_ids(session, shop.id, ASK_EVENTS, since, until)
+    answered = _event_lead_ids(session, shop.id, ANSWER_EVENTS, since, until) & asked
+    confirmed = _event_lead_ids(session, shop.id, ("shop_availability_confirmed",), since, until)
+    alternatives = _event_lead_ids(session, shop.id, ("shop_alternative_offered",), since, until)
+    gone = _event_lead_ids(session, shop.id, ("shop_availability_gone",), since, until)
+    silent = _event_lead_ids(session, shop.id, ("shop_did_not_answer",), since, until)
+
+    quotes = session.scalars(
+        select(Quote).where(Quote.shop_id == shop.id, Quote.created_at >= since,
+                            Quote.created_at <= until)
+    ).all()
+    booked = session.scalar(
+        select(func.count(func.distinct(LeadEvent.lead_id)))
+        .where(LeadEvent.event_type == "booking_confirmed",
+               LeadEvent.created_at >= since, LeadEvent.created_at <= until,
+               LeadEvent.payload["shop_id"].astext == str(shop.id))
+    ) or 0
+
+    installs = session.scalars(
+        select(Install).where(Install.shop_id == shop.id, Install.completed_at >= since,
+                              Install.completed_at <= until)
+    ).all()
+    owed = sum(i.referral_fee_cents for i in installs if i.payment_status != "paid")
+    paid = sum(i.referral_fee_cents for i in installs if i.payment_status == "paid")
+
+    asked_n = len(asked)
+    answered_n = len(answered)
+    answer_pct = round(100 * answered_n / asked_n) if asked_n else None
+
+    receipt = {
+        "shop_id": str(shop.id),
+        "shop_name": shop.name,
+        "city": shop.city.name if shop.city else None,
+        "period_days": days,
+        "from": since.date().isoformat(),
+        "to": until.date().isoformat(),
+        "listed": {
+            "prices": len([o for o in (shop.offers or []) if o.status == "active"]),
+            "slot_limit": shop.offer_slot_limit,
+        },
+        "asked": asked_n,
+        "answered": answered_n,
+        "answer_rate_pct": answer_pct,
+        "still_open": max(0, asked_n - answered_n),
+        "outcomes": {
+            "confirmed": len(confirmed),
+            "alternative": len(alternatives),
+            "gone": len(gone),
+            "no_answer": len(silent),
+        },
+        "quotes": {
+            "written": len(quotes),
+            "accepted": len([q for q in quotes if q.status == "accepted"]),
+            "sent": len([q for q in quotes if q.status in ("sent", "accepted")]),
+        },
+        "booked": int(booked),
+        "installs": len(installs),
+        "referral": {"owed_cents": owed, "paid_cents": paid, "currency": "CAD"},
+    }
+    receipt["summary"] = summary_line(receipt)
+    receipt["ask_of_the_shop"] = ask_line(receipt, shop)
+    return receipt
+
+
+def summary_line(receipt: dict) -> str:
+    """One sentence a shop owner can read on a phone, in the order they care about."""
+    asks = receipt["asked"]
+    if asks == 0:
+        return "No driver requests came your way this period. Your prices are still listed."
+    installs = receipt["installs"]
+    dollars = receipt["referral"]["owed_cents"] / 100
+    parts = [f"We sent you {asks} request{'s' if asks != 1 else ''}",
+             f"you answered {receipt['answered']}"]
+    if receipt["outcomes"]["confirmed"]:
+        parts.append(f"{receipt['outcomes']['confirmed']} you still had")
+    if installs:
+        parts.append(f"{installs} install{'s' if installs != 1 else ''}"
+                     + (f" and ${dollars:,.2f} owed to us" if dollars else ""))
+    else:
+        parts.append("no install recorded yet")
+    return ", ".join(parts) + "."
+
+
+def ask_line(receipt: dict, shop: Shop) -> str:
+    """The single next thing this shop should do. Never more than one, never a list."""
+    if receipt["still_open"]:
+        return (f"{receipt['still_open']} request{'s' if receipt['still_open'] != 1 else ''} still "
+                "waiting on your answer - a one-line reply is enough.")
+    if receipt["answer_rate_pct"] is not None and receipt["answer_rate_pct"] < 70:
+        return "Answering faster is the cheapest thing you can do for your own ranking in the rotation."
+    if receipt["listed"]["prices"] == 0:
+        return "You have no prices listed, so no driver can find you. Add one on your link."
+    return "Nothing needed. Your prices are current - the tap this week keeps them on the site."
+
+
+def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
+                 now: Optional[datetime] = None) -> dict:
+    """The email the shop receives. Same numbers as the JSON, written for a counter, not a dashboard."""
+    receipt = shop_receipt(session, shop, days, now)
+    o = receipt["outcomes"]
+    lines = [
+        f"Hi {shop.name},",
+        "",
+        f"Here is the last {receipt['period_days']} days on Tires4Today, counted from what actually "
+        "happened:",
+        "",
+        f"- Requests sent to you: {receipt['asked']}",
+        f"- You answered: {receipt['answered']}"
+        + (f" ({receipt['answer_rate_pct']}%)" if receipt["answer_rate_pct"] is not None else ""),
+        f"- Still had the set: {o['confirmed']}",
+        f"- Offered something else: {o['alternative']}",
+        f"- Gone by the time we asked: {o['gone']}",
+        "",
+        f"- Quotes written: {receipt['quotes']['written']} ({receipt['quotes']['accepted']} accepted)",
+        f"- Appointments booked: {receipt['booked']}",
+        f"- Installs recorded: {receipt['installs']}",
+    ]
+    owed = receipt["referral"]["owed_cents"] / 100
+    if receipt["referral"]["owed_cents"]:
+        lines.append(f"- Referral owed to us: ${owed:,.2f} (${receipt['referral']['paid_cents'] / 100:,.2f} "
+                     "already settled)")
+    lines += [
+        "",
+        receipt["ask_of_the_shop"],
+        "",
+        "Your prices cover 4 sizes: 2 pairs and 2 sets of 4. Reply to this email if you want more slots,",
+        "or open your own link for this week's prices.",
+        "",
+        "Sam",
+        "Tires4Today",
+    ]
+    subject = f"Your week on Tires4Today: {receipt['asked']} request{'s' if receipt['asked'] != 1 else ''}"
+    return {"shop_id": str(shop.id), "shop_name": shop.name, "shop_email": shop.email,
+            "subject": subject, "text": "\n".join(lines), "receipt": receipt}
