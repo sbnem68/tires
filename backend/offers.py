@@ -21,6 +21,9 @@ NEED_TO_PACKAGE = {"buy_2_tires": "pair", "buy_4_tires": "set_of_4"}
 PACKAGE_LABELS = {"pair": "Pair", "set_of_4": "Set of 4"}
 PACKAGE_TIRE_COUNT = {"pair": 2, "set_of_4": 4}
 BRAND_TIERS = ("semi_known", "well_known")
+# A shop that has signed may agree prices before it launches. Agreeing an offer and being visible to
+# drivers are two different gates: `for_public` below is the second one.
+PARTNER_STATUSES = ("onboarding", "active")
 INCLUDE_FIELDS = ("includes_tires", "includes_mounting", "includes_balancing", "includes_disposal", "includes_taxes")
 CSV_COLUMNS = (
     "shop_slug", "package_type", "tire_size", "brand", "brand_tier", "condition", "tire_type",
@@ -101,17 +104,26 @@ def parse_row(raw: dict) -> tuple[dict, list[str]]:
     return out, errors
 
 
-def evaluate_offer(shop: Optional[Shop], v: dict, today: Optional[date] = None) -> list[str]:
-    """Return every reason this offer may not be saved or shown. Empty list = valid."""
+def evaluate_offer(shop: Optional[Shop], v: dict, today: Optional[date] = None,
+                   for_public: bool = False) -> list[str]:
+    """Return every reason this offer may not be saved or shown. Empty list = valid.
+
+    A signed shop (`onboarding`) may hold agreed offers, because the operator has to have a price to
+    put in front of a shop before that shop launches. `for_public=True` is the stricter question the
+    public results ask, and it also requires install capacity - an offer we only ever quote after a
+    shop confirms availability does not need a published daily capacity.
+    """
     today = today or datetime.now(timezone.utc).date()
     reasons: list[str] = []
     if shop is None:
         return ["Shop not found."]
-    if shop.status != "active":
-        reasons.append(f"Shop is not an active partner (status: {shop.status}).")
+    if shop.status not in PARTNER_STATUSES:
+        reasons.append(f"Shop has not signed yet (status: {shop.status}).")
+    elif for_public and shop.status != "active":
+        reasons.append(f"Shop is not active yet (status: {shop.status}).")
     if shop.city_id is None:
         reasons.append("Shop has no city.")
-    if not shop.install_capacity_per_day or shop.install_capacity_per_day <= 0:
+    if for_public and (not shop.install_capacity_per_day or shop.install_capacity_per_day <= 0):
         reasons.append("Shop has no install capacity.")
     if v.get("package_type") not in PACKAGE_TIRE_COUNT:
         reasons.append("Package type must be pair or set_of_4.")
@@ -319,7 +331,7 @@ def why_not_public(session: Session, offer: ShopOffer) -> list[str]:
     reasons = []
     if offer.status != "active":
         reasons.append(f"Offer status is {offer.status}.")
-    reasons += evaluate_offer(session.get(Shop, offer.shop_id), offer_values(offer))
+    reasons += evaluate_offer(session.get(Shop, offer.shop_id), offer_values(offer), for_public=True)
     now = datetime.now(timezone.utc)
     if offer.valid_from and offer.valid_from > now:
         reasons.append("Offer has not started yet.")

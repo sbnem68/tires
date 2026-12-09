@@ -462,7 +462,23 @@ driver copy follows it: offers read as "available offers", the results step says
 offers rather than locked stock that we confirm with the shop when asked, the card action is "Ask
 about this offer" with a line saying the ask lets us check it and reply with it or the closest
 alternatives, and the driver confirmation message adds the alternatives sentence. Routing, shop
-alerts, quotes, booking and lead status transitions are still not built.
+alerts, quotes, booking and lead status transitions are still not built. Second slice (the
+availability conversation) is built in `backend/routing.py`: the operator sees which agreed offers can
+answer a request - exact matches first, then near misses with the difference spelled out - and chooses
+a shop, or lets the cheapest match be chosen; the ask is a private message to the shop naming the set,
+size, budget and timing and asking for availability, the all-in price and an appointment time, with no
+driver name, phone or email in it; a phone call counts as asked; and the answer is recorded as still
+available (price required), a different set (what changed required), gone, or no answer. Nothing is
+bookable until a confirmation is recorded, and `booking_blocked` states why when it is not. A shop
+that has signed may agree offers before it launches, because agreeing a price and being visible to
+drivers are two separate gates. Quotes, booking and lead status transitions beyond `matched` are still
+not built.
+
+**Two gates, not one.** Checkpoint 8 made the difference explicit: `offers.evaluate_offer` asks
+whether a signed partner may hold an agreed price, while `for_public=True` - used by the public
+results and by `why_not_public` - asks whether a driver may see it. An `onboarding` shop with agreed
+offers is routable and unaskable-by-nobody-public: it can be asked about a driver's request and can
+never appear in results until it is `active`, its city is live and its offers pass the public query.
 
 ### Checkpoint 9 — Quote Card and Booking
 
@@ -925,6 +941,27 @@ Use this template for future entries:
 - Reason: The preview seed intentionally holds only Ottawa, Toronto and Hamilton, so 13 Checkpoint 0/1 tests that assert the full directory fail by design. The seed and tests must not be changed merely to make them pass, and the three-city preview is not production-ready.
 - Impact: README section "Location seeds and what the tests expect". Before public launch: restore the full location seed, or split the suites into full-directory integrity tests and three-city preview tests.
 - Status: Documented; the launch-time action is open.
+
+### 2026-12-08 — Checkpoint 8 second slice: the availability conversation
+
+- Checkpoint: 8
+- Type: Feature build, backend
+- Authorized by: Sam, continuing Checkpoint 8 under the product model in section 1a
+- Action: `backend/routing.py` ranks what can answer a request (linked shop, then the offer the driver
+  asked about, then cheapest), records the choice with a reason, sends the shop one private message,
+  lets a phone call count as asked, and records the answer with the booking gate attached
+- Action: A signed shop may now hold agreed offers before launch. `evaluate_offer` gained
+  `for_public`; the public query is unchanged, so an `onboarding` shop's offers can be asked about but
+  can never appear in results
+- Action: New token-gated admin routes - `GET/POST /api/admin/leads/{id}/availability`,
+  `POST .../assign`, `POST .../ask` - added to the documented no-writes allowlist
+- Action: The shop message never carries the driver's name, phone or email; it names the set, size,
+  budget and timing, asks for availability, all-in price and appointment time, and signs as Sam
+- Verified: backend 181 passed with the same 14 by-design failures, including 35 new availability
+  tests; production build unaffected
+- Known gaps: no operator screen for any of this yet - the routes are built and tested, the page is the
+  next slice. Quotes, booking and status transitions past `matched` remain unbuilt
+- Status: On `main`; nothing deployed.
 
 ### 2026-12-08 — Product model recorded as binding
 

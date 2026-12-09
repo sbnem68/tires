@@ -1,0 +1,464 @@
+"""Checkpoint 8: the availability conversation between the operator and a shop.
+
+The product model (ROADMAP section 1a) says a driver's request is the gate. Nothing is promised at
+display, and the operator's job is to turn a question into a visit. So there is exactly one path:
+
+    asked -> the shop answers -> only then a quote or a booking
+
+This module records that path and nothing more. It never publishes an offer, never messages a driver
+and never books anything. In order, it answers:
+
+1. Which shop should be asked, and why that one (the roadmap's routing priority).
+2. That the shop was asked, with the exact message it received.
+3. What the shop said back: still available, a different set, gone, or no answer yet.
+
+Every step writes a `LeadEvent`, so a lead carries its own audit trail and a later agent never has to
+guess how a booking came about.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+import notifications
+import offers as offer_rules
+from models import City, Lead, LeadEvent, Shop, ShopOffer
+
+# A signed shop may agree offers before it launches publicly; the public query still requires `active`.
+PARTNER_STATUSES = ("onboarding", "active")
+
+PACKAGE_FOR_NEED = {"buy_2": "pair", "buy_4": "set_of_4"}
+PACKAGE_LABELS = offer_rules.PACKAGE_LABELS
+NEED_LABELS = {"buy_2": "2 tires", "buy_4": "4 tires", "changeover": "changeover",
+               "repair": "repair", "not_sure": "not sure yet"}
+
+BUDGET_LABELS = {"under_400": "under $400", "400_600": "$400-$600", "600_800": "$600-$800",
+                 "800_1000": "$800-$1,000", "over_1000": "over $1,000", "not_sure": "no budget given"}
+URGENCY_LABELS = {"today": "today", "tomorrow": "tomorrow", "this_week": "this week",
+                  "next_week": "next week", "flexible": "flexible"}
+
+OUTCOMES = ("confirmed", "alternative", "unavailable", "no_answer")
+OUTCOME_LABELS = {"confirmed": "Still available", "alternative": "Different set available",
+                  "unavailable": "Gone", "no_answer": "No answer yet"}
+OUTCOME_EVENTS = {"confirmed": "shop_availability_confirmed", "alternative": "shop_alternative_offered",
+                  "unavailable": "shop_availability_gone", "no_answer": "shop_did_not_answer"}
+
+ROUTING_REASONS = {"shop_link": "the driver arrived from this shop's link",
+                   "selected_offer": "the driver asked about this shop's offer",
+                   "best_match": "closest agreed offer in the city",
+                   "operator_review": "chosen by the operator"}
+
+MAX_PRICE_CENTS = 1_000_000
+
+
+class RoutingError(Exception):
+    def __init__(self, message: str, status_code: int = 422):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def package_for(lead: Lead) -> Optional[str]:
+    """The package an offer has to be to answer this lead. None when no offer can answer it."""
+    return PACKAGE_FOR_NEED.get(lead.need_type or "")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _active_offers(session: Session, lead: Lead, package: str) -> list[ShopOffer]:
+    """Every agreed offer in the lead's city that could answer this request, cheapest first.
+
+    Deliberately not the public query: a shop that has signed but not launched can still be asked,
+    and the operator needs to see a close-but-not-exact set to offer as an alternative.
+    """
+    now = _now()
+    q = (
+        select(ShopOffer)
+        .join(Shop, Shop.id == ShopOffer.shop_id)
+        .where(
+            Shop.city_id == lead.requested_city_id,
+            Shop.status.in_(PARTNER_STATUSES),
+            ShopOffer.status == "active",
+            ShopOffer.package_type == package,
+            ShopOffer.price_all_in_cents > 0,
+            (ShopOffer.valid_from.is_(None)) | (ShopOffer.valid_from <= now),
+            (ShopOffer.valid_until.is_(None)) | (ShopOffer.valid_until >= now),
+        )
+        .options(joinedload(ShopOffer.shop).joinedload(Shop.city))
+        .order_by(ShopOffer.price_all_in_cents, ShopOffer.id)
+    )
+    return list(session.scalars(q).all())
+
+
+def _differences(offer: ShopOffer, lead: Lead, size: str) -> list[str]:
+    """Why this offer is not an exact answer to the request. Empty when it is."""
+    reasons: list[str] = []
+    if size and size not in (offer.tire_sizes or []):
+        listed = ", ".join(offer.tire_sizes or []) or "no size listed"
+        reasons.append(f"Offer is {listed}, not {size}.")
+    if lead.tire_type in ("winter", "all_season", "summer", "performance"):
+        if offer.tire_type != lead.tire_type:
+            reasons.append(f"Offer is {str(offer.tire_type).replace('_', ' ')}.")
+    return reasons
+
+
+def _candidate(offer: ShopOffer, lead: Lead, size: str) -> dict:
+    diffs = _differences(offer, lead, size)
+    return {
+        "offer_id": str(offer.id),
+        "shop_id": str(offer.shop_id),
+        "shop_name": offer.shop.name,
+        "shop_status": offer.shop.status,
+        "shop_email": bool(offer.shop.email),
+        "package_type": offer.package_type,
+        "package_label": PACKAGE_LABELS.get(offer.package_type, offer.package_type),
+        "brand": offer.brand,
+        "brand_tier": offer.brand_tier,
+        "condition": offer.condition,
+        "tire_type": offer.tire_type,
+        "tire_sizes": list(offer.tire_sizes or []),
+        "price_all_in_cents": offer.price_all_in_cents,
+        "availability_note": offer.availability_note,
+        "matches": not diffs,
+        "differences": diffs,
+    }
+
+
+def candidates(session: Session, lead: Lead) -> dict:
+    """What the operator can ask, split into exact answers and near misses.
+
+    Ranking follows the roadmap: the shop the driver arrived from, then the shop whose offer the
+    driver asked about, then cheapest. `near_misses` exist so an operator who hears "gone" already
+    knows what to offer instead, instead of starting again.
+    """
+    package = package_for(lead)
+    size = offer_rules.normalize_size(lead.tire_size or "")
+    city = session.get(City, lead.requested_city_id)
+    base = {"city": city.name if city else None, "package": package,
+            "package_label": PACKAGE_LABELS.get(package or "", None),
+            "need_label": NEED_LABELS.get(lead.need_type, lead.need_type),
+            "tire_size": size or None}
+    if package is None:
+        base.update({
+            "matches": [], "near_misses": [], "count": 0, "reason":
+            "This request is not a tire purchase (changeover, repair or not sure), so there is no "
+            "agreed offer to check. Answer it by phone and record what happens."
+        })
+        return base
+
+    rows = _active_offers(session, lead, package)
+    matches = [o for o in rows if not _differences(o, lead, size)]
+    near = [o for o in rows if _differences(o, lead, size)]
+
+    def rank(offer: ShopOffer) -> tuple:
+        linked = 0 if lead.shop_link_shop_id and offer.shop_id == lead.shop_link_shop_id else 1
+        selected = 0 if lead.selected_offer_id == offer.id else 1
+        return (linked, selected, offer.price_all_in_cents)
+
+    matches.sort(key=rank)
+    near.sort(key=rank)
+    base.update({
+        "matches": [_candidate(o, lead, size) for o in matches],
+        "near_misses": [_candidate(o, lead, size) for o in near],
+        "count": len(matches),
+    })
+    if not matches and not near:
+        base["reason"] = ("No shop in this city has an agreed offer for this package yet. The request "
+                          "waits, and the next shop call is the way to answer it.")
+    elif not matches:
+        base["reason"] = ("No agreed offer matches this size exactly. The near misses below are what "
+                          "to offer as alternatives when you call.")
+    return base
+
+
+def _lead_offer(session: Session, lead: Lead, shop: Shop) -> Optional[ShopOffer]:
+    """The offer this shop should be asked about: the driver's pick, else its cheapest agreed offer."""
+    if lead.selected_offer_id:
+        selected = session.get(ShopOffer, lead.selected_offer_id)
+        if selected is not None and selected.shop_id == shop.id:
+            return selected
+    package = package_for(lead)
+    rows = [o for o in _active_offers(session, lead, package) if o.shop_id == shop.id] if package else []
+    return rows[0] if rows else None
+
+
+def _event(session: Session, lead: Lead, event_type: str, actor: str = "operator",
+           notes: Optional[str] = None, payload: Optional[dict] = None) -> None:
+    session.add(LeadEvent(lead_id=lead.id, event_type=event_type, actor=actor, notes=notes,
+                          payload=payload or {}))
+
+
+def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
+           offer_id: Optional[str] = None) -> dict:
+    """Choose the shop to ask. Records why, and moves a new lead to `matched`.
+
+    A lead that already has a recorded shop answer cannot be reassigned here: undoing a confirmed
+    answer is a decision, not a click, so the operator has to say what happened first.
+    """
+    if lead.status in ("completed", "lost"):
+        raise RoutingError("This lead is closed. Reopen it before asking a shop.", 409)
+    if lead.shop_confirmed_at is not None:
+        raise RoutingError(
+            "This shop already confirmed availability. Record what happened to that answer before "
+            "asking someone else.", 409)
+
+    pool = candidates(session, lead)
+    choices = pool["matches"] + pool["near_misses"]
+    chosen_offer: Optional[ShopOffer] = None
+
+    if shop_id:
+        try:
+            shop_uuid = uuid.UUID(str(shop_id))
+        except (ValueError, AttributeError, TypeError):
+            raise RoutingError("That is not a shop id.")
+        shop = session.get(Shop, shop_uuid)
+        if shop is None:
+            raise RoutingError("Shop not found.", 404)
+        if shop.city_id != lead.requested_city_id:
+            raise RoutingError(f"{shop.name} does not install in {pool['city']}.", 409)
+        if shop.status not in PARTNER_STATUSES:
+            raise RoutingError(f"{shop.name} has not signed yet, so there is nothing to check.", 409)
+        if offer_id:
+            chosen_offer = session.get(ShopOffer, uuid.UUID(str(offer_id)))
+            if chosen_offer is None or chosen_offer.shop_id != shop.id:
+                raise RoutingError("That offer does not belong to this shop.", 409)
+        else:
+            chosen_offer = _lead_offer(session, lead, shop)
+        if chosen_offer is None or chosen_offer.status != "active":
+            raise RoutingError(
+                f"{shop.name} has no agreed offer to check. Import its prices first, or ask it for a "
+                "price on this request.", 409)
+    else:
+        if not choices:
+            raise RoutingError(pool.get("reason") or "No shop can be asked yet.", 409)
+        pick = choices[0]
+        chosen_offer = session.get(ShopOffer, uuid.UUID(pick["offer_id"]))
+        shop = chosen_offer.shop
+
+    if chosen_offer is None:  # defensive: every branch above either sets it or raises
+        raise RoutingError("No agreed offer to check.", 409)
+
+    reason = "operator_review"
+    if lead.shop_link_shop_id and shop.id == lead.shop_link_shop_id:
+        reason = "shop_link"
+    elif lead.selected_offer_id or lead.selected_offer_snapshot:
+        reason = "selected_offer"
+    elif not shop_id:
+        reason = "best_match"
+
+    lead.assigned_shop_id = shop.id
+    lead.routing_reason = reason
+    if lead.status == "new":
+        lead.status = "matched"
+    _event(session, lead, "shop_assigned", payload={
+        "shop_id": str(shop.id), "shop_name": shop.name, "offer_id": str(chosen_offer.id),
+        "price_all_in_cents": chosen_offer.price_all_in_cents, "reason": reason,
+    })
+    session.flush()
+    return {"shop_id": str(shop.id), "shop_name": shop.name, "reason": reason,
+            "reason_label": ROUTING_REASONS[reason],
+            "offer": _candidate(chosen_offer, lead, offer_rules.normalize_size(lead.tire_size or "")),
+            "lead_status": lead.status}
+
+
+def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[ShopOffer]) -> str:
+    """The message the shop receives. Everything the roadmap asks for, and nothing about the driver.
+
+    Written as a favour between businesses, because it is one: we are asking whether a set is still
+    there, not placing an order. No driver name, phone or email leaves the shop-side view.
+    """
+    if offer is not None:
+        set_line = (f"{PACKAGE_LABELS.get(offer.package_type, offer.package_type)} - {offer.brand} "
+                    f"{', '.join(offer.tire_sizes or [])}, ${offer.price_all_in_cents / 100:,.2f} all-in "
+                    f"({offer.condition})")
+        tier_line = f"Brand tier: {str(offer.brand_tier or 'not stated').replace('_', ' ')}"
+    else:
+        set_line = "No agreed offer on file - please price this request"
+        tier_line = "Brand tier: not stated"
+    lines = [
+        f"Hi {shop.name},",
+        "",
+        f"A driver near {city_name} is asking about a set we have listed with you:",
+        "",
+        f"- Set: {set_line}",
+        f"- {tier_line}",
+        f"- Tire size: {lead.tire_size or 'not provided'}",
+        f"- Need: {NEED_LABELS.get(lead.need_type, lead.need_type)}"
+        + (f", {str(lead.tire_type).replace('_', ' ')}" if lead.tire_type else ""),
+        f"- Budget: {BUDGET_LABELS.get(lead.budget or '', 'not stated')}",
+        f"- Timing: {URGENCY_LABELS.get(lead.urgency or '', 'not stated')}",
+        "",
+        "Can you confirm three things when you get a second?",
+        "1. Do you still have it, or something close?",
+        "2. The all-in installed price, taxes and disposal included.",
+        "3. Your best appointment time in the next few days.",
+        "",
+        f"Reply to this email or call me and I will pass it straight to the driver. Reply STOP and we "
+        f"will stop asking.",
+        "",
+        "Sam",
+        "Tires4Today",
+    ]
+    return "\n".join(lines)
+
+
+def send_alert(session: Session, lead: Lead) -> dict:
+    """Ask the assigned shop. Records the attempt whether or not delivery worked."""
+    if lead.assigned_shop_id is None:
+        raise RoutingError("Assign a shop before asking.", 409)
+    shop = session.get(Shop, lead.assigned_shop_id)
+    if shop is None:
+        raise RoutingError("The assigned shop no longer exists. Assign another.", 409)
+    if lead.shop_confirmed_at is not None:
+        raise RoutingError("This shop has already answered. Nothing more to ask.", 409)
+    if not shop.email:
+        raise RoutingError(
+            f"Add an email address for {shop.name} before asking. A call works too - record it as "
+            "\"asked by phone\".", 409)
+
+    offer = _lead_offer(session, lead, shop)
+    city = session.get(City, lead.requested_city_id)
+    body = shop_alert_text(lead, shop, city.name if city else "", offer)
+    subject = f"Can you still do this set? {lead.tire_size or NEED_LABELS.get(lead.need_type, '')}".strip()
+    result = notifications._send(shop.email, subject, body)
+
+    if result["ok"]:
+        lead.shop_alert_sent_at = _now()
+        _event(session, lead, "shop_alert_sent", payload={
+            "shop_id": str(shop.id), "to": result["to"], "transport": result["transport"]})
+    else:
+        _event(session, lead, "shop_alert_failed", notes=result.get("error"), payload={
+            "shop_id": str(shop.id), "to": result["to"], "transport": result["transport"]})
+    session.flush()
+    if not result["ok"]:
+        raise RoutingError(f"The message to {shop.name} did not send: {result.get('error')}.", 502)
+    return {"shop_id": str(shop.id), "shop_name": shop.name, "sent_at": lead.shop_alert_sent_at,
+            "transport": result["transport"], "message": body}
+
+
+def mark_asked(session: Session, lead: Lead, how: str = "phone") -> dict:
+    """The operator asked by phone or in person. Counts as asked, so an answer can be recorded."""
+    if lead.assigned_shop_id is None:
+        raise RoutingError("Assign a shop before recording that you asked.", 409)
+    how = (how or "phone").strip()[:40]
+    if lead.shop_alert_sent_at is None:
+        lead.shop_alert_sent_at = _now()
+    _event(session, lead, "shop_asked_by_operator", notes=f"Asked by {how}.", payload={"how": how})
+    session.flush()
+    return {"asked_at": lead.shop_alert_sent_at, "how": how}
+
+
+def _price_cents(value) -> Optional[int]:
+    if value in (None, ""):
+        return None
+    try:
+        cents = int(value)
+    except (TypeError, ValueError):
+        raise RoutingError("Price must be a whole number of cents.")
+    if not (0 < cents <= MAX_PRICE_CENTS):
+        raise RoutingError("Price must be between $0.01 and $10,000.")
+    return cents
+
+
+def _appointment(value) -> Optional[datetime]:
+    if value in (None, ""):
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            raise RoutingError("Appointment time must be a date and time, like 2026-12-11T09:30.")
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def record_answer(session: Session, lead: Lead, body: dict) -> dict:
+    """Record what the shop said. This is the gate: no answer means no quote and no booking."""
+    outcome = str((body or {}).get("outcome") or "").strip().lower()
+    if outcome not in OUTCOMES:
+        raise RoutingError("Outcome must be one of: " + ", ".join(OUTCOMES) + ".")
+    if lead.assigned_shop_id is None:
+        raise RoutingError("Assign a shop before recording an answer.", 409)
+    shop = session.get(Shop, lead.assigned_shop_id)
+    if shop is None:
+        raise RoutingError("The assigned shop no longer exists.", 409)
+    if lead.shop_confirmed_at is not None:
+        raise RoutingError("Availability is already confirmed for this lead.", 409)
+    if lead.shop_alert_sent_at is None:
+        raise RoutingError(
+            f"Ask {shop.name} first. Send the request or record that you asked by phone.", 409)
+
+    note = (str(body.get("note") or "").strip())[:500]
+    price = _price_cents(body.get("price_all_in_cents"))
+    appointment = _appointment(body.get("appointment_at"))
+
+    if outcome == "confirmed" and price is None:
+        raise RoutingError("A confirmed availability needs the all-in installed price the shop quoted.")
+    if outcome == "alternative" and not note:
+        raise RoutingError("Say what the shop offered instead, so the driver gets a real option.")
+
+    payload = {"shop_id": str(shop.id), "shop_name": shop.name, "outcome": outcome,
+               "price_all_in_cents": price,
+               "appointment_at": appointment.isoformat() if appointment else None, "note": note or None}
+    if outcome == "confirmed":
+        lead.shop_confirmed_at = _now()
+        lead.shop_confirmation = {**payload, "confirmed_at": lead.shop_confirmed_at.isoformat()}
+    else:
+        # A near miss is still recorded on the lead, but it never counts as a confirmation.
+        lead.shop_confirmation = {**payload, "recorded_at": _now().isoformat()}
+
+    _event(session, lead, OUTCOME_EVENTS[outcome], notes=note or None, payload=payload)
+    session.flush()
+    return availability_state(session, lead)
+
+
+def booking_blocked_reason(lead: Lead) -> Optional[str]:
+    """Why a booking cannot be made yet, or None when one can. Never bypassed by the UI alone."""
+    if lead.assigned_shop_id is None:
+        return "No shop has been asked yet."
+    if lead.shop_confirmed_at is None:
+        return "The shop has not confirmed this set is still available."
+    if lead.status in ("lost", "completed"):
+        return "This lead is closed."
+    return None
+
+
+def serialize_events(session: Session, lead: Lead, limit: int = 20) -> list[dict]:
+    rows = session.scalars(
+        select(LeadEvent).where(LeadEvent.lead_id == lead.id)
+        .order_by(LeadEvent.created_at.desc(), LeadEvent.id.desc()).limit(limit)
+    ).all()
+    return [{"type": e.event_type, "at": e.created_at.isoformat() if e.created_at else None,
+             "actor": e.actor, "notes": e.notes, "payload": e.payload or {}} for e in rows]
+
+
+def availability_state(session: Session, lead: Lead) -> dict:
+    """Everything the operator needs on one screen, including what is missing before a booking."""
+    shop = session.get(Shop, lead.assigned_shop_id) if lead.assigned_shop_id else None
+    blocked = booking_blocked_reason(lead)
+    return {
+        "lead_id": str(lead.id),
+        "lead_status": lead.status,
+        "assigned_shop": None if shop is None else {
+            "id": str(shop.id), "name": shop.name, "status": shop.status,
+            "has_email": bool(shop.email),
+        },
+        "routing_reason": lead.routing_reason,
+        "routing_reason_label": ROUTING_REASONS.get(lead.routing_reason or "", None),
+        "asked_at": lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else None,
+        "confirmation": lead.shop_confirmation,
+        "confirmed_at": lead.shop_confirmed_at.isoformat() if lead.shop_confirmed_at else None,
+        "booking_blocked": blocked,
+        "can_book": blocked is None,
+        "candidates": candidates(session, lead),
+        "events": serialize_events(session, lead),
+    }

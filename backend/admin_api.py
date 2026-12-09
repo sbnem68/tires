@@ -20,6 +20,7 @@ import interest
 import leads
 import offers
 import prospects as prospect_rules
+import routing
 
 
 def require_admin(authorization: str = Header(default="")):
@@ -224,6 +225,75 @@ def get_lead(lead_id: UUID, session: Session = Depends(get_session)):
     if lead is None:
         raise HTTPException(status_code=404, detail="Lead not found")
     return leads.serialize_lead(lead, session.get(City, lead.requested_city_id))
+
+
+# ---- Checkpoint 8: the availability conversation (asked -> answered -> bookable) ----
+
+def _lead_or_404(session: Session, lead_id: UUID) -> Lead:
+    lead = session.get(Lead, lead_id)
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return lead
+
+
+def _routing_error(exc: "routing.RoutingError"):
+    raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+async def _body(request: Request) -> dict:
+    try:
+        body = await request.json()
+    except Exception:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+@router.get("/leads/{lead_id}/availability")
+def get_availability(lead_id: UUID, session: Session = Depends(get_session)):
+    """What can be asked, what was asked, what the shop said, and what still blocks a booking."""
+    return routing.availability_state(session, _lead_or_404(session, lead_id))
+
+
+@router.post("/leads/{lead_id}/assign")
+async def assign_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """Choose the shop to ask. With no body, the best agreed offer in the city is chosen for you."""
+    lead = _lead_or_404(session, lead_id)
+    body = await _body(request)
+    try:
+        result = routing.assign(session, lead, body.get("shop_id"), body.get("offer_id"))
+    except routing.RoutingError as exc:
+        _routing_error(exc)
+    session.commit()
+    return result
+
+
+@router.post("/leads/{lead_id}/ask")
+async def ask_shop(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """Send the availability request to the assigned shop, or record that it was asked by phone."""
+    lead = _lead_or_404(session, lead_id)
+    body = await _body(request)
+    try:
+        if str(body.get("how") or "").lower() in ("phone", "in_person", "in person"):
+            result = routing.mark_asked(session, lead, body.get("how"))
+        else:
+            result = routing.send_alert(session, lead)
+    except routing.RoutingError as exc:
+        session.commit()  # the failed attempt is still worth keeping on the lead
+        _routing_error(exc)
+    session.commit()
+    return result
+
+
+@router.post("/leads/{lead_id}/availability")
+async def record_availability(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """Record the answer: still available, a different set, gone, or no answer yet."""
+    lead = _lead_or_404(session, lead_id)
+    try:
+        state = routing.record_answer(session, lead, await _body(request))
+    except routing.RoutingError as exc:
+        _routing_error(exc)
+    session.commit()
+    return state
 
 
 @router.get("/interest")

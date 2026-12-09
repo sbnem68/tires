@@ -111,9 +111,16 @@ def test_invalid_rows_are_rejected(client, session, kwargs, fragment):
     assert fragment in " ".join(body["rows"][0]["errors"])
 
 
-def test_inactive_shop_unknown_shop_no_capacity_and_used_rules(client, session):
+def test_a_signed_or_still_capacityless_shop_may_agree_offers(client, session):
+    """Checkpoint 8: agreeing prices and being visible to drivers are two different gates.
+
+    A shop that has signed (`onboarding`) can agree offers, and a shop whose daily capacity is not
+    settled can too, because we ask it about each request instead of advertising stock. Neither can
+    reach a driver: the public query still requires an `active` shop with capacity above zero.
+    """
     for shop in (make_shop(session, status="onboarding"), make_shop(session, capacity=0)):
-        assert preview(client, csv_row(shop.slug)).json()["valid_count"] == 0
+        assert preview(client, csv_row(shop.slug)).json()["valid_count"] == 1
+    assert preview(client, csv_row(make_shop(session, status="paused").slug)).json()["valid_count"] == 0
     assert preview(client, csv_row("nope")).json()["rows"][0]["errors"] == ["Shop not found."]
     no_used = make_shop(session, used=False)
     assert preview(client, csv_row(no_used.slug, cond="used")).json()["valid_count"] == 0

@@ -72,20 +72,20 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0009
-- Branch / HEAD: `main`, based on `ba44dc5`, this entry's commit on top
+- Updated (UTC): 2026-12-08 by AG-0010
+- Branch / HEAD: `main`, based on `1a24584`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
   CP8 approved 2026-12-08, first slice (prospect intake) built; CP8 is now governed by the binding
   product model in `ROADMAP.md` section 1a
-- Test state (local, last full run): frontend 82 of 82 (8 suites); backend 146 pass / 14 by-design
+- Test state (local, last full run): frontend 82 of 82 (8 suites); backend 181 pass / 14 by-design
   failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
   architecture endpoint test); production build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: continue CP8 under section 1a - agree and import offers for at least one
-  signed shop, then the operator availability conversation on a lead (asked, availability checked,
-  confirmed or alternative offered, booked). Separately, fix the preview database
+- Approved next action: continue CP8 under section 1a - the operator screen for the availability
+  conversation (backend routes are built and tested), then quotes and booking on top of a recorded
+  confirmation. Separately, fix the preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
@@ -458,4 +458,54 @@ write `none` rather than leaving a field blank.
 - Next action: agree and import offers for one signed shop, then build the operator availability
   conversation on a lead - asked, shop alert, availability confirmed or alternative offered, booking
   recorded only after confirmation
+- Snapshot updated: yes
+
+### AG-0010 — 2026-12-08 — Checkpoint 8, second slice: the availability conversation is built and gated
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0009
+- Branch / base / HEAD: `main` from `1a24584`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08; Sam said "ok start" to the slice
+  recorded as the next action in AG-0009. No deployment, no migration against a hosted database
+- Scope claimed: backend for the availability conversation - what can be asked, choosing a shop, the
+  private ask, and recording the answer with the booking gate attached. Deliberately left alone: the
+  operator screen, quotes, booking, lead status transitions past `matched`
+- Files changed: `backend/routing.py` (new, ~430 lines), `backend/admin_api.py` (3 routes),
+  `backend/offers.py` (`for_public` split, signed shops may agree offers),
+  `backend/tests/test_checkpoint8_availability.py` (new, 35 tests),
+  `backend/tests/test_offers.py`, `backend/tests/test_checkpoint2_no_writes.py`,
+  `backend/tests/test_checkpoint7_leads.py`, `ROADMAP.md`, this file
+- Commands run: `python3 -m pytest -q tests/test_checkpoint8_availability.py` (35 passed), full
+  `python3 -m pytest -q` (181 passed, 14 by design), a stashed baseline run to prove the 14 failures
+  are pre-existing (146 passed, same 14 before this slice), `python3 scripts/agent_log_check.py`,
+  `git commit`, `git push origin main`
+- Tests: 35 new availability tests. They cover: a signed shop being askable before launch; another
+  city never offered; wrong size and wrong tire type as near misses with the difference named; a draft
+  offer refused; cheapest match chosen and labelled; the linked shop and the picked offer ranked first;
+  changeover having nothing to check; assignment moving a new lead to `matched` with the reason and an
+  event; refusals for another city, an unsigned shop, a shop with no agreed offer, an unknown shop, a
+  closed lead and a re-assignment after a confirmation; the message text and that it carries no driver
+  name, phone or email; no email on file; a phone call counting as asked; a failed transport recorded
+  as `shop_alert_failed` and reported as 502; an answer refused before the ask; a confirmation
+  requiring a price; the booking gate opening only on confirmation; an alternative requiring what it
+  is; gone and no answer not confirming anything; a bad outcome and a double confirmation refused;
+  impossible prices refused; a signed shop agreeing offers without becoming public; the token
+  required; a clean 404; and the no-offer message. Backend 181 passed with the same 14 by-design
+  failures
+- Decisions / approvals: the two gates are now explicit in code - a signed partner may hold an agreed
+  price (`evaluate_offer`) while only an `active` shop with capacity and a live city may show one
+  (`for_public`, used by the public query and `why_not_public`); the shop message carries no driver
+  detail, because the shop is being asked a favour about a set, not handed a customer; a phone call
+  counts as asked and is recorded as such, because most of Sam's shops answer the phone; the answer
+  requires a price when confirmed and a description when alternative, because "still available" with
+  no number cannot be passed to a driver; a confirmed lead cannot be quietly reassigned, because
+  undoing a confirmation is a decision; the lead stays `matched` after a confirmation - `quoted` is
+  the next slice and claiming it here would be a status with nothing behind it; the three new write
+  routes were added to the no-writes allowlist by name, with the probes still reading every other
+  admin route as read-only
+- Blockers / risks: no operator screen yet, so this is tested but not usable by Sam until the next
+  slice. Real shops have no agreed offers in the local database, so the first live conversation needs
+  one signed shop's prices imported
+- Next action: the operator screen on `/admin/leads` - the offer list to ask about, the ask action
+  (email or phone), and the answer buttons with price and appointment fields, all against the routes
+  built here
 - Snapshot updated: yes

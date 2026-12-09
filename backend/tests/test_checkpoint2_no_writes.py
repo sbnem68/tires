@@ -59,6 +59,10 @@ def test_every_api_route_is_read_only():
     allowed_write_routes = {"/api/admin/offers/import", "/api/admin/offers/{offer_id}/publish",
                             "/api/admin/offers/{offer_id}/pause", "/api/admin/prospects/import",
                             "/api/admin/prospects/{prospect_id}", "/api/admin/prospects/{prospect_id}/convert",
+                            # Checkpoint 8: the availability conversation. Token-gated, and it records
+                            # what a shop said - it never publishes an offer, messages a driver or books.
+                            "/api/admin/leads/{lead_id}/assign", "/api/admin/leads/{lead_id}/ask",
+                            "/api/admin/leads/{lead_id}/availability",
                             "/api/public/leads", "/api/public/interest"}
     for route in routes:
         if route.path in allowed_write_routes:
@@ -96,11 +100,20 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
     leads or interest is the token-gated admin view and is read-only."""
     intake_routes = [r for r in api_routes() if any(word in r.path.lower() for word in LEAD_WORDS)]
     public = sorted(r.path for r in intake_routes if not r.path.startswith("/api/admin/"))
-    admin = sorted(r.path for r in intake_routes if r.path.startswith("/api/admin/"))
+    # Sorted, de-duplicated: one path can carry two methods (read the conversation, record into it).
+    admin = sorted({r.path for r in intake_routes if r.path.startswith("/api/admin/")})
     assert public == ["/api/public/interest", "/api/public/leads"], public
-    assert admin == ["/api/admin/interest", "/api/admin/leads", "/api/admin/leads/{lead_id}"], admin
+    assert admin == [
+        "/api/admin/interest", "/api/admin/leads", "/api/admin/leads/{lead_id}",
+        "/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
+        "/api/admin/leads/{lead_id}/availability",
+    ], admin
+    # The only admin lead routes that write are the three that record an availability conversation,
+    # and all three sit behind the token. Reading a lead stays read-only.
+    recording = {"/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
+                 "/api/admin/leads/{lead_id}/availability"}
     for route in intake_routes:
-        if route.path.startswith("/api/admin/"):
+        if route.path.startswith("/api/admin/") and route.path not in recording:
             assert set(route.methods) <= READ_ONLY_METHODS, f"{route.path} must stay read-only"
 
 

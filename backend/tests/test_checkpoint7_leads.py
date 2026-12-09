@@ -310,8 +310,22 @@ def test_admin_lead_detail_and_filters(client, session):
     assert client.get(f"/api/admin/leads/{uuid.uuid4()}", headers=headers).status_code == 404
 
 
-def test_admin_lead_routes_are_read_only():
-    """Nothing on the admin lead view may change a lead: that starts at Checkpoint 8."""
+RECORDING_ROUTES = {"/api/admin/leads/{lead_id}/assign", "/api/admin/leads/{lead_id}/ask",
+                    "/api/admin/leads/{lead_id}/availability"}
+
+
+def test_admin_lead_routes_are_read_only_except_the_availability_conversation():
+    """Reading a lead never changes it. Checkpoint 8 adds three recording routes and nothing else.
+
+    Each one records what happened with a shop - who was asked, that the ask went out, and what the
+    shop said. None of them publishes an offer, messages a driver or books an appointment.
+    """
     for route in server.app.routes:
-        if getattr(route, "path", "").startswith("/api/admin/leads"):
-            assert set(route.methods) <= {"GET", "HEAD", "OPTIONS"}, route.path
+        path = getattr(route, "path", "")
+        if not path.startswith("/api/admin/leads"):
+            continue
+        if path in RECORDING_ROUTES:
+            # `availability` reads the conversation on GET and records into it on POST.
+            assert set(route.methods) <= {"GET", "POST"}, path
+            continue
+        assert set(route.methods) <= {"GET", "HEAD", "OPTIONS"}, path
