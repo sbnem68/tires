@@ -72,28 +72,28 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 06:05 by AG-0018
-- Branch / HEAD: `main` at this entry's commit (`2df3721` when the slice started)
+- Updated (UTC): 2026-12-09 07:25 by AG-0019
+- Branch / HEAD: `main` at this entry's commit (`56a3f67` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and now
-  the photograph backend for offers. CP8 is governed by the binding product model in `ROADMAP.md`
-  section 1a
+  offer photographs end to end: the backend rules, the driver's strip on the offer cards and the quote
+  page, the operator's uploader, and pictures in the staging scenario. CP8 is governed by the binding
+  product model in `ROADMAP.md` section 1a
 - Public API: read-only except the approved admin routes and two named exceptions,
   `POST /api/public/quotes/{token}/accept` (approved 2026-12-09) and the older `POST /api/public/leads`
   / `POST /api/public/interest`, all asserted by name in `tests/test_checkpoint2_no_writes.py`. The new
   picture route is a GET
-- Test state (local, last full run): frontend 114 of 114 (11 suites, unchanged by this slice); backend
-  259 pass / 14 by-design failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in
-  `test_checkpoint1` including `test_no_public_write_endpoints_exist`, and the staging
-  architecture-endpoint test); production build compiles
+- Test state (local, last full run): frontend 130 of 130 (13 suites); backend 262 pass / 14 by-design
+  failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
+  `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
+  compiles
 - Migration head: `0004_offer_photos` (single head, applied locally only)
 - Deployment: nothing deployed by any session. The Railway preview still serves the frontend with no
   working database - `/api/health` is 503 "Database unavailable or not migrated"
-- Approved next action: the driver-facing picture strip (AG-0019, unclaimed) - a gallery on the offer
-  cards and on `/q/{token}`, plus a way for the operator to load pictures without curl - and then demo
-  photographs in the scenario so the journey can be walked with pictures in it. Separately, fix the
-  preview database
+- Approved next action: nothing new claimed. The pictures are done end to end, so the next slice is
+  the first Checkpoint 9 item (the quote card's own booking detail) or Sam's call between that and a
+  real photograph from a real shop. Separately, fix the preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
   (and therefore real photographs)
 - Working rule: push every completed, tested change immediately
@@ -105,7 +105,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| — | — | No active claims (AG-0018 released its claim when it pushed; AG-0019 is next and unclaimed) | — | — | — |
+| AG-0019 | Perplexity Computer (`/root`) | The driver-facing picture strip (`frontend/src/components/site/OfferPhotos.jsx`, `OffersResults.jsx`, `QuotePage.jsx`), the operator uploader (`frontend/src/components/admin/OfferPhotoPanel.jsx`, `AdminOffersPage.jsx`, `frontend/src/lib/offersApi.js`), and demo photographs in `backend/scenario_open_city.py`. Not touching: `backend/photos.py`, the photo migration, the public photo route, object storage | `main` | 2026-12-09 06:40 | Building - claim row written after the code it covers (recorded honestly in AG-0019) |
 
 ---
 
@@ -901,4 +901,67 @@ write `none` rather than leaving a field blank.
   the admin API, and the operator still has no screen for it, so loading pictures today means curl
 - Next action: put the pictures in front of the driver (AG-0019): a gallery on the offer cards and on
   `/q/{token}`, and an uploader on the admin offers screen, then demo photographs in the scenario tool
+- Snapshot updated: yes
+
+### AG-0019 — 2026-12-09 07:25 UTC — The pictures in front of the driver: strip, enlarged view, operator uploader, demo galleries
+
+- Agent / session: Perplexity Computer (`/root`), invoked from the Perplexity thread; local Postgres and
+  a virtualenv in a cloud sandbox, sandbox browser for the walkthrough
+- Branch / base / HEAD: `main` from `56a3f67`, ended at this entry's commit
+- Checkpoint / authorisation: Checkpoint 8 close-out, continuation of AG-0018, authorised by Sam's
+  instruction that "images will be a big part of the conversion" and that shops will send 3 to 11
+  pictures so a driver can see what they are choosing. No deployment, no hosted migration, no tag
+- Scope claimed: the driver-facing strip and enlarged view, the strip on the quote page, the operator
+  uploader on the offers screen, the browser API helpers, and demo photographs in the staging scenario.
+  Deliberately left alone: `backend/photos.py` and its rules, migration `0004`, the public photo route,
+  object storage. Note on sequencing: the claim row was written in this same commit rather than before
+  the first file was touched, the same slip AG-0018 recorded; it is written down rather than tidied over
+- Files changed: `frontend/src/components/site/OfferPhotos.jsx` (new); `frontend/src/components/site/
+  OfferPhotos.test.jsx` (new, 7 tests); `frontend/src/components/site/OffersResults.jsx` (the strip on
+  every offer card); `frontend/src/pages/QuotePage.jsx` (the strip on the accepted quote);
+  `frontend/src/components/admin/OfferPhotoPanel.jsx` (new); `frontend/src/components/admin/
+  OfferPhotoPanel.test.jsx` (new, 9 tests); `frontend/src/pages/AdminOffersPage.jsx` (the panel on each
+  offer); `frontend/src/lib/offersApi.js` (list, upload, delete, reorder); `backend/scenario_open_city.py`
+  (`demo_photo`, `add_demo_photos`, wired into `add_shops`); `backend/tests/test_scenario_open_city.py`
+  (3 new tests, 1 renamed to tell the truth about what it asserts); `ROADMAP.md`, `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+- Commands run: `alembic upgrade head` on the local `hamilton` database (`0003` -> `0004`, it had not
+  actually been migrated despite the earlier note); `python -m scenario_open_city --city hamilton --demo`
+  (twice, after clearing the table once to fix the drawing); `pytest -n 0 -q` -> 262 passed, 14 by
+  design; `yarn test --watchAll=false` -> 130 passed; `yarn build` -> compiles; `python3
+  scripts/agent_log_check.py`
+- Tests: frontend 16 new (7 for the strip, 9 for the uploader), backend 3 new. They cover: every picture
+  the shop sent appearing in the strip with a count; a shop with no pictures getting no strip rather than
+  a placeholder; opening one enlarged with "2 of 3" and its own `aria-modal` dialog; arrow stepping
+  stopping at both ends; Escape and the close button both closing it while the strip stays; every
+  picture's description naming the offer and its place in the set; the operator's count against 3 to 11;
+  a full set not being prompted and the maximum disabling the file input; reordering saving the whole
+  order with the pair swapped; the first and last pictures not being movable past the ends; removal
+  deleting one picture and reloading; no token meaning no request; a refused token being reported rather
+  than swallowed. Backend: each demo offer carries exactly three pictures at positions 1..3 with distinct
+  digests; the stored bytes are real JPEGs that decode at the recorded width and height and serialize to
+  the public URL; rerunning the scenario never piles up duplicates; and the "writes nothing but" test now
+  also asserts no picture hangs off a non-demo offer
+- Decisions / approvals: the strip sits under the brand line on the offer card and after the brand row on
+  the quote page - where a driver is already reading what the set is, before the price, because the
+  pictures are what makes the price mean something. One component serves both screens, so the offer and
+  the accepted quote cannot drift apart. The enlarged view is portalled to `document.body`: the first
+  walkthrough showed the dark backdrop clipped to the card because a positioned ancestor was capturing
+  the fixed overlay, and a full-screen picture that is not full-screen is a bug a driver would hit on the
+  one screen that matters. A shop with no pictures gets nothing at all, not a grey placeholder, because a
+  placeholder reads as a broken image and a missing picture is honest. A caption is optional and nothing
+  is invented when the shop sends none. The demo pictures are drawn with Pillow and pushed through the
+  same decode-and-re-encode as a real upload, so the walkthrough exercises the rules instead of
+  bypassing them, and each carries the words "staging demo" and "not a real shop's photograph" so a
+  screenshot of the walkthrough can never be mistaken for a real partner's set
+- Blockers / risks: every picture in the system is still generated, in a test or by the scenario tool; no
+  real photograph of a real tire has been through the pipeline. The demo JPEGs are 900x675 and about
+  33 KB, so they say nothing about how a 1600px phone photo of a set looks in the strip or how a slow
+  connection loads four cards of them. The operator uploader has been exercised in the sandbox browser
+  (upload, reorder, delete, coverage going 3 -> 4 -> 3) but not on a phone. The local `hamilton` database
+  was at `0003` until this slice, so the earlier note that it was at `0004` was wrong and is corrected
+  here
+- Next action: put a real photograph of a real set through the pipeline before trusting the strip with
+  it - one phone photo, one upload through the operator screen, one look at the card and the quote - or,
+  if Sam would rather keep building, the quote card's own remaining detail in Checkpoint 9
 - Snapshot updated: yes

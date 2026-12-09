@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CheckCircle2, Clock, MapPin, Phone } from "lucide-react";
+import OfferPhotos from "@/components/site/OfferPhotos";
 import { Seo } from "@/components/site/Seo";
 import { acceptQuote, getQuote, quoteProblem } from "@/lib/quoteApi";
 import { formatPhone } from "@/lib/contact";
@@ -124,6 +125,12 @@ export default function QuotePage() {
                 <Row label="Size" value={quote.tire_size} testId="quote-size" />
                 <Row label="Brand" value={quote.brand} testId="quote-brand" />
               </dl>
+              <OfferPhotos
+                photos={quote.photos}
+                alt={`${quote.brand} ${quote.package_label} at ${shop?.name || "the shop"}`}
+                testId="quote-photos"
+                className="mt-4"
+              />
               <p className="mt-4 flex items-baseline gap-2">
                 <span className="font-heading text-3xl font-bold" data-testid="quote-price">{money(quote)}</span>
                 <span className="text-sm text-muted-foreground">all in, fitted</span>

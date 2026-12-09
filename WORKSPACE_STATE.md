@@ -3,14 +3,17 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 00:10 EST (the staging scenario city and the driver walkthrough; see `AGENT_LOG.md`
-AG-0017 for the newest entry and its Status Snapshot for the one-screen version of this file)
+Updated: 2026-12-09, 02:25 EST (offer photographs end to end - the driver's strip, the operator's
+uploader and demo galleries; see `AGENT_LOG.md` AG-0019 for the newest entry and its Status Snapshot for
+the one-screen version of this file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0017 commit (the staging scenario city, the offers-not-shops results copy and
-  two quote-page corrections, plus a recorded walkthrough of the whole driver journey). Earlier: `2fee545`
+- Current main HEAD: the AG-0019 commit (the driver's picture strip on the offer cards and the quote page,
+  the operator's uploader, and demo galleries in the scenario). Earlier: `56a3f67` (the photograph
+  backend), `2df3721` (the staging scenario city, the offers-not-shops results copy and two quote-page
+  corrections, plus a recorded walkthrough of the whole driver journey), `2fee545`
   (the driver notification), `f4e616f`
   (the driver's quote page), `8eda7a8`
   (quote and booking), `f9d1d0c`
@@ -49,12 +52,13 @@ AG-0017 for the newest entry and its Status Snapshot for the one-screen version 
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after the scenario slice): frontend 114 of 114 across 11
-  suites; backend 236 pass and the same 14 by-design failures on the three-city seed plus demo offers
+- Latest test status (local, 2026-12-09 after the picture slice): frontend 130 of 130 across 13
+  suites; backend 262 pass and the same 14 by-design failures on the three-city seed plus demo offers
   (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
   compiles. Never "fix" a by-design failure by changing the test or the seed.
-- Latest migration head: `0003_active_offer_unique_index` (single head). No new migration was needed for Checkpoints 4 to 6.
+- Latest migration head: `0004_offer_photos` (single head, applied locally to the `tires` test database and
+  to the walkthrough's `hamilton` database). Never run it against a hosted database.
 - Seed mode in use: local `python seed.py --review-cities-only --with-demo-offers` (Ottawa, Toronto, Hamilton plus the `is_demo` partner ABC Auto and four offers).
 - Known product gaps: the quote link is emailed only, so a driver who gave just a mobile number has it
   read out rather than texted - SMS needs a provider and its own approval; the install and commission
@@ -63,14 +67,19 @@ AG-0017 for the newest entry and its Status Snapshot for the one-screen version 
   imported; budget tiers start at "Under $400"; the city badge reads "Not open for requests yet" while
   demo prices are shown, because Ottawa is `onboarding` in the seed.
 - Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); **GitHub access is resolved** (GitHub CLI authenticated in the Perplexity cloud sandbox; `main` pushed 2026-12-08, see `AGENT_LOG.md` AG-0001) — pushes from a sandbox without `gh` still need Sam's token; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; admin page is token-gated rather than account-based.
-- Local staging scenario (new, local only): `backend/scenario_open_city.py --city hamilton --demo` opens a
+- Local staging scenario (local only): `backend/scenario_open_city.py --city hamilton --demo` opens a
   city on a throwaway database with two chooseable demo shops built from Sam's master list, eight offers
-  across two sizes, indexing off and an honest staging approval label. It refuses in production and was
-  used to walk the whole driver journey in the sandbox browser, from the hero to an accepted quote.
-- Approved next action: offer photographs. Sam has said images are the biggest conversion lever and that a
-  shop will send 3 to 11 pictures of the set with its offer, so a driver can see what they are choosing
-  before they ask. That is AG-0018 and it is unclaimed. After it, the install/referral-fee part still
-  needs Sam's approval to start; SMS needs a provider and its own approval. Separately, the live preview
+  across two sizes (each now carrying three drawn pictures), indexing off and an honest staging approval
+  label. It refuses in production and was used to walk the whole driver journey in the sandbox browser,
+  from the hero to an accepted quote and back through the operator's picture uploader.
+- Offer photographs (AG-0018 and AG-0019, done): a shop sends 3 to 11 pictures of the set, the operator
+  loads them on `/admin/offers`, and the driver sees them on every offer card and on `/q/{token}` with a
+  full-screen view. The staging scenario draws three per demo offer so a walkthrough shows galleries.
+  Nothing has been tested with a real photograph yet, which is the next honest check.
+- Approved next action: either put one real phone photograph of a real set through the operator screen
+  before trusting the strip with one, or the remaining detail of Checkpoint 9's quote card, at Sam's
+  choice. The install/referral-fee part still needs Sam's approval to start; SMS needs a provider and its
+  own approval. Separately, the live preview
   needs `DATABASE_URL` set in the Railway environment before any driver can get past the first screen,
   and the Supabase project is still at migration `0002` with no connection string in this sandbox.
 - Prohibited next actions: deploying, running migrations against Railway, modifying Railway settings,

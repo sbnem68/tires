@@ -27,3 +27,18 @@ export const adminListOffers = (token, status = "") =>
   axios.get(`${API}/admin/offers`, { ...admin(token), params: status ? { status } : {} }).then((r) => r.data.offers);
 export const adminPublishOffer = (token, id) => axios.post(`${API}/admin/offers/${id}/publish`, null, admin(token)).then((r) => r.data);
 export const adminPauseOffer = (token, id) => axios.post(`${API}/admin/offers/${id}/pause`, null, admin(token)).then((r) => r.data);
+
+// Offer photographs (Checkpoint 8). The shop sends pictures of the set it is offering; the operator
+// attaches them here. Uploads are re-encoded and shrunk by the backend before they are stored.
+export const adminListOfferPhotos = (token, offerId) =>
+  axios.get(`${API}/admin/offers/${offerId}/photos`, admin(token)).then((r) => r.data);
+export const adminUploadOfferPhoto = (token, offerId, file, caption = "") => {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("caption", caption);
+  return axios.post(`${API}/admin/offers/${offerId}/photos`, body, admin(token)).then((r) => r.data);
+};
+export const adminDeleteOfferPhoto = (token, offerId, photoId) =>
+  axios.delete(`${API}/admin/offers/${offerId}/photos/${photoId}`, admin(token)).then((r) => r.data);
+export const adminOrderOfferPhotos = (token, offerId, photoIds) =>
+  axios.post(`${API}/admin/offers/${offerId}/photos/order`, { photo_ids: photoIds }, admin(token)).then((r) => r.data);

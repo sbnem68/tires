@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ShieldCheck, Tag, Wrench } from "lucide-react";
+import OfferPhotos from "@/components/site/OfferPhotos";
 import { fetchPublicOffers } from "@/lib/offersApi";
 import { apiNeedFor, offerTitle, formatPrice, packageForNeed } from "@/lib/offers";
 
@@ -28,6 +29,12 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
           <span className={CARD_BADGE} data-testid="offer-badge-lowest">Lowest price</span>
         )}
       </div>
+
+      <OfferPhotos
+        photos={offer.photos}
+        alt={`${offer.brand} ${offer.package_label} at ${offer.shop_name}`}
+        className="mt-4"
+      />
 
       <div className="mt-4 flex flex-wrap items-end gap-x-3 gap-y-1">
         <p className="text-3xl font-bold tracking-tight tabular-nums" data-testid="offer-price">

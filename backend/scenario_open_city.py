@@ -32,9 +32,14 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+import photos as photo_rules
 import settings
 from models import City, Shop, ShopOffer
 from prospects import HEADERS
+
+# How many pictures each demo offer carries. Three is the floor an offer needs to look credible, and
+# it is enough to prove the strip, the enlarged view and the quote page all work.
+DEMO_PHOTOS = 3
 
 # A common pair/set size, so both shops can be compared at the same size in the wizard.
 DEFAULT_SIZE = "225/65R17"
@@ -142,6 +147,60 @@ def _offer_values(shop_id, brand: str, tier: str, price: int, size: str) -> dict
     }
 
 
+def demo_photo(brand: str, size: str, index: int) -> bytes:
+    """One stand-in photograph, drawn rather than downloaded.
+
+    It has to be a real JPEG that Pillow can decode, because the same code path a shop's upload takes
+    runs on these: the walkthrough then exercises the picture rules instead of bypassing them. Each one
+    differs in tread pattern, colour and the words on it, so no two share a digest and the strip is
+    visibly a set of three pictures rather than the same one three times.
+    """
+    import io
+    from PIL import Image, ImageDraw, ImageFont
+
+    width, height = 900, 675
+    tread = (["#3f3f46", "#27272a", "#52525b"])[index % 3]
+    img = Image.new("RGB", (width, height), "#e7e5e4")
+    draw = ImageDraw.Draw(img)
+    for y in range(height):  # a soft floor-to-wall gradient, so the picture is not flat white
+        shade = 231 - int(30 * y / height)
+        draw.line([(0, y), (width, y)], fill=(shade, shade - 2, shade - 4))
+
+    cx, cy, outer = width // 2, 380, 220
+    draw.ellipse([cx - outer, cy - outer, cx + outer, cy + outer], fill="#18181b")
+    draw.ellipse([cx - outer + 60, cy - outer + 60, cx + outer - 60, cy + outer - 60], fill=tread)
+    draw.ellipse([cx - 90, cy - 90, cx + 90, cy + 90], fill="#d4d4d8")
+    for angle in range(0, 360, 18):  # tread blocks, rotated a little per picture
+        draw.arc([cx - outer + 20, cy - outer + 20, cx + outer - 20, cy + outer - 20],
+                 start=angle + index * 6, end=angle + 10 + index * 6, fill="#0a0a0a", width=9)
+
+    def font(px):
+        try:
+            return ImageFont.load_default(size=px)
+        except TypeError:  # older Pillow: the default bitmap font is all there is
+            return ImageFont.load_default()
+
+    draw.text((40, 40), f"{brand}  {size}", fill="#111827", font=font(46))
+    draw.text((40, 96), f"Picture {index + 1} of {DEMO_PHOTOS} - staging demo", fill="#4b5563",
+              font=font(28))
+    draw.text((40, height - 60), "Demo picture, not a real shop's photograph", fill="#6b7280",
+              font=font(24))
+
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=88)
+    return out.getvalue()
+
+
+def add_demo_photos(session: Session, offer: ShopOffer, brand: str) -> int:
+    """Give an offer its pictures, once. Rerunning the scenario never doubles them."""
+    if photo_rules.photos_of(session, offer.id):
+        return 0
+    size = offer.tire_sizes[0]
+    for index in range(DEMO_PHOTOS):
+        photo_rules.add(session, offer, demo_photo(brand, size, index))
+    return DEMO_PHOTOS
+
+
 def add_shops(session: Session, city: City, shops: list[dict], note: str) -> list[Shop]:
     """Create or refresh the shops and their offers. Matched on slug, so rerunning is safe."""
     made = []
@@ -180,10 +239,16 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
                 # The second size is priced slightly higher, because a 17-inch set never costs the same.
                 values = _offer_values(shop.id, brand, tier, price + offset * 1500, size)
                 if existing is None:
-                    session.add(ShopOffer(**values))
+                    offer = ShopOffer(**values)
+                    session.add(offer)
                 else:
+                    offer = existing
                     for key, value in values.items():
                         setattr(existing, key, value)
+                session.flush()
+                # Pictures are what the driver actually looks at, so a walkthrough without them proves
+                # the least important half of an offer. They ride on the offer, not the shop.
+                add_demo_photos(session, offer, brand)
         session.flush()
         made.append(shop)
     return made

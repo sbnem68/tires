@@ -6,6 +6,7 @@ behind `is_demo` and out of production. So they check that it refuses production
 shops and offers, leaves indexing alone, stays idempotent, and actually produces two shops the public
 query returns.
 """
+import io
 import sys
 from pathlib import Path
 
@@ -15,11 +16,14 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from PIL import Image  # noqa: E402
+
 import offers  # noqa: E402
+import photos as photo_rules  # noqa: E402
 import scenario_open_city as scenario  # noqa: E402
 import settings  # noqa: E402
 from db import engine  # noqa: E402
-from models import City, Lead, Prospect, Quote, Shop, ShopOffer  # noqa: E402
+from models import City, Lead, OfferPhoto, Prospect, Quote, Shop, ShopOffer  # noqa: E402
 
 SIZE = scenario.DEFAULT_SIZE
 
@@ -163,7 +167,7 @@ def test_an_unknown_city_is_refused(session):
         scenario.run(session, "atlantis", 2, None)
 
 
-def test_it_writes_nothing_but_shops_and_offers(session, hamilton_is_planned):
+def test_it_writes_nothing_but_shops_offers_and_their_pictures(session, hamilton_is_planned):
     def counts():
         return tuple(session.scalar(select(func.count()).select_from(model))
                      for model in (Prospect, Lead, Quote))
@@ -172,6 +176,14 @@ def test_it_writes_nothing_but_shops_and_offers(session, hamilton_is_planned):
     scenario.run(session, "hamilton", 2, MASTER_LIST)
     session.flush()
     assert counts() == before
+    # Pictures belong to an offer, so every row written has to hang off a demo offer - never off a
+    # real shop's, and never on its own.
+    orphans = session.scalar(
+        select(func.count()).select_from(OfferPhoto)
+        .join(ShopOffer, ShopOffer.id == OfferPhoto.offer_id)
+        .where(ShopOffer.is_demo.is_(False))
+    )
+    assert orphans == 0
 
 
 def test_other_cities_are_left_alone(session, hamilton_is_planned):
@@ -180,3 +192,41 @@ def test_other_cities_are_left_alone(session, hamilton_is_planned):
     scenario.run(session, "hamilton", 2, None)
     session.flush()
     assert (ottawa.launch_status, ottawa.public_listing_enabled, ottawa.seo_indexable) == before
+
+
+def test_every_demo_offer_carries_the_pictures_a_driver_decides_on(session, hamilton_is_planned):
+    """Three is the floor an offer needs to look credible, and a strip of one is not a strip."""
+    scenario.run(session, "hamilton", 2, None)
+    session.flush()
+    rows = session.scalars(offers.public_offers_query("hamilton", "buy_4_tires", SIZE)).unique().all()
+    assert len(rows) == 4, "two shops, two brands each at this size"
+    for offer in rows:
+        pictures = photo_rules.photos_of(session, offer.id)
+        assert len(pictures) == scenario.DEMO_PHOTOS, offer.brand
+        assert [p.position for p in pictures] == list(range(1, scenario.DEMO_PHOTOS + 1))
+        # Three different pictures, not the same file three times: the strip has to show a set.
+        assert len({p.sha256 for p in pictures}) == len(pictures)
+        assert all(p.content_type == "image/jpeg" and p.byte_size > 0 for p in pictures)
+
+
+def test_the_pictures_are_real_jpegs_the_public_route_can_serve(session, hamilton_is_planned):
+    """They go through the same decode-and-re-encode as a shop's upload, so the bytes are checked."""
+    scenario.run(session, "hamilton", 2, None)
+    session.flush()
+    offer = session.scalars(offers.public_offers_query("hamilton", "buy_4_tires", SIZE)).unique().first()
+    picture = photo_rules.photos_of(session, offer.id)[0]
+    with Image.open(io.BytesIO(picture.data)) as img:
+        assert img.format == "JPEG"
+        assert img.size == (picture.width, picture.height)
+    payload = photo_rules.serialize(picture)
+    assert payload["url"] == f"/api/public/offers/{offer.id}/photos/{picture.id}"
+    assert payload["width"] > 0 and payload["height"] > 0
+
+
+def test_rerunning_never_piles_up_duplicate_pictures(session, hamilton_is_planned):
+    scenario.run(session, "hamilton", 2, None)
+    session.flush()
+    before = session.scalar(select(func.count()).select_from(OfferPhoto))
+    scenario.run(session, "hamilton", 2, None)
+    session.flush()
+    assert session.scalar(select(func.count()).select_from(OfferPhoto)) == before

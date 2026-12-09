@@ -509,6 +509,18 @@ public route serves them with an immutable cache header and a digest ETag, and a
 reachable the moment its offer does. The public offer payload and the quote payload both carry the strip,
 so the driver sees the shop's own pictures of the exact set before the ask and again before accepting.
 
+**The driver's half of the pictures (2026-12-09).** The strip is a strip, not decoration: `OfferPhotos`
+shows the shop's pictures in the shop's order under the brand line on every offer card and again on
+`/q/{token}`, says how many there are ("3 pictures from the shop. Tap one to look closer."), and opens one
+full-screen with arrow keys, Escape and a counter, portalled to the body so a card's own layout cannot
+trap it. A shop that has sent no pictures gets no strip at all rather than a placeholder that would read as
+a broken image, and nothing in the block claims stock, a hold or a booking - the pictures are what the shop
+sent, and availability is still confirmed after the ask. On the operator's side, the offers screen carries
+an uploader: count against the 3 to 11 the shops are asked for, an explicit prompt below three, a caption
+field, reordering by arrow so position 1 is the picture a driver sees first, and removal. The staging
+scenario draws three pictures per demo offer with Pillow and puts them through the same decode-and-re-encode
+as a real upload, so a walkthrough now shows galleries instead of empty cards.
+
 **Two gates, not one.** Checkpoint 8 made the difference explicit: `offers.evaluate_offer` asks
 whether a signed partner may hold an agreed price, while `for_public=True` - used by the public
 results and by `why_not_public` - asks whether a driver may see it. An `onboarding` shop with agreed

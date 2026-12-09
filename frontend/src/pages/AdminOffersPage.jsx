@@ -1,4 +1,5 @@
 import { useState } from "react";
+import OfferPhotoPanel from "@/components/admin/OfferPhotoPanel";
 import { adminImportCsv, adminListOffers, adminPauseOffer, adminPublishOffer } from "@/lib/offersApi";
 import { formatPrice } from "@/lib/offers";
 
@@ -113,6 +114,7 @@ export default function AdminOffersPage() {
               {o.why_not_public.length > 0
                 ? <p className="mt-1" data-testid="admin-why-not-public">Not public: {o.why_not_public.join(" ")}</p>
                 : <p className="mt-1 text-green-700">Visible to drivers.</p>}
+              <OfferPhotoPanel token={token} offerId={o.id} />
               <div className="mt-2 flex gap-2">
                 {o.status !== "active" && <button type="button" className="t4t-btn-primary t4t-focus min-h-11 px-4" onClick={() => act(adminPublishOffer, o.id)} data-testid="admin-publish">Publish</button>}
                 {o.status === "active" && <button type="button" className="t4t-btn-secondary t4t-focus min-h-11 px-4" onClick={() => act(adminPauseOffer, o.id)} data-testid="admin-pause">Pause</button>}
