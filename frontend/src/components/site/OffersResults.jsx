@@ -95,10 +95,16 @@ export default function OffersResults({
   onBack,
   onChangeSize,
   onRequestOffer,
+  onSwitchNeed,
 }) {
   const [result, setResult] = useState({ status: "loading", offers: [] });
   const [showOverBudget, setShowOverBudget] = useState(false);
+  // Filled only when a pair search finds nothing and the same shops offer sets of four instead.
+  const [biggerPackage, setBiggerPackage] = useState(null);
   const package_ = packageForNeed(need);
+  // Only ever the bigger package. A driver who asked for four is not helped by being talked down to
+  // two tires, but a driver who asked for two may well take four rather than walk away.
+  const biggerNeed = apiNeedFor(need) === "buy_2_tires" ? "buy_4" : null;
 
   useEffect(() => {
     if (!package_) return undefined;
@@ -107,6 +113,7 @@ export default function OffersResults({
     const cap = showOverBudget ? null : maxPriceCents;
 
     setResult({ status: "loading", offers: [] });
+    setBiggerPackage(null);
     (async () => {
       try {
         const offers = await fetchPublicOffers({ ...base, maxPriceCents: cap });
@@ -115,16 +122,27 @@ export default function OffersResults({
         // results, check once without it so the driver can choose to widen the budget.
         if (offers.length === 0 && maxPriceCents && !showOverBudget) {
           const uncapped = await fetchPublicOffers({ ...base, maxPriceCents: null });
-          if (!cancelled) setResult({ status: "done", offers: [], overBudget: uncapped });
-          return;
+          if (cancelled) return;
+          if (uncapped.length > 0) {
+            setResult({ status: "done", offers: [], overBudget: uncapped });
+            return;
+          }
         }
-        setResult({ status: "done", offers });
+        // Still nothing: the pair may simply not be posted, while a set of four is. Offered inside
+        // this screen rather than behind a walk back through the wizard, and never over the budget.
+        if (offers.length === 0 && biggerNeed) {
+          const sets = await fetchPublicOffers({ ...base, need: apiNeedFor(biggerNeed), maxPriceCents: null });
+          if (cancelled) return;
+          const affordable = maxPriceCents ? sets.filter((offer) => offer.price_all_in_cents <= maxPriceCents) : sets;
+          if (affordable.length > 0) setBiggerPackage(affordable);
+        }
+        if (!cancelled) setResult({ status: "done", offers });
       } catch {
         if (!cancelled) setResult({ status: "error", offers: [] });
       }
     })();
     return () => { cancelled = true; };
-  }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_, showOverBudget]);
+  }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_, showOverBudget, biggerNeed]);
 
   // The list claims "lowest all-in price first", so enforce it rather than trusting input order.
   const offers = [...(result.offers || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
@@ -173,6 +191,26 @@ export default function OffersResults({
               >
                 Show those {overBudget.length === 1 ? "prices" : "offers"}
               </button>
+            </>
+          ) : biggerPackage ? (
+            <>
+              <p className="mt-2" data-testid="results-bigger-package">
+                No pair is posted for {tireSize} right now, but {biggerPackage.length === 1
+                  ? "a shop here quotes a set of four"
+                  : `${biggerPackage.length} offers here are sets of four`} from{" "}
+                {formatPrice(biggerPackage[0].price_all_in_cents)} all-in, and four tires priced
+                together usually cost less per tire than a pair.
+              </p>
+              {onSwitchNeed && (
+                <button
+                  type="button"
+                  onClick={onSwitchNeed}
+                  className="t4t-btn-secondary t4t-focus mt-3 w-full sm:w-auto"
+                  data-testid="results-show-sets"
+                >
+                  Show sets of four
+                </button>
+              )}
             </>
           ) : (
             <p className="mt-2">We can still check nearby sizes and partner-shop inventory.</p>

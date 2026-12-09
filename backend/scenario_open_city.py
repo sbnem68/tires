@@ -13,8 +13,10 @@ What it does, in this order:
 2. Opens the city: ``launch_status = 'live'`` and ``public_listing_enabled = True``. Indexing stays off,
    because opening a city to drivers and opening it to Google are separate decisions.
 3. Turns up to N rows of Sam's master list for that city into shops with ``is_demo = True`` and
-   ``status = 'active'``, plus two offers each at one common size, so a driver reaching the prices step
-   sees two real choices rather than one.
+   ``status = 'active'``, plus offers at one common size, so a driver reaching the prices step sees
+   real choices rather than one. Every shop quotes both a pair and a set of four, because a driver who
+   asks for two tires and a driver who asks for four are two different journeys and the walkthrough has
+   to be able to run both.
 
 With ``--demo`` it uses the built-in pair instead of the private list, so the journey can be walked in
 a fresh environment. Both shops and all their offers are flagged demo and are removed from every public
@@ -47,14 +49,35 @@ SECOND_SIZE = "205/55R16"
 
 # Used only with --demo. Deliberately not the name of a real business: this pair exists to prove the
 # journey, and calling it anything real would put a real shop's name on invented prices.
+# Prices are per package, in cents, and the pair is deliberately not half the set: mounting and
+# balancing are charged twice, so two tires cost more per tire than four. A driver comparing the two
+# numbers is seeing the real trade-off rather than a made-up one.
 DEMO_SHOPS = [
     {"name": "Demo Hamilton Tire North", "slug": "demo-hamilton-tire-north",
      "address": "100 Demo Road", "phone": "+19055550101", "sells_used_tires": False,
-     "offers": [("Toyo", "semi_known", 24900), ("Michelin", "well_known", 41800)]},
+     "offers": [
+         {"brand": "Toyo", "tier": "semi_known", "condition": "new",
+          "prices": {"set_of_4": 24900, "pair": 13800}},
+         {"brand": "Michelin", "tier": "well_known", "condition": "new",
+          "prices": {"set_of_4": 41800, "pair": 22900}},
+     ]},
     {"name": "Demo Hamilton Tire South", "slug": "demo-hamilton-tire-south",
      "address": "200 Demo Street", "phone": "+19055550102", "sells_used_tires": True,
-     "offers": [("Kumho", "semi_known", 23200), ("Goodyear", "well_known", 39600)]},
+     "offers": [
+         {"brand": "Kumho", "tier": "semi_known", "condition": "new",
+          "prices": {"set_of_4": 23200, "pair": 12800}},
+         {"brand": "Goodyear", "tier": "well_known", "condition": "new",
+          "prices": {"set_of_4": 39600, "pair": 21800}},
+         # One used set, so the "Any (New / Used)" default on the tire step has something to show and
+         # the used-tires labelling is exercised rather than assumed.
+         {"brand": "Kumho", "tier": "semi_known", "condition": "used",
+          "prices": {"set_of_4": 14800, "pair": 8200}},
+     ]},
 ]
+
+# The two packages a driver can be quoted, with the tire count each one covers and the small price
+# step between the first size and the second.
+DEMO_PACKAGES = [("set_of_4", 4, 1500), ("pair", 2, 800)]
 
 
 class ScenarioError(RuntimeError):
@@ -121,16 +144,18 @@ def open_city(session: Session, city_slug: str) -> City:
     return city
 
 
-def _offer_values(shop_id, brand: str, tier: str, price: int, size: str) -> dict:
+def _offer_values(shop_id, brand: str, tier: str, price: int, size: str,
+                  package: str = "set_of_4", tire_count: int = 4,
+                  condition: str = "new") -> dict:
     today = date.today()
     return {
         "shop_id": shop_id,
-        "package_type": "set_of_4",
-        "tire_count": 4,
+        "package_type": package,
+        "tire_count": tire_count,
         "brand": brand,
         "brand_tier": tier,
         "tire_type": "all_season",
-        "condition": "new",
+        "condition": condition,
         "tire_sizes": [size],
         "price_all_in_cents": price,
         "status": "active",
@@ -228,27 +253,33 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
                 setattr(shop, key, value)
             session.flush()
 
-        for brand, tier, price in spec["offers"]:
+        for spec_offer in spec["offers"]:
+            brand, tier = spec_offer["brand"], spec_offer["tier"]
+            condition = spec_offer.get("condition", "new")
             for offset, size in enumerate((DEFAULT_SIZE, SECOND_SIZE)):
-                existing = session.scalars(
-                    select(ShopOffer).where(
-                        ShopOffer.shop_id == shop.id, ShopOffer.package_type == "set_of_4",
-                        ShopOffer.brand == brand, ShopOffer.tire_sizes.contains([size]),
-                    )
-                ).one_or_none()
-                # The second size is priced slightly higher, because a 17-inch set never costs the same.
-                values = _offer_values(shop.id, brand, tier, price + offset * 1500, size)
-                if existing is None:
-                    offer = ShopOffer(**values)
-                    session.add(offer)
-                else:
-                    offer = existing
-                    for key, value in values.items():
-                        setattr(existing, key, value)
-                session.flush()
-                # Pictures are what the driver actually looks at, so a walkthrough without them proves
-                # the least important half of an offer. They ride on the offer, not the shop.
-                add_demo_photos(session, offer, brand)
+                for package, tire_count, size_step in DEMO_PACKAGES:
+                    existing = session.scalars(
+                        select(ShopOffer).where(
+                            ShopOffer.shop_id == shop.id, ShopOffer.package_type == package,
+                            ShopOffer.brand == brand, ShopOffer.condition == condition,
+                            ShopOffer.tire_sizes.contains([size]),
+                        )
+                    ).one_or_none()
+                    # The second size is priced slightly higher, because a 17-inch set never costs the same.
+                    price = spec_offer["prices"][package] + offset * size_step
+                    values = _offer_values(shop.id, brand, tier, price, size,
+                                           package=package, tire_count=tire_count, condition=condition)
+                    if existing is None:
+                        offer = ShopOffer(**values)
+                        session.add(offer)
+                    else:
+                        offer = existing
+                        for key, value in values.items():
+                            setattr(existing, key, value)
+                    session.flush()
+                    # Pictures are what the driver actually looks at, so a walkthrough without them
+                    # proves the least important half of an offer. They ride on the offer, not the shop.
+                    add_demo_photos(session, offer, brand)
         session.flush()
         made.append(shop)
     return made

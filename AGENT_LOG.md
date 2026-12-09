@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 05:20 by AG-0025
+- Updated (UTC): 2026-12-09 05:45 by AG-0026
 - Branch / HEAD: `main` at this entry's commit (`92f53df` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -84,7 +84,7 @@ Updated by the most recent entry. Keep to one screen.
   `POST /api/public/quotes/{token}/accept` (approved 2026-12-09) and the older `POST /api/public/leads`
   / `POST /api/public/interest`, all asserted by name in `tests/test_checkpoint2_no_writes.py`. The new
   picture route is a GET
-- Test state (local, last full run): frontend 153 of 153 (14 suites, after AG-0024); backend 262 pass / 14 by-design
+- Test state (local, last full run): frontend 159 of 159 (14 suites, after AG-0026); backend 262 pass / 14 by-design
   failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
   compiles. No pytest has run since AG-0019, because this sandbox has no Postgres; the deploy slices
@@ -1174,4 +1174,60 @@ write `none` rather than leaving a field blank.
   step once; a reload fixes it. Everything on the preview is still demo data
 - Next action: Sam walks the new step himself. The next build slice is still the first Checkpoint 9
   item, the quote card's own booking detail
+- Snapshot updated: yes
+
+### AG-0026 — 2026-12-09 05:45 UTC — Demo pairs as well as sets, and a pair search that never dead-ends
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 to AG-0025
+- Branch / base / HEAD: `main` from `dcd4706`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Sam asked, in session, for demo data in which both two tires and four
+  tires are available, so both journeys can be walked and the backend wiring judged from what a driver
+  actually sees. No new route, no schema change
+- Scope claimed: the staging scenario (`backend/scenario_open_city.py`) and the driver's results screen
+  (`frontend/src/components/site/OffersResults.jsx`, one reducer case in
+  `frontend/src/lib/tireMatchWizard.js`, one prop in `frontend/src/pages/TireMatchPage.jsx`) plus tests.
+  Not touching: the public matcher's rules, the lead schema, the quote and admin surfaces
+- Why this shape: the strict package filter is right - a pair and a set are different purchases - but it
+  makes a pair request dead-end whenever shops have only quoted sets, which is the commonest real case
+  early on. The fix belongs on the results screen, not in the matcher: ask the matcher for exactly what
+  the driver asked for, and only when that comes back empty show the bigger package that does exist
+- What changed:
+  1. Demo shops now quote both packages at both sizes: each shop carries pair and set-of-4 offers,
+     with pairs priced above half a set because mounting is charged twice (Kumho pair $128 vs set $232,
+     Toyo $138/$249, Goodyear $218/$396, Michelin $229/$418). Demo Toronto Tire South also carries one
+     used set ($148) and pair ($82) of Kumho, flagged `condition = 'used'`, so the "Any (New / Used)"
+     default on the tire step has something to show and the used labelling is exercised
+  2. A pair search that returns nothing checks for sets of four in the same city, size, tire type and
+     shop, keeps only those inside the driver's budget, and shows one line plus a "Show sets of four"
+     button inside the empty state. Tapping it switches the wizard's need to `buy_4` on the results
+     step, so the request records what the driver accepted rather than what they first asked for. A
+     set search is never answered with pairs, and the fallback never runs when the driver's own
+     package returned results or when the only sets are over budget
+  3. Nothing is faked to make the empty state reachable: if pairs exist for the size, they are shown
+- Files changed: `backend/scenario_open_city.py`, `frontend/src/components/site/OffersResults.jsx`,
+  `frontend/src/lib/tireMatchWizard.js`, `frontend/src/pages/TireMatchPage.jsx`,
+  `frontend/src/components/site/OffersResults.test.js`, `frontend/src/lib/tireMatchWizard.test.js`
+- Commands run: `yarn test --watchAll=false` (14 suites, 159 tests), `yarn build` (compiled, bundle
+  `main.9a9ddea8.js`), `git push origin main`
+- Tests: frontend 159 of 159 pass. New: three results-screen tests (a pair with no pair posted offers
+  the sets and calls the switch once; a set request never queries pairs and shows no suggestion; sets
+  over budget are withheld) and three reducer tests (switch flips the need and clears the selection,
+  refuses outside step 5, refuses a need that is not a tire purchase). Backend pytest was not run: no
+  Postgres in this sandbox; the scenario's effect was verified against the live preview instead
+- Decisions / approvals: pairs are quoted as a separate offer rather than derived from the set at half
+  price, because a real shop prices them that way and the difference is the point of showing both. The
+  fallback only ever goes upward (pair to set) because telling a driver who wants four tires to buy two
+  would be answering a question they did not ask. The used offers are attached to the shop already
+  flagged `sells_used_tires`, which the offer rules require
+- Wiring note for the backend, for when real shops arrive: the lead already carries `need_type` and a
+  snapshot of the chosen offer, so a driver who switched from a pair to a set is recorded truthfully.
+  What is missing is a way to ask for several packages at once; the cleaner long-term shape is one
+  request with `package_type=pair,set_of_4` returning both, with the results screen grouping them,
+  rather than the second round trip this screen makes on the empty path. That change needs Sam's
+  approval because it widens a public read
+- Blockers / risks: the preview now carries 20 offers per demo city and 60 demo photographs, all flagged
+  demo and removed from public queries in production. Two sizes are quoted, so a driver who types
+  another size still sees the honest no-match state
+- Next action: Sam walks both journeys - buy two tires, and buy four - in Toronto or Hamilton at
+  `225/65R17`, and checks the pair prices read sensibly against the sets
 - Snapshot updated: yes

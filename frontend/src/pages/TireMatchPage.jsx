@@ -451,6 +451,7 @@ export default function TireMatchPage() {
                 onBack={() => dispatch({ type: "back" })}
                 onChangeSize={() => dispatch({ type: "edit-vehicle" })}
                 onRequestOffer={(offer) => dispatch({ type: "request-offer", value: offer })}
+                onSwitchNeed={() => dispatch({ type: "switch-package" })}
               />
             )}
 

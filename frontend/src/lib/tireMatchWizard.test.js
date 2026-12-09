@@ -1,7 +1,7 @@
 // The wizard fills in the tire size when a driver types it nearly right. These tests pin down what
 // "nearly right" means: separators and spacing are forgiven, numbers are never invented, and a size
 // outside the plausible range is left alone rather than guessed at.
-import { guessTireSize, normalizeTireSize } from "@/lib/tireMatchWizard";
+import { guessTireSize, INITIAL_WIZARD_STATE, normalizeTireSize, wizardReducer } from "@/lib/tireMatchWizard";
 
 describe("guessTireSize", () => {
   test.each([
@@ -38,5 +38,32 @@ describe("guessTireSize", () => {
     expect(guessTireSize("225/65")).toBe("");
     expect(guessTireSize("225")).toBe("");
     expect(guessTireSize("R17")).toBe("");
+  });
+});
+
+describe("switching package from the results screen", () => {
+  const atResults = (need) => ({
+    ...INITIAL_WIZARD_STATE,
+    step: 5,
+    need,
+    vehicle: { tireSize: "225/65R17", tireType: "any", saved: true },
+    selectedOffer: { id: "offer-1" },
+  });
+
+  test("a pair request becomes a set request, and nothing stays selected", () => {
+    const next = wizardReducer(atResults("buy_2"), { type: "switch-package" });
+    expect(next.need).toBe("buy_4");
+    expect(next.selectedOffer).toBeNull();
+    expect(next.step).toBe(5);
+  });
+
+  test("only the results step can switch, so a mid-wizard tap cannot rewrite an answer", () => {
+    const earlier = { ...atResults("buy_2"), step: 3 };
+    expect(wizardReducer(earlier, { type: "switch-package" })).toBe(earlier);
+  });
+
+  test("a need that is not a tire purchase is left alone", () => {
+    const repair = atResults("repair");
+    expect(wizardReducer(repair, { type: "switch-package" })).toBe(repair);
   });
 });

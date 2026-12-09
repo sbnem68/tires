@@ -375,6 +375,14 @@ export const wizardReducer = (state, action) => {
       return { ...state, preferences: { ...state.preferences, [action.field]: action.value } };
     case "continue-preferences":
       return state.step === 4 && canContinuePreferences(state) ? { ...state, step: 5 } : state;
+    // A driver who asked for two tires but was only quoted sets of four can take the set without
+    // walking back through the wizard. The need itself changes, so the request records what they
+    // accepted rather than what they first asked for.
+    case "switch-package": {
+      if (state.step !== 5) return state;
+      const other = state.need === "buy_2" ? "buy_4" : state.need === "buy_4" ? "buy_2" : null;
+      return other ? { ...state, need: other, selectedOffer: null } : state;
+    }
     // Checkpoint 7: pick an offer (or none) and move to the request step.
     case "request-offer":
       return state.step === 5

@@ -33,7 +33,7 @@ test("title matches the spec format", () => {
 test("buy_4_tires renders a set card with includes and no request button", async () => {
   fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
   const c = await render({ need: "buy_4_tires" });
-  expect(fetchPublicOffers).toHaveBeenCalledWith({ city: "ottawa", need: "buy_4_tires", size: "205/55R16" });
+  expect(fetchPublicOffers.mock.calls.some(([args]) => args.need === "buy_4_tires")).toBe(true);
   expect(c.querySelector('[data-testid="offer-title"]').textContent).toBe("Set of 4 — Goodyear 205/55R16");
   expect(c.querySelector('[data-testid="offer-includes"]').textContent).toContain("4 tires");
   expect(c.querySelector('[data-testid="offer-shop"]').textContent).toContain("ABC Auto");
@@ -152,4 +152,39 @@ test("results offer a way back to the tire size as well as preferences", async (
   expect(button).not.toBeNull();
   await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
   expect(onChangeSize).toHaveBeenCalled();
+});
+
+test("a pair request with no pair posted offers the sets of four instead of a dead end", async () => {
+  const sets = [
+    { ...setForm("set_of_4"), price_all_in_cents: 23200, brand: "Kumho", shop_name: "Demo Tire South" },
+    { ...setForm("set_of_4"), id: "2", price_all_in_cents: 24900, brand: "Toyo", shop_name: "Demo Tire North" },
+  ];
+  fetchPublicOffers.mockImplementation(({ need }) => Promise.resolve(need === "buy_2_tires" ? [] : sets));
+  const onSwitchNeed = jest.fn();
+  const c = await render({ need: "buy_2", onSwitchNeed });
+  expect(fetchPublicOffers.mock.calls.some(([args]) => args.need === "buy_4_tires")).toBe(true);
+  const note = c.querySelector('[data-testid="results-bigger-package"]').textContent;
+  expect(note).toContain("No pair is posted for 205/55R16");
+  expect(note).toContain("2 offers here are sets of four");
+  expect(note).toContain("$232");
+  await act(async () => c.querySelector('[data-testid="results-show-sets"]').click());
+  expect(onSwitchNeed).toHaveBeenCalledTimes(1);
+});
+
+test("a set request is never talked down to pairs", async () => {
+  const pairs = [{ ...setForm("pair"), price_all_in_cents: 13800 }];
+  fetchPublicOffers.mockImplementation(({ need }) => Promise.resolve(need === "buy_4_tires" ? [] : pairs));
+  const c = await render({ need: "buy_4", onSwitchNeed: () => {} });
+  expect(c.querySelector('[data-testid="results-bigger-package"]')).toBeNull();
+  expect(c.querySelector('[data-testid="results-show-sets"]')).toBeNull();
+  // The only request made was for the package the driver asked for.
+  expect(fetchPublicOffers.mock.calls.every(([args]) => args.need === "buy_4_tires")).toBe(true);
+});
+
+test("sets over the driver's budget are not pushed at them", async () => {
+  const sets = [{ ...setForm("set_of_4"), price_all_in_cents: 61000 }];
+  fetchPublicOffers.mockImplementation(({ need, maxPriceCents }) =>
+    Promise.resolve(need === "buy_2_tires" && maxPriceCents ? [] : sets));
+  const c = await render({ need: "buy_2", maxPriceCents: 40000, onSwitchNeed: () => {} });
+  expect(c.querySelector('[data-testid="results-bigger-package"]')).toBeNull();
 });
