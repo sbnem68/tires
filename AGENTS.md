@@ -25,10 +25,16 @@ below in order. Do not skip step 1 and do not skip step 6.
    Commit that claim on your working branch before the first substantive edit.
 5. **Work.** Stay inside the claimed scope. If the scope must grow, update the claim and say so in the
    entry. Run the documented test commands in `README.md` and `WORKSPACE_STATE.md`. Record failures
-   exactly, including the by-design ones (the 13 three-city-seed failures and the 9 full-seed
-   failures are expected; do not "fix" them by changing tests or seeds).
+   exactly, including the by-design ones. On the three-city seed plus demo offers, 14 failures are
+   expected: 9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` (one of
+   which, `test_no_public_write_endpoints_exist`, predates the Checkpoint 7 public routes), and the
+   staging architecture-endpoint test. On the full 28-city seed, 9 failures are expected because those
+   tests assert the restricted three-city preview. Do not "fix" them by changing tests or seeds.
 6. **Log.** Append an entry to `AGENT_LOG.md` using the template in that file, refresh the Status
    Snapshot, and release your claim. Then run `python3 scripts/agent_log_check.py`.
+   - **Keep `WORKSPACE_STATE.md` true.** Refresh its HEAD, test counts, local paths, approvals, blockers
+     and next action in the same commit as the work. A snapshot that lags two commits is how an agent
+     ends up rebuilding something that exists.
    - **Assume you will be stopped without warning.** Credits run out, connections drop. Every slice
      ends with a pushed entry that names the exact state: what runs, the command you ran and its count,
      what is half-written, and one next action. If a slice will not finish in this session, push a

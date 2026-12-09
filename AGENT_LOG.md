@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0012
+- Updated (UTC): 2026-12-08 by AG-0013
 - Branch / HEAD: `main` at `88e0093` when this snapshot was refreshed
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
@@ -578,4 +578,25 @@ write `none` rather than leaving a field blank.
   unbuilt. The Railway `DATABASE_URL` and real shop offer data are still the two live blockers
 - Next action: quotes and booking on top of a recorded confirmation - quote with 72-hour expiry, then a
   booking the backend refuses without a confirmation
+- Snapshot updated: yes
+
+### AG-0013 — 2026-12-08 — The same currency rule, written into AGENTS.md so it survives this session
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0012
+- Branch / base / HEAD: `main` from `14f5d80`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved. Follows Sam's handoff question and AG-0012
+- Scope claimed: two corrections in `AGENTS.md` only - the stale by-design failure count in step 5, and
+  an explicit instruction in step 6 to refresh `WORKSPACE_STATE.md` with the work. No code changes
+- Files changed: `AGENTS.md`, this file
+- Commands run: `python3 scripts/agent_log_check.py`, `git commit`, `git push origin main`
+- Tests: none - documentation only. The by-design figures come from the stashed baseline run recorded
+  in AG-0010 (146 passed, the same 14 failures) and the runs in AG-0011
+- Decisions / approvals: AGENT_LOG rule 5 already asked for a snapshot refresh, but every agent reads
+  `AGENTS.md` first and its step 6 did not mention `WORKSPACE_STATE.md`, which is exactly the file that
+  had drifted three checkpoints; naming it there is what makes the rule survive a session where the
+  reading agent skips the log. The failure count in step 5 was also wrong (13 where the real number is
+  14) and is now stated by file and by name so it cannot silently drift again
+- Blockers / risks: none. Documentation-only, so the tested state is unchanged at frontend 92 of 92 and
+  backend 181 pass / 14 by design
+- Next action: quotes and booking on top of a recorded confirmation
 - Snapshot updated: yes
