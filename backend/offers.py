@@ -6,7 +6,7 @@ One function (`evaluate_offer`) decides whether an offer may be saved or publish
 import csv
 import io
 import re
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
@@ -249,6 +249,7 @@ def publish_offer(session: Session, offer: ShopOffer) -> list[str]:
                 ShopOffer.valid_until < func.now(),
             ).values(status="inactive"))
             offer.status = "active"
+            confirm(session, offer, via="admin", extend_validity=False)
             session.flush()
     except IntegrityError:
         offer.status = "draft"
@@ -257,6 +258,73 @@ def publish_offer(session: Session, offer: ShopOffer) -> list[str]:
 
 
 MAX_PUBLIC_OFFERS = 10
+
+# How long a shop's word on a price is worth showing. One price week: a driver reading a card on
+# Saturday is looking at a price the shop stood behind in the last seven days, never a number that has
+# been drifting since the summer. Confirming is one tap on the shop's own link, so the window is short
+# on purpose - it is cheap to keep true and expensive to let rot.
+FRESHNESS_WINDOW_DAYS = 7
+
+
+def week_start(moment: Optional[datetime] = None) -> date:
+    """The Monday of the price week a moment belongs to (UTC, the storage timezone)."""
+    moment = moment or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return (moment.astimezone(timezone.utc).date() - timedelta(days=moment.astimezone(timezone.utc).weekday()))
+
+
+def week_end(moment: Optional[datetime] = None) -> datetime:
+    """End of the price week: the last second of the coming Sunday, UTC."""
+    return datetime.combine(week_start(moment) + timedelta(days=6), time(23, 59, 59), tzinfo=timezone.utc)
+
+
+def freshness_cutoff(now: Optional[datetime] = None) -> datetime:
+    return (now or datetime.now(timezone.utc)) - timedelta(days=FRESHNESS_WINDOW_DAYS)
+
+
+def confirmed_stamp(offer: ShopOffer) -> Optional[datetime]:
+    """When this price was last stood behind. Never-confirmed rows fall back to when they were written."""
+    return offer.confirmed_at or offer.created_at
+
+
+def is_fresh(offer: ShopOffer, now: Optional[datetime] = None) -> bool:
+    stamp = confirmed_stamp(offer)
+    return stamp is not None and stamp >= freshness_cutoff(now)
+
+
+def confirm(session: Session, offer: ShopOffer, via: str, now: Optional[datetime] = None,
+            extend_validity: bool = True) -> ShopOffer:
+    """The shop stands behind this price for this week.
+
+    One call is the whole "still this price" action: it stamps the confirmation, records which price
+    week it belongs to, and - when the shop has not given a longer window - pushes the offer's expiry to
+    the end of the week so a Monday confirmation does not lapse on Wednesday.
+    """
+    now = now or datetime.now(timezone.utc)
+    offer.confirmed_at = now
+    offer.price_week_start = week_start(now)
+    offer.confirmed_via = via
+    if extend_validity:
+        target = week_end(now)
+        if offer.valid_until is None or offer.valid_until < target:
+            offer.valid_until = target
+    if offer.valid_from is None:
+        offer.valid_from = start_of_day(now.date())
+    session.flush()
+    return offer
+
+
+def freshness_payload(offer: ShopOffer, now: Optional[datetime] = None) -> dict:
+    """What the card and the operator both need to know about how current this price is."""
+    now = now or datetime.now(timezone.utc)
+    stamp = confirmed_stamp(offer)
+    return {
+        "status": "confirmed_this_week" if is_fresh(offer, now) else "needs_reconfirmation",
+        "confirmed_at": stamp.isoformat() if stamp else None,
+        "price_week_start": week_start(now).isoformat(),
+        "window_days": FRESHNESS_WINDOW_DAYS,
+    }
 
 
 def public_offers_query(city_slug: str, need: str, size: str, condition: Optional[str] = None,
@@ -268,6 +336,7 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
     if package is None or not size:
         return None
     now = func.now()
+    fresh_since = freshness_cutoff()
     q = (
         select(ShopOffer)
         .join(Shop, Shop.id == ShopOffer.shop_id)
@@ -284,6 +353,8 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
             ShopOffer.price_all_in_cents > 0,
             ShopOffer.brand_tier.in_(BRAND_TIERS),
             *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
+            # The shop has stood behind this price inside the current window.
+            func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) >= fresh_since,
         )
         .options(joinedload(ShopOffer.shop).joinedload(Shop.city))
         # Exact size only (filter above). Order: the shop the driver arrived from, then lowest all-in price.
@@ -324,6 +395,8 @@ def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
         "city_name": offer.shop.city.name,
         "availability_note": offer.availability_note,
         "valid_until": offer.valid_until.date().isoformat(),
+        "confirmed_at": (confirmed_stamp(offer).isoformat() if confirmed_stamp(offer) else None),
+        "freshness": freshness_payload(offer),
         # The shop's own pictures of the set. This is what a driver is actually choosing between.
         "photos": photo_rules.serialize_many(offer.photos or []),
     }
@@ -338,4 +411,6 @@ def why_not_public(session: Session, offer: ShopOffer) -> list[str]:
     now = datetime.now(timezone.utc)
     if offer.valid_from and offer.valid_from > now:
         reasons.append("Offer has not started yet.")
+    if not is_fresh(offer, now):
+        reasons.append(f"The shop has not confirmed this price in the last {FRESHNESS_WINDOW_DAYS} days.")
     return reasons

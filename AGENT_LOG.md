@@ -72,42 +72,35 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 06:10 by AG-0028
-- Branch / HEAD: `main` at this entry's commit (`92f53df` when the slice started)
+- Updated (UTC): 2026-12-09 05:30 by AG-0029 (sandbox clock; the earlier entries were stamped from
+  the user's machine, which reads about 45 minutes ahead of it)
+- Branch / HEAD: `main` at this entry's commit (`c1abef3` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
-  offer photographs end to end: the backend rules, the driver's strip on the offer cards and the quote
-  page, the operator's uploader, and pictures in the staging scenario. CP8 is governed by the binding
-  product model in `ROADMAP.md` section 1a
-- Public API: read-only except the approved admin routes and two named exceptions,
-  `POST /api/public/quotes/{token}/accept` (approved 2026-12-09) and the older `POST /api/public/leads`
-  / `POST /api/public/interest`, all asserted by name in `tests/test_checkpoint2_no_writes.py`. The new
-  picture route is a GET
-- Test state (local, last full run): frontend 159 of 159 (14 suites, after AG-0026); backend 262 pass / 14 by-design
-  failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
-  `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
-  compiles. No pytest has run since AG-0019, because this sandbox has no Postgres; the deploy slices
-  were verified against the live host instead
-- Migration head: `0004_offer_photos` (single head), applied to the Supabase preview database and
-  reported by the live API as `0004`
-- Deployment: one Railway service built from the repository `Dockerfile` (`railway.json` at `/`),
-  auto-deploying on every push to `main`. `t4.up.railway.app/api/health` returns `{"status":"ok",
-  "database":"connected","migration_revision":"0004","environment":"staging"}`. On a staging boot the
-  container opens hamilton and toronto with the built-in demo pair; production never runs it
-- Data state (Supabase preview, project `yhvnhzkwbvbfpozofjnw`): 28 cities; hamilton and toronto
-  `live`; ottawa `onboarding`; four demo shops `demo-<city>-tire-north|south`, ten active offers per
-  city (five pairs and five sets of four, split across two sizes; one used pair and one used set per
-  city), each offer carrying three demo photographs. Every price, shop name and picture there is
-  invented and marked demo
-- Approved next action: Sam walks both journeys (home, toronto or hamilton, two tires and then four,
-  `225/65R17`) and reports anything that reads wrong. The next build slice is the first Checkpoint 9
-  item, the quote card's own booking detail. AG-0024 onward changed the driver's journey on Sam's
-  instruction: the tire type reads "Any (New / Used)", the condition and vehicle-detail fields are gone,
-  a nearly-typed size is filled in, and pairs are quoted alongside sets
-- Blocked: Wheel-Size domain authorisation; real partner offer data (and therefore real photographs);
-  Railway CLI sign-in from this sandbox (`auth.railway.com` answers 502), so deploys go through the
-  GitHub connection rather than the command line
+  offer photographs end to end. CP8 is governed by the binding product model in `ROADMAP.md` section 1a.
+  CP9 is not opened as a checkpoint; AG-0029 built the shop-side foundation Sam asked for in this thread
+- Public API: read-only except the approved admin routes, three named exceptions
+  (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`) and
+  the new shop routes under `/api/shop/{token}`, which can only touch that one shop's own offers. All
+  are asserted by name in `tests/test_checkpoint2_no_writes.py`
+- Test state (local, last full run, AG-0029): frontend 168 of 168 across 15 suites; backend 276 pass /
+  14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
+  architecture-endpoint test, and 5 in `test_checkpoint1` including
+  `test_no_public_write_endpoints_exist`); production build compiles (`main.04d6750e.js`)
+- Migration head: `0005_email_first_and_offer_freshness` locally (single head). Supabase is still at
+  `0004` and has not been migrated
+- Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 was deployed
+- Data state (Supabase preview, project `yhvnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
+  hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
+  local test database carries the three-city seed plus the four `abc-auto` demo offers
+- Approved next action: the relay wiring Sam asked for in this thread - assign a new lead by shop link,
+  then selected offer, then cheapest, and drive the nudge queue from each city's freshness dial. The
+  shop page and the email-first step still need Sam to walk them
+- Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
+  sandbox; this sandbox's `yarn` absence (the frontend suite runs through `npx craco` after
+  `npm install --legacy-peer-deps`, and `ajv@8` must be installed locally for the build)
 - Working rule: push every completed, tested change immediately
 
 ## Active Claims
@@ -117,6 +110,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0029 | Perplexity Computer (`/root`) | Email-first driver contact (backend `leads.py`, `notifications.py`, `models.py`, migration `0005`, `frontend/src/lib/contact.js`, `ContactStep.jsx`, `TireMatchPage.jsx`, `tireMatchWizard.js`) and the shop intake slice (`backend/intake.py`, `shop_api.py`, admin routes in `admin_api.py`, `offers.py` freshness, `frontend/src/pages/ShopPage.jsx`, `lib/shopApi.js`, `App.js`). Not touching: routing/relay logic, quotes, photos, deployment | `main` | 2026-12-09 05:26 | Building |
 | AG-0019 | Perplexity Computer (`/root`) | The driver-facing picture strip (`frontend/src/components/site/OfferPhotos.jsx`, `OffersResults.jsx`, `QuotePage.jsx`), the operator uploader (`frontend/src/components/admin/OfferPhotoPanel.jsx`, `AdminOffersPage.jsx`, `frontend/src/lib/offersApi.js`), and demo photographs in `backend/scenario_open_city.py`. Not touching: `backend/photos.py`, the photo migration, the public photo route, object storage | `main` | 2026-12-09 06:40 | Building - claim row written after the code it covers (recorded honestly in AG-0019) |
 
 ---
@@ -1278,4 +1272,83 @@ write `none` rather than leaving a field blank.
   scenario
 - Next action: Sam walks two tires and four tires himself; the next build slice is the first Checkpoint 9
   item
+- Snapshot updated: yes
+
+### AG-0029 — 2026-12-09 05:30 UTC — Email-first requests, and the shop's own weekly link
+
+- Agent / session: Perplexity Computer (`/root`), same Perplexity thread as AG-0020 to AG-0028; GitHub
+  CLI in a cloud sandbox with a local Postgres built from the `embedded_postgres` wheel (the sandbox
+  has no system Postgres). Sandbox clock reads 05:26 UTC; the earlier entries in this session were
+  stamped 06:00-06:10 UTC from the user's machine, so the two clocks differ
+- Branch / base / HEAD: `main` from `c1abef3`, ended at this entry's commit
+- Checkpoint / authorisation: none claimed as closed. Sam asked, in this thread, for (a) the backend
+  wiring for shop-submitted offers with location, weekly currency, onboarding at 300+ shops and an
+  efficient lead relay, and (b) email-first, name-optional contact at step 6 with conversion and
+  friction as the priority. This slice builds (b) end to end and the shop-side foundation of (a). No
+  deploy, no hosted migration, no tag, no secret written anywhere
+- Scope claimed: the claim row above. Relay ranking (`routing.py`), quotes and photographs were left
+  exactly as they were
+- Files changed: `backend/alembic/versions/0005_email_first_and_offer_freshness.py` (new),
+  `backend/intake.py` (new), `backend/shop_api.py` (new), `backend/tests/test_checkpoint9_shop_intake.py`
+  (new, 11 tests), `backend/models.py`, `backend/offers.py`, `backend/leads.py`,
+  `backend/notifications.py`, `backend/admin_api.py`, `backend/server.py`,
+  `backend/tests/test_checkpoint7_leads.py`, `backend/tests/test_checkpoint2_no_writes.py`,
+  `backend/tests/test_scenario_open_city.py` (two queries now name `condition="new"`),
+  `frontend/src/lib/contact.js`, `frontend/src/lib/shopApi.js` (new),
+  `frontend/src/components/site/ContactStep.jsx`, `frontend/src/pages/ShopPage.jsx` (new),
+  `frontend/src/pages/ShopPage.test.jsx` (new), `frontend/src/pages/TireMatchPage.jsx`,
+  `frontend/src/pages/TireMatchPage.test.jsx`, `frontend/src/lib/tireMatchWizard.js`,
+  `frontend/src/App.js`, plus this log, `WORKSPACE_STATE.md` and `ROADMAP.md`
+- Commands run: `python3 -m alembic upgrade head` on a freshly created local `tires` database (0001 to
+  0005, single head); `python3 seed.py --review-cities-only --with-demo-offers`;
+  `DATABASE_URL=... APP_ENV=staging NOTIFY_TRANSPORT=console python3 -m pytest -n 0 -q` -> **276 passed,
+  14 failed**; `CI=true npx craco test --watchAll=false` -> **15 suites, 168 tests, all pass**;
+  `CI=true npx craco build` -> compiled, `main.04d6750e.js`. This sandbox has no `yarn` binary, so the
+  suite ran through `npx craco` after `npm install --legacy-peer-deps`; `package.json` and `yarn.lock`
+  were reverted to their committed contents, so the dependency set in the repository is unchanged
+  (`ajv@8` was installed locally only, because `ajv-keywords@5` cannot resolve it from the lockfile's
+  `ajv@6`)
+- Tests: backend 276 pass, 14 fail, and the 14 are exactly the documented by-design set: 9
+  full-28-city directory tests in `test_checkpoint0` (including
+  `test_architecture_endpoint_is_hidden_in_production`) and 5 in `test_checkpoint1` (including
+  `test_no_public_write_endpoints_exist`, which asserts `POST /api/public/leads` does not exist).
+  Note for the next agent: the snapshot previously said "4 in `test_checkpoint1`"; the true count on
+  this three-city seed is 5, verified by stashing this work and re-running the file. The 11 new intake
+  tests pass, and two `test_scenario_open_city` tests that had been failing since the used-offer slice
+  now pass because their queries say `condition="new"` - they assert "two shops, two brands each", and
+  the south demo shop has listed a used set since AG-0026, so the unfiltered query returned five rows.
+  The test's intent was preserved, not its old count
+- Decisions / approvals: email-first contact, a token instead of a login for shops, a one-week freshness
+  window, and a shop that can never publish itself. Sam's own words set the contact rules; the rest are
+  recorded here for his review:
+  - Email-first, per Sam's message: `CONTACT_METHODS` is now `email`, `text`, `call`; a lead needs a
+    working channel, not a phone number. Email alone is enough, name and phone are optional one at a
+    time, and the channel is inferred (email if an address was left, otherwise text) and recorded. A
+    chosen channel still has to agree with what the driver gave, and `ck_leads_reachable` enforces at
+    the database level that a lead carries at least one channel. This also removed the friction Sam
+    named at step 6
+  - The contact step now asks for the email first and labels the channel choice by speed (email needs
+    nothing else, text is the fastest reply, call reaches a rep). Choosing a channel reveals the field
+    it depends on instead of failing silently on submit
+  - A shop's credential is a token in a URL, not an account: the same model as a driver's quote link,
+    rotatable, and it reaches exactly one shop's own prices. No password to reset at 300 shops
+  - What a shop may do is deliberately narrow: read its own list, confirm a price for the week, change
+    a price or take a set down, and add a size. It can never publish itself - a new offer or a price
+    change becomes a draft through the existing operator publish gate, because a typo in a price is a
+    promise we would have to honour
+  - Freshness is one price week: `FRESHNESS_WINDOW_DAYS = 7` from UTC Monday, stored on the offer as
+    `confirmed_at`, `price_week_start` and `confirmed_via`. The public query hides a price nobody has
+    confirmed inside the window, and confirming extends `valid_until` to the end of the week. The
+    operator gets `GET /api/admin/offers/freshness`, a per-city `active/fresh/stale/fresh_pct` dial
+    plus a "shops to nudge" list, so 300 shops is one dashboard instead of an audit
+  - The shop page is one request (`GET /api/shop/{token}`) because the person using it is behind a
+    counter on a phone
+- Blockers / risks: nothing deployed and no hosted migration run, so Supabase is still at `0004`; the
+  shop page has only been exercised by tests and has not been walked in a browser against real data.
+  The relay itself (auto-assignment ranking, the freshness-driven nudge queue) is proposed but not
+  built, and it is the next slice. Migration `0005` adds three nullable columns to `shop_offers` plus an
+  index, and backfills `confirmed_at` from `created_at`, so it is additive and reversible in data terms
+- Next action: the relay wiring Sam asked for - assign a new lead by shop link, then selected offer,
+  then cheapest, and let a city's freshness dial drive the nudge queue, so an unconfirmed shop is
+  chased before its prices drop off the site
 - Snapshot updated: yes

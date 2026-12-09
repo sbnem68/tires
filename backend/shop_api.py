@@ -1,0 +1,69 @@
+"""The shop's own routes. No login, no cookie, no session: the token in the path is the whole credential.
+
+Prefix is /api/shop so it can never be confused with the driver routes (/api/public) or the operator
+routes (/api/admin). A shop link therefore leaks exactly one shop's own prices, never a lead.
+"""
+from typing import Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+import intake
+from db import get_session
+
+router = APIRouter(prefix="/api/shop", tags=["shop"])
+
+
+def _shop(token: str, session: Session):
+    try:
+        return intake.shop_from_token(session, token, touch=True)
+    except intake.IntakeError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+def _fail(exc: "intake.IntakeError"):
+    raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+def _wrap(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except intake.IntakeError as exc:
+        _fail(exc)
+
+
+@router.get("/{token}")
+def shop_home(token: str, session: Session = Depends(get_session)):
+    """One request answers the whole page: who you are, what is live, what needs a tap."""
+    shop = _shop(token, session)
+    view = _wrap(intake.shop_view, session, shop)
+    session.commit()
+    return view
+
+
+@router.post("/{token}/offers", status_code=201)
+def add_offer(token: str, body: dict = Body(...), session: Session = Depends(get_session)):
+    shop = _shop(token, session)
+    result = _wrap(intake.add_offer, session, shop, body)
+    session.commit()
+    return result
+
+
+@router.post("/{token}/offers/{offer_id}/confirm")
+def confirm_offer(token: str, offer_id: str, body: Optional[dict] = Body(default=None),
+                  session: Session = Depends(get_session)):
+    """'Still this price this week.' Optionally with a new price, which then needs publishing."""
+    shop = _shop(token, session)
+    result = _wrap(intake.confirm_offer, session, shop, offer_id, body or {})
+    session.commit()
+    return result
+
+
+@router.post("/{token}/offers/{offer_id}/pause")
+def pause_offer(token: str, offer_id: str, body: Optional[dict] = Body(default=None),
+                session: Session = Depends(get_session)):
+    """'Gone.' Removed from the site immediately; the shop's own history keeps the record."""
+    shop = _shop(token, session)
+    result = _wrap(intake.pause_offer, session, shop, offer_id, (body or {}).get("reason"))
+    session.commit()
+    return result

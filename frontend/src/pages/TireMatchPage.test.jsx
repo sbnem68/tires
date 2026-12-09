@@ -787,9 +787,12 @@ const goToResults = async (entry = "/tire-match") => {
   get.mockRestore();
 };
 
-const fillContact = async ({ phone = "613-555-0142", consent = true } = {}) => {
-  await setValue('[data-testid="contact-first-name"]', "Dana");
-  await setValue('[data-testid="contact-phone"]', phone);
+// Email is the one required detail. Name, phone and the channel are all optional.
+const fillContact = async ({ email = "dana@example.com", phone = "", name = "", method = "", consent = true } = {}) => {
+  await setValue('[data-testid="contact-email"]', email);
+  if (phone) await setValue('[data-testid="contact-phone"]', phone);
+  if (name) await setValue('[data-testid="contact-first-name"]', name);
+  if (method) await click(`[data-testid="contact-method-${method}"] input`);
   if (consent) await click('[data-testid="contact-consent"]');
 };
 
@@ -814,9 +817,9 @@ test("24. The request step asks for nothing until requested and refuses an incom
   // No error is thrown at the driver before they type.
   expect(container.querySelectorAll('[data-testid="contact-error"]').length).toBe(0);
 
-  await setValue('[data-testid="contact-first-name"]', "Dana");
+  await setValue('[data-testid="contact-email"]', "dana@example.com");
   await setValue('[data-testid="contact-phone"]', "555-0142");
-  expect(container.querySelector('[data-testid="contact-error"]').textContent).toContain("10-digit");
+  expect(container.querySelector('[data-testid="contact-error"]').textContent).toContain("does not look complete");
   expect(container.querySelector('[data-testid="submit-request"]').disabled).toBe(true);
 
   await setValue('[data-testid="contact-phone"]', "613-555-0142");
@@ -843,8 +846,7 @@ test("25. Sending posts one lead with attribution, consent and a stable idempote
   });
   await goToResults("/tire-match?city=ottawa&utm_source=google&utm_campaign=spring");
   await click('[data-testid="offer-request"]');
-  await fillContact();
-  await setValue('[data-testid="contact-email"]', "dana@example.com");
+  await fillContact({ name: "Dana", phone: "613-555-0142", method: "text" });
   await click('[data-testid="submit-request"]');
 
   expect(post).toHaveBeenCalledTimes(1);
@@ -874,6 +876,49 @@ test("25. Sending posts one lead with attribution, consent and a stable idempote
   post.mockRestore();
 });
 
+test("25b. Email alone is enough: name, phone and channel are all optional", async () => {
+  const post = jest.spyOn(axios, "post").mockResolvedValue({
+    data: {
+      lead: { reference: "EF34GH56", status: "new" },
+      duplicate: false,
+      confirmation: {
+        first_name: null, city: "Ottawa", contact_method: "email", reference: "EF34GH56",
+        message: "Your Tire Match request has been received.\n\nWe'll email you shortly with available all-in installed options.",
+      },
+    },
+  });
+  await goToResults();
+  await click('[data-testid="offer-request"]');
+  await fillContact({ email: "dana@example.com" });
+  await click('[data-testid="submit-request"]');
+
+  const [, payload] = post.mock.calls[0];
+  expect(payload.contact).toEqual({
+    first_name: null,
+    phone: null,
+    email: "dana@example.com",
+    preferred_contact_method: "email",
+    consent: true,
+    notes: null,
+  });
+  expect(container.querySelector('[data-testid="request-receipt"]').textContent).toContain("Email");
+  post.mockRestore();
+});
+
+test("25c. Choosing text without a number points at the phone field instead of blocking silently", async () => {
+  await goToResults();
+  await click('[data-testid="offer-request"]');
+  await setValue('[data-testid="contact-email"]', "dana@example.com");
+  await click('[data-testid="contact-method-text"] input');
+
+  expect(container.querySelector('[data-testid="contact-error"]').textContent).toContain("mobile number");
+  expect(container.querySelector('[data-testid="submit-request"]').disabled).toBe(true);
+
+  await setValue('[data-testid="contact-phone"]', "613-555-0142");
+  await click('[data-testid="contact-consent"]');
+  expect(container.querySelector('[data-testid="submit-request"]').disabled).toBe(false);
+});
+
 test("26. A failed send keeps the driver's answers and retries with the same key, so no duplicate lead", async () => {
   const post = jest.spyOn(axios, "post")
     .mockRejectedValueOnce(new Error("network"))
@@ -885,7 +930,7 @@ test("26. A failed send keeps the driver's answers and retries with the same key
     });
   await goToResults();
   await click('[data-testid="offer-request"]');
-  await fillContact();
+  await fillContact({ name: "Dana", phone: "613-555-0142", method: "text" });
   await click('[data-testid="submit-request"]');
 
   expect(container.querySelector('[data-testid="contact-submit-error"]')).not.toBeNull();

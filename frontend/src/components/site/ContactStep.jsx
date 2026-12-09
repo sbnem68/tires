@@ -1,6 +1,14 @@
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, Loader2, Lock, MessageSquare, Phone } from "lucide-react";
-import { CONSENT_TEXT, CONTACT_METHOD_OPTIONS, canSubmitContact, formatPhone, contactProblems } from "@/lib/contact";
+import { ArrowLeft, CheckCircle2, Loader2, Lock, Mail, MessageSquare, Phone } from "lucide-react";
+import {
+  CONSENT_TEXT,
+  CONTACT_METHOD_LABELS,
+  CONTACT_METHOD_OPTIONS,
+  canSubmitContact,
+  formatPhone,
+  contactProblems,
+  effectiveContactMethod,
+} from "@/lib/contact";
 import { formatPrice } from "@/lib/offers";
 
 const FieldError = ({ message }) =>
@@ -16,6 +24,8 @@ const inputClass = (invalid) =>
   }`;
 
 const FIELD_KEYS = { firstName: "first_name", phone: "phone", email: "email", method: "preferred_contact_method", consent: "consent" };
+
+const METHOD_ICONS = { email: Mail, text: MessageSquare, call: Phone };
 
 // Step 6 (Checkpoint 7): the request itself. Contact details are required, consent is required, and
 // the chosen offer is frozen into the lead. Nothing here creates a quote or an appointment.
@@ -72,7 +82,7 @@ export default function ContactStep({
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">We will contact you by</dt>
             <dd className="font-semibold">
-              {request.confirmation.contact_method === "call" ? "Phone call" : "Text message"}
+              {CONTACT_METHOD_LABELS[request.confirmation.contact_method] || "Email"}
             </dd>
           </div>
         </dl>
@@ -97,7 +107,10 @@ export default function ContactStep({
     ...(request.problem || {}),
   };
   const edit = (field, value) => {
-    setTouched((current) => ({ ...current, [`contact.${FIELD_KEYS[field] || field}`]: true }));
+    // Choosing a channel reveals the detail that channel depends on, so its message appears now
+    // rather than only after a failed submit.
+    const keys = field === "method" ? ["contact.phone", "contact.email"] : [`contact.${FIELD_KEYS[field] || field}`];
+    setTouched((current) => ({ ...current, ...Object.fromEntries(keys.map((key) => [key, true])) }));
     onField(field, value);
   };
   const submitting = request.status === "submitting";
@@ -121,7 +134,7 @@ export default function ContactStep({
           Where should we send your options?
         </h1>
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-          We text you the all-in installed prices for {tireSize || "your size"} in {cityName}. One short
+          We email you the all-in installed prices for {tireSize || "your size"} in {cityName}. One
           message, no obligation, nothing to pay now.
         </p>
       </div>
@@ -155,26 +168,73 @@ export default function ContactStep({
       >
         <div className="space-y-5">
           <div>
-            <label htmlFor="contact-first-name" className="mb-2 block text-sm font-semibold">
-              First name
+            <label htmlFor="contact-email" className="mb-2 block text-sm font-semibold">
+              Email
             </label>
             <input
-              id="contact-first-name"
-              type="text"
-              autoComplete="given-name"
-              maxLength={80}
-              className={inputClass(problems["contact.first_name"])}
-              value={contact.firstName}
-              onChange={(event) => edit("firstName", event.target.value)}
-              data-testid="contact-first-name"
-              required
+              id="contact-email"
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              maxLength={200}
+              className={inputClass(problems["contact.email"])}
+              value={contact.email}
+              onChange={(event) => edit("email", event.target.value)}
+              placeholder="you@example.com"
+              data-testid="contact-email"
             />
-            <FieldError message={problems["contact.first_name"]} />
+            <FieldError message={problems["contact.email"]} />
+            {!problems["contact.email"] && (
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="contact-email-hint">
+                This is all we need. No phone number, no account, no payment details.
+              </p>
+            )}
           </div>
+
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">How should we reach you?</legend>
+            <p className="mb-2 text-xs text-muted-foreground" data-testid="contact-method-hint">
+              Pick the speed you want. Email needs nothing else; text or call needs a mobile number.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {CONTACT_METHOD_OPTIONS.map((option) => {
+                const Icon = METHOD_ICONS[option.value] || Mail;
+                const checked = effectiveContactMethod(contact) === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={`t4t-focus flex min-h-[64px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
+                      checked
+                        ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]"
+                        : "bg-card hover:bg-muted"
+                    }`}
+                    data-testid={`contact-method-${option.value}`}
+                  >
+                    <input
+                      type="radio"
+                      name="contact-method"
+                      className="mt-1 h-4 w-4 accent-[hsl(var(--t4t-cta))]"
+                      value={option.value}
+                      checked={checked}
+                      onChange={() => edit("method", option.value)}
+                    />
+                    <span>
+                      <span className="flex items-center gap-2 font-medium">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                        {option.label}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{option.hint}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <FieldError message={problems["contact.preferred_contact_method"]} />
+          </fieldset>
 
           <div>
             <label htmlFor="contact-phone" className="mb-2 block text-sm font-semibold">
-              Mobile number
+              Mobile number <span className="font-normal text-muted-foreground">(optional)</span>
             </label>
             <input
               id="contact-phone"
@@ -186,7 +246,6 @@ export default function ContactStep({
               onChange={(event) => edit("phone", event.target.value)}
               placeholder="(613) 555-0142"
               data-testid="contact-phone"
-              required
             />
             <FieldError message={problems["contact.phone"]} />
             {!problems["contact.phone"] && formatPhone(contact.phone) !== contact.phone && contact.phone && (
@@ -197,59 +256,21 @@ export default function ContactStep({
           </div>
 
           <div>
-            <label htmlFor="contact-email" className="mb-2 block text-sm font-semibold">
-              Email <span className="font-normal text-muted-foreground">(optional)</span>
+            <label htmlFor="contact-first-name" className="mb-2 block text-sm font-semibold">
+              First name <span className="font-normal text-muted-foreground">(optional)</span>
             </label>
             <input
-              id="contact-email"
-              type="email"
-              autoComplete="email"
-              maxLength={200}
-              className={inputClass(problems["contact.email"])}
-              value={contact.email}
-              onChange={(event) => edit("email", event.target.value)}
-              data-testid="contact-email"
+              id="contact-first-name"
+              type="text"
+              autoComplete="given-name"
+              maxLength={80}
+              className={inputClass(problems["contact.first_name"])}
+              value={contact.firstName}
+              onChange={(event) => edit("firstName", event.target.value)}
+              data-testid="contact-first-name"
             />
-            <FieldError message={problems["contact.email"]} />
+            <FieldError message={problems["contact.first_name"]} />
           </div>
-
-          <fieldset>
-            <legend className="mb-2 text-sm font-semibold">How should we contact you?</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {CONTACT_METHOD_OPTIONS.map((option) => (
-                <label
-                  key={option.value}
-                  className={`t4t-focus flex min-h-[64px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
-                    contact.method === option.value
-                      ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]"
-                      : "bg-card hover:bg-muted"
-                  }`}
-                  data-testid={`contact-method-${option.value}`}
-                >
-                  <input
-                    type="radio"
-                    name="contact-method"
-                    className="mt-1 h-4 w-4 accent-[hsl(var(--t4t-cta))]"
-                    value={option.value}
-                    checked={contact.method === option.value}
-                    onChange={() => edit("method", option.value)}
-                  />
-                  <span>
-                    <span className="flex items-center gap-2 font-medium">
-                      {option.value === "call" ? (
-                        <Phone className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                      )}
-                      {option.label}
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{option.hint}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-            <FieldError message={problems["contact.preferred_contact_method"]} />
-          </fieldset>
 
           <div>
             <label htmlFor="contact-notes" className="mb-2 block text-sm font-semibold">
@@ -295,7 +316,7 @@ export default function ContactStep({
         <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            Your number is only used to send you these options. No account, no payment details.
+            Your email is only used to send you these options. No account, no payment details.
           </p>
           <button
             type="submit"

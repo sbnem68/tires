@@ -1,0 +1,367 @@
+"""The shop's own side of the marketplace: one private link, no account, prices kept current by the
+person who actually knows them.
+
+Why a token and not a login
+---------------------------
+300 shops with passwords is 300 password resets, 300 support calls and 300 ways to lose a Tuesday. The
+shop already has an email address and a browser; the only thing they need is a link that identifies
+which shop they are. This is the same credential model as a driver's quote link: the token is the
+secret, it is long and random, it can be rotated, and it grants exactly one shop's own data - never
+another shop's, never the operator's inbox, never a driver's contact details.
+
+The three things a shop can do
+------------------------------
+1. **Read** their own offers and how current each one is (`GET  /api/shop/{token}`).
+2. **Confirm** a price for the week - one tap, no typing, the reason they will actually come back.
+3. **Change** a price or mark a set gone, and **add** a new size they now stock.
+
+What a shop cannot do
+---------------------
+Publish itself. A new offer lands as a draft and appears to drivers only through the operator's existing
+publish gate, because a typo in a price is a promise we would have to honour. Confirming an *existing*
+active offer is not publishing: it is the shop repeating a price the operator already approved, and that
+is the action the weekly window depends on.
+
+Every write is recorded on the offer (`confirmed_at`, `price_week_start`, `confirmed_via`) so the
+operator can see, for any city, how much of what drivers are shown was actually confirmed this week.
+"""
+from __future__ import annotations
+
+import secrets
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+import offers as offer_rules
+from models import City, Shop, ShopOffer
+
+TOKEN_BYTES = 24  # 32 url-safe characters
+MAX_OFFERS_PER_RESPONSE = 60
+
+# What a shop is allowed to send. Everything else about an offer is decided by the product, not typed by
+# a shop on a phone: the package implies the tire count, the city comes from the shop, "all-in" is
+# enforced, and the currency is CAD.
+EDITABLE_FIELDS = (
+    "package_type", "tire_size", "brand", "brand_tier", "tire_type", "condition",
+    "price_all_in", "availability_note",
+)
+
+
+class IntakeError(Exception):
+    def __init__(self, message: str, status_code: int = 422):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+# --------------------------------------------------------------------------- tokens
+
+def issue_token(session: Session, shop: Shop, now: Optional[datetime] = None) -> str:
+    """Give the shop a link. Re-issuing rotates it: the old URL stops working, which is the point."""
+    shop.intake_token = secrets.token_urlsafe(TOKEN_BYTES)
+    shop.intake_issued_at = now or datetime.now(timezone.utc)
+    session.flush()
+    return shop.intake_token
+
+
+def shop_from_token(session: Session, token: str, touch: bool = False) -> Shop:
+    token = (token or "").strip()
+    if len(token) < 16:
+        raise IntakeError("That link is not valid.", 404)
+    shop = session.scalar(select(Shop).where(Shop.intake_token == token))
+    if shop is None:
+        raise IntakeError("That link is not valid. Ask us for a new one.", 404)
+    if touch:
+        shop.intake_last_seen_at = datetime.now(timezone.utc)
+    return shop
+
+
+# --------------------------------------------------------------------------- reading
+
+def shop_offers(session: Session, shop: Shop) -> list[ShopOffer]:
+    return list(session.scalars(
+        select(ShopOffer)
+        .where(ShopOffer.shop_id == shop.id)
+        .order_by(ShopOffer.package_type, ShopOffer.brand, ShopOffer.tire_sizes)
+        .limit(MAX_OFFERS_PER_RESPONSE)
+    ).all())
+
+
+def offer_state(offer: ShopOffer, now: Optional[datetime] = None) -> str:
+    """The one word a shop needs: is this price on the site right now, or does it need me?
+
+    `live`        - visible to drivers and confirmed inside the window.
+    `expiring`    - visible, but the week is nearly up; confirming keeps it up.
+    `unconfirmed` - not visible because nobody has confirmed it this week.
+    `draft`       - waiting for the operator to publish it.
+    `paused`      - the shop or the operator took it down.
+    `expired`     - past its own valid-until, so it cannot be shown.
+    """
+    now = now or datetime.now(timezone.utc)
+    if offer.status == "draft":
+        return "draft"
+    if offer.status != "active":
+        return "paused"
+    if offer.valid_until and offer.valid_until < now:
+        return "expired"
+    if not offer_rules.is_fresh(offer, now):
+        return "unconfirmed"
+    remaining = offer_rules.FRESHNESS_WINDOW_DAYS - (now - offer_rules.confirmed_stamp(offer)).days
+    return "expiring" if remaining <= 2 else "live"
+
+
+STATE_COPY = {
+    "live": "Showing to drivers. Confirmed this week.",
+    "expiring": "Showing to drivers, but this confirmation is nearly a week old.",
+    "unconfirmed": "Hidden until you confirm this price for this week.",
+    "draft": "Waiting for us to publish it.",
+    "paused": "Not showing. You or we took it down.",
+    "expired": "Past the last date you gave us.",
+}
+
+
+def serialize_offer(offer: ShopOffer) -> dict:
+    state = offer_state(offer)
+    return {
+        "id": str(offer.id),
+        "package_type": offer.package_type,
+        "package_label": offer_rules.PACKAGE_LABELS.get(offer.package_type, offer.package_type),
+        "tire_size": offer.tire_sizes[0] if offer.tire_sizes else None,
+        "brand": offer.brand,
+        "brand_tier": offer.brand_tier,
+        "tire_type": offer.tire_type,
+        "condition": offer.condition,
+        "price_all_in_cents": offer.price_all_in_cents,
+        "availability_note": offer.availability_note,
+        "state": state,
+        "state_label": STATE_COPY.get(state, state),
+        "confirmed_at": offer_rules.confirmed_stamp(offer).isoformat() if offer_rules.confirmed_stamp(offer) else None,
+        "valid_until": offer.valid_until.date().isoformat() if offer.valid_until else None,
+        "needs_confirmation": state in ("unconfirmed", "expiring"),
+    }
+
+
+def shop_view(session: Session, shop: Shop) -> dict:
+    """Everything the shop's page needs in one response, so the phone makes one request, not five."""
+    now = datetime.now(timezone.utc)
+    rows = [serialize_offer(o) for o in shop_offers(session, shop)]
+    live = [r for r in rows if r["state"] in ("live", "expiring")]
+    needing = [r for r in rows if r["needs_confirmation"]]
+    city = session.get(City, shop.city_id)
+    return {
+        "shop": {
+            "name": shop.name,
+            "city": city.name if city else None,
+            "city_slug": city.slug if city else None,
+            "status": shop.status,
+            "address": shop.address,
+            "phone": shop.phone,
+            "install_capacity_per_day": shop.install_capacity_per_day,
+            "sells_used_tires": shop.sells_used_tires,
+        },
+        "summary": {
+            "total": len(rows),
+            "live": len(live),
+            "needs_confirmation": len(needing),
+            "drafts": len([r for r in rows if r["state"] == "draft"]),
+            "checked_at": now.isoformat(),
+            "window_days": offer_rules.FRESHNESS_WINDOW_DAYS,
+        },
+        "offers": rows,
+        "can_add": EDITABLE_FIELDS,
+    }
+
+
+# --------------------------------------------------------------------------- writing
+
+def _cents(value) -> int:
+    """$260.00, 260, "260.00", "$1,240" -> integer cents. Anything else is zero and gets rejected."""
+    if value in (None, ""):
+        return 0
+    text = str(value).replace("$", "").replace(",", "").strip()
+    try:
+        from decimal import Decimal, InvalidOperation
+        amount = Decimal(text)
+    except (InvalidOperation, ValueError):
+        return 0
+    if amount <= 0:
+        return 0
+    return int((amount * 100).to_integral_value())
+
+
+def _clean(value, limit: int = 200) -> str:
+    return ("" if value is None else str(value)).strip()[:limit]
+
+
+def values_from_body(body: dict, existing: Optional[ShopOffer] = None) -> dict:
+    """One body shape for add, edit and confirm. Missing fields keep what the offer already had."""
+    body = body if isinstance(body, dict) else {}
+    v = {}
+    v["package_type"] = _clean(body.get("package_type"), 20).lower() or (
+        existing.package_type if existing else "")
+    raw_size = _clean(body.get("tire_size"), 40)
+    v["tire_size"] = offer_rules.normalize_size(raw_size) if raw_size else (
+        (existing.tire_sizes[0] if existing and existing.tire_sizes else ""))
+    v["brand"] = _clean(body.get("brand"), 80) or (existing.brand if existing else "")
+    v["brand_tier"] = _clean(body.get("brand_tier"), 40).lower().replace("-", "_") or (
+        existing.brand_tier if existing else "")
+    v["tire_type"] = _clean(body.get("tire_type"), 20).lower() or (existing.tire_type if existing else "unknown")
+    v["condition"] = _clean(body.get("condition"), 10).lower() or (existing.condition if existing else "new")
+    v["availability_note"] = _clean(body.get("availability_note"), 200) or (
+        existing.availability_note if existing else None)
+    if body.get("price_all_in") not in (None, ""):
+        v["price_all_in_cents"] = _cents(body.get("price_all_in"))
+    else:
+        v["price_all_in_cents"] = existing.price_all_in_cents if existing else 0
+    # A price agreed on the shop's own link is all-in by definition: tires, mounting, balancing,
+    # disposal and taxes. The shop cannot opt out of that here, and it is the only version of the price
+    # a driver should ever be shown.
+    for field in offer_rules.INCLUDE_FIELDS:
+        v[field] = True
+    v["valid_from_date"] = offer_rules.week_start()
+    v["valid_until_date"] = offer_rules.week_end().date()
+    return v
+
+
+def _validate(session: Session, shop: Shop, values: dict) -> None:
+    reasons = offer_rules.evaluate_offer(shop, values, for_public=False)
+    # evaluate_offer is the same gate the CSV import and the publish button use, so a shop simply
+    # cannot save something the operator would have had to fix later.
+    if reasons:
+        raise IntakeError("; ".join(reasons))
+
+
+def _apply(offer: ShopOffer, values: dict) -> None:
+    offer.package_type = values["package_type"]
+    offer.tire_count = offer_rules.PACKAGE_TIRE_COUNT[values["package_type"]]
+    offer.brand = values["brand"]
+    offer.brand_tier = values["brand_tier"]
+    offer.tire_type = values["tire_type"] if values["tire_type"] in (
+        "winter", "all_season", "summer", "performance") else "unknown"
+    offer.condition = values["condition"]
+    offer.tire_sizes = [values["tire_size"]]
+    offer.price_all_in_cents = values["price_all_in_cents"]
+    offer.availability_note = values["availability_note"]
+    offer.valid_from = offer_rules.start_of_day(values["valid_from_date"])
+    offer.valid_until = offer_rules.end_of_day(values["valid_until_date"])
+
+
+def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] = None) -> dict:
+    """'Still this price.' Re-confirming an active offer is the weekly heartbeat."""
+    offer = _own_offer(session, shop, offer_id)
+    if offer.status == "draft":
+        raise IntakeError("This price has not been published yet. We'll confirm it with you first.", 409)
+    body = body if isinstance(body, dict) else {}
+    price = body.get("price_all_in")
+    if price not in (None, ""):
+        new_cents = _cents(price)
+        if new_cents <= 0:
+            raise IntakeError("That price does not look like a number.", 422)
+        if new_cents != offer.price_all_in_cents:
+            # A price change is not a confirmation: it is a new promise that needs the operator's
+            # publish gate, exactly like a new offer.
+            values = values_from_body(body, offer)
+            _validate(session, shop, values)
+            _apply(offer, values)
+            offer.status = "draft"
+            offer.confirmed_at = None
+            offer.confirmed_via = None
+            session.flush()
+            return {"offer": serialize_offer(offer),
+                    "message": "Price updated and sent for publishing. It will show once we check it."}
+    offer_rules.confirm(session, offer, via="intake")
+    if offer.status != "active":
+        # Re-confirming a paused or expired offer never silently republishes it.
+        return {"offer": serialize_offer(offer), "message": "Saved. This set is not live yet."}
+    session.flush()
+    return {"offer": serialize_offer(offer), "message": "Confirmed for this week."}
+
+
+def pause_offer(session: Session, shop: Shop, offer_id, reason: Optional[str] = None) -> dict:
+    """'We don't have this any more.' Immediate, and it stays down until the shop or the operator acts."""
+    offer = _own_offer(session, shop, offer_id)
+    offer.status = "inactive"
+    offer.availability_note = _clean(reason, 200) or offer.availability_note
+    session.flush()
+    return {"offer": serialize_offer(offer), "message": "Taken off the site."}
+
+
+def add_offer(session: Session, shop: Shop, body: dict) -> dict:
+    """A new size or set. Lands as a draft: the operator's publish gate is unchanged."""
+    values = values_from_body(body)
+    _validate(session, shop, values)
+    offer = ShopOffer(
+        shop_id=shop.id, package_type=values["package_type"],
+        tire_count=offer_rules.PACKAGE_TIRE_COUNT[values["package_type"]],
+        brand=values["brand"], brand_tier=values["brand_tier"], tire_type=values["tire_type"],
+        condition=values["condition"], tire_sizes=[values["tire_size"]],
+        price_all_in_cents=values["price_all_in_cents"], availability_note=values["availability_note"],
+        status="draft", valid_from=offer_rules.start_of_day(values["valid_from_date"]),
+        valid_until=offer_rules.end_of_day(values["valid_until_date"]),
+        **{f: True for f in offer_rules.INCLUDE_FIELDS},
+    )
+    session.add(offer)
+    session.flush()
+    return {"offer": serialize_offer(offer),
+            "message": "Added. We'll check it and put it on the site."}
+
+
+def _own_offer(session: Session, shop: Shop, offer_id) -> ShopOffer:
+    import uuid as _uuid
+    try:
+        oid = _uuid.UUID(str(offer_id))
+    except (ValueError, AttributeError, TypeError):
+        raise IntakeError("That offer reference is not valid.", 404)
+    offer = session.get(ShopOffer, oid)
+    if offer is None or offer.shop_id != shop.id:
+        # Same answer for "does not exist" and "not yours": never confirm someone else's shop.
+        raise IntakeError("That offer is not on your list.", 404)
+    return offer
+
+
+# --------------------------------------------------------------------------- operator side
+
+def freshness_report(session: Session, city_slug: Optional[str] = None) -> dict:
+    """How much of what drivers can see was confirmed this week, by city.
+
+    This is the number that keeps the promise honest at 300 shops: one dial per city, not a manual
+    audit of every offer. It also gives the operator the exact call list - the shops holding the most
+    unconfirmed offers.
+    """
+    now = datetime.now(timezone.utc)
+    q = (
+        select(ShopOffer)
+        .join(Shop, Shop.id == ShopOffer.shop_id)
+        .options(joinedload(ShopOffer.shop).joinedload(Shop.city))
+        .where(ShopOffer.status == "active")
+    )
+    if city_slug:
+        q = q.join(City, City.id == Shop.city_id).where(City.slug == city_slug.lower())
+    rows = list(session.scalars(q).all())
+
+    by_city: dict[str, dict] = {}
+    by_shop: dict[str, dict] = {}
+    for offer in rows:
+        city_name = offer.shop.city.name if offer.shop and offer.shop.city else "unknown"
+        bucket = by_city.setdefault(city_name, {"city": city_name, "active": 0, "fresh": 0, "stale": 0})
+        bucket["active"] += 1
+        fresh = offer_rules.is_fresh(offer, now)
+        bucket["fresh" if fresh else "stale"] += 1
+        if not fresh:
+            shop_bucket = by_shop.setdefault(str(offer.shop_id), {
+                "shop_id": str(offer.shop_id), "shop_name": offer.shop.name,
+                "city": city_name, "has_link": bool(offer.shop.intake_token),
+                "email": offer.shop.email, "stale_offers": 0,
+            })
+            shop_bucket["stale_offers"] += 1
+
+    for bucket in by_city.values():
+        bucket["fresh_pct"] = round(100 * bucket["fresh"] / bucket["active"]) if bucket["active"] else 0
+    return {
+        "checked_at": now.isoformat(),
+        "window_days": offer_rules.FRESHNESS_WINDOW_DAYS,
+        "cities": sorted(by_city.values(), key=lambda b: (-b["stale"], b["city"])),
+        "shops_to_nudge": sorted(by_shop.values(), key=lambda b: -b["stale_offers"]),
+    }

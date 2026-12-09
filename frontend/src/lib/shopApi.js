@@ -1,0 +1,33 @@
+import axios from "axios";
+
+// The shop's own side of the marketplace. No login, no cookie, no analytics: the unguessable token
+// in the link is the whole credential, and it reaches exactly one shop's own prices.
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL?.replace(/\/+$/, "");
+const API = BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
+
+const base = (token) => `${API}/shop/${encodeURIComponent(token)}`;
+
+/** One request answers the whole page: the shop, its summary and every offer. */
+export const getShop = (token) => axios.get(base(token)).then((response) => response.data);
+
+/** "Still this price this week." An optional price makes it a change, which goes to us to publish. */
+export const confirmOffer = (token, offerId, price) =>
+  axios
+    .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/confirm`, price ? { price_all_in: price } : {})
+    .then((response) => response.data);
+
+export const pauseOffer = (token, offerId, reason) =>
+  axios
+    .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/pause`, reason ? { reason } : {})
+    .then((response) => response.data);
+
+export const addOffer = (token, body) =>
+  axios.post(`${base(token)}/offers`, body).then((response) => response.data);
+
+/** A sentence to show for a rejected action, taken from the API when it sends one. */
+export const shopProblem = (error) => {
+  const detail = error?.response?.data?.detail;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (error?.response?.status === 404) return "That link is not valid. Ask us for a fresh one.";
+  return "We couldn’t reach your prices just now. Try again in a moment.";
+};

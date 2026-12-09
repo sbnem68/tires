@@ -33,7 +33,7 @@ NEED_TYPES = ("buy_2", "buy_4", "changeover", "repair", "not_sure")
 PRIORITIES = ("lowest_price", "known_brand", "quality_used", "fastest_appointment", "best_value")
 BUDGETS = ("under_400", "400_600", "600_800", "800_1000", "over_1000", "not_sure")
 URGENCIES = ("today", "tomorrow", "this_week", "next_week", "flexible")
-CONTACT_METHODS = ("text", "call")
+CONTACT_METHODS = ("email", "text", "call")
 QUOTE_STATUSES = ("draft", "sent", "accepted", "declined", "expired", "superseded")
 PAYMENT_STATUSES = ("pending", "paid", "disputed")
 OVERRIDE_TYPES = ("initial_pilot", "five_shop_exception", "combined_market")
@@ -207,6 +207,11 @@ class Shop(Base, Timestamps):
     approved_by: Mapped[Optional[str]] = mapped_column(String(120))
     approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     notes: Mapped[Optional[str]] = mapped_column(Text)
+    # The shop's own link. No account, no password: whoever holds the token is the shop, exactly like a
+    # driver's quote link. Issued by the operator, rotatable, and stored only as a random string.
+    intake_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    intake_issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    intake_last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     city: Mapped[City] = relationship()
     offers: Mapped[list["ShopOffer"]] = relationship(back_populates="shop")
@@ -265,6 +270,12 @@ class ShopOffer(Base, Timestamps):
     valid_from: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     valid_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # Freshness. `confirmed_at` is the last moment the shop stood behind this exact price, and
+    # `price_week_start` is the Monday of the week that confirmation belongs to. A price nobody has
+    # confirmed this week does not belong on a driver's screen.
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    price_week_start: Mapped[Optional[date]] = mapped_column(Date)
+    confirmed_via: Mapped[Optional[str]] = mapped_column(String(20))
 
     shop: Mapped[Shop] = relationship(back_populates="offers")
     photos: Mapped[list["OfferPhoto"]] = relationship(
@@ -352,6 +363,8 @@ class Lead(Base, Timestamps):
         CheckConstraint(_in("budget", BUDGETS, nullable=True), name="ck_leads_budget"),
         CheckConstraint(_in("urgency", URGENCIES, nullable=True), name="ck_leads_urgency"),
         CheckConstraint(_in("preferred_contact_method", CONTACT_METHODS), name="ck_leads_contact_method"),
+        # A lead must be reachable somehow. Email alone is enough; a phone number alone is enough.
+        CheckConstraint("phone IS NOT NULL OR email IS NOT NULL", name="ck_leads_reachable"),
         CheckConstraint("consent_given", name="ck_leads_consent_required"),
         Index("ix_leads_requested_city_status", "requested_city_id", "status"),
         Index("ix_leads_assigned_shop", "assigned_shop_id"),
@@ -395,10 +408,12 @@ class Lead(Base, Timestamps):
     budget: Mapped[Optional[str]] = mapped_column(String(20))
     urgency: Mapped[Optional[str]] = mapped_column(String(20))
 
-    first_name: Mapped[str] = mapped_column(String(80))
-    phone: Mapped[str] = mapped_column(String(32))
+    # Contact details are optional individually and required collectively: email alone is the
+    # default path, a mobile number is only asked for when the driver wants a text or a call.
+    first_name: Mapped[Optional[str]] = mapped_column(String(80))
+    phone: Mapped[Optional[str]] = mapped_column(String(32))
     email: Mapped[Optional[str]] = mapped_column(String(200))
-    preferred_contact_method: Mapped[str] = mapped_column(String(10), default="text", server_default="text")
+    preferred_contact_method: Mapped[str] = mapped_column(String(10), default="email", server_default="email")
     consent_given: Mapped[bool] = mapped_column(Boolean)
     consent_text: Mapped[str] = mapped_column(Text)
     consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -3,14 +3,48 @@
  *
  * These mirror the server exactly; the server is still the authority. Anything this module accepts,
  * the API must accept too, and anything it rejects must never reach the network.
+ *
+ * Email first: a driver can leave an address and nothing else. Name and phone are optional, and the
+ * channel is inferred from whatever they gave us, so the step asks for one thing instead of five.
  */
 
 export const CONSENT_TEXT = "I agree to be contacted about my tire request.";
 
+export const CONTACT_METHODS = ["email", "text", "call"];
+
+/**
+ * Ordered by how little the driver has to hand over: email alone, then text, then a call.
+ * `needs` says which detail the channel depends on, so the step can point at the right field.
+ */
 export const CONTACT_METHOD_OPTIONS = [
-  { value: "text", label: "Text me", hint: "Fastest. We text the options to your mobile." },
-  { value: "call", label: "Call me", hint: "We call once with the options." },
+  {
+    value: "email",
+    label: "Email me",
+    hint: "No phone number needed. We email the all-in prices for your size.",
+    needs: "email",
+    fastest: false,
+  },
+  {
+    value: "text",
+    label: "Text me",
+    hint: "Fastest reply. Add a mobile number and we text the options.",
+    needs: "phone",
+    fastest: true,
+  },
+  {
+    value: "call",
+    label: "Call me",
+    hint: "Talk to a rep. Add a mobile number and we call once with the options.",
+    needs: "phone",
+    fastest: false,
+  },
 ];
+
+export const CONTACT_METHOD_LABELS = {
+  email: "Email",
+  text: "Text message",
+  call: "Phone call",
+};
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
 
@@ -32,26 +66,44 @@ export const formatPhone = (raw = "") => {
 
 export const isValidEmail = (value = "") => EMAIL_RE.test(String(value).trim());
 
+/** The channel the driver actually picked, or the one their details imply. Mirrors the server. */
+export const effectiveContactMethod = (contact = {}) => {
+  const chosen = String(contact.method || "");
+  if (CONTACT_METHODS.includes(chosen)) return chosen;
+  return String(contact.email || "").trim() ? "email" : "text";
+};
+
 /**
  * Field-level problems, keyed the same way the API keys them, so one message list serves both.
- * An empty object means the form may be submitted.
+ * An empty object means the form may be submitted. Only one channel is required; email counts alone.
  */
 export const contactProblems = (contact = {}) => {
   const problems = {};
   const first = String(contact.firstName || "").trim();
-  if (!first) problems["contact.first_name"] = "Your first name is required.";
-  else if (/^\d+$/.test(first)) problems["contact.first_name"] = "Enter a name, not a number.";
+  if (first && /^\d+$/.test(first)) problems["contact.first_name"] = "Enter a name, not a number.";
 
-  const phone = String(contact.phone || "").trim();
-  if (!phone) problems["contact.phone"] = "A mobile number is required so we can send your options.";
-  else if (!normalizePhone(phone)) problems["contact.phone"] = "Enter a 10-digit Canadian or US mobile number.";
+  const phoneRaw = String(contact.phone || "").trim();
+  const phone = phoneRaw ? normalizePhone(phoneRaw) : "";
+  if (phoneRaw && !phone) {
+    problems["contact.phone"] = "That mobile number does not look complete. Check it, or leave it blank and use email.";
+  }
 
-  if (contact.email && !isValidEmail(contact.email)) {
-    problems["contact.email"] = "That email address does not look right.";
+  const email = String(contact.email || "").trim();
+  if (email && !isValidEmail(email)) problems["contact.email"] = "That email address does not look right.";
+
+  if (!phone && !email) {
+    problems["contact.email"] = "Leave an email address (or a mobile number) so we can send your options.";
   }
-  if (!["text", "call"].includes(contact.method)) {
-    problems["contact.preferred_contact_method"] = "Choose text or call.";
+
+  const method = String(contact.method || "");
+  if (method && !CONTACT_METHODS.includes(method)) {
+    problems["contact.preferred_contact_method"] = "Choose email, text or call.";
+  } else if (method === "email" && !email) {
+    problems["contact.email"] = "Add an email address, or choose text or call instead.";
+  } else if ((method === "text" || method === "call") && !phone) {
+    problems["contact.phone"] = "Add a mobile number to be texted or called, or choose email instead.";
   }
+
   if (contact.consent !== true) {
     problems["contact.consent"] = "We need your agreement before we can contact you.";
   }

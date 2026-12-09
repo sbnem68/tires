@@ -1,0 +1,186 @@
+import React, { act } from "react";
+import axios from "axios";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import ShopPage from "@/pages/ShopPage";
+
+jest.mock("axios");
+
+jest.mock("@/components/site/Seo", () => ({ Seo: () => null }));
+
+const token = "shop_tok_123";
+
+const offer = (overrides = {}) => ({
+  id: "o1",
+  package_type: "set_of_4",
+  package_label: "Set of 4",
+  tire_size: "205/55R16",
+  brand: "Michelin",
+  brand_tier: "well_known",
+  tire_type: "all_season",
+  condition: "new",
+  price_all_in_cents: 68000,
+  availability_note: null,
+  state: "live",
+  state_label: "Showing to drivers. Confirmed this week.",
+  confirmed_at: "2026-12-08T12:00:00+00:00",
+  valid_until: "2026-12-14",
+  needs_confirmation: false,
+  ...overrides,
+});
+
+const view = (overrides = {}) => ({
+  shop: {
+    name: "Bytown Commercial Tires",
+    city: "Ottawa",
+    city_slug: "ottawa",
+    status: "active",
+    address: "3165 Swansea Crescent",
+    phone: "+16135550100",
+    install_capacity_per_day: 6,
+    sells_used_tires: false,
+  },
+  summary: {
+    total: 2,
+    live: 1,
+    needs_confirmation: 1,
+    drafts: 0,
+    checked_at: "2026-12-09T12:00:00+00:00",
+    window_days: 7,
+  },
+  offers: [
+    offer(),
+    offer({
+      id: "o2",
+      tire_size: "225/45R17",
+      brand: "Toyo",
+      price_all_in_cents: 56500,
+      state: "unconfirmed",
+      state_label: "Hidden until you confirm this price for this week.",
+      needs_confirmation: true,
+    }),
+  ],
+  can_add: ["package_type", "tire_size", "brand", "price_all_in"],
+  ...overrides,
+});
+
+let container;
+let root;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+const render = async () => {
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={[`/shop/${token}`]}>
+        <Routes>
+          <Route path="/shop/:token" element={<ShopPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  });
+  await act(async () => { await Promise.resolve(); });
+};
+
+const text = () => container.textContent;
+const click = async (testId) => {
+  await act(async () => {
+    container.querySelector(`[data-testid="${testId}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+};
+
+test("one request answers the page: shop, summary and both offers", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  expect(axios.get).toHaveBeenCalledWith(`/api/shop/${token}`);
+  expect(axios.get).toHaveBeenCalledTimes(1);
+  expect(text()).toContain("Bytown Commercial Tires");
+  expect(container.querySelector('[data-testid="shop-summary-live"]').textContent).toBe("1");
+  expect(container.querySelector('[data-testid="shop-summary-needing"]').textContent).toBe("1");
+  expect(text()).toContain("$680");
+  expect(text()).toContain("$565");
+});
+
+test("the offers needing a tap are separated from the ones already showing", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  const needing = container.querySelector('[data-state="unconfirmed"]');
+  const live = container.querySelector('[data-state="live"]');
+  expect(needing).not.toBeNull();
+  expect(live).not.toBeNull();
+  // The weekly tap is the primary action only where it is actually needed.
+  expect(needing.querySelector('[data-testid="shop-offer-confirm-o2"]').className).toContain("t4t-btn-primary");
+  expect(live.querySelector('[data-testid="shop-offer-confirm-o1"]').className).not.toContain("t4t-btn-primary");
+});
+
+test("confirming a price posts once and says it is confirmed for the week", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  axios.post.mockResolvedValueOnce({ data: { offer: offer({ id: "o2", state: "live", needs_confirmation: false }), message: "Confirmed for this week." } });
+  axios.get.mockResolvedValueOnce({ data: view({ summary: { ...view().summary, live: 2, needs_confirmation: 0 } }) });
+
+  await click("shop-offer-confirm-o2");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers/o2/confirm`, {});
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("Confirmed for this week");
+});
+
+test("a changed price is sent for publishing, never swapped in silently", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  await click("shop-offer-change-o1");
+  const input = container.querySelector('[data-testid="shop-offer-price-input-o1"]');
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, "690");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  axios.post.mockResolvedValueOnce({ data: { offer: offer({ state: "draft", needs_confirmation: false }), message: "Price updated and sent for publishing." } });
+  axios.get.mockResolvedValueOnce({ data: view() });
+
+  await click("shop-offer-confirm-o1");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers/o1/confirm`, { price_all_in: "690" });
+  expect(text()).toContain("sent for publishing");
+});
+
+test("a shop can take a set down and the page says so", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  axios.post.mockResolvedValueOnce({ data: { offer: offer({ state: "paused" }), message: "Taken off the site." } });
+  axios.get.mockResolvedValueOnce({ data: view() });
+
+  await click("shop-offer-pause-o2");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers/o2/pause`, {});
+});
+
+test("a bad link explains itself and shows no prices", async () => {
+  axios.get.mockRejectedValueOnce({ response: { status: 404, data: { detail: "That link is not valid. Ask us for a new one." } } });
+  await render();
+
+  expect(container.querySelector('[data-testid="shop-problem"]')).not.toBeNull();
+  expect(text()).toContain("not valid");
+  expect(container.querySelector('[data-testid="shop-offer-confirm-o2"]')).toBeNull();
+});
+
+test("nothing on this page promises a booking, an order or a payment", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  expect(text()).not.toMatch(/reserved|is booked|has been charged|checkout|add to cart/i);
+  expect(text()).toContain("all in");
+});

@@ -131,26 +131,34 @@ def validate(payload: dict, session: Session) -> dict:
     if not need:
         bad("need", "Tell us what you need so we can match the right option.")
 
+    # Name and phone are optional one at a time. What a lead cannot be is unreachable, so the only
+    # hard requirement on this step is one working channel - and email counts on its own.
     first_name = _clean(contact.get("first_name"), 80)
-    if not first_name:
-        bad("contact.first_name", "Your first name is required.")
-    elif first_name.isdigit():
+    if first_name and first_name.isdigit():
         bad("contact.first_name", "Enter a name, not a number.")
 
     phone_raw = _clean(contact.get("phone"), 40)
-    phone = normalize_phone(phone_raw)
-    if not phone_raw:
-        bad("contact.phone", "A mobile number is required so we can send your options.")
-    elif phone is None:
-        bad("contact.phone", "Enter a 10-digit Canadian or US mobile number.")
+    phone = normalize_phone(phone_raw) if phone_raw else None
+    if phone_raw and phone is None:
+        bad("contact.phone", "That mobile number does not look complete. Check it, or use email only.")
 
     email = _clean(contact.get("email"), 200) or None
     if email and not EMAIL_RE.match(email):
         bad("contact.email", "That email address does not look right.")
 
+    if not phone and email is None:
+        bad("contact.email", "Leave an email address (or a mobile number) so we can send your options.")
+
+    # The channel is inferred from what they gave, and only has to agree with it when they choose.
     method = _clean(contact.get("preferred_contact_method"), 10).lower()
-    if method not in CONTACT_METHODS:
-        bad("contact.preferred_contact_method", "Choose text or call.")
+    if not method:
+        method = "email" if email else "text"
+    elif method not in CONTACT_METHODS:
+        bad("contact.preferred_contact_method", "Choose email, text or call.")
+    elif method == "email" and not email:
+        bad("contact.email", "Add an email address, or choose text or call instead.")
+    elif method in ("text", "call") and not phone:
+        bad("contact.phone", "Add a mobile number to be texted or called, or choose email instead.")
 
     if contact.get("consent") is not True:
         bad("contact.consent", "We need your agreement before we can contact you.")
@@ -213,7 +221,7 @@ def validate(payload: dict, session: Session) -> dict:
         "city": city,
         "landing_city_id": landing_city,
         "need": need,
-        "first_name": first_name,
+        "first_name": first_name or None,
         "phone": phone,
         "email": email,
         "preferred_contact_method": method,
@@ -384,7 +392,7 @@ def serialize_lead(lead: Lead, city: Optional[City] = None) -> dict:
         "contact": {
             "first_name": lead.first_name,
             "phone": lead.phone,
-            "phone_display": format_phone(lead.phone),
+            "phone_display": format_phone(lead.phone) if lead.phone else None,
             "email": lead.email,
             "preferred_contact_method": lead.preferred_contact_method,
             "consent_text": lead.consent_text,

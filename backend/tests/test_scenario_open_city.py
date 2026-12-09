@@ -108,7 +108,11 @@ def test_two_shops_are_actually_chooseable_in_the_public_query(session, hamilton
     session.flush()
     names = public_shop_names(session)
     assert len(names) == 2, names
-    rows = session.scalars(offers.public_offers_query("hamilton", "buy_4_tires", SIZE)).unique().all()
+    # New tires only: the south shop also lists a used set (added in AG-0026 to exercise the used
+    # label), and this test is about the two new-tire choices, not about counting every row.
+    rows = session.scalars(
+        offers.public_offers_query("hamilton", "buy_4_tires", SIZE, condition="new")
+    ).unique().all()
     # Two shops, two brands each, all at the size the driver asked about: a real choice, not one card.
     assert len(rows) == 4
     assert len({row.price_all_in_cents for row in rows}) == 4
@@ -198,7 +202,9 @@ def test_every_demo_offer_carries_the_pictures_a_driver_decides_on(session, hami
     """Three is the floor an offer needs to look credible, and a strip of one is not a strip."""
     scenario.run(session, "hamilton", 2, None)
     session.flush()
-    rows = session.scalars(offers.public_offers_query("hamilton", "buy_4_tires", SIZE)).unique().all()
+    rows = session.scalars(
+        offers.public_offers_query("hamilton", "buy_4_tires", SIZE, condition="new")
+    ).unique().all()
     assert len(rows) == 4, "two shops, two brands each at this size"
     for offer in rows:
         pictures = photo_rules.photos_of(session, offer.id)

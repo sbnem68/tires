@@ -82,7 +82,15 @@ def test_every_api_route_is_read_only():
                             "/api/admin/offers/{offer_id}/photos",
                             "/api/admin/offers/{offer_id}/photos/order",
                             "/api/admin/offers/{offer_id}/photos/{photo_id}",
-                            "/api/public/leads", "/api/public/interest"}
+                            "/api/public/leads", "/api/public/interest",
+                            # Shop intake links: the token in the path is the shop's only credential.
+                            # A shop can confirm its own price or add a draft; it cannot publish
+                            # itself, and it can only touch rows that belong to it.
+                            "/api/shop/{token}/offers",
+                            "/api/shop/{token}/offers/{offer_id}/confirm",
+                            "/api/shop/{token}/offers/{offer_id}/pause",
+                            "/api/admin/shops/{shop_id}/intake-link",
+                            "/api/admin/offers/{offer_id}/confirm"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes
@@ -98,9 +106,15 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
     the token; both public routes reject an empty or invalid submission and create nothing."""
     writers = [r for r in api_routes() if set(r.methods) - READ_ONLY_METHODS]
     assert writers
-    public_writers = sorted(r.path for r in writers if not r.path.startswith("/api/admin/"))
+    public_writers = sorted(r.path for r in writers
+                            if not r.path.startswith(("/api/admin/", "/api/shop/")))
     assert public_writers == ["/api/public/interest", "/api/public/leads",
                               "/api/public/quotes/{token}/accept"]
+    # Shop writers all carry a token in the path and refuse an unknown one without touching a row.
+    shop_writers = sorted(r.path for r in writers if r.path.startswith("/api/shop/"))
+    assert shop_writers == ["/api/shop/{token}/offers",
+                            "/api/shop/{token}/offers/{offer_id}/confirm",
+                            "/api/shop/{token}/offers/{offer_id}/pause"]
     before = record_counts()
     for route in writers:
         path = route.path.replace("{offer_id}", "00000000-0000-0000-0000-000000000000")
@@ -109,8 +123,14 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
         if path in ("/api/public/leads", "/api/public/interest"):
             assert response.status_code == 422, response.text
             continue
+        if path.startswith("/api/shop/"):
+            # The shop token is checked before anything else, so an unknown one is a 404 and no write.
+            # 422 is the body being parsed before the token is read; no row is touched either way.
+            assert response.status_code in (404, 422), response.text
+            continue
         if path == "/api/public/quotes/0000000000000000000000000000000000000000/accept":
-            assert response.status_code == 404, response.text
+            # 422 is the body being parsed before the token is read; no row is touched either way.
+            assert response.status_code in (404, 422), response.text
             continue
         # 405 is legitimate: PATCH-only admin routes refuse a POST before any token check runs.
         assert response.status_code in (401, 403, 404, 405, 503), \
@@ -134,6 +154,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
         "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/booking",
         "/api/admin/leads/{lead_id}/quote", "/api/admin/quotes/{quote_id}/accept",
         "/api/admin/quotes/{quote_id}/send",
+        # The shop link the operator issues. It writes a token onto one shop and nothing else.
+        "/api/admin/shops/{shop_id}/intake-link",
     ], admin
     # The admin lead routes that write are the ones that record a conversation: ask, the answer,
     # the quote drawn from it, the driver's acceptance, and the booking. All sit behind the token.
@@ -141,7 +163,9 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
     recording = {"/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
                  "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/quote",
                  "/api/admin/quotes/{quote_id}/accept", "/api/admin/quotes/{quote_id}/send",
-                 "/api/admin/leads/{lead_id}/booking"}
+                 "/api/admin/leads/{lead_id}/booking",
+                 # Issuing a shop's own link. It writes one token onto one shop and nothing else.
+                 "/api/admin/shops/{shop_id}/intake-link"}
     for route in intake_routes:
         if route.path.startswith("/api/admin/") and route.path not in recording:
             assert set(route.methods) <= READ_ONLY_METHODS, f"{route.path} must stay read-only"

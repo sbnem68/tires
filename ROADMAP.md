@@ -1132,6 +1132,29 @@ Use this template for future entries:
 - Known gaps: the funnel still ends without a request action, because lead capture is Checkpoint 7. Budget tiers start at "Under $400", so a driver with a tighter budget cannot express it.
 - Status: Presentation changes are live on `main` locally; nothing is deployed.
 
+### 2026-12-09 — Email-first requests and the shop's own weekly price link
+
+- Checkpoint: unnumbered slice inside Checkpoint 9's shop-onboarding area, requested directly by Sam in
+  the working thread rather than through a checkpoint gate.
+- Type: Scope addition (shop-side intake and a one-week freshness rule) plus Correction (driver contact
+  at step 6).
+- Proposed by: Sam, in the working thread: email should be the route that removes friction at step 6,
+  name and phone optional, channel chosen by how fast the driver wants an answer; and the backend should
+  take shop-submitted offers with location, stay provably current for the week, and scale to 300+ shops.
+- Reason: a request that requires a phone number and a first name loses drivers who would otherwise
+  convert, and 300 shops cannot be kept current by an operator retyping prices. The product model in
+  section 1a already says availability is confirmed with the shop after the ask; this slice is how that
+  confirmation is collected and how a stale price stops being shown.
+- Impact: migration `0005` (nullable lead name/phone plus `ck_leads_reachable`, shop intake token, offer
+  `confirmed_at` / `price_week_start` / `confirmed_via`, a public-freshness index and a size GIN index);
+  `backend/intake.py` and `backend/shop_api.py` (new); the public offer query now requires a
+  confirmation inside the window; three admin routes for issuing links, listing shops with their
+  confirmation counts, and reading a per-city freshness report; `frontend/src/pages/ShopPage.jsx` at
+  `/shop/{token}`; the contact step reordered to email first. No change to the relay's ranking, quotes,
+  photographs, or the operator publish gate: a shop still cannot publish itself.
+- Status: Implemented and tested locally (backend 276 pass / 14 by-design failures, frontend 168 pass,
+  production build compiles). Not deployed; Supabase remains at `0004`.
+
 ## 9. Agent Session Protocol
 
 **At the start of every session**

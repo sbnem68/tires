@@ -3,9 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 02:25 EST (offer photographs end to end - the driver's strip, the operator's
-uploader and demo galleries; see `AGENT_LOG.md` AG-0019 for the newest entry and its Status Snapshot for
-the one-screen version of this file)
+Updated: 2026-12-09, 00:30 EST (AG-0029 - email-first requests at step 6, and the shop's own private
+weekly link with a one-week price window; see `AGENT_LOG.md` AG-0029 for the newest entry and its Status
+Snapshot for the one-screen version of this file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
@@ -52,12 +52,21 @@ the one-screen version of this file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after the picture slice): frontend 130 of 130 across 13
-  suites; backend 262 pass and the same 14 by-design failures on the three-city seed plus demo offers
-  (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
-  `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
-  compiles. Never "fix" a by-design failure by changing the test or the seed.
-- Latest migration head: `0004_offer_photos` (single head, applied locally to the `tires` test database and
+- Latest test status (local, 2026-12-09 after AG-0029): frontend 168 of 168 across 15 suites; backend
+  276 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+  tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
+  `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
+  `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
+  work and re-running. Production build compiles. Never "fix" a by-design failure by changing the test
+  or the seed - but a test whose assertion no longer matches the product does get corrected, and two
+  `test_scenario_open_city` tests were, because they assert "two shops, two brands each" while the
+  south demo shop has listed a used set since AG-0026. `scripts/agent_log_check.py` reports one
+  pre-existing problem, AG-0022 missing its `Files changed` field; it is left uncorrected because the
+  log is append-only.
+- Latest migration head: `0005_email_first_and_offer_freshness` locally (single head; Supabase is
+  still at `0004` and has not been migrated). AG-0029 makes a lead reachable by email alone, gives each
+  shop a rotatable intake token, and stamps every offer with `confirmed_at`, `price_week_start` and
+  `confirmed_via` so a price that nobody confirmed this week stops being shown. Before it, `0004_offer_photos` (single head, applied locally to the `tires` test database and
   to the walkthrough's `hamilton` database). Never run it against a hosted database.
 - Seed mode in use: local `python seed.py --review-cities-only --with-demo-offers` (Ottawa, Toronto, Hamilton plus the `is_demo` partner ABC Auto and four offers).
 - Known product gaps: the quote link is emailed only, so a driver who gave just a mobile number has it

@@ -41,6 +41,16 @@ def transport_name() -> str:
     return "console" if not settings.is_production() else "none"
 
 
+def _phone_display(value: str) -> str:
+    """(613) 555-0142, for the operator's eyes. Import-free so this module never imports leads."""
+    digits = "".join(c for c in (value or "") if c.isdigit())
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    if len(digits) != 10:
+        return value or ""
+    return f"({digits[:3]}) {digits[3:6]}-{digits[6:]}"
+
+
 def operator_email() -> str:
     return os.environ.get("OPERATOR_ALERT_EMAIL", "").strip() or os.environ.get("ADMIN_EMAIL", "").strip()
 
@@ -74,10 +84,15 @@ def driver_confirmation_text(lead, city_name: str) -> str:
     """
     named = [part for part in (vehicle_summary(lead), lead.tire_size) if part]
     detail = ", ".join(named + [city_name])
+    greeting = f"Thanks, {lead.first_name}." if lead.first_name else "Thanks for your request."
+    channel = {
+        "email": "We'll email you shortly with the all-in installed options we can confirm.",
+        "call": "We'll call you shortly with the all-in installed options we can confirm.",
+    }.get(lead.preferred_contact_method, "We'll text you shortly with the all-in installed options we can confirm.")
     return (
-        f"Thanks, {lead.first_name}. Your Tire Match request has been received.\n\n"
+        f"{greeting} Your Tire Match request has been received.\n\n"
         f"We're checking available options for: {detail}.\n\n"
-        f"We'll text you shortly with the all-in installed options we can confirm."
+        f"{channel}"
         f"\n\nIf the one you picked has just gone, we'll send the closest alternatives."
     )
 
@@ -101,9 +116,11 @@ def operator_alert_text(lead, city_name: str, need_label: str) -> str:
     lines = [
         "New Tire Match request",
         "",
-        f"Lead: {lead.first_name} — {lead.phone}"
-        + (f" ({lead.email})" if lead.email else "")
-        + f" — prefers { 'a call' if lead.preferred_contact_method == 'call' else 'a text'}",
+        "Lead: " + (lead.first_name or "no name given")
+        + " — " + (_phone_display(lead.phone) if lead.phone else "no phone")
+        + (f" — {lead.email}" if lead.email else "")
+        + " — prefers " + {"call": "a call", "email": "email", "text": "a text"}.get(
+            lead.preferred_contact_method, "email"),
         f"City: {city_name}",
         f"Vehicle: {vehicle_summary(lead) or 'not provided'}",
         f"Tire size: {lead.tire_size or 'not provided'}",
@@ -157,7 +174,7 @@ def driver_quote_text(lead, quote, shop_name: str, city_name: str,
     price = f"${quote.price_all_in_cents / 100:,.2f}"
     vehicle = vehicle_summary(lead)
     lines = [
-        f"Hi {lead.first_name},",
+        f"Hi {lead.first_name or 'there'},",
         "",
         f"{shop_name} has confirmed this set at this price"
         + (f" for your {vehicle}" if vehicle else "") + ":",
@@ -244,7 +261,7 @@ def send_driver_confirmation(lead, city_name: str) -> Optional[dict]:
 
 def send_operator_alert(lead, city_name: str, need_label: str) -> dict:
     body = operator_alert_text(lead, city_name, need_label)
-    subject = f"New Tire Match request — {lead.first_name}, {city_name}"
+    subject = f"New Tire Match request — {lead.first_name or 'no name given'}, {city_name}"
     return _send(operator_email(), subject, body)
 
 

@@ -22,7 +22,7 @@ import {
   saveWizardProgress,
   wizardReducer,
 } from "@/lib/tireMatchWizard";
-import { createIdempotencyKey, normalizePhone } from "@/lib/contact";
+import { createIdempotencyKey, effectiveContactMethod, normalizePhone } from "@/lib/contact";
 import { getAttribution } from "@/lib/attribution";
 import { problemsFrom, submitLead } from "@/lib/leadsApi";
 
@@ -142,10 +142,13 @@ export default function TireMatchPage() {
       city: state.citySlug,
       need: state.need,
       contact: {
-        first_name: state.contact.firstName.trim(),
-        phone: normalizePhone(state.contact.phone) || state.contact.phone.trim(),
+        // Name and phone are optional; the request only has to be reachable. An empty phone is sent
+        // as null, never as half-typed digits, and the channel is whatever the driver chose or the
+        // one their details imply.
+        first_name: state.contact.firstName.trim() || null,
+        phone: normalizePhone(state.contact.phone) || null,
         email: state.contact.email.trim() || null,
-        preferred_contact_method: state.contact.method,
+        preferred_contact_method: effectiveContactMethod(state.contact),
         consent: state.contact.consent === true,
         notes: state.contact.notes.trim() || null,
       },

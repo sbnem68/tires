@@ -1,0 +1,432 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { CheckCircle2, Loader2, Lock, Plus } from "lucide-react";
+import { Seo } from "@/components/site/Seo";
+import { formatPrice } from "@/lib/offers";
+import { addOffer, confirmOffer, getShop, pauseOffer, shopProblem } from "@/lib/shopApi";
+
+/**
+ * The shop's own page, opened from the private link we email them (Checkpoint 9).
+ *
+ * One request answers everything, because the person using it is standing behind a counter on a
+ * phone. The only action that matters is the weekly one: "still this price?" A shop can also change
+ * a price, take a set down, or add a size — but it can never publish itself, because a typo in a
+ * price is a promise we would have to honour.
+ *
+ * Nothing here is a booking, an order or a payment: the shop is telling us what it sells, and we
+ * show it to drivers only after the operator has published it.
+ */
+
+const STATE_STYLES = {
+  live: "border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]",
+  expiring: "border-amber-400/60 bg-amber-50",
+  unconfirmed: "border-amber-400/60 bg-amber-50",
+  draft: "border-dashed bg-muted",
+  paused: "bg-muted/60",
+  expired: "bg-muted/60",
+};
+
+const PACKAGE_OPTIONS = [
+  { value: "pair", label: "Pair (2 tires)" },
+  { value: "set_of_4", label: "Set of 4" },
+];
+
+const TIER_OPTIONS = [
+  { value: "well_known", label: "Well-known brand" },
+  { value: "semi_known", label: "Lesser-known brand" },
+];
+
+const TIRE_TYPE_OPTIONS = [
+  { value: "all_season", label: "All-season" },
+  { value: "winter", label: "Winter" },
+  { value: "summer", label: "Summer" },
+  { value: "performance", label: "Performance" },
+  { value: "unknown", label: "Not sure" },
+];
+
+function OfferCard({ offer, busy, onConfirm, onPause }) {
+  const [price, setPrice] = useState("");
+  const [showPrice, setShowPrice] = useState(false);
+  const needsTap = offer.needs_confirmation;
+  const canConfirm = offer.state !== "draft";
+  const canPause = offer.state === "live" || offer.state === "expiring" || offer.state === "unconfirmed";
+
+  return (
+    <article
+      className={`rounded-2xl border p-4 ${STATE_STYLES[offer.state] || "bg-card"}`}
+      data-testid={`shop-offer-${offer.id}`}
+      data-state={offer.state}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-semibold" data-testid={`shop-offer-title-${offer.id}`}>
+            {offer.package_label} · {offer.tire_size || "size on request"}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {offer.brand} · {offer.condition === "used" ? "used" : "new"} ·{" "}
+            {offer.tire_type === "unknown" ? "type not set" : offer.tire_type.replace(/_/g, " ")}
+          </p>
+        </div>
+        <p className="shrink-0 text-right font-semibold tabular-nums" data-testid={`shop-offer-price-${offer.id}`}>
+          {formatPrice(offer.price_all_in_cents)}
+          <span className="block text-xs font-normal text-muted-foreground">all in</span>
+        </p>
+      </div>
+
+      <p className="mt-2 text-xs font-medium" data-testid={`shop-offer-state-${offer.id}`}>
+        {offer.state_label}
+      </p>
+
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        {canConfirm && (
+          <button
+            type="button"
+            onClick={() => onConfirm(offer, price)}
+            disabled={busy}
+            className={`t4t-focus inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${
+              needsTap ? "t4t-btn-primary" : "border bg-card"
+            }`}
+            data-testid={`shop-offer-confirm-${offer.id}`}
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+            {price ? "Send new price" : "Still this price"}
+          </button>
+        )}
+        {canConfirm && (
+          <button
+            type="button"
+            onClick={() => setShowPrice((current) => !current)}
+            className="t4t-focus inline-flex min-h-[44px] items-center justify-center rounded-xl border bg-card px-4 text-sm font-medium"
+            data-testid={`shop-offer-change-${offer.id}`}
+          >
+            {showPrice ? "Cancel" : "Change price"}
+          </button>
+        )}
+        {canPause && (
+          <button
+            type="button"
+            onClick={() => onPause(offer)}
+            disabled={busy}
+            className="t4t-focus inline-flex min-h-[44px] items-center justify-center rounded-xl border bg-card px-4 text-sm font-medium text-muted-foreground disabled:opacity-60"
+            data-testid={`shop-offer-pause-${offer.id}`}
+          >
+            We don’t have this
+          </button>
+        )}
+      </div>
+
+      {showPrice && canConfirm && (
+        <div className="mt-3">
+          <label htmlFor={`price-${offer.id}`} className="mb-1 block text-xs font-semibold">
+            New all-in price for this {offer.package_label.toLowerCase()} (fitted, taxes included)
+          </label>
+          <input
+            id={`price-${offer.id}`}
+            inputMode="decimal"
+            value={price}
+            onChange={(event) => setPrice(event.target.value)}
+            placeholder={formatPrice(offer.price_all_in_cents)}
+            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+            data-testid={`shop-offer-price-input-${offer.id}`}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            A new price goes to us to check before it shows — the current price stays up until then.
+          </p>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function AddOfferForm({ token, canAdd, onAdded }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    package_type: "set_of_4",
+    tire_size: "",
+    brand: "",
+    brand_tier: "well_known",
+    tire_type: "all_season",
+    condition: "new",
+    price_all_in: "",
+    availability_note: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [added, setAdded] = useState("");
+
+  const set = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setProblem("");
+    setAdded("");
+    try {
+      const result = await addOffer(token, form);
+      setAdded(result.message || "Added. We’ll check it and put it on the site.");
+      setForm((current) => ({ ...current, tire_size: "", brand: "", price_all_in: "", availability_note: "" }));
+      onAdded?.();
+    } catch (error) {
+      setProblem(shopProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="t4t-focus inline-flex min-h-[44px] items-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold"
+        data-testid="shop-add-open"
+      >
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        Add a size you stock
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="rounded-2xl border bg-card p-4" data-testid="shop-add-form">
+      <h2 className="font-heading text-lg font-semibold">Add a size you stock</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        All-in means tires, mounting, balancing, disposal and taxes — the one price a driver sees.
+        We check it before it goes on the site.
+      </p>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="add-package" className="mb-1 block text-xs font-semibold">Package</label>
+          <select id="add-package" value={form.package_type} onChange={(event) => set("package_type", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
+            {PACKAGE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="add-size" className="mb-1 block text-xs font-semibold">Tire size</label>
+          <input id="add-size" value={form.tire_size} onChange={(event) => set("tire_size", event.target.value)} placeholder="205/55R16" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-size" />
+        </div>
+        <div>
+          <label htmlFor="add-brand" className="mb-1 block text-xs font-semibold">Brand</label>
+          <input id="add-brand" value={form.brand} onChange={(event) => set("brand", event.target.value)} placeholder="Michelin" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-brand" />
+        </div>
+        <div>
+          <label htmlFor="add-price" className="mb-1 block text-xs font-semibold">All-in price</label>
+          <input id="add-price" inputMode="decimal" value={form.price_all_in} onChange={(event) => set("price_all_in", event.target.value)} placeholder="$680.00" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-price" />
+        </div>
+        <div>
+          <label htmlFor="add-tier" className="mb-1 block text-xs font-semibold">Brand type</label>
+          <select id="add-tier" value={form.brand_tier} onChange={(event) => set("brand_tier", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
+            {TIER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="add-type" className="mb-1 block text-xs font-semibold">Tire type</label>
+          <select id="add-type" value={form.tire_type} onChange={(event) => set("tire_type", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
+            {TIRE_TYPE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="add-condition" className="mb-1 block text-xs font-semibold">Condition</label>
+          <select id="add-condition" value={form.condition} onChange={(event) => set("condition", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
+            <option value="new">New</option>
+            <option value="used">Used</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="add-note" className="mb-1 block text-xs font-semibold">Note for drivers (optional)</label>
+          <input id="add-note" value={form.availability_note} onChange={(event) => set("availability_note", event.target.value)} placeholder="In stock today" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" />
+        </div>
+      </div>
+
+      {problem && (
+        <p className="mt-3 text-sm font-medium text-red-600" role="alert" data-testid="shop-add-problem">{problem}</p>
+      )}
+      {added && <p className="mt-3 text-sm font-medium" data-testid="shop-add-added">{added}</p>}
+
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <button type="submit" disabled={busy} className="t4t-btn-primary t4t-focus min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60" data-testid="shop-add-submit">
+          {busy ? "Sending…" : "Send to us"}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="t4t-focus min-h-[44px] rounded-xl border bg-card px-4 text-sm font-medium">
+          Close
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">Fields we accept: {canAdd.join(", ").replace(/_/g, " ")}.</p>
+    </form>
+  );
+}
+
+export default function ShopPage() {
+  const { token } = useParams();
+  const [view, setView] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(() => {
+    let live = true;
+    setLoading(true);
+    setProblem("");
+    getShop(token)
+      .then((data) => { if (live) setView(data); })
+      .catch((error) => { if (live) setProblem(shopProblem(error)); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [token]);
+
+  useEffect(() => load(), [load]);
+
+  const act = async (offer, fn, price) => {
+    setBusyId(offer.id);
+    setNotice("");
+    try {
+      const result = await fn(token, offer.id, price);
+      setNotice(result.message || "");
+      load();
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const shop = view?.shop;
+  const summary = view?.summary;
+  const offers = view?.offers || [];
+  const needing = offers.filter((offer) => offer.needs_confirmation);
+  const live = offers.filter((offer) => !offer.needs_confirmation && (offer.state === "live"));
+  const rest = offers.filter((offer) => !needing.includes(offer) && !live.includes(offer));
+
+  return (
+    <div className="min-h-screen bg-background" data-testid="shop-page">
+      <Seo title="Your prices" indexable={false} />
+      <header className="border-b bg-background">
+        <div className="t4t-container flex h-16 items-center">
+          <Link to="/" className="t4t-focus rounded-md font-heading text-xl font-bold tracking-tight" data-testid="shop-wordmark">
+            Tires<span className="text-[hsl(var(--t4t-cta))]">4</span>Today
+          </Link>
+        </div>
+      </header>
+
+      <main className="t4t-container max-w-2xl py-8">
+        {loading && <div className="h-64 animate-pulse rounded-2xl border bg-muted" data-testid="shop-loading" />}
+
+        {!loading && problem && (
+          <div className="rounded-2xl border bg-card p-6" data-testid="shop-problem">
+            <h1 className="font-heading text-2xl font-bold tracking-tight">We can’t open this link</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{problem}</p>
+          </div>
+        )}
+
+        {!loading && view && (
+          <>
+            <h1 className="font-heading text-3xl font-bold tracking-tight" data-testid="shop-heading">
+              {shop.name}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground" data-testid="shop-city">
+              {shop.city} · prices checked {summary.window_days}-day window
+            </p>
+
+            <section className="mt-4 rounded-2xl border bg-card p-4" data-testid="shop-summary">
+              <p className="text-sm">
+                <strong data-testid="shop-summary-live">{summary.live}</strong> of{" "}
+                <strong data-testid="shop-summary-total">{summary.total}</strong> prices are showing to
+                drivers.
+                {summary.needs_confirmation > 0 && (
+                  <>
+                    {" "}
+                    <strong data-testid="shop-summary-needing">{summary.needs_confirmation}</strong> need a
+                    tap this week.
+                  </>
+                )}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Prices stay up for {summary.window_days} days from the last confirmation. Confirming is
+                one tap, and it is the only thing that keeps a price on the site.
+              </p>
+            </section>
+
+            {notice && (
+              <p className="mt-3 rounded-xl border bg-card p-3 text-sm font-medium" role="status" data-testid="shop-notice">
+                {notice}
+              </p>
+            )}
+
+            {needing.length > 0 && (
+              <section className="mt-6" aria-labelledby="shop-needing">
+                <h2 id="shop-needing" className="font-heading text-lg font-semibold">Needs a tap this week</h2>
+                <div className="mt-3 grid gap-3">
+                  {needing.map((offer) => (
+                    <OfferCard
+                      key={offer.id}
+                      offer={offer}
+                      busy={busyId === offer.id}
+                      onConfirm={(item, price) => act(item, confirmOffer, price)}
+                      onPause={(item) => act(item, pauseOffer)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section className="mt-6" aria-labelledby="shop-live">
+              <h2 id="shop-live" className="font-heading text-lg font-semibold">Showing now</h2>
+              {live.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground" data-testid="shop-live-empty">
+                  Nothing is showing to drivers right now.
+                </p>
+              ) : (
+                <div className="mt-3 grid gap-3">
+                  {live.map((offer) => (
+                    <OfferCard
+                      key={offer.id}
+                      offer={offer}
+                      busy={busyId === offer.id}
+                      onConfirm={(item, price) => act(item, confirmOffer, price)}
+                      onPause={(item) => act(item, pauseOffer)}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {rest.length > 0 && (
+              <section className="mt-6" aria-labelledby="shop-rest">
+                <h2 id="shop-rest" className="font-heading text-lg font-semibold">Drafts and paused</h2>
+                <div className="mt-3 grid gap-3">
+                  {rest.map((offer) => (
+                    <OfferCard
+                      key={offer.id}
+                      offer={offer}
+                      busy={busyId === offer.id}
+                      onConfirm={(item, price) => act(item, confirmOffer, price)}
+                      onPause={(item) => act(item, pauseOffer)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section className="mt-6">
+              <AddOfferForm token={token} canAdd={view.can_add || []} onAdded={load} />
+            </section>
+
+            <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              This link is private to your shop: anyone who has it can see and update these prices. If
+              it was shared by mistake, ask us for a new one and the old link stops working.
+            </p>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

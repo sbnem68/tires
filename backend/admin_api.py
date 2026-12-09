@@ -8,6 +8,7 @@ that record a conversation with a shop, a quote, or a booking that follows from 
 """
 import hmac
 import os
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
@@ -15,11 +16,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from db import get_session
-from models import City, InterestRegistration, Lead, Prospect, ShopOffer
+from models import City, InterestRegistration, Lead, Prospect, Shop, ShopOffer
 from sqlalchemy.orm import joinedload
+import intake
 import interest
 import leads
 import offers
+import notifications
 import photos as photo_rules
 import prospects as prospect_rules
 import quotes as quote_rules
@@ -451,3 +454,86 @@ def list_interest(city: str = Query("", max_length=120),
         "count": len(rows),
         "demand_by_city": interest.demand_by_city(session),
     }
+
+
+# --------------------------------------------------------------------------- shop intake and freshness
+# The operator's side of the shop link. One link per shop, issued here, rotated here. Nothing in this
+# block publishes an offer: publishing still goes through /offers/{id}/publish.
+
+def _shop_or_404(session: Session, shop_id: UUID) -> Shop:
+    shop = session.get(Shop, shop_id)
+    if shop is None:
+        raise HTTPException(status_code=404, detail="Shop not found")
+    return shop
+
+
+def _intake_url(token: str) -> str:
+    base = notifications.public_app_url()
+    path = f"/shop/{token}"
+    return f"{base}{path}" if base else path
+
+
+@router.post("/shops/{shop_id}/intake-link")
+def issue_intake_link(shop_id: UUID, session: Session = Depends(get_session)):
+    """Give a shop its own link. Re-issuing rotates it, which is also how a leaked link is revoked."""
+    shop = _shop_or_404(session, shop_id)
+    token = intake.issue_token(session, shop)
+    session.commit()
+    return {"shop_id": str(shop.id), "shop_name": shop.name, "intake_token": token,
+            "intake_url": _intake_url(token), "issued_at": shop.intake_issued_at.isoformat()}
+
+
+@router.get("/shops")
+def list_shops(city: str = Query("", max_length=120), status: str = Query("", max_length=20),
+               session: Session = Depends(get_session)):
+    """The supply list: every partner with how much of its catalogue is confirmed this week.
+
+    At 300 shops this is the only screen the operator needs to run the week: sort by stale, open the
+    ones with a link missing, and send the link rather than a phone call.
+    """
+    q = select(Shop).options(joinedload(Shop.city)).order_by(Shop.name)
+    if status:
+        q = q.where(Shop.status == status)
+    if city:
+        q = q.join(City, City.id == Shop.city_id).where(City.slug == city.lower())
+    shops = session.scalars(q).unique().all()
+    now = datetime.now(timezone.utc)
+    out = []
+    for shop in shops:
+        active = [o for o in shop.offers if o.status == "active"]
+        fresh = [o for o in active if offers.is_fresh(o, now)]
+        out.append({
+            "id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
+            "city": shop.city.name if shop.city else None,
+            "city_slug": shop.city.slug if shop.city else None,
+            "email": shop.email, "phone": shop.phone,
+            "install_capacity_per_day": shop.install_capacity_per_day,
+            "active_offers": len(active), "confirmed_this_week": len(fresh),
+            "stale_offers": len(active) - len(fresh),
+            "has_intake_link": bool(shop.intake_token),
+            "intake_last_seen_at": shop.intake_last_seen_at.isoformat() if shop.intake_last_seen_at else None,
+        })
+    return {"shops": out, "count": len(out),
+            "window_days": offers.FRESHNESS_WINDOW_DAYS, "checked_at": now.isoformat()}
+
+
+@router.get("/offers/freshness")
+def offers_freshness(city: str = Query("", max_length=120), session: Session = Depends(get_session)):
+    """Per-city freshness plus the nudge list: which shops hold the most unconfirmed prices."""
+    return intake.freshness_report(session, city or None)
+
+
+@router.post("/offers/{offer_id}/confirm")
+def confirm_offer(offer_id: UUID, session: Session = Depends(get_session)):
+    """Record that the shop stood behind this price today, on the phone or by email.
+
+    The operator is the shop's voice here. It extends nothing but the freshness window: the offer's own
+    dates and status are untouched.
+    """
+    offer = _get(session, offer_id)
+    offers.confirm(session, offer, via="admin", extend_validity=True)
+    session.commit()
+    return {"offer_id": str(offer.id), "confirmed_at": offer.confirmed_at.isoformat(),
+            "price_week_start": offer.price_week_start.isoformat(),
+            "valid_until": offer.valid_until.date().isoformat() if offer.valid_until else None,
+            "why_not_public": offers.why_not_public(session, offer)}

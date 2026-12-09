@@ -164,14 +164,49 @@ def test_consent_is_required(client, session):
     assert session.scalar(select(func.count()).select_from(Lead)) == 0
 
 
-def test_missing_name_and_phone_are_reported_together(client):
+def test_a_malformed_phone_is_reported_but_a_blank_name_is_not(client):
+    """Email-first: a name is a nicety and a phone is optional, so neither is a reason to refuse a
+    driver. A phone that is half-typed is still worth flagging, because text and call need it."""
     body = payload()
     body["contact"]["first_name"] = " "
     body["contact"]["phone"] = "12345"
     response = client.post("/api/public/leads", json=body)
     assert response.status_code == 422
     fields = {p["field"] for p in response.json()["detail"]["problems"]}
-    assert {"contact.first_name", "contact.phone"} <= fields
+    assert fields == {"contact.phone"}
+
+
+def test_a_lead_with_email_only_is_accepted(client, session):
+    """The conversion path this step exists for: an address, no name, no number."""
+    body = payload()
+    body["contact"] = {"email": "dana@example.com", "consent": True}
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201, response.text
+    lead = session.scalar(select(Lead).where(Lead.email == "dana@example.com"))
+    assert lead is not None
+    assert lead.first_name is None and lead.phone is None
+    assert lead.preferred_contact_method == "email"
+    driver_mail = next(m for m in notifications.OUTBOX if m["to"] == "dana@example.com")
+    assert "We'll email you shortly" in driver_mail["body"]
+    assert response.json()["confirmation"]["contact_method"] == "email"
+
+
+def test_a_lead_with_no_reachable_channel_is_refused(client):
+    body = payload()
+    body["contact"] = {"first_name": "Dana", "consent": True}
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 422
+    fields = {p["field"] for p in response.json()["detail"]["problems"]}
+    assert fields == {"contact.email"}
+
+
+def test_choosing_text_without_a_number_points_at_the_email_alternative(client):
+    body = payload()
+    body["contact"] = {"email": "dana@example.com", "preferred_contact_method": "text", "consent": True}
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 422
+    fields = {p["field"] for p in response.json()["detail"]["problems"]}
+    assert fields == {"contact.phone"}
 
 
 def test_bad_email_and_unknown_city_are_rejected(client):
@@ -228,7 +263,7 @@ def test_operator_alert_carries_every_required_field(client, session):
 
     alert = next(m for m in notifications.OUTBOX if m["to"] == "operator@example.com")
     body = alert["body"]
-    assert "Dana" in body and "+16135550142" in body
+    assert "Dana" in body and "(613) 555-0142" in body
     assert "Ottawa" in body
     assert "2018 Honda Civic LX" in body
     assert "205/55R16" in body

@@ -31,7 +31,7 @@ export const INITIAL_WIZARD_STATE = {
   vehicle: { tireSize: "", tireType: "any", saved: false },
   preferences: { priority: "", budget: "", urgency: "" },
   // Checkpoint 7. Held in memory only: contact details are never written to localStorage.
-  contact: { firstName: "", phone: "", email: "", method: "text", consent: false, notes: "" },
+  contact: { firstName: "", phone: "", email: "", method: "", consent: false, notes: "" },
   selectedOffer: null,
   request: { status: "idle", problem: null, confirmation: null },
 };
