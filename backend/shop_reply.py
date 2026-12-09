@@ -145,6 +145,9 @@ def public_state(session: Session, lead: Lead) -> dict:
             "tire_sizes": list(offer.tire_sizes or []),
             "price_all_in_cents": offer.price_all_in_cents,
             "price_display": _money(offer.price_all_in_cents),
+            # What the price covers, in the same words the email used. The shop is not being asked to
+            # confirm an all-in figure without seeing what "all-in" means.
+            "all_in": routing.all_in_text(offer),
         },
         # A confirmation needs a price. Where we have no agreed offer for this shop, the page asks
         # for one rather than pretending the listed price is the shop's.

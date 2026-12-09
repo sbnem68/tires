@@ -287,6 +287,33 @@ def size_note(lead: Lead) -> str:
     return " (the driver typed this in - worth a glance)" if lead.tire_size_source == "manual" else ""
 
 
+def all_in_text(offer: Optional[ShopOffer]) -> str:
+    """What the listed price covers, in one sentence the shop can read at the counter.
+
+    The shop's own flags decide this, so the sentence cannot contradict the listing. An active offer
+    is required to carry all five inclusions, so in practice this says "the price covers everything" -
+    which is exactly the sentence that stops an out-the-door argument later. A row missing a flag is
+    named rather than glossed over, because silence there would be a claim we cannot stand behind.
+    """
+    import quotes as quote_rules
+
+    items = quote_rules.inclusions(offer)
+    if not items:
+        return ""
+    included = [item["label"].lower() for item in items if item["included"]]
+    missing = [item["label"].lower() for item in items if not item["included"]]
+    if not included:
+        return ""
+    if len(included) == 1:
+        body = included[0]
+    else:
+        body = ", ".join(included[:-1]) + " and " + included[-1]
+    text = f"The price covers {body} - nothing added at the counter."
+    if missing:
+        text += f" Not included: {', '.join(missing)}."
+    return text
+
+
 def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[ShopOffer],
                     reply_links: Optional[dict] = None) -> str:
     """The message the shop receives. Everything the roadmap asks for, and nothing about the driver.
@@ -305,6 +332,7 @@ def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[Shop
     else:
         set_line = "No agreed offer on file - please price this request"
         tier_line = "Brand tier: not stated"
+    inclusion_line = all_in_text(offer)
     lines = [
         f"Hi {shop.name},",
         "",
@@ -312,6 +340,10 @@ def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[Shop
         "",
         f"- Set: {set_line}",
         f"- {tier_line}",
+    ]
+    if inclusion_line:
+        lines.append(f"- {inclusion_line}")
+    lines += [
         f"- Vehicle: {vehicle_line(lead) or 'not given'}",
         f"- Tire size: {(lead.tire_size or 'not provided') + size_note(lead)}",
         f"- Need: {NEED_LABELS.get(lead.need_type, lead.need_type)}"

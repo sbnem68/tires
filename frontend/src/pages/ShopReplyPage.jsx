@@ -168,6 +168,9 @@ export default function ShopReplyPage() {
                   <span className="text-sm text-muted-foreground">the price we have listed for you</span>
                 </p>
               )}
+              {offer?.all_in && (
+                <p className="mt-2 text-sm text-muted-foreground" data-testid="reply-all-in">{offer.all_in}</p>
+              )}
             </section>
 
             {answered && (

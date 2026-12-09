@@ -28,6 +28,7 @@ const ask = (overrides = {}) => ({
     tire_sizes: ["225/45R17"],
     price_all_in_cents: 56500,
     price_display: "$565.00 all in",
+    all_in: "The price covers the tires, mounting, balancing, taking the old tires away and taxes - nothing added at the counter.",
   },
   price_required: false,
   state: "open",
@@ -147,6 +148,14 @@ test("says nothing about a vehicle when the driver did not give one", async () =
   }) });
   await render();
   expect(container.querySelector('[data-testid="reply-vehicle"]')).toBeNull();
+});
+
+test("shows what the all-in price covers, so nothing is argued at the counter", async () => {
+  axios.get.mockResolvedValueOnce({ data: ask() });
+  await render();
+  const line = byTestId("reply-all-in").textContent;
+  expect(line).toContain("nothing added at the counter");
+  expect(line).toContain("taxes");
 });
 
 test("tells the shop the driver already has its price", async () => {

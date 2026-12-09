@@ -188,6 +188,28 @@ def test_the_ask_names_the_vehicle_so_the_shop_can_check_fitment(client, session
     assert body["request"]["tire_size_source"] == "manual"
 
 
+def test_the_ask_says_what_the_all_in_price_covers(client, session):
+    shop, lead = asked_lead(session)
+    message = [m for m in notifications.OUTBOX if m["to"] == shop.email][-1]["body"]
+    assert "nothing added at the counter" in message
+    assert "taxes" in message
+
+    body = state(client, lead.ask_reply_token).json()
+    assert "nothing added at the counter" in body["offer"]["all_in"]
+
+
+def test_the_all_in_sentence_names_anything_left_out():
+    # An active offer must carry all five flags, so this is the shape a legacy or hand-edited row
+    # would have. The sentence must say so rather than claim everything is covered.
+    from types import SimpleNamespace
+
+    legacy = SimpleNamespace(includes_tires=True, includes_mounting=True, includes_balancing=True,
+                             includes_disposal=False, includes_taxes=True)
+    text = routing.all_in_text(legacy)
+    assert "nothing added at the counter" in text
+    assert "Not included: taking the old tires away" in text
+
+
 def test_a_lead_with_no_vehicle_still_asks_cleanly(client, session):
     shop, lead = asked_lead(session)
     message = [m for m in notifications.OUTBOX if m["to"] == shop.email][-1]["body"]

@@ -554,3 +554,26 @@ compiles. Nothing deployed; Supabase still at `0004`.
 Next in the proposal's order: the inclusion checklist and an exclusions line on the same ask, then a
 structured "propose a time".
 
+## 2026-12-09 - "All-in" means the same thing on both screens (AG-0042)
+
+"Out the door" is the phrase a shop uses to add a fee at the counter, and the phrase a driver uses when
+they suspect one. The driver's quote already itemised its inclusions; the shop's ask did not, so a shop
+could confirm one number and mean another.
+
+`routing.all_in_text()` builds the sentence from the shop's own five flags -
+"The price covers the tires, mounting, balancing, taking the old tires away and taxes - nothing added at
+the counter" - and it appears in the ask email and under the price on the reply page. A row missing a
+flag is named ("Not included: taking the old tires away") rather than covered by silence.
+
+Two things were considered and deliberately not built, because they would make the site harder rather
+than more honest. An exclusions editor cannot apply to a live listing: `ck_shop_offers_all_in` already
+requires all five inclusions on an active offer, and loosening that would let a shop publish a price
+that is not all-in. A deposit or card on file would break the promise in `ROADMAP.md` section 1a and
+make every "nothing has been charged" screen false; recording whether the driver came is the honest
+version of that, and it is still on the list.
+
+Test log: backend 353 pass with the same 14 by-design failures; frontend 200 across 17 suites; build
+compiles. Nothing deployed; no migration, Supabase still at `0004`.
+
+Next in the proposal's order: a structured "propose a time" on the shop's answer.
+

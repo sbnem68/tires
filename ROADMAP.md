@@ -900,6 +900,28 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
 - Copy rule unchanged: the request asks us to confirm. It does not hold stock, book a visit or move a
   price - the shop still answers, and the answer still comes back as a fresh quote.
 
+### 2026-12-09 — "All-in" means the same thing on both screens
+
+- Checkpoint: 9 (shop side), the second item `PROPOSAL_SHOP_RELAY.md` recommended
+- Type: Scope continuation
+- Proposed by: the proposal's ranking of the shop's objections, put to Sam in this thread
+- Approved by: Sam, in the working thread: "use best judgement that is logical ... friction reduction
+  ... for ALL PARTIES ... lets not make this harder than it needs to be" (nothing deployed, no migration)
+- Reason: "out the door" is where a listed price and a counter price drift apart. The driver's quote
+  itemised its inclusions; the shop's ask did not, so a shop could confirm one number and mean another.
+- Impact: `routing.all_in_text()` derives one sentence from the shop's own five inclusion flags and
+  feeds it into `shop_alert_text`; `shop_reply.public_state` exposes it as `offer.all_in`, and
+  `ShopReplyPage` shows it under the price. A row missing a flag is named rather than glossed over.
+- Decided against, and why: no exclusions editor - `ck_shop_offers_all_in` already makes an exclusion
+  impossible on an active listing, and loosening it would allow a non-all-in price; no deposit or
+  card-on-file - it would contradict `ROADMAP.md` section 1a and every "nothing has been charged"
+  screen. Recording whether the driver came remains the honest substitute and is still pending.
+- Copy rule unchanged and re-tested: this describes the listed price, holds no stock, books nothing.
+  No new public writes, no migration.
+- Status: Implemented and tested locally (backend 353 pass / 14 by-design failures, 2 new tests;
+  frontend 200 pass across 17 suites, 1 new test; production build compiles). Not deployed; Supabase
+  remains at `0004`.
+
 ### 2026-12-09 — The shop sees the car before it answers
 
 - Checkpoint: 9 (shop side), the first item `PROPOSAL_SHOP_RELAY.md` recommended

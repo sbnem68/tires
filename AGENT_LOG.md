@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 10:20 by AG-0041 (sandbox clock, which reads about 45 minutes behind the
-  user's machine; AG-0041's commit is the one that matters)
-- Branch / HEAD: `main` at AG-0041's commit (its parent is `fb51abb`, AG-0040)
+- Updated (UTC): 2026-12-09 10:55 by AG-0042 (sandbox clock, which reads about 45 minutes behind the
+  user's machine; AG-0042's commit is the one that matters)
+- Branch / HEAD: `main` at AG-0042's commit (its parent is `f73b2d6`, AG-0041)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -83,8 +83,8 @@ Updated by the most recent entry. Keep to one screen.
   side, the receipt routine and the operator's day Sam asked for in this thread, AG-0037 built the
   one-tap shop reply, AG-0038 made a recorded confirmation draw and send its own quote, AG-0039 gave
   the driver one tap to ask for an aged price to be checked again, and AG-0040 appraised the
-  shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`. AG-0041 built the first item that proposal
-  recommended: the shop now sees the vehicle and where the tire size came from
+  shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`. AG-0041 put the vehicle on the shop's ask;
+  AG-0042 put the meaning of "all-in" there too
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -92,24 +92,25 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0041): frontend 199 of 199 across 17 suites; backend 351 pass /
+- Test state (local, last full run, AG-0042): frontend 200 of 200 across 17 suites; backend 353 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles
 - Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
-  database only; `0008` added a nullable unique token on `leads`, `0009` a nullable timestamp).
-  Supabase is still at `0004` and has not been migrated. AG-0041 added no migration
+  database only). Supabase is still at `0004` and has not been migrated. AG-0041 and AG-0042 added no
+  migration
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0041 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0042 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
 - Approved next action: Sam approved the reasoning and asked that nothing be made harder than it needs
-  to be, which is why AG-0041 shipped only the vehicle line. Next in the proposal's order: the shop's
-  inclusion checklist and an exclusions line, then a structured "propose a time" on the reply page,
-  then minimum notice as display only, then recording came / did not come. Still unapproved and
-  unanswered: migrations `0005`-`0009` on Supabase, SMS, and the alternatives a "gone" answer deserves
+  to be, which is why AG-0041 and AG-0042 are one email line and one caption each. Next in the
+  proposal's order: a structured "propose a time" on the reply page, then minimum notice as display
+  only, then recording came / did not come. Deliberately not built, with reasons in AG-0042: an
+  exclusions editor and a deposit. Still unanswered: migrations `0005`-`0009` on Supabase, SMS, and the
+  alternatives a "gone" answer deserves
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -124,7 +125,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0041 | Perplexity Computer `/root` | `backend/routing.py`, `backend/shop_reply.py`, `frontend/src/pages/ShopReplyPage.jsx` and their two tests - shop-side vehicle line | `main` | 2026-12-09 10:05 | done, pushed with its entry |
+| AG-0042 | Perplexity Computer `/root` | the all-in sentence on the shop's ask (routing, shop_reply, ShopReplyPage) and its tests | `main` | 2026-12-09 10:35 | done, pushed with its entry |
 
 ---
 
@@ -1904,4 +1905,54 @@ read the "Half-written" block before you touch code.
 - Deployment: none
 - Next action: the inclusion checklist and the exclusions line on the same ask, so "out the door" means
   the same thing on both screens - then a structured "propose a time" on the shop's answer
+- Snapshot updated: yes
+
+### AG-0042 — 2026-12-09 10:55 UTC — "All-in" now means the same thing on both screens
+
+- Agent / session: Perplexity Computer (`/root`), cloud sandbox, continuing this thread's build
+- Branch / base / HEAD: `main` from `f73b2d6` (AG-0041), ended at this entry's commit
+- Checkpoint / authorisation: Sam, in this thread: "use best judgement ... friction reduction ... for
+  ALL PARTIES ... lets not make this harder than it needs to be". This is item two of
+  `PROPOSAL_SHOP_RELAY.md`, built as the smallest version of it
+- Scope claimed: one sentence describing what the listed price covers, on the shop's ask email and its
+  reply page. Deliberately left alone: the offer form, the inclusion flags, the database, and the
+  shop's reply itself
+- Files changed: `backend/routing.py` (`all_in_text()`, and one line in `shop_alert_text`),
+  `backend/shop_reply.py` (`offer.all_in` in `public_state`), `frontend/src/pages/ShopReplyPage.jsx`
+  (one caption under the price, `reply-all-in`), the two matching test files (2 backend tests, 1
+  frontend test), plus this file and the three state documents
+- Why this rather than an exclusions editor: `ck_shop_offers_all_in` requires all five inclusion flags
+  on any active offer, so an exclusion cannot exist on a live listing. Building a UI to express one
+  would mean loosening that constraint - a schema change that lets a shop publish a price that is not
+  all-in, which is the opposite of the promise the site makes. Instead the sentence is derived from the
+  shop's own flags, so it cannot contradict the listing, and a legacy row missing a flag is named out
+  loud ("Not included: taking the old tires away") rather than glossed over. The exclusions half of
+  proposal item C is therefore closed as unnecessary rather than pending
+- What the shop sees now: `- The price covers the tires, mounting, balancing, taking the old tires away
+  and taxes - nothing added at the counter.` in the ask email, and the same sentence under the price on
+  the reply page, before the three answers. No new field, no new question, and no claim of stock or a
+  booking
+- The value: "out the door" is the phrase a shop uses to add a fee at the counter, and the phrase a
+  driver uses when they suspect one. Fixing the sentence before anything is confirmed is what stops
+  that argument at the counter - and it costs the shop nothing to read
+- Commands run: `python3 -m pytest -n 0 -q backend/tests` (353 pass, 14 by-design failures),
+  `CI=true npx craco test --watchAll=false` (200 pass, 17 suites), `CI=true npx craco build` (compiles,
+  then `git checkout frontend/yarn.lock` and `rm frontend/package-lock.json`),
+  `python3 scripts/agent_log_check.py` (fails on AG-0022 only, so this commit carries
+  `SKIP_AGENT_LOG=1`)
+- Tests: 2 new backend tests (the ask carries the sentence and `offer.all_in` exposes it; a stubbed row
+  missing disposal is named rather than covered), 1 new frontend test (the caption renders under the
+  price). Totals 351 -> 353 backend and 199 -> 200 frontend, 14 by-design failures unchanged
+- Decisions / approvals: no new question for Sam. Two things are explicitly decided here and written
+  down so the next agent does not rebuild them: no exclusions editor (the constraint already forbids
+  exclusions), and no deposit or card-on-file (it would break `ROADMAP.md` section 1a and contradict
+  every "nothing has been charged" screen). What replaces the deposit is AG-0041's and AG-0042's
+  approach plus, later, recording whether the driver came
+- Blockers / risks: the sentence is only as true as the shop's flags, which the weekly receipt is what
+  keeps current. If a shop quotes a higher number by phone than the listing, the caption is a
+  contradiction - but that is a data problem this line makes visible, which is the point
+- Deployment: none. Supabase still at `0004`; no migration was needed
+- Next action: a structured "propose a time" on the shop's answer, so a yes arrives with a window
+  attached instead of a follow-up call - then minimum notice as display only, then recording came /
+  did not come
 - Snapshot updated: yes
