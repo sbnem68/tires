@@ -48,9 +48,10 @@ backend/
                          and POST /api/public/interest (coming-soon interest)
   leads.py               Checkpoint 7 lead validation, creation, idempotency, serialisation
   interest.py            Checkpoint 7 coming-soon interest: validation, de-duplication, demand_by_city
+  prospects.py           Checkpoint 8 shop-list import (preview/confirm), duplicates, onboarding order
   notifications.py       Checkpoint 7 driver confirmation and operator alert (smtp | console | none)
-  admin_api.py           Token-gated admin API: offers import/publish/pause, lead inbox and
-                         coming-soon demand (read-only)
+  admin_api.py           Token-gated admin API: offers import/publish/pause, prospects import,
+                         lead inbox and coming-soon demand (read-only)
   settings.py            Environment-driven settings (APP_ENV, SITE_INDEXING_ENABLED)
   db.py                  Engine + session (reads DATABASE_URL)
   models.py              All tables

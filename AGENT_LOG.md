@@ -62,17 +62,19 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0004
+- Updated (UTC): 2026-12-08 by AG-0005
 - Branch / HEAD: `main`, based on `7dd8938`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
-  2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest
-- Test state (local, last full run): frontend 70 of 70 (7 suites); backend 113 pass / 14 by-design
+  2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
+  CP8 approved 2026-12-08, first slice (prospect intake) built
+- Test state (local, last full run): frontend 70 of 70 (7 suites); backend 136 pass / 14 by-design
   failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
   architecture endpoint test); production build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: CP8 (routing and shop workflow) needs Sam's go-ahead. Separately, fix the
-  preview database, and map Sam's 348-shop master list onto `prospects`
+- Approved next action: continue CP8 (routing and shop workflow). Next slice is an admin prospects page
+  so Sam can import the master list and read the onboarding order in the browser. Separately, fix the
+  preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
@@ -275,4 +277,43 @@ write `none` rather than leaving a field blank.
 - Blockers / risks: none new. Reminder for the next agent: a long-running dev API started before a new
   route makes that route look broken with a 404
 - Next action: Sam's decision on starting CP8, and the preview `DATABASE_URL`
+- Snapshot updated: yes
+
+### AG-0005 — 2026-12-08 — Checkpoint 8 approved; prospect intake from Sam's shop master list
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0004
+- Branch / base / HEAD: `main` from `6c3d98e`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8. Sam answered the CP8 question with "approved", and then
+  "make sure changes are pushed to the repository as they are completed and deemed to be best logical"
+- Scope claimed: CP8 first slice only - get Sam's 348-shop master list into `prospects` with a safe
+  preview/confirm import, and expose the onboarding order. Deliberately left alone: routing, shop
+  alerts, quotes, booking, lead status transitions, referral payments, Railway settings
+- Why this slice first: CP7 now captures demand per city, and the shop list is the supply side. The two
+  belong together, because the order in which shops get called should follow the cities where drivers
+  are already waiting, not the cities that are easiest to call
+- Files changed: added `backend/prospects.py`, `backend/tests/test_checkpoint8_prospects.py`; modified
+  `backend/admin_api.py`, `backend/tests/test_checkpoint2_no_writes.py`, `README.md`, `ROADMAP.md`,
+  `plan.md`, this file
+- Commands run: `python3 -m pytest -q tests/test_checkpoint8_prospects.py`; full `python3 -m pytest -q`
+  against local Postgres with `APP_ENV=staging` and `ADMIN_TOKEN`; a live `uvicorn` preview of the real
+  CSV through `POST /api/admin/prospects/import`; `python3 scripts/agent_log_check.py`; `git commit`
+  and `git push origin main`
+- Tests: backend 136 passed, 14 failed by design (unchanged set, nothing altered to pass); 23 of the
+  passes are the new prospect tests. Two defects the tests caught and fixed: `contacted` was counted
+  twice because the work counter and the status counter shared one key, and the interest fixture needed
+  `consent_given=True` to match the not-null column. Frontend untouched at 70 of 70
+- Real-data check: previewing Sam's file locally reported 86 valid, 4 duplicates and 258 invalid, and
+  every invalid row was "Unknown city" because the local database is seeded with the three-city review
+  set (Ottawa, Toronto, Hamilton) rather than the 28-city directory. The importer is behaving as
+  designed; the count is a property of the local seed, not of the file
+- Decisions / approvals: an import never creates shops, offers, leads or quotes, and re-importing a
+  corrected list can never double the pipeline (duplicate by business name or phone within a city);
+  unknown cities are rejected with the reason rather than invented; header aliases are accepted so any
+  exported list imports without hand reshaping; the onboarding order labels a city as
+  demand_needs_shops, shops_need_calls, in_progress, ready or not_started, and never invents a score
+- Blockers / risks: the local three-city seed is why most of the master list previews as "unknown
+  city"; importing against the full 28-city directory needs either the full seed or the hosted
+  database. The preview `DATABASE_URL` is still the only thing between the Railway build and a driver
+- Next action: an admin prospects page (file picker, preview table, confirm, and the per-city
+  onboarding order) so Sam can run the import in the browser, then the routing slice of CP8
 - Snapshot updated: yes

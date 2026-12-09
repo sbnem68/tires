@@ -1,0 +1,248 @@
+"""Checkpoint 8, first slice: prospect import and the onboarding order.
+
+The rule under test: a shop list is a call list, not offer data. Importing it creates prospects only,
+never shops, offers, leads or quotes, and re-importing a corrected list can never double the pipeline.
+"""
+import os
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import server  # noqa: E402
+from db import engine, get_session  # noqa: E402
+from models import City, InterestRegistration, Lead, Prospect, Quote, Shop, ShopOffer  # noqa: E402
+
+TOKEN = os.environ.setdefault("ADMIN_TOKEN", "test-token")
+
+SAMS_HEADER = "Shop,City,Address,Phone,Rating,Reviews,Website,Sells used tires?,Sequence stage\n"
+SAMS_ROWS = (
+    'Bytown Commercial Tires,Ottawa,"3165 Swansea Crescent, Ottawa, ON K1G 3W5",(613) 262-0987,5,52,'
+    "https://bytowntires.com/,,1 Not called\n"
+    'Noor tires,Ottawa,"2615 Blackwell St Unit 106, Ottawa, ON K1B 4E4",(613) 889-6394,5,2,'
+    "https://noortires.com/,YES,1 Not called\n"
+)
+
+
+@pytest.fixture()
+def session():
+    """Savepoint, rolled back, so the preview database keeps no prospects."""
+    conn = engine.connect()
+    trans = conn.begin()
+    s = Session(bind=conn, join_transaction_mode="create_savepoint")
+    try:
+        yield s
+    finally:
+        s.close()
+        trans.rollback()
+        conn.close()
+
+
+@pytest.fixture()
+def client(session):
+    server.app.dependency_overrides[get_session] = lambda: session
+    try:
+        yield TestClient(server.app)
+    finally:
+        server.app.dependency_overrides.clear()
+
+
+def post(client, body, confirm=False):
+    return client.post(
+        f"/api/admin/prospects/import?confirm={'true' if confirm else 'false'}",
+        content=body.encode("utf-8"),
+        headers={"Authorization": f"Bearer {TOKEN}"},
+    )
+
+
+def counts(session):
+    return {model.__tablename__: session.scalar(select(func.count()).select_from(model))
+            for model in (Prospect, Shop, ShopOffer, Lead, Quote)}
+
+
+def test_the_master_list_previews_every_row_without_writing_anything(client, session):
+    before = counts(session)
+    response = post(client, SAMS_HEADER + SAMS_ROWS)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["valid_count"] == 2 and body["invalid_count"] == 0 and body["created"] == 0
+    first = body["rows"][0]
+    assert first["business_name"] == "Bytown Commercial Tires"
+    assert first["city"] == "Ottawa"
+    assert first["phone"] == "(613) 262-0987"  # normalised to the NANP shape we store
+    assert first["contact_status"] == "not_contacted"
+    assert counts(session) == before
+
+
+def test_confirm_creates_prospects_and_nothing_else(client, session):
+    before = counts(session)
+    response = post(client, SAMS_HEADER + SAMS_ROWS, confirm=True)
+    assert response.status_code == 200, response.text
+    assert response.json()["created"] == 2
+
+    rows = session.scalars(select(Prospect).order_by(Prospect.business_name)).all()
+    assert [row.business_name for row in rows] == ["Bytown Commercial Tires", "Noor tires"]
+    assert {row.import_source for row in rows} == {"Shops master list"}
+    assert {row.contact_status for row in rows} == {"not_contacted"}
+    ottawa = session.scalar(select(City).where(City.slug == "ottawa"))
+    assert {row.city_id for row in rows} == {ottawa.id}
+
+    after = counts(session)
+    assert after["prospects"] == before["prospects"] + 2
+    for model in ("shops", "shop_offers", "leads", "quotes"):
+        assert after[model] == before[model], f"{model} must not change"
+
+
+def test_rating_reviews_and_the_used_tire_flag_land_in_notes(client, session):
+    post(client, SAMS_HEADER + SAMS_ROWS, confirm=True)
+    row = session.scalar(select(Prospect).where(Prospect.business_name == "Noor tires"))
+    assert "Rating 5 (2 reviews)" in row.notes
+    assert "Sells used tires" in row.notes
+    assert "Listed stage: 1 Not called" in row.notes
+
+
+def test_importing_the_same_list_twice_creates_no_duplicates(client, session):
+    post(client, SAMS_HEADER + SAMS_ROWS, confirm=True)
+    second = post(client, SAMS_HEADER + SAMS_ROWS, confirm=True)
+    assert second.status_code == 200
+    body = second.json()
+    assert body["duplicate_count"] == 2 and body["created"] == 0 and body["valid_count"] == 0
+
+
+def test_a_second_list_with_the_same_phone_is_a_duplicate_even_under_a_new_name(client, session):
+    post(client, SAMS_HEADER + SAMS_ROWS, confirm=True)
+    renamed = (
+        "Shop,City,Address,Phone,Rating,Reviews,Website,Sells used tires?,Sequence stage\n"
+        'Bytown Tires (new owner),Ottawa,3165 Swansea Crescent,(613) 262-0987,4,10,,,1 Not called\n'
+    )
+    body = post(client, renamed, confirm=True).json()
+    assert body["duplicate_count"] == 1 and body["created"] == 0
+
+
+def test_an_unknown_city_is_rejected_with_the_reason_and_creates_nothing(client, session):
+    rows = "Shop,City,Phone\nTest Shop,Atlantis,6135550100\n"
+    before = session.scalar(select(func.count()).select_from(Prospect))
+    body = post(client, rows, confirm=True).json()
+    assert body["invalid_count"] == 1 and body["created"] == 0
+    assert "Unknown city: Atlantis." in body["rows"][0]["errors"]
+    assert session.scalar(select(func.count()).select_from(Prospect)) == before
+
+
+def test_a_row_without_a_business_name_is_rejected(client):
+    rows = "Shop,City\n,Ottawa\n"
+    body = post(client, rows, confirm=True).json()
+    assert body["invalid_count"] == 1
+    assert "Business name is empty." in body["rows"][0]["errors"]
+
+
+def test_a_file_without_a_city_column_is_refused_outright(client):
+    response = post(client, "Shop,Phone\nA Shop,6135550100\n")
+    assert response.status_code == 422
+    assert "city" in response.json()["detail"]
+
+
+def test_plain_header_names_import_as_well_as_the_master_list_headers(client, session):
+    rows = "business_name,city,phone,status\nPlain Header Shop,Hamilton,9055550123,Contacted\n"
+    body = post(client, rows, confirm=True).json()
+    assert body["created"] == 1
+    row = session.scalar(select(Prospect).where(Prospect.business_name == "Plain Header Shop"))
+    assert row.contact_status == "contacted"
+
+
+@pytest.mark.parametrize("stage,expected", [
+    ("1 Not called", "not_contacted"),
+    ("2 Contacted", "contacted"),
+    ("3 Interested", "interested"),
+    ("Interested", "interested"),
+    ("Declined", "declined"),
+    ("Converted - signed", "converted"),
+    ("", "not_contacted"),
+])
+def test_call_stage_maps_to_a_known_contact_status(client, session, stage, expected):
+    rows = f"Shop,City,Sequence stage\nStage Shop {stage or 'blank'},Hamilton,{stage}\n"
+    body = post(client, rows, confirm=True).json()
+    assert body["created"] == 1
+    row = session.scalar(select(Prospect).where(Prospect.business_name == f"Stage Shop {stage or 'blank'}"))
+    assert row.contact_status == expected
+
+
+def test_the_import_requires_the_admin_token(client):
+    body = SAMS_HEADER + SAMS_ROWS
+    assert client.post("/api/admin/prospects/import", content=body.encode()).status_code == 401
+    assert client.get("/api/admin/prospects").status_code == 401
+
+
+def test_the_call_list_reads_back_with_its_onboarding_order(client, session):
+    post(client, SAMS_HEADER + SAMS_ROWS, confirm=True)
+    response = client.get("/api/admin/prospects", headers={"Authorization": f"Bearer {TOKEN}"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 2
+    assert {row["business_name"] for row in body["prospects"]} == {"Bytown Commercial Tires", "Noor tires"}
+    assert body["prospects"][0]["city_status"] in {"live", "onboarding", "planned", "paused"}
+    by_city = {row["city_slug"]: row for row in body["cities"]}
+    assert by_city["ottawa"]["prospects"] == 2
+    assert by_city["ottawa"]["priority"] == "shops_need_calls"
+
+
+def test_a_city_with_drivers_waiting_and_no_prospects_is_the_most_urgent(client, session):
+    """The whole point of the table: demand without shops is the top of the call list."""
+    hamilton = session.scalar(select(City).where(City.slug == "hamilton"))
+    session.add(InterestRegistration(city_id=hamilton.id, email="waiting@example.com",
+                                      consent_given=True, consent_text="x"))
+    session.flush()
+
+    body = client.get("/api/admin/prospects", headers={"Authorization": f"Bearer {TOKEN}"}).json()
+    first = body["cities"][0]
+    assert first["city_slug"] == "hamilton"
+    assert first["drivers_waiting"] == 1 and first["prospects"] == 0
+    assert first["priority"] == "demand_needs_shops"
+
+
+def test_a_city_with_prospects_and_demand_is_in_progress(client, session):
+    hamilton = session.scalar(select(City).where(City.slug == "hamilton"))
+    session.add(InterestRegistration(city_id=hamilton.id, email="waiting@example.com",
+                                      consent_given=True, consent_text="x"))
+    session.flush()
+    post(client, "Shop,City,Phone\nHamilton Shop,Hamilton,9055550123\n", confirm=True)
+
+    body = client.get("/api/admin/prospects", headers={"Authorization": f"Bearer {TOKEN}"}).json()
+    row = next(item for item in body["cities"] if item["city_slug"] == "hamilton")
+    assert row["prospects"] == 1 and row["drivers_waiting"] == 1
+    assert row["priority"] == "in_progress"
+
+
+def test_the_summary_covers_every_city_even_with_nothing_imported(client):
+    body = client.get("/api/admin/prospects", headers={"Authorization": f"Bearer {TOKEN}"}).json()
+    slugs = {row["city_slug"] for row in body["cities"]}
+    assert {"ottawa", "toronto", "hamilton"}.issubset(slugs)
+    assert all(row["priority"] in {
+        "demand_needs_shops", "shops_need_calls", "in_progress", "ready", "not_started"
+    } for row in body["cities"])
+
+
+def test_the_list_can_be_filtered_by_city_and_status(client, session):
+    post(client, "Shop,City,Phone,Status\nFiltered Shop,Toronto,4165550123,Interested\n"
+                "Other Shop,Ottawa,6135550199,\n", confirm=True)
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    by_city = client.get("/api/admin/prospects?city=toronto", headers=headers).json()
+    assert by_city["count"] == 1 and by_city["prospects"][0]["business_name"] == "Filtered Shop"
+    by_status = client.get("/api/admin/prospects?status=interested", headers=headers).json()
+    assert [row["business_name"] for row in by_status["prospects"]] == ["Filtered Shop"]
+    assert client.get("/api/admin/prospects?city=atlantis", headers=headers).status_code == 404
+
+
+def test_a_contacted_prospect_is_counted_as_worked(client, session):
+    post(client, "Shop,City\nCalled Shop,Ottawa\nHot Shop,Ottawa\n", confirm=True)
+    called = session.scalar(select(Prospect).where(Prospect.business_name == "Called Shop"))
+    called.contact_status = "contacted"
+    session.flush()
+    row = next(item for item in client.get("/api/admin/prospects",
+                                           headers={"Authorization": f"Bearer {TOKEN}"}).json()["cities"]
+               if item["city_slug"] == "ottawa")
+    assert row["contacted"] == 1 and row["prospects"] == 2

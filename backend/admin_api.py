@@ -1,5 +1,6 @@
-"""Admin routes: offer pipeline (CSV preview/import, publish, pause), the lead inbox (Checkpoint 7)
-and coming-soon interest with its per-city demand counts, the signal for where to onboard shops.
+"""Admin routes: offer pipeline (CSV preview/import, publish, pause), the lead inbox (Checkpoint 7),
+coming-soon interest with its per-city demand counts, and the prospect list that turns that demand into
+shop onboarding (Checkpoint 8).
 
 Protected by a bearer ADMIN_TOKEN. If ADMIN_TOKEN is not set the routes are disabled (fail closed).
 Imports create drafts only; the lead routes are read-only.
@@ -13,11 +14,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from db import get_session
-from models import City, InterestRegistration, Lead, ShopOffer
+from models import City, InterestRegistration, Lead, Prospect, ShopOffer
 from sqlalchemy.orm import joinedload
 import interest
 import leads
 import offers
+import prospects as prospect_rules
 
 
 def require_admin(authorization: str = Header(default="")):
@@ -101,6 +103,60 @@ def pause(offer_id: UUID, session: Session = Depends(get_session)):
 
 
 # ---- Checkpoint 7: lead view (read-only) ----
+
+@router.post("/prospects/import")
+async def import_prospects(request: Request, confirm: bool = Query(False),
+                           session: Session = Depends(get_session)):
+    """Body is the raw CSV text of a shop list. confirm=false previews; confirm=true saves new rows.
+
+    A row that already exists for its city (same name or phone) is reported as a duplicate and skipped,
+    so re-importing a corrected list is safe and never doubles the pipeline.
+    """
+    content = (await request.body()).decode("utf-8-sig")
+    try:
+        results = prospect_rules.preview(session, content)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    created = 0
+    if confirm:
+        created = prospect_rules.save(session, results)
+        session.commit()
+    return {
+        "confirmed": confirm,
+        "created": created,
+        "rows": [{"row": r["row"], "business_name": r["values"]["business_name"],
+                  "city": r["values"]["city_name"] or r["values"]["city"],
+                  "phone": r["values"]["phone"], "contact_status": r["values"]["contact_status"],
+                  "valid": r["valid"], "duplicate": r["duplicate"], "errors": r["errors"]}
+                 for r in results],
+        "valid_count": sum(1 for r in results if r["valid"]),
+        "duplicate_count": sum(1 for r in results if r["duplicate"]),
+        "invalid_count": sum(1 for r in results if r["errors"]),
+    }
+
+
+@router.get("/prospects")
+def list_prospects(city: str = Query("", max_length=120),
+                   status: str = Query("", max_length=40),
+                   limit: int = Query(200, ge=1, le=1000),
+                   session: Session = Depends(get_session)):
+    """The call list, plus the onboarding order: prospects beside the drivers waiting in each city."""
+    q = select(Prospect).order_by(Prospect.business_name).limit(limit)
+    if city:
+        match = session.scalar(select(City).where(City.slug == city.lower()))
+        if match is None:
+            raise HTTPException(status_code=404, detail="City not found")
+        q = q.where(Prospect.city_id == match.id)
+    if status:
+        q = q.where(Prospect.contact_status == status)
+    cities = {c.id: c for c in session.scalars(select(City)).all()}
+    rows = session.scalars(q).all()
+    return {
+        "prospects": [prospect_rules.serialize(row, cities.get(row.city_id)) for row in rows],
+        "count": len(rows),
+        "cities": prospect_rules.onboarding_summary(session),
+    }
+
 
 @router.get("/leads")
 def list_leads(status: str = Query("", pattern="^$|^(new|matched|quoted|booked|completed|lost|needs_operator_review)$"),

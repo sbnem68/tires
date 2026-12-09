@@ -414,7 +414,16 @@ were built.
 - Lead status updates correctly.
 - Booking is impossible until shop confirmation is recorded.
 
-**Approval gate:** Sam approves lead routing and shop workflow.
+**Approval gate:** Sam approved on 2026-12-08 (one word: "approved"), after the Checkpoint 7 close-out
+and the shop master list were reviewed.
+
+**Current status:** Started 2026-12-08. First slice (prospect intake) is built: `backend/prospects.py`
+previews and imports a real shop list into `prospects` with per-row reasons, duplicate detection by
+business name or phone per city, and call-stage mapping, then reports the onboarding order -
+prospects beside the drivers waiting in each city, so a city with demand and no shops sorts first.
+`POST /api/admin/prospects/import` previews by default and saves only with `confirm=true`;
+`GET /api/admin/prospects` is read-only. Routing, shop alerts, quotes, booking and lead status
+transitions are not built yet.
 
 **Current status:** Not started.
 

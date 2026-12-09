@@ -1,7 +1,8 @@
 """No-write guarantees for the intake, amended at Checkpoint 7.
 
 Checkpoint 2 shipped an intake that could not write. Checkpoint 7 deliberately adds two public
-writes and no more: POST /api/public/leads, which creates a lead, a driver confirmation and an
+writes and no more (Checkpoint 8 adds one token-gated admin import, which creates prospects, not
+leads): POST /api/public/leads, which creates a lead, a driver confirmation and an
 operator alert, and POST /api/public/interest, which records coming-soon interest and is never a
 lead. These tests keep the original guarantee tight around those exceptions: every other write
 route is the token-gated admin offer pipeline, and no probe creates a lead, quote or registration.
@@ -56,8 +57,8 @@ def test_every_api_route_is_read_only():
     routes = api_routes()
     assert routes, "expected the API to expose at least the health and public routes"
     allowed_write_routes = {"/api/admin/offers/import", "/api/admin/offers/{offer_id}/publish",
-                            "/api/admin/offers/{offer_id}/pause", "/api/public/leads",
-                            "/api/public/interest"}
+                            "/api/admin/offers/{offer_id}/pause", "/api/admin/prospects/import",
+                            "/api/public/leads", "/api/public/interest"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes

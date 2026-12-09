@@ -1,0 +1,287 @@
+"""Prospect intake (Checkpoint 8): turn a real shop list into the onboarding pipeline.
+
+Sam's master list is a call list, not offer data: a business name, a city, an address, a phone number,
+a rating and a call stage. It becomes `prospects`, never `shops` and never offers, because a shop is
+only real once someone has agreed to take jobs.
+
+The import is deliberately boring and safe:
+- preview first, save second (`confirm=true`)
+- every row is either valid or carries the exact reasons it was rejected
+- a row that already exists for that city (same name or same phone) is reported as a duplicate and
+  never silently doubled, so re-importing an updated list is safe
+- an unknown city keeps the row invalid instead of inventing a city
+
+`onboarding_summary` is the point of the whole table: prospects per city beside interest demand, so
+calls go where drivers are already waiting.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+from typing import Optional
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+import leads as lead_rules
+from models import City, InterestRegistration, Prospect
+
+IMPORT_SOURCE = "Shops master list"
+STAGE_STATUSES = (
+    ("not_called", "not_contacted"),
+    ("not called", "not_contacted"),
+    ("new", "not_contacted"),
+    ("contacted", "contacted"),
+    ("called", "contacted"),
+    ("follow", "contacted"),
+    ("interested", "interested"),
+    ("yes", "interested"),
+    ("declined", "declined"),
+    ("no", "declined"),
+    ("converted", "converted"),
+    ("signed", "converted"),
+)
+
+# Header aliases, so a list exported from anywhere can be imported without being reshaped by hand.
+HEADERS = {
+    "business_name": ("shop", "business name", "business_name", "name", "shop name"),
+    "city": ("city",),
+    "address": ("address", "street"),
+    "phone": ("phone", "telephone", "phone number"),
+    "website": ("website", "url", "site"),
+    "rating": ("rating",),
+    "reviews": ("reviews", "review count"),
+    "sells_used_tires": ("sells used tires?", "sells used tires", "used tires"),
+    "stage": ("sequence stage", "stage", "status"),
+}
+_REQUIRED = ("business_name", "city")
+_SPACE = re.compile(r"\s+")
+
+
+def _key(value: str) -> str:
+    return _SPACE.sub(" ", (value or "").strip().lower())
+
+
+def _map_row(row: dict) -> dict:
+    """Header aliases -> field names. Unknown columns are ignored rather than rejected."""
+    lookup = {_key(k): v for k, v in row.items() if k}
+    mapped = {}
+    for field, aliases in HEADERS.items():
+        for alias in aliases:
+            if alias in lookup:
+                mapped[field] = (lookup[alias] or "").strip()
+                break
+        mapped.setdefault(field, "")
+    return mapped
+
+
+def _status_for(stage: str) -> str:
+    text = _key(stage).lstrip("0123456789 .")
+    for needle, status in STAGE_STATUSES:
+        if text.startswith(needle):
+            return status
+    return "not_contacted"
+
+
+def _notes_for(values: dict) -> str:
+    parts = []
+    if values.get("rating"):
+        reviews = values.get("reviews")
+        parts.append(f"Rating {values['rating']}" + (f" ({reviews} reviews)" if reviews else ""))
+    if _key(values.get("sells_used_tires", "")) in {"yes", "y", "true"}:
+        parts.append("Sells used tires")
+    if values.get("stage"):
+        parts.append(f"Listed stage: {values['stage']}")
+    return ". ".join(parts)
+
+
+def _phone(value: str) -> str:
+    """Normalise a NANP number when it parses; keep what the list said when it does not."""
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    normalized = lead_rules.normalize_phone(raw)
+    return lead_rules.format_phone(normalized) if normalized else raw[:32]
+
+
+def _city_index(session: Session) -> dict:
+    index = {}
+    for city in session.scalars(select(City)).all():
+        index.setdefault(_key(city.name), city)
+        index.setdefault(_key(city.slug), city)
+    return index
+
+
+def preview(session: Session, text: str) -> list[dict]:
+    """Rows -> {row, values, valid, errors, duplicate}. Never writes."""
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    if not reader.fieldnames:
+        raise ValueError("The file has no header row.")
+    missing = [field for field in _REQUIRED
+               if not any(alias in {_key(h) for h in reader.fieldnames} for alias in HEADERS[field])]
+    if missing:
+        raise ValueError(f"The file is missing required column(s): {', '.join(missing)}.")
+
+    cities = _city_index(session)
+    # Existing prospects per city, keyed by name and by phone, for duplicate detection.
+    existing = {}
+    for prospect in session.scalars(select(Prospect)).all():
+        bucket = existing.setdefault(prospect.city_id, {"names": set(), "phones": set()})
+        bucket["names"].add(_key(prospect.business_name))
+        if prospect.phone:
+            bucket["phones"].add(_key(prospect.phone))
+    seen_in_file = {}
+
+    results = []
+    for number, raw in enumerate(reader, start=1):
+        values = _map_row(raw)
+        errors = []
+        name = _key(values["business_name"])
+        if not name:
+            errors.append("Business name is empty.")
+
+        city = cities.get(_key(values["city"]))
+        if not values["city"]:
+            errors.append("City is empty.")
+        elif city is None:
+            errors.append(f"Unknown city: {values['city']}.")
+
+        digest = (city.id if city else None, name)
+        duplicate = False
+        if city is not None and name:
+            bucket = existing.get(city.id, {"names": set(), "phones": set()})
+            phone_key = _key(_phone(values["phone"]))
+            if name in bucket["names"] or (phone_key and phone_key in bucket["phones"]):
+                duplicate = True
+            if digest in seen_in_file:
+                duplicate = True
+            seen_in_file[digest] = True
+            if not duplicate:
+                existing.setdefault(city.id, {"names": set(), "phones": set()})["names"].add(name)
+                if phone_key:
+                    existing[city.id]["phones"].add(phone_key)
+
+        results.append({
+            "row": number,
+            "values": {
+                "business_name": values["business_name"].strip(),
+                "city": city.slug if city else values["city"].strip(),
+                "city_name": city.name if city else "",
+                "address": values["address"].strip()[:240],
+                "phone": _phone(values["phone"]),
+                "website": values["website"].strip()[:300],
+                "contact_status": _status_for(values["stage"]),
+                "notes": _notes_for(values)[:999],
+            },
+            "city": city,
+            "valid": not errors and not duplicate,
+            "duplicate": duplicate,
+            "errors": errors,
+        })
+    return results
+
+
+def save(session: Session, results: list[dict]) -> int:
+    """Persist the valid, non-duplicate rows. Returns how many were created."""
+    created = 0
+    for result in results:
+        if not result["valid"] or result["duplicate"]:
+            continue
+        values = result["values"]
+        session.add(Prospect(
+            city_id=result["city"].id,
+            business_name=values["business_name"],
+            address=values["address"] or None,
+            phone=values["phone"] or None,
+            website=values["website"] or None,
+            import_source=IMPORT_SOURCE,
+            contact_status=values["contact_status"],
+            notes=values["notes"] or None,
+        ))
+        created += 1
+    return created
+
+
+def serialize(prospect: Prospect, city: Optional[City]) -> dict:
+    return {
+        "id": str(prospect.id),
+        "business_name": prospect.business_name,
+        "city": city.name if city else None,
+        "city_slug": city.slug if city else None,
+        "city_status": city.launch_status if city else None,
+        "address": prospect.address,
+        "phone": prospect.phone,
+        "website": prospect.website,
+        "email": prospect.email,
+        "contact_status": prospect.contact_status,
+        "last_contacted_at": prospect.last_contacted_at.isoformat() if prospect.last_contacted_at else None,
+        "converted_shop_id": str(prospect.converted_shop_id) if prospect.converted_shop_id else None,
+        "import_source": prospect.import_source,
+        "notes": prospect.notes,
+    }
+
+
+def onboarding_summary(session: Session) -> list[dict]:
+    """Prospects and drivers per city: the order in which shops should be onboarded.
+
+    A city with demand and no prospects is the most urgent; a city with neither is simply not started.
+    """
+    demand = {}
+    for row in session.scalars(select(InterestRegistration)).all():
+        demand[row.city_id] = demand.get(row.city_id, 0) + 1
+    empty = {"total": 0, "contacted": 0, "interested": 0, "converted": 0, "declined": 0}
+    counts = {}
+    for prospect in session.scalars(select(Prospect)).all():
+        bucket = counts.setdefault(prospect.city_id, dict(empty))
+        bucket["total"] += 1
+        # "contacted" is worked-at-all; the status counters below are separate so neither double counts.
+        if prospect.contact_status in {"contacted", "interested", "converted", "declined"}:
+            bucket["contacted"] += 1
+        if prospect.contact_status == "interested":
+            bucket["interested"] += 1
+        elif prospect.contact_status == "converted":
+            bucket["converted"] += 1
+        elif prospect.contact_status == "declined":
+            bucket["declined"] += 1
+
+    rows = []
+    for city in session.scalars(select(City).order_by(City.name)).all():
+        bucket = counts.get(city.id, dict(empty))
+        waiting = demand.get(city.id, 0)
+        rows.append({
+            "city": city.name,
+            "city_slug": city.slug,
+            "city_status": city.launch_status,
+            "prospects": bucket["total"],
+            "contacted": bucket["contacted"],
+            "interested": bucket["interested"],
+            "converted": bucket["converted"],
+            "declined": bucket["declined"],
+            "drivers_waiting": waiting,
+            "priority": _priority(bucket["total"], bucket["converted"], waiting),
+        })
+    rows.sort(key=lambda row: (_PRIORITY_ORDER[row["priority"]], -row["drivers_waiting"], row["city"]))
+    return rows
+
+
+_PRIORITY_ORDER = {
+    "demand_needs_shops": 0,
+    "shops_need_calls": 1,
+    "in_progress": 2,
+    "ready": 3,
+    "not_started": 4,
+}
+
+
+def _priority(prospects: int, converted: int, waiting: int) -> str:
+    """One label the operator can act on, never a fake score."""
+    if converted:
+        return "ready"
+    if prospects and waiting:
+        return "in_progress"
+    if prospects:
+        return "shops_need_calls"
+    if waiting:
+        return "demand_needs_shops"
+    return "not_started"
