@@ -101,8 +101,8 @@ export const InterestDialog = () => {
           </DialogTitle>
           <DialogDescription>
             {status === "sent"
-              ? `We will let you know the moment tire match opens in ${name}.`
-              : `Tire match has not opened in ${name} yet. Leave an email and you will be the first to know when it does.`}
+              ? `We will let you know the moment we start matching tires in ${name}.`
+              : `We are not matching tires in ${name} yet. Leave an email and you will be the first to know when we are.`}
           </DialogDescription>
         </DialogHeader>
 

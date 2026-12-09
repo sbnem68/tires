@@ -62,7 +62,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0003
+- Updated (UTC): 2026-12-08 by AG-0004
 - Branch / HEAD: `main`, based on `7dd8938`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest
@@ -247,4 +247,32 @@ write `none` rather than leaving a field blank.
 - Next action: Sam confirms CP8 (routing and shop workflow) may start. The first CP8 slice proposed is
   a token-gated prospect import with preview and confirm that turns the master list into `prospects`
   rows per city, so onboarding is measured against the interest demand already captured
+- Snapshot updated: yes
+
+### AG-0004 — 2026-12-08 — Browser-verify the interest form and fix the copy it exposed
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0003
+- Branch / base / HEAD: `main` from `118a585`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 7, approved by Sam on 2026-12-08. Verification of a change
+  already authorised, not new scope
+- Scope claimed: drive the local build as a driver in Ottawa, confirm interest submits end to end, and
+  fix only what the pass exposed. Deliberately left alone: everything else, and CP8
+- Investigation: `/ottawa` offers only "Register interest"; the dialog opens with the three "what this
+  is not" lines; an email plus consent enabled "Keep me posted"; after submitting, the driver saw
+  "Thanks - we'll be in touch" with both next steps. The registration landed for Ottawa and `leads`
+  stayed at 0 rows, so interest is still not a lead
+- Files changed: `frontend/src/components/site/InterestDialog.jsx`, this file
+- Commands run: `curl` against `/api/health` and the dev proxy, `ss -ltnp` to find a stale listener, a
+  full `CI=true yarn test --watchAll=false`, `python3 scripts/agent_log_check.py`, `git commit` and
+  `git push origin main`
+- Tests: frontend 70 of 70 across 7 suites, unchanged by the copy edit. The smoke registrations were
+  deleted afterwards, so `interest_registrations` is back to 0 rows and the suite stays green
+- Decisions / approvals: two defects found and fixed. The dev API on port 8001 was a stale process
+  started before the interest route existed, so the first submit returned 404 and the dialog correctly
+  showed "We could not save your interest" - restart the dev API after pulling. The dialog's "Tire
+  match has not opened in Ottawa yet" read like internal jargon, so it now says "We are not matching
+  tires in Ottawa yet", and the success line uses the same wording
+- Blockers / risks: none new. Reminder for the next agent: a long-running dev API started before a new
+  route makes that route look broken with a 404
+- Next action: Sam's decision on starting CP8, and the preview `DATABASE_URL`
 - Snapshot updated: yes
