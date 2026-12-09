@@ -14,6 +14,7 @@ from starlette.middleware.cors import CORSMiddleware
 import settings
 from db import engine, get_session
 from models import Base, City, Install, Lead, MarketGroup, Prospect, ProvinceConfig, Quote, Shop, ShopOffer
+from admin_api import router as admin_router
 from public_api import router as public_router
 from seed import location_totals
 
@@ -99,6 +100,7 @@ def architecture(session: Session = Depends(get_session)):
 
 app.include_router(api)
 app.include_router(public_router)
+app.include_router(admin_router)
 
 app.add_middleware(
     CORSMiddleware,

@@ -238,6 +238,9 @@ class ShopOffer(Base, Timestamps):
             name="ck_shop_offers_all_in",
         ),
         Index("ix_shop_offers_shop_status", "shop_id", "status"),
+        # Race-proof duplicate protection (migration 0003): one active offer per combination.
+        Index("uq_shop_offers_active_combo", "shop_id", text("(tire_sizes[1])"), "package_type", "brand_tier",
+              "condition", unique=True, postgresql_where=text("status = 'active'")),
     )
 
     id: Mapped[uuid.UUID] = pk()
