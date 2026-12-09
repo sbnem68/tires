@@ -1,0 +1,20 @@
+import axios from "axios";
+
+// The supply side, as the operator works it: the list of signed shops, the link each one owns, and the
+// two decisions only the operator can make - how many installs a day it can absorb, and whether it is
+// launched. Publishing a price is still a separate step on /admin/offers.
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL?.replace(/\/+$/, "");
+const API = BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
+
+const admin = (token) => ({ headers: { Authorization: `Bearer ${token}` } });
+
+export const adminListShops = (token, { city = "", status = "" } = {}) =>
+  axios.get(`${API}/admin/shops`, { ...admin(token), params: { city, status } }).then((r) => r.data);
+
+// Capacity and status in one call. `status: "active"` is the launch switch; it publishes nothing.
+export const adminUpdateShop = (token, shopId, body) =>
+  axios.patch(`${API}/admin/shops/${shopId}`, body, admin(token)).then((r) => r.data);
+
+// A new link. This is also how a leaked link is revoked, so it is never called by accident.
+export const adminIssueIntakeLink = (token, shopId) =>
+  axios.post(`${API}/admin/shops/${shopId}/intake-link`, {}, admin(token)).then((r) => r.data);

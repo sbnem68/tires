@@ -327,6 +327,21 @@ def freshness_payload(offer: ShopOffer, now: Optional[datetime] = None) -> dict:
     }
 
 
+def shop_visibility_reason(shop: Shop) -> Optional[str]:
+    """Why none of this shop's prices can show yet, or None when they can.
+
+    The same two gates `public_offers_query` applies to the shop itself, said as a sentence so the
+    operator screen and the import never invent different words for the same refusal. The capacity gate
+    is the one that used to fail silently: a signed shop with published prices and no capacity set is
+    invisible to every driver, and nothing on any screen said why.
+    """
+    if not shop.install_capacity_per_day or shop.install_capacity_per_day <= 0:
+        return "No installs per day is set for this shop, so no price can show yet."
+    if shop.status != "active":
+        return f"The shop is {shop.status}, so no price can show yet."
+    return None
+
+
 def public_offers_query(city_slug: str, need: str, size: str, condition: Optional[str] = None,
                         max_price_cents: Optional[int] = None, shop_slug: Optional[str] = None,
                         limit: int = MAX_PUBLIC_OFFERS, tire_type: Optional[str] = None):

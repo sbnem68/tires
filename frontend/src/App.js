@@ -6,6 +6,7 @@ import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import AdminDeskPage from "@/pages/AdminDeskPage";
 import AdminOffersPage from "@/pages/AdminOffersPage";
 import AdminProspectsPage from "@/pages/AdminProspectsPage";
+import AdminShopsPage from "@/pages/AdminShopsPage";
 import ArchitectureReviewPage from "@/pages/ArchitectureReviewPage";
 import CityPage from "@/pages/CityPage";
 import HomePage from "@/pages/HomePage";
@@ -31,6 +32,7 @@ function App() {
           <Route path="/admin/offers" element={<AdminOffersPage />} />
           <Route path="/admin/leads" element={<AdminLeadsPage />} />
           <Route path="/admin/prospects" element={<AdminProspectsPage />} />
+          <Route path="/admin/shops" element={<AdminShopsPage />} />
           {/* The driver's quote link. Declared before /:citySlug or the city page would claim "q". */}
           <Route path="/q/:token" element={<QuotePage />} />
           {/* The shop's own private link, same idea and same place in the route order. */}

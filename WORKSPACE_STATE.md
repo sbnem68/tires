@@ -3,9 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 03:40 EST (AG-0046 - a booked driver can now be recorded as came or did not come,
-which is the number the shop's receipt was missing; see `AGENT_LOG.md` AG-0046 for the newest entry and
-its Status Snapshot for the one-screen version of this file)
+Updated: 2026-12-09, 04:05 EST (AG-0047 - a shop signed from the call list can now be given its link,
+launched, and seen by drivers, and every shop that is hidden says why; see `AGENT_LOG.md` AG-0047 for the
+newest entry and its Status Snapshot for the one-screen version of this file and the build-order list)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
@@ -29,7 +29,16 @@ its Status Snapshot for the one-screen version of this file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0046): came, or did not come. A booked lead now ends in one of two
+- Latest slice (2026-12-09, AG-0047): the shop onboarding route. Signing a prospect now sets
+  `install_capacity_per_day` (default 4) - the gate the public results apply, which `convert` used to
+  leave NULL, making a signed shop with published prices invisible to every driver. `PATCH
+  /api/admin/shops/{id}` sets capacity, status and the receipt email; `GET /api/admin/shops` returns each
+  shop's `intake_url`, `showing` and `not_showing_reason`. New `/admin/shops` page (fifth nav item) hands
+  out and rotates each shop's link, shows "0 of 2 published prices showing to drivers" beside the reason,
+  and is reachable from a signed row on `/admin/prospects`. `offers.shop_visibility_reason` is the one
+  sentence for the two shop-level gates. No migration. 8 backend tests, 4 frontend tests. Nothing
+  deployed.
+- Previous slice (2026-12-09, AG-0046): came, or did not come. A booked lead now ends in one of two
   recorded outcomes instead of looking identical either way. On an open lead, `backend/visits.py` backs
   `GET`/`POST /api/admin/leads/{id}/visit`: `came: true` creates the `installs` row at the shop's own fee
   for the package and completes the lead; `came: false` closes the lead as lost with a reason and writes

@@ -277,6 +277,7 @@ async def convert_prospect(prospect_id: UUID, request: Request,
         raise HTTPException(status_code=422, detail=str(exc))
     session.commit()
     return {"shop": {"id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
+                     "install_capacity_per_day": shop.install_capacity_per_day,
                      "city": (session.get(City, shop.city_id).name if shop.city_id else None)},
             "prospect": prospect_rules.serialize(prospect, session.get(City, prospect.city_id))}
 
@@ -513,38 +514,98 @@ def issue_intake_link(shop_id: UUID, session: Session = Depends(get_session)):
             "intake_url": _intake_url(token), "issued_at": shop.intake_issued_at.isoformat()}
 
 
+def _shop_row(shop: Shop, now: datetime) -> dict:
+    """One shop, as the operator's supply list needs it: its link, its prices, and why they show.
+
+    `showing` is the number of prices a driver could actually see right now, which is zero whenever the
+    shop gate fails - so the reason beside it is never a guess.
+    """
+    active = [o for o in (shop.offers or []) if o.status == "active"]
+    fresh = [o for o in active if offers.is_fresh(o, now)]
+    reason = offers.shop_visibility_reason(shop)
+    return {
+        "id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
+        "city": shop.city.name if shop.city else None,
+        "city_slug": shop.city.slug if shop.city else None,
+        "email": shop.email, "phone": shop.phone,
+        "install_capacity_per_day": shop.install_capacity_per_day,
+        "active_offers": len(active), "confirmed_this_week": len(fresh),
+        "stale_offers": len(active) - len(fresh),
+        # What a driver can see, versus what the shop has told us. The gap is the thing to close.
+        "showing": 0 if reason else len(fresh),
+        "not_showing_reason": reason,
+        "has_intake_link": bool(shop.intake_token),
+        # The token is the shop's only credential, and the operator issued it. It is shown here so the
+        # link can be sent without a second call that would rotate the token out from under the shop.
+        "intake_url": _intake_url(shop.intake_token) if shop.intake_token else None,
+        "intake_last_seen_at": shop.intake_last_seen_at.isoformat() if shop.intake_last_seen_at else None,
+    }
+
+
 @router.get("/shops")
 def list_shops(city: str = Query("", max_length=120), status: str = Query("", max_length=20),
                session: Session = Depends(get_session)):
-    """The supply list: every partner with how much of its catalogue is confirmed this week.
+    """The supply list: every partner, its link, and how much of its catalogue a driver can see.
 
     At 300 shops this is the only screen the operator needs to run the week: sort by stale, open the
     ones with a link missing, and send the link rather than a phone call.
     """
-    q = select(Shop).options(joinedload(Shop.city)).order_by(Shop.name)
+    q = select(Shop).options(joinedload(Shop.city), joinedload(Shop.offers)).order_by(Shop.name)
     if status:
         q = q.where(Shop.status == status)
     if city:
         q = q.join(City, City.id == Shop.city_id).where(City.slug == city.lower())
     shops = session.scalars(q).unique().all()
     now = datetime.now(timezone.utc)
-    out = []
-    for shop in shops:
-        active = [o for o in shop.offers if o.status == "active"]
-        fresh = [o for o in active if offers.is_fresh(o, now)]
-        out.append({
-            "id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
-            "city": shop.city.name if shop.city else None,
-            "city_slug": shop.city.slug if shop.city else None,
-            "email": shop.email, "phone": shop.phone,
-            "install_capacity_per_day": shop.install_capacity_per_day,
-            "active_offers": len(active), "confirmed_this_week": len(fresh),
-            "stale_offers": len(active) - len(fresh),
-            "has_intake_link": bool(shop.intake_token),
-            "intake_last_seen_at": shop.intake_last_seen_at.isoformat() if shop.intake_last_seen_at else None,
-        })
+    out = [_shop_row(shop, now) for shop in shops]
     return {"shops": out, "count": len(out),
             "window_days": offers.FRESHNESS_WINDOW_DAYS, "checked_at": now.isoformat()}
+
+
+@router.patch("/shops/{shop_id}")
+async def update_shop(shop_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """The two things only the operator can decide about a signed shop: its capacity, and its status.
+
+    Capacity is the gate the public results apply; a shop with none is invisible however many prices it
+    has published. Status is the launch switch. Neither publishes an offer: publishing still goes
+    through /offers/{id}/publish, one price at a time.
+    """
+    shop = _shop_or_404(session, shop_id)
+    body = await _body(request)
+    changed = []
+
+    if "install_capacity_per_day" in body:
+        raw = body.get("install_capacity_per_day")
+        try:
+            capacity = int(raw)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="Installs per day must be a whole number.")
+        if capacity < 0 or capacity > 50:
+            raise HTTPException(status_code=422, detail="Installs per day must be between 0 and 50.")
+        shop.install_capacity_per_day = capacity
+        changed.append("install_capacity_per_day")
+
+    if "status" in body:
+        status = str(body.get("status") or "").strip()
+        if status not in ("onboarding", "active", "paused", "inactive"):
+            raise HTTPException(status_code=422,
+                                detail="Status must be onboarding, active, paused or inactive.")
+        shop.status = status
+        changed.append("status")
+
+    if "email" in body:
+        email = str(body.get("email") or "").strip()
+        if email and ("@" not in email or " " in email or len(email) > 200):
+            raise HTTPException(status_code=422, detail="That does not look like an email address.")
+        shop.email = email or None
+        changed.append("email")
+
+    if not changed:
+        raise HTTPException(status_code=422,
+                            detail="Send install_capacity_per_day, status or email.")
+    session.commit()
+    session.refresh(shop)
+    return {"shop": _shop_row(shop, datetime.now(timezone.utc)), "changed": changed}
 
 
 @router.get("/offers/freshness")

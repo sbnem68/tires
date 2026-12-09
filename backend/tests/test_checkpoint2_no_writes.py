@@ -114,7 +114,11 @@ def test_every_api_route_is_read_only():
                             "/api/admin/shops/{shop_id}/receipt/send",
                             # The Monday run: it emails each due shop once, stamps the shop so the
                             # same week cannot be sent twice, and touches no lead, price or driver.
-                            "/api/admin/receipts/run"}
+                            "/api/admin/receipts/run",
+                            # Checkpoint 11: a signed shop's capacity, status and receipt address.
+                            # It publishes no price - that is still /offers/{id}/publish, one at a
+                            # time - and it cannot make an offer visible on its own.
+                            "/api/admin/shops/{shop_id}"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes

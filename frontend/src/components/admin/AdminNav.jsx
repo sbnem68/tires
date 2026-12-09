@@ -1,12 +1,13 @@
 import { NavLink } from "react-router-dom";
 
-// Four screens, in the order a day happens: the desk first, then the requests themselves, then the
-// shops, then the list of shops not yet in. Kept deliberately short - an admin nav that grows is a
-// product that has not decided what it is for.
+// Five screens, in the order a day happens: the desk first, then the requests themselves, then the
+// prices, then the shops those prices belong to, then the list of shops not yet in. Kept deliberately
+// short - an admin nav that grows is a product that has not decided what it is for.
 const LINKS = [
   { to: "/admin/desk", label: "Today" },
   { to: "/admin/leads", label: "Requests" },
   { to: "/admin/offers", label: "Offers" },
+  { to: "/admin/shops", label: "Shops" },
   { to: "/admin/prospects", label: "Shops to call" },
 ];
 

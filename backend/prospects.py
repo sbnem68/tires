@@ -334,6 +334,16 @@ def convert(session: Session, prospect: Prospect, payload: dict) -> Shop:
     if not name:
         raise ProspectError("A shop needs a name.")
     selling_used = "sells used tires" in (prospect.notes or "").lower()
+    # How many installs a day this shop can absorb. It is the gate the public results apply
+    # (`Shop.install_capacity_per_day > 0`), so a shop signed without it would be invisible to every
+    # driver even after its prices were published - the exact failure this default prevents.
+    capacity = payload.get("installs_per_day", 4)
+    try:
+        capacity = int(capacity)
+    except (TypeError, ValueError):
+        raise ProspectError("Installs per day must be a whole number.")
+    if capacity < 0 or capacity > 50:
+        raise ProspectError("Installs per day must be between 0 and 50.")
     shop = Shop(
         city_id=prospect.city_id,
         name=name,
@@ -344,6 +354,7 @@ def convert(session: Session, prospect: Prospect, payload: dict) -> Shop:
         phone=prospect.phone,
         email=(payload.get("email") or prospect.email or None),
         sells_used_tires=bool(payload.get("sells_used_tires", selling_used)),
+        install_capacity_per_day=capacity,
         notes=f"Converted from the prospect list on {datetime.now(timezone.utc).date().isoformat()}.",
         approved_by=(payload.get("approved_by") or "operator")[:120],
         approved_at=datetime.now(timezone.utc),

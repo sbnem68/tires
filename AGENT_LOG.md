@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 08:40 by AG-0046 (this sandbox's clock matches Sam's; the 11:xx stamps on
+- Updated (UTC): 2026-12-09 09:05 by AG-0047 (this sandbox's clock matches Sam's; the 11:xx stamps on
   AG-0041 to AG-0043 came from a clock running about four hours fast)
-- Branch / HEAD: `main` at AG-0046's commit (its parent is AG-0045's commit)
+- Branch / HEAD: `main` at AG-0047's commit (its parent is AG-0046's commit `0aa9024`)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -86,8 +86,10 @@ Updated by the most recent entry. Keep to one screen.
   shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`, AG-0041 put the vehicle on the shop's ask,
   AG-0042 put the meaning of "all-in" there, AG-0043 let the yes carry a time, AG-0044 says how
   much notice a shop needs - as a sentence, enforced nowhere - AG-0045 says who answers and how fast,
-  at the two moments a driver is deciding whether to phone the shop instead, and AG-0046 records the one
-  thing that was never recorded: whether the booked driver came
+  at the two moments a driver is deciding whether to phone the shop instead, AG-0046 records the one
+  thing that was never recorded: whether the booked driver came, and AG-0047 closes the route from
+  "signed" to "visible to drivers" - capacity at signing, the shop's link on an operator screen, and
+  the reason a shop's prices are not showing
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -95,7 +97,7 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0046): frontend 210 of 210 across 17 suites; backend 375 pass /
+- Test state (local, last full run, AG-0047): frontend 214 of 214 across 18 suites; backend 383 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -104,24 +106,37 @@ Updated by the most recent entry. Keep to one screen.
 - Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
   database only). Supabase is still at `0004` and has not been migrated. AG-0041 to AG-0043 added no
   migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
-  and AG-0045 added none either: the notice is one constant, the promise is one sentence, and AG-0046
-  adds none because `installs` already existed - it simply had no way to be written
+  and AG-0045 added none either: the notice is one constant, the promise is one sentence, AG-0046
+  adds none because `installs` already existed - it simply had no way to be written - and AG-0047 adds
+  none because `shops.install_capacity_per_day` and `shops.intake_token` already existed
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0046 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0047 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: on 2026-12-09 Sam asked to work the build order item by item and said "lets
-  work on 1", item 1 being came / did not come on the receipt; AG-0046 built it. Next: admin accounts
-  (item 2), then the Monday scheduler, then RLS, then SMS. Sam approved the reasoning and asked that nothing be made harder than it needs
-  to be, which is why AG-0041 to AG-0044 are an email line, a caption, an optional chip row and one
-  sentence. On 2026-12-09 02:34 EST Sam then approved the instant-connection direction outright
-  ("i trust what you think and approve how you think this needs to be addressed"), so AG-0045 took the
-  display-only half of it. The last item on the proposal's list, coming / not coming, is now built.
-  Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
-  Still unanswered: migrations `0005`-`0009` on Supabase, SMS, and the alternatives a "gone" answer
-  deserves
+- Where the build stands (Sam's order of 2026-12-09, item by item - this is the authoritative
+  checklist; update it in place, do not re-derive it):
+  1. **Came / did not come on the shop's receipt** - DONE (AG-0046, `0aa9024`). One recording per booked
+     lead; `came` creates the install and the referral, `did not come` closes the lead as lost; the
+     receipt carries `visits` and a show rate.
+  1b. **A shop can be signed and actually become visible** - DONE (AG-0047). Signing sets installs per
+     day (default 4), `PATCH /api/admin/shops/{id}` sets capacity / status / receipt email, the new
+     `/admin/shops` screen hands out and rotates each shop's link, and every hidden shop says why.
+  2. **Admin accounts instead of one shared `ADMIN_TOKEN`** - NOT STARTED. Why it matters: one token
+     that can delete an offer is shared by whoever works the desk, and nothing records who did what.
+  3. **A Monday scheduler for the receipt run** - NOT STARTED. Today the weekly run is a click on
+     `/admin/desk`; `POST /api/admin/receipts/run` is idempotent (`receipt_sent_at`), so this is a
+     trigger, not new logic.
+  4. **RLS on Supabase** - NOT STARTED. 17 tables have RLS disabled; backend-only access today. The
+     remediation SQL exists but has deliberately not been applied; it needs Sam's eyes first.
+  5. **SMS** - NOT STARTED, and blocked outside code: Twilio, Canadian A2P registration and a stop
+     policy. Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
+  Ops work that is not a build item but blocks a real driver tomorrow: SMTP is console-only (no email
+  actually sends in production) and every hosted shop is still `is_demo`. Migrations `0005`-`0009` are
+  still unapplied on Supabase.
+- The old off-list question, answered and now closed: recording came / did not come was the last item in
+  `PROPOSAL_SHOP_RELAY.md`; it is built. The shop onboarding route it belonged to is built too.
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -136,7 +151,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0046 | Perplexity Computer `/root` | came / did not come after a booking: `backend/visits.py`, the admin visit route, the receipt's visit numbers, the operator panel and their tests | `main` | 2026-12-09 08:05 | done, pushed with its entry |
+| AG-0047 | Perplexity Computer `/root` | the shop onboarding route: capacity at signing, `PATCH /admin/shops/{id}`, the `/admin/shops` screen with the link, `shop_visibility_reason`, and their tests | `main` | 2026-12-09 08:50 | done, pushed with its entry |
 
 ---
 
@@ -2182,4 +2197,64 @@ read the "Half-written" block before you touch code.
 - Deployment: none
 - Next action: item 2 of the order Sam was given - admin accounts instead of one shared `ADMIN_TOKEN`,
   so a second person can work the desk without sharing the token that can delete an offer
+- Snapshot updated: yes
+
+### AG-0047 — 2026-12-09 09:05 UTC — a signed shop can actually become visible
+
+- Agent / session: Perplexity Computer `/root`, same sandbox and same rebuilt Postgres as AG-0044 to 0046
+- Branch / base / HEAD: `main` from `0aa9024` (AG-0046), ended at this commit
+- Checkpoint / authorisation: CP8 remains the open checkpoint under `ROADMAP.md` section 1a; CP9 still
+  not opened. Sam asked on 2026-12-09 02:47 EST whether the shop page built sensibly for the moment a
+  shop is added, then at 02:49: "lets make sure item 1 is done first then build this". Item 1 was
+  verified done first (`HEAD` = `origin/main` = `0aa9024`, tree clean, visit/receipt/no-writes 36 of 36)
+- Scope claimed: the route around the shop's page, not the page itself. Three gaps, all found by
+  reading and one proved by running: (a) no UI could issue a shop's link; (b) `prospects.convert` never
+  set `install_capacity_per_day`, and the public query requires it, so a signed shop with published
+  prices was invisible to every driver with nothing on screen saying why; (c) no screen showed a shop's
+  onboarding state. Deliberately unchanged: the shop's own page (`ShopPage.jsx`) needed no edits - its
+  form already supplies every field the matching rule reads
+- Files changed: `backend/offers.py` (`shop_visibility_reason`, the one sentence for the two shop-level
+  gates), `backend/prospects.py` (capacity at signing, default 4, 0-50, validated),
+  `backend/admin_api.py` (`_shop_row` shared by list and update; `intake_url` on the list so a link can
+  be read without rotating it; `showing` and `not_showing_reason`; new `PATCH /api/admin/shops/{id}` for
+  capacity / status / email; convert response carries the capacity),
+  `backend/tests/test_checkpoint11_shop_onboarding.py` (new, 8 tests), the write-route allow-list in
+  `test_checkpoint2_no_writes.py`, `frontend/src/lib/shopsApi.js` (new),
+  `frontend/src/pages/AdminShopsPage.jsx` (new: link, copy, rotate, capacity, status, receipt email,
+  what drivers can see and why not), `frontend/src/pages/AdminShopsPage.test.jsx` (new, 4 tests),
+  `frontend/src/App.js` and `AdminNav.jsx` (a fifth screen), `AdminProspectsPage.jsx` (a signed row now
+  links to its shop instead of only saying "Onboarding"), this file and `WORKSPACE_STATE.md`
+- The proof test: sign a prospect, issue its link, add a price on the shop's own page, publish it, then
+  run the exact public query a driver triggers. Before the fix: capacity `None`, zero matches, condition
+  reproduced outside the suite as well. Now: not visible while `onboarding` with "The shop is onboarding,
+  so no price can show yet." on screen, then visible after the status switch, and invisible again with a
+  named reason when capacity is set to 0
+- What the operator sees now: `/admin/shops` lists every signed shop with its link ready to copy, a
+  "New link" that revokes the old one, installs per day, the onboarding/active/paused/inactive switch,
+  the receipt email, and "0 of 2 published prices showing to drivers" beside the reason. The signed row
+  on `/admin/prospects` links straight to it with `?shop=<id>`
+- Commands run: `python3 -m pytest -n 0 -q backend/tests` (383 pass, 14 by-design failures), `CI=true
+  npx craco test --watchAll=false` (214 pass, 18 suites), `CI=true npx craco build` (compiles, then
+  `git checkout frontend/yarn.lock` and `rm frontend/package-lock.json`)
+- Tests: 8 new backend tests (signing sets capacity 4 by default; honours the typed value; refuses 400;
+  the whole route sign -> link -> price -> publish -> match, including the two refusals in between;
+  capacity 0 hides with its reason; the list returns the same link it issued, and that link serves the
+  shop page; status/email validation; the receipt email can be fixed from this screen) and 4 new
+  frontend tests. Totals moved 375 -> 383 backend and 210 -> 214 frontend, 14 by-design failures
+  unchanged
+- Decisions / approvals: capacity is the operator's call at signing, defaulting to 4 because it is the
+  number that makes a shop visible rather than the number that is right - and it is editable on one
+  screen. Status `active` is a launch switch only: it publishes nothing, and publishing stays
+  `/offers/{id}/publish`, one price at a time. The shop's link is now readable on the list because the
+  operator issued it and re-issuing would rotate it out from under a shop that already has it in hand
+- Progress against Sam's build order (kept in the Status Snapshot as the authoritative checklist):
+  items 1 and 1b are done and pushed; item 2 (admin accounts) is next and untouched; items 3 (Monday
+  scheduler), 4 (RLS) and 5 (SMS) are untouched. Ops blockers outside code, unchanged: SMTP is
+  console-only, all hosted shops are demo, Supabase migrations `0005`-`0009` unapplied
+- Blockers / risks: a shop can still only be created by importing a prospect and signing it - there is
+  no "add a shop that was never on the call list" form, which is fine while every shop comes from a
+  call, and would need a route if a shop ever arrives by referral. Capacity is a daily figure a shop
+  states once; nothing revisits it, so it can go stale in either direction
+- Deployment: none
+- Next action: item 2 of Sam's order - admin accounts instead of one shared `ADMIN_TOKEN`
 - Snapshot updated: yes

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import {
   adminConvertProspect,
@@ -389,7 +390,13 @@ export default function AdminProspectsPage() {
                   <td className="p-2 text-xs text-muted-foreground">{row.notes || "—"}</td>
                   <td className="p-2">
                     {row.converted_shop_id ? (
-                      <span className="text-xs text-muted-foreground">Onboarding</span>
+                      <Link
+                        className="text-xs font-medium underline"
+                        to={`/admin/shops?shop=${row.converted_shop_id}`}
+                        data-testid="admin-prospect-open-shop"
+                      >
+                        Send its link
+                      </Link>
                     ) : (
                       <button
                         type="button"

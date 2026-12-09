@@ -1,0 +1,121 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import AdminShopsPage from "@/pages/AdminShopsPage";
+import { adminIssueIntakeLink, adminListShops, adminUpdateShop } from "@/lib/shopsApi";
+
+jest.mock("@/lib/shopsApi", () => ({
+  adminListShops: jest.fn(),
+  adminUpdateShop: jest.fn(),
+  adminIssueIntakeLink: jest.fn(),
+}));
+
+const SHOP = {
+  id: "shop-1",
+  name: "Real Tire Co",
+  city: "Hamilton",
+  status: "onboarding",
+  email: "owner@realtire.example",
+  phone: "+19055550123",
+  install_capacity_per_day: 4,
+  active_offers: 2,
+  confirmed_this_week: 2,
+  stale_offers: 0,
+  showing: 0,
+  not_showing_reason: "The shop is onboarding, so no price can show yet.",
+  has_intake_link: true,
+  intake_url: "https://t4.up.railway.app/shop/tok_123",
+};
+
+let container;
+let root;
+
+const render = async () => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <AdminShopsPage />
+      </MemoryRouter>,
+    );
+  });
+};
+
+const setValue = async (selector, value) => {
+  const element = container.querySelector(selector);
+  const setter = Object.getOwnPropertyDescriptor(element.constructor.prototype, "value")?.set;
+  await act(async () => {
+    if (setter) setter.call(element, value);
+    else element.value = value;
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+};
+
+const click = async (selector) => {
+  const element = container.querySelector(selector);
+  if (!element) throw new Error(`Missing element: ${selector}`);
+  await act(async () => element.click());
+};
+
+const load = async () => {
+  await setValue('input[placeholder="Admin token"]', "secret");
+  await click('[data-testid="admin-shops-load"]');
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  adminListShops.mockResolvedValue({ shops: [SHOP], count: 1 });
+  adminUpdateShop.mockResolvedValue({ shop: { ...SHOP, status: "active" }, changed: ["status"] });
+  adminIssueIntakeLink.mockResolvedValue({ intake_url: "https://t4.up.railway.app/shop/new_tok" });
+});
+
+afterEach(async () => {
+  if (root) {
+    await act(async () => root.unmount());
+    root = null;
+  }
+  if (container?.parentNode) container.parentNode.removeChild(container);
+  container = null;
+});
+
+test("a signed shop shows its link ready to send", async () => {
+  await render();
+  await load();
+  const link = container.querySelector('[data-testid="admin-shop-link"]');
+  expect(link.value).toBe("https://t4.up.railway.app/shop/tok_123");
+  expect(container.querySelector('[data-testid="admin-shop-issue"]').textContent).toContain("New link");
+});
+
+test("a shop whose prices cannot show says why, and how many are published", async () => {
+  await render();
+  await load();
+  expect(container.querySelector('[data-testid="admin-shop-hidden"]').textContent)
+    .toContain("no price can show yet");
+  expect(container.querySelector('[data-testid="admin-shop-counts"]').textContent)
+    .toContain("0 of 2 published prices");
+});
+
+test("switching a shop active is the launch switch, and saves the capacity beside it", async () => {
+  await render();
+  await load();
+  await setValue('[data-testid="admin-shop-capacity"]', "6");
+  await click('[data-testid="admin-shop-save"]');
+  expect(adminUpdateShop).toHaveBeenCalledWith("secret", "shop-1", {
+    install_capacity_per_day: 6,
+    email: "owner@realtire.example",
+  });
+});
+
+test("a new link replaces the one on screen and says the old one stopped working", async () => {
+  await render();
+  await load();
+  await click('[data-testid="admin-shop-issue"]');
+  expect(adminIssueIntakeLink).toHaveBeenCalledWith("secret", "shop-1");
+  expect(container.querySelector('[data-testid="admin-shop-link"]').value)
+    .toBe("https://t4.up.railway.app/shop/new_tok");
+  expect(container.querySelector('[data-testid="admin-shop-notice"]').textContent)
+    .toContain("old one stopped working");
+});
