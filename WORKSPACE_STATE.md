@@ -7,7 +7,7 @@ Updated: 2026-12-09, 12:30 EST (AG-0078 and AG-0079 - the plan's last three slic
 `shop_nudges` and migration `0016`, the operator's half of the shop list, and the driver's pair-to-set line.
 Two of five proposed nudge triggers were deliberately not built because they are no longer in sync with what
 the product already emails. Backend 511 passed / 14 by-design, frontend 274 across 26 suites, build compiles.
-See `AGENT_LOG.md` AG-0078 and AG-0079)
+See `AGENT_LOG.md` AG-0078 to AG-0080)
 
 ## Latest state (2026-12-09, AG-0078 and AG-0079) - the plan's unbuilt tail is built and merged
 
@@ -28,9 +28,10 @@ still in line with what the product is. Three slices passed that test, were buil
 
 Two proposed triggers were not built: `onboarded` duplicates `emails.shop_welcome`, and `weekly_confirm`
 belongs inside the weekly receipt rather than beside it. `shop_nudges` carries `held` as sent for the quiet
-rule, because a deployment without SMTP holds everything. **`0016` is applied locally only; the hosted
-database still reported `0015` when measured after the merge, and applying it is Sam's step.** No deployment
-was triggered by hand.
+rule, because a deployment without SMTP holds everything. **`0016` reached the hosted database through the deploy, not by hand.**
+`backend/railway.json` runs `alembic upgrade head && python seed.py` at start, so merging PR #14 applied it;
+`GET /api/health` now reports `migration_revision: "0016"` and the nudge routes answer `401`. No deployment or
+migration was run by hand. The lesson for the next slice: a merge to `main` is a migration.
 
 ## Latest state (2026-12-09, AG-0077) - `main` carries the whole shop loop
 
@@ -52,8 +53,8 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `main` at `fc965d5` (the PR #14 merge), carrying AG-0073 to AG-0079. The four build branches remain on the remote for history. The three build branches remain on the remote for history, and no work is stacked on an unmerged base any more
-- Current main HEAD: `fc965d5` (the PR #14 merge), on `8927dd0` (AG-0077 docs) and `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
+- Current branch: `main` at `62a2d92` (AG-0079/AG-0080 docs) on `fc965d5` (the PR #14 merge), carrying AG-0073 to AG-0080. The four build branches remain on the remote for history. The three build branches remain on the remote for history, and no work is stacked on an unmerged base any more
+- Current main HEAD: `62a2d92` (the AG-0080 correction commit), on `fc965d5` (the PR #14 merge), on `8927dd0` (AG-0077 docs) and `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
   AG-0054's one sign-in for the six admin screens, AG-0049's documentation sync, AG-0048's named admin
