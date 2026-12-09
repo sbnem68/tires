@@ -545,6 +545,10 @@ NUDGE_KINDS = ("first_price_missing", "request_waiting", "dormant")
 NUDGE_OUTCOMES = ("sent", "failed", "held", "skipped", "suppressed")
 
 ADMIN_ROLES = ("owner", "operator", "scheduler")
+# Two front doors and two kinds of one-time link. A shop's link lands on its own page; an admin's
+# mints a short session, so an emailed link never carries the long-lived account token.
+ACCESS_PURPOSES = ("admin", "shop")
+ACCESS_VIA = ("link", "token")
 
 
 class AdminUser(Base, Timestamps):
@@ -574,6 +578,64 @@ class AdminUser(Base, Timestamps):
     created_by: Mapped[Optional[str]] = mapped_column(String(120))
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class AdminSession(Base, Timestamps):
+    """One signed-in tab, from an emailed link, with an ending.
+
+    The account token is shown once and stored as a hash, which is right for a credential a person keeps.
+    A link in an email is different: it sits in an inbox, it gets forwarded, and it is read on a phone that
+    may be lost. So a sign-in link is exchanged for this row's token instead - 12 hours, revocable, and it
+    names the same person, so `lead_events` still says who did the work.
+
+    Nothing here replaces the account token. A person who has one keeps using it; a person who does not
+    gets a link. Revoking the account stops both, because every read of a session joins the account and
+    refuses a revoked one.
+    """
+
+    __tablename__ = "admin_sessions"
+    __table_args__ = (
+        Index("ix_admin_sessions_token_hash", "token_hash", unique=True),
+        Index("ix_admin_sessions_user", "admin_user_id"),
+        CheckConstraint(_in("via", ACCESS_VIA), name="ck_admin_sessions_via"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    admin_user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    via: Mapped[str] = mapped_column(String(10), default="link", server_default="link")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class AccessLink(Base, Timestamps):
+    """One request for a way in, and the single use it is allowed.
+
+    Created when somebody asks for a link, spent the moment it is opened, and kept afterwards so the
+    question "was this link used, and when" has an answer. The token is stored as a SHA-256, never in
+    clear: a leaked copy of this table cannot sign anybody in.
+
+    A shop's link is not here. A shop already has a permanent link, so asking for it again is a re-send
+    of that link, not a new credential - one less thing to go stale.
+    """
+
+    __tablename__ = "access_links"
+    __table_args__ = (
+        Index("ix_access_links_token_hash", "token_hash", unique=True),
+        Index("ix_access_links_email_created", "email", "created_at"),
+        CheckConstraint(_in("purpose", ACCESS_PURPOSES), name="ck_access_links_purpose"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    purpose: Mapped[str] = mapped_column(String(10))
+    email: Mapped[str] = mapped_column(String(200))
+    admin_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="SET NULL"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class ShopNudge(Base, Timestamps):

@@ -32,10 +32,14 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from models import ADMIN_ROLES, AdminUser
+from models import ADMIN_ROLES, AdminSession, AdminUser
 
 TOKEN_BYTES = 32
 LEGACY_NAME = "shared token"
+
+# How long a session minted from an emailed link lasts. A working day, not a working month: the point of
+# a link is that it can be handed out again cheaply, so nothing here needs to be long-lived.
+SESSION_TTL = timedelta(hours=12)
 
 # last_seen_at is written at most this often per account, so a busy desk does not write a row per read.
 SEEN_EVERY = timedelta(minutes=10)
@@ -107,20 +111,74 @@ def active_owners(session: Session) -> int:
 
 
 def authenticate(session: Session, token: str) -> Optional[AdminUser]:
-    """The account this token belongs to, or None. Never reveals whether a hash exists."""
+    """The account this token belongs to, or None. Never reveals whether a hash exists.
+
+    Two kinds of token are accepted and they mean the same thing to every caller: the account's own
+    token, and a session minted from an emailed link. The session is checked second - an account token
+    is the longer-lived credential and the common case.
+    """
     if not token:
         return None
     digest = hash_token(token)
     user = session.scalar(select(AdminUser).where(AdminUser.token_hash == digest))
     if user is None or user.revoked_at is not None:
-        return None
-    if not hmac.compare_digest(user.token_hash, digest):  # defensive: the lookup already matched
+        user = _session_user(session, digest)
+        if user is None:
+            return None
+    elif not hmac.compare_digest(user.token_hash, digest):  # defensive: the lookup already matched
         return None
     now = _now()
     if user.last_seen_at is None or (now - _as_aware(user.last_seen_at)) > SEEN_EVERY:
         user.last_seen_at = now
         session.flush()
     return user
+
+
+def _session_user(session: Session, digest: str) -> Optional[AdminUser]:
+    """The account behind a live session token, or None.
+
+    Four things can make a session stop working, and all four answer the same way - "not signed in" -
+    because telling them apart would tell a stranger which of the four they hit: spent, expired,
+    revoked, or belonging to an account that has since been revoked.
+    """
+    now = _now()
+    row = session.scalar(select(AdminSession).where(AdminSession.token_hash == digest))
+    if row is None or row.revoked_at is not None:
+        return None
+    if _as_aware(row.expires_at) <= now:
+        return None
+    user = session.get(AdminUser, row.admin_user_id)
+    if user is None or user.revoked_at is not None:
+        return None
+    if row.last_seen_at is None or (now - _as_aware(row.last_seen_at)) > SEEN_EVERY:
+        row.last_seen_at = now
+        session.flush()
+    return user
+
+
+def issue_session(session: Session, user: AdminUser, ttl: timedelta = SESSION_TTL,
+                  via: str = "link", now: Optional[datetime] = None) -> tuple[str, AdminSession]:
+    """Mint a session token for a person, and return it once. Only its hash is stored."""
+    moment = now or _now()
+    token = _new_token()
+    row = AdminSession(admin_user_id=user.id, token_hash=hash_token(token), via=via,
+                       expires_at=moment + ttl, last_seen_at=moment)
+    session.add(row)
+    session.flush()
+    return token, row
+
+
+def revoke_sessions(session: Session, user: AdminUser, now: Optional[datetime] = None) -> int:
+    """End every session for an account. Called when an account is revoked."""
+    moment = now or _now()
+    rows = session.scalars(
+        select(AdminSession).where(AdminSession.admin_user_id == user.id,
+                                   AdminSession.revoked_at.is_(None))
+    ).all()
+    for row in rows:
+        row.revoked_at = moment
+    session.flush()
+    return len(rows)
 
 
 def _as_aware(value: datetime) -> datetime:
@@ -182,6 +240,7 @@ def revoke(session: Session, user: AdminUser, by: Who) -> AdminUser:
     if user.role == "owner" and active_owners(session) <= 1:
         raise AdminAuthError("This is the last owner. Promote another account first.", 409)
     user.revoked_at = _now()
+    revoke_sessions(session, user, now=user.revoked_at)
     session.flush()
     return user
 

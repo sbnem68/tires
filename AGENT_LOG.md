@@ -72,11 +72,13 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 17:45 by AG-0085 (`RELAY_AUTOMATION_PLAN.md` written - the map of the three
-  loops, the signal inventory with its consumers, the four-rung earned-automation ladder with measured
-  gates, and the six-slice sequence; documentation only, no code, migration or route changed)
-- Branch / HEAD: `main` at this commit, on top of `1fa4ad7` (the PR #15 merge, carrying `64cd583` AG-0082 and
-  `df3da85` AG-0083) and `d8844ca` (AG-0084). Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
+- Updated (UTC): 2026-12-09 17:55 by AG-0086 (the access portal built on `build/access-portal`: an emailed,
+  one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
+  `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
+  by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
+- Branch / HEAD: `build/access-portal`, cut from `a6f639a` (AG-0085), which sits on `1fa4ad7` (the PR #15
+  merge, carrying `64cd583` AG-0082 and `df3da85` AG-0083) and `d8844ca` (AG-0084). `main` is unchanged at
+  `a6f639a` and the hosted database remains at `0016`. Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
   `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs). The reconciliation branch is deleted
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
   CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 to
@@ -93,14 +95,22 @@ Updated by the most recent entry. Keep to one screen.
 - Public API on `main`: the seven named writes from AG-0077 plus `POST /api/admin/nudges/run` and
   `POST /api/admin/shops/{id}/nudge-stop`, all on the allow-lists in `test_checkpoint2_no_writes.py`. Reads
   added: `GET /api/admin/nudges/due`, `GET /api/admin/nudges/recent`, plus `went_live_at`,
-  `self_published_7d` and `demand` on the existing `GET /api/admin/shops`. No public route was added and no
-  existing route changed shape
+  `self_published_7d` and `demand` on the existing `GET /api/admin/shops`.
+- Public API on `build/access-portal` (AG-0086, not yet on `main`): three new tokenless writes -
+  `POST /api/access/admin`, `POST /api/access/shop`, `POST /api/access/verify` - and one read,
+  `GET /api/access/state`. All four are on the allow-lists in `test_checkpoint2_no_writes.py` with a
+  comment saying why a public route is the right shape here: a person who cannot get in cannot present a
+  token. None of them can create a lead, a price, a shop or a driver's contact detail
 - CI: green on `fc965d5`, `028e53b` and `1fa4ad7` (backend, frontend and log jobs). PR #15 was red on its first
   push - a renamed test lost its deselect entry (AG-0083) - and green after the fix.
   `.github/workflows/shop-nudges.yml` is daily at 13:00 UTC, dry unless dispatched to send
 - Test state (`main` at `028e53b`): backend **511 passed / 14 by-design failures** (the named checkpoint0/1
-  set, untouched); frontend **274 of 274 across 26 suites**; production build compiles
-- Migration head: `0016_shop_nudges`, locally and on the live host (`GET /api/health` reports `0016`)
+  set, untouched); frontend **274 of 274 across 26 suites**; production build compiles.
+  On `build/access-portal` (AG-0086), run locally against PostgreSQL 18.7 with the CI deselect list:
+  backend **521 passed, 14 deselected**; frontend **279 of 279 across 27 suites**; `yarn build` compiles
+- Migration head: `0016_shop_nudges` on `main` and on the live host (`GET /api/health` reports `0016`);
+  `0017_access_links` exists on `build/access-portal` and on a local database only. It reaches the hosted
+  database when this branch is merged, because `backend/railway.json` runs `alembic upgrade head`
 - Deployment: none by hand. Railway builds `main` and runs its own start command
 - Data state (hosted, measured 2026-12-09 16:50Z): 14 groups, **45 cities** (2 `live`, 1 `onboarding`,
   42 `planned`, none indexable), **1,500 prospects** from the Overture import (all `not_contacted`, 44
@@ -111,7 +121,9 @@ Updated by the most recent entry. Keep to one screen.
   `EMAIL_REPLY_TO`, the first owner account, the §5.2 gate numbers, whether rung 3 ever auto-quotes, the
   tax table, post-install feedback). Two code defects are scheduled there as slice A: a recheck has no row
   on the desk, and a "gone" answer promises alternatives that are never sent
-- Outstanding: close or rebuild PR #4; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox before a nudge can reach a
+- Outstanding: **merge `build/access-portal`** (AG-0086) - it is green locally but unmerged, so the portal
+  is on no host, and merging it applies `0017`; then SMTP, which is the only thing standing between that
+  portal and a working sign-in. Close or rebuild PR #4; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox before a nudge can reach a
   shop (`shop_nudges` records `held` until then); `SHOP_AFTER_THE_CALL.md` §11's 24-hour welcome reminder
   exists only in substance (`first_price_missing`, two days); the prospect form still does not prompt for a
   counter contact or capacity during the call
@@ -155,6 +167,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
 | AG-0082 | Perplexity Computer `/root` | Reconcile repository with the measured hosted database: 45-city directory in `seed_data.py` (17 Overture-import markets), directory-count assertions, `README.md` / `ROADMAP.md` / `CHECKPOINTS.md` checkpoint and migration truth, `WORKSPACE_STATE.md`, this log | `reconcile/state-20261209` | 2026-12-09 22:05 | in this commit |
+| AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
 | AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 
@@ -4147,4 +4160,100 @@ still holds that `main` does not is the twelve-shop Hamilton demo dataset with i
 - Decisions / approvals: none taken on Sam's behalf. The §5.2 gate numbers are written as defaults explicitly for him to change, and §9 lists the six decisions that are his: SMTP and `EMAIL_REPLY_TO`, the first owner account, the gate numbers, whether rung 3 should ever auto-quote, the provincial tax table, and whether a post-install driver tap is wanted
 - Blockers / risks: the ladder's rungs 2 and 3 are blocked by SMTP, which is blocked by credentials, so the sequence puts four slices that need nobody's permission ahead of it. The risk in the document itself is drift: it names files and line numbers, so a later slice that moves `relay._waiting` should update G2's evidence rather than leave a stale citation
 - Next action: slice A - add the recheck section to `relay.queue`/`desk.today` and order it first, and give "gone" either real alternatives or an honest sentence. That closes two existing promises and needs no credential
+- Snapshot updated: yes
+
+### AG-0086 — 2026-12-09 17:55 UTC — The way in is an email, not a password
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "build the plan and if you discover
+  pieces that can be added to elevate it, application is approved. make sure login is seamless for admin /
+  shops from adding an access portal and page that allows for fast access without password use. receiving
+  an email link to enter is probably best"
+- Branch / base / HEAD: `build/access-portal`, cut from `a6f639a` (AG-0085), ended at this commit. `main`
+  is untouched and the hosted database remains at `0016`
+- Checkpoint / authorisation: checkpoint 12 (who works the desk), continuation of AG-0048/AG-0054/AG-0055,
+  approved inside the request itself ("application is approved"). Nothing was merged, so nothing was
+  deployed and no migration was run against Supabase - `0017` reaches the hosted database only when this
+  branch lands, because `backend/railway.json` runs `alembic upgrade head` on deploy
+- Scope claimed: the access portal only. Migration `0017`; `backend/access.py`, `backend/access_api.py`;
+  session support in `backend/adminauth.py`; two email kinds in `backend/emails.py`; the three access
+  routes added to the no-writes allow-lists deliberately; `frontend/src/pages/AccessPage.jsx`,
+  `src/lib/accessApi.js`, the `/access` route, a link from `AdminGate`, and one test file each side.
+  Not touched: `access.py`'s siblings in the shop, quote, lead or desk paths; no existing route changed
+  shape; no seed, workflow or Supabase state
+- Files changed: `backend/models.py`, `backend/alembic/versions/0017_access_links.py` (new),
+  `backend/access.py` (new), `backend/access_api.py` (new), `backend/adminauth.py`, `backend/emails.py`,
+  `backend/server.py`, `backend/tests/test_checkpoint2_no_writes.py`, `backend/tests/test_access_portal.py`
+  (new), `frontend/src/lib/accessApi.js` (new), `frontend/src/pages/AccessPage.jsx` (new),
+  `frontend/src/pages/AccessPage.test.jsx` (new), `frontend/src/App.js`,
+  `frontend/src/components/admin/AdminGate.jsx`, plus `README.md`, `ROADMAP.md`, `WORKSPACE_STATE.md`,
+  `RELAY_AUTOMATION_PLAN.md` and this file
+
+**Why this was the piece worth adding.** The plan set written in AG-0085 gates every rung of the
+automation ladder on a question the build cannot answer: *which named operator confirmed this ask*.
+`ADMIN_TOKEN` is one secret for the whole desk, it writes `operator` on every event, it has to be reissued
+for everybody when one device is lost, and nobody can be removed from it. On the shop side there was no
+sign-in at all - a shop that loses its link has to telephone during business hours. So the first thing
+built after the plan is the smallest thing that makes the plan measurable: an address that is already on
+file becomes the credential.
+
+**The shape, and why each part is this way.**
+
+- `access_links` is the ask: an address, a SHA-256 of a 24-byte token, `expires_at` twenty minutes out,
+  `used_at`. Rows survive use because "was this opened, and when" is a question worth answering. A second
+  request from the same address within sixty seconds mints nothing, so a double tap is not a second email.
+- `admin_sessions` is what a spent admin link becomes: a 12-hour session, `via="link"`, `last_seen_at`,
+  `revoked_at`, cascading from `admin_users`. An emailed link is not a credential to keep - it sits in an
+  inbox and gets forwarded - so it is spent on the spot for something with an ending. The account's own
+  token is never in an email, and `adminauth.revoke` now ends every session in the same transaction.
+- `adminauth.authenticate` accepts either kind and means the same thing to every caller, so no admin
+  route, page or test needed to learn about sessions. Expired, spent, revoked and revoked-account all
+  answer "not signed in", because telling them apart tells a stranger which one they hit.
+- Shops get no row and no new token. `POST /api/access/shop` re-sends the link on file, because issuing a
+  fresh one behind an email would kill the copy taped to the counter.
+- The answer to both requests is byte-for-byte identical for a known address, an unknown address and an
+  unparseable one. The one thing that does vary is whether this deployment can send mail at all, because
+  inviting someone to wait for a message that cannot arrive is the single failure this page must not
+  cause: with SMTP it says a link is on its way, on staging it says the mail goes to the log, and in
+  production without SMTP it says nothing could be sent. Five requests per connection per fifteen minutes,
+  ten bad verifies per ten minutes; both counters are in `access_api.py` and reset in the tests.
+- `/access` does both jobs: it asks for the address, and it spends a `?token=` link on mount, saving the
+  session through the existing `saveAdminSession` so every admin screen works unchanged. `AdminGate` now
+  offers the link to anyone with no token, which is the actual locked-out path.
+
+**What is honest about it.** The portal is not usable end to end on the hosted host yet, and the code says
+so rather than pretending: with no SMTP, `emails.send` records the message `held`, the body is kept in
+full, `GET /api/access/state` reports `can_email: false`, and the page prints that sentence where a
+confirmation would go. The day SMTP is set, the same code delivers - there is no second build. That makes
+`RELAY_AUTOMATION_PLAN.md` §9 decision 1 the switch, which is now written there.
+
+- Commands run: `pip install -r requirements.txt`; `sudo apt-get install postgresql`; `alembic upgrade head`
+  (applying `0016` then `0017`); `python3 seed.py --review-cities-only --with-demo-offers`;
+  `python3 -m pytest -n 0 -q` with the fourteen CI deselects; `pytest tests/test_access_portal.py`;
+  `pytest tests/test_checkpoint2_no_writes.py`; `corepack yarn install --frozen-lockfile`;
+  `CI=true corepack yarn test --watchAll=false` (whole suite and the one file); `CI=false corepack yarn build`;
+  `python3 -m py_compile`; `python3 scripts/agent_log_check.py`
+- Tests: **backend 521 passed / 14 deselected** locally (PostgreSQL 18.7, `0017` applied) using the exact
+  node ids from `.github/workflows/tests.yml`. Measured rather than assumed: the base commit `a6f639a`
+  collects 525 tests and this branch collects 535, so the difference is exactly the 10 new portal tests and
+  no existing test changed its result. `tests/test_access_portal.py` covers: the honest state, identical
+  answers for known/unknown/malformed addresses, a link signing in once and then refusing, an expired link,
+  session expiry and revocation, a shop being re-sent its existing link, the sixty-second dedupe, the
+  per-connection ceiling, the no-mailbox sentence with the body still recorded, and a revoked account being
+  unable to spend its link. **Frontend 279 passed across 27 suites** (274/26 before), and the production
+  build compiles. CI has not run on this branch yet; the numbers above are local, which is why this entry
+  names them as such
+- Decisions / approvals: no new authorisation was requested - the portal was named in the request and the
+  standing "application is approved" covers the additions. Three choices were made and are reversible:
+  a shop gets a re-send rather than a new credential; a link is 20 minutes and a session 12 hours; the
+  response never distinguishes a known address from an unknown one, including in its length
+- Blockers / risks: **the branch is not merged**, so the portal is on no host and the hosted database is
+  still `0016`; merging it applies `0017` automatically. **SMTP is still unset in production and
+  `EMAIL_REPLY_TO` is still missing**, so a link is recorded `held` rather than delivered until Sam sets
+  both - the page and `GET /api/access/state` say exactly that. Two smaller risks: the throttles are
+  in-process like every other counter here, which is correct for a single-service deployment and wrong the
+  day it runs with several workers; and `tests/test_checkpoint2_no_writes.py` asserts exact write-route
+  lists, so any future public route must be added there in the same commit or CI fails by design
+- Next action: merge `build/access-portal` (which applies `0017`), then set SMTP and `EMAIL_REPLY_TO`, then
+  create the first owner account and check that `/access` emails a link that opens `/admin/desk`. After
+  that, `RELAY_AUTOMATION_PLAN.md` slice A - the recheck row on the desk and an honest "gone" answer
 - Snapshot updated: yes

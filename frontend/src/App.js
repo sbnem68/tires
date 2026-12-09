@@ -2,6 +2,7 @@ import "@/App.css";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { SiteProvider } from "@/context/SiteContext";
 import { captureAttribution } from "@/lib/attribution";
+import AccessPage from "@/pages/AccessPage";
 import AdminGate from "@/components/admin/AdminGate";
 import AdminAccountsPage from "@/pages/AdminAccountsPage";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
@@ -39,6 +40,9 @@ function App() {
           <Route path="/admin/prospects" element={<AdminGate><AdminProspectsPage /></AdminGate>} />
           <Route path="/admin/shops" element={<AdminGate><AdminShopsPage /></AdminGate>} />
           <Route path="/admin/accounts" element={<AdminGate role="owner"><AdminAccountsPage /></AdminGate>} />
+          {/* One page that both asks for a way in and spends the link that arrives. Declared before
+              /:citySlug for the same reason as everything else here: "access" is not a city. */}
+          <Route path="/access" element={<AccessPage />} />
           {/* The driver's quote link. Declared before /:citySlug or the city page would claim "q". */}
           <Route path="/q/:token" element={<QuotePage />} />
           {/* The shop's own private link, same idea and same place in the route order. */}
