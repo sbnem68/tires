@@ -118,7 +118,6 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 ---
 
-| AG-0034 | Perplexity Computer (`/root`) | The weekly receipt run: `backend/receipt.py`, migration `0007`, `backend/models.py`, `backend/admin_api.py`, `backend/tests/test_checkpoint9_receipt.py`, the no-writes allow-list, the four documents. Not touching: relay ranking, the receipt's existing numbers, quotes, payments, prices, the public API | `main` | 2026-12-09 06:55 | Building - row written after the code; entry and code are pushed in the same commit as this row |
 
 ## Entries
 
