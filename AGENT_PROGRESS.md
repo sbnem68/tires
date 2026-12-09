@@ -332,3 +332,34 @@ matches `origin/main` with 0 commits ahead and 0 behind.
 
 No approval tags were created: Sam has tagged checkpoints himself (0 and 1) and Checkpoints 3-6 have no
 tag. Say the word if you want `checkpoint-3-approved` through `checkpoint-6-approved` created and pushed.
+
+## 2026-12-09 05:45 UTC — Email-first requests, the shop's own link, and the operator desk
+
+Two slices in one session, both from Sam's questions in the working thread.
+
+**AG-0029 — the shop side and email-first contact.** Step 6 now needs an email and nothing else: name
+and phone are optional, the channel is inferred (email when an address is given, otherwise text), and
+choosing a channel is what marks the field touched. A shop gets a rotatable private link
+(`/shop/{token}`) with no account and no password; it can confirm a price for the week, change one into
+a draft, take a set down, or add a size, and it can never publish itself. Every offer now carries
+`confirmed_at`, `price_week_start` and `confirmed_via`, and the public query hides a price nobody
+confirmed inside the seven-day window, so "current this week" is enforced rather than promised.
+
+**AG-0030 — the listing and the queue.** A shop's listing is four prices, two pairs and two sets of 4,
+held in `shops.offer_slot_limit` (migration `0006`) so more is a paid addition rather than a hidden
+limit; a write over the cap is refused with shop-facing copy that names the way forward, and a paused
+price frees a slot at once. `backend/relay.py` adds the operator's desk: chase a shop that went quiet
+for 90 minutes, then work the waiting requests an agreed offer can answer exactly, then nudge the shops
+whose prices are about to leave the site. Each request carries its three best shops and a turn count,
+and the fairness rule is equalising rather than alternating. The queue is read-only; asking a shop stays
+on `assign` + `ask`, so the lead's audit trail remains the only record. `OPERATOR_DESK.md` is the
+runbook.
+
+Test log: backend 292 pass with the 14 documented by-design failures on the three-city seed; frontend
+170 pass across 15 suites; production build compiles. Nothing deployed, no hosted migration, Supabase
+still at `0004`.
+
+Still open: whether the four-price listing and the "reply to this email for more slots" copy read right
+to a shop owner; the 90-minute chase threshold is an unvalidated guess; issuing a shop's link is still a
+copy-paste with no email that carries it; and the batching of candidate lookups in the queue will be
+needed when a city holds hundreds of open requests.

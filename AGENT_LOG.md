@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 05:45 by AG-0030 (sandbox clock; the earlier entries were stamped from
+- Updated (UTC): 2026-12-09 05:55 by AG-0031 (sandbox clock; the earlier entries were stamped from
   the user's machine, which reads about 45 minutes ahead of it)
-- Branch / HEAD: `main` at this entry's commit (`3cae39a` when the slice started)
+- Branch / HEAD: `main` at this entry's commit (`66d0f9b` before the documentation check)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -1401,4 +1401,28 @@ write `none` rather than leaving a field blank.
   none of these routes has been exercised against Supabase, which is still at `0004`
 - Next action: Sam to walk `/api/admin/relay/queue?city=hamilton` and a shop link, and say whether the
   four-price listing and the "reply to this email for more slots" line read right to a counter
+- Snapshot updated: yes
+
+### AG-0031 — 2026-12-09 05:55 UTC — Documentation check: nothing was left half-written
+
+- Agent / session: Perplexity Computer (`/root`), same Perplexity thread as AG-0030; GitHub CLI in the
+  cloud sandbox. Sam asked whether everything is updated and the logs are current in the repository
+- Branch / base / HEAD: `main` from `66d0f9b`, ended at this entry's commit
+- Checkpoint / authorisation: documentation only. No code, no test, no deploy, no hosted migration
+- Scope claimed: verifying the AG-0030 slice landed and that the documents agree with it. `CHECKPOINTS.md`
+  and `AGENT_PROGRESS.md` had not been touched since 2026-12-08, so they were stale in two ways: CP8 was
+  still described as "quotes and booking next" when both are built, and CP9 said "Not started"
+- Files changed: `CHECKPOINTS.md` (CP8 and CP9 rows brought up to date), `AGENT_PROGRESS.md` (narrative
+  entry for AG-0029 and AG-0030), plus this log
+- Commands run: `git status --porcelain` -> clean before this entry; `git fetch origin` then
+  `git rev-parse HEAD origin/main` -> both `66d0f9b9ac0fde920ad4253cb4a46104ce8a29be`; grep for
+  `AG-0030` in `AGENT_LOG.md` -> the entry, the Status Snapshot and the released claim row all present;
+  `python3 scripts/agent_log_check.py` -> one problem, the pre-existing AG-0022 missing `Files changed`
+- Tests: none run. The last full run stands from AG-0030: backend 292 pass / 14 by-design failures,
+  frontend 170 across 15 suites, production build compiles. Nothing in this entry changes code
+- Decisions / approvals: none. The AG-0022 gap stays uncorrected because the log is append-only and the
+  fix would mean editing a pushed entry
+- Blockers / risks: the chain is only as current as the last agent's discipline - `AGENT_PROGRESS.md` is
+  the document most likely to drift, because `AGENT_LOG.md` is enforced by a script and it is not
+- Next action: Sam to walk `/api/admin/relay/queue?city=hamilton` and a shop link
 - Snapshot updated: yes
