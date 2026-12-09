@@ -72,10 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 15:55 by AG-0064 (A9 answered by Sam and then measured: the host reads
-  Supabase, and that database is at `0012` with RLS on and no grants to anon. Times are indicative -
-  treat the sequence of entries, not the clock, as the order)
-- Branch / HEAD: `main` at AG-0063's commit `ad81a32`, verified identical to `origin/main` before this
+- Updated (UTC): 2026-12-09 16:20 by AG-0065 (a fifteen-minute uptime probe on the hosted service, so an
+  outage is noticed by a clock instead of by a driver. Times are indicative - treat the sequence of
+  entries, not the clock, as the order)
+- Branch / HEAD: `main` at AG-0064's commit `4ffffcd`, verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -207,6 +207,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0062 | Perplexity Computer `/root` | Deploy state measured (host live at `0012`), `ROADMAP.md` section 12 written: driver, shop and admin gaps with evidence and effort; `WORKSPACE_STATE.md` Railway section corrected | `main` | 2026-12-09 14:00 | done, this commit |
 | AG-0063 | Perplexity Computer `/root` | Conversion funnel (`backend/metrics.py`, `GET /api/admin/metrics`, desk panel), public-write ceiling on the two public POSTs, test CI workflow, `requirements.txt` made installable | `main` | 2026-12-09 15:00 | done, this commit |
 | AG-0064 | Perplexity Computer `/root` | A9 resolved and measured: the host reads Supabase; that database is at `0012` with RLS on, zero policies and no anon grants. Documentation corrected in three places | `main` | 2026-12-09 15:55 | done, this commit |
+| AG-0065 | Perplexity Computer `/root` | Uptime probe workflow (A2 uptime half): health, frontend root, public config and locations every 15 minutes, red on failure | `main` | 2026-12-09 16:20 | done, this commit |
 
 ---
 
@@ -3142,4 +3143,57 @@ connection string.
   is still unknown and A8 remains unexercised
 - Next action: SMTP (D2) so a quote link can reach a driver, then A2 (an uptime and error signal on
   `/api/health`), then A3 (lead paging and CSV export on the cohort definitions AG-0063 established)
+- Snapshot updated: yes
+
+### AG-0065 — 2026-12-09 16:20 UTC — A clock watches the service now (A2, uptime half)
+
+- Agent / session: Perplexity Computer `/root`, this thread, continuing the order Sam approved after A9
+  closed
+- Branch / base / HEAD: `main` from `4ffffcd`, ended at this entry's commit
+- Checkpoint / authorisation: none opened. One new workflow file; no product code, no migration, no
+  deploy, no secret
+- Scope claimed: `.github/workflows/uptime.yml`, and the A2 row plus the order line in `ROADMAP.md`,
+  one section in `README.md`. Deliberately not attempted: the error sink half of A2 (needs a log drain
+  or a hosted service, and a third party was not going to be added to a build that records no analytics)
+- Files added: `.github/workflows/uptime.yml`
+- Files changed: `README.md` (an Uptime section), `ROADMAP.md` (A2 row and the order), `AGENT_LOG.md`
+  (this entry, the snapshot and the claim row)
+
+**What it does**
+
+Every fifteen minutes, and on demand: `GET /api/health` must answer 200 with `status: ok`,
+`database: connected` and a non-empty `migration_revision`; then `/`, `/api/public/config` and
+`/api/public/locations` must each answer 200. Any failure turns the run red, which is what emails the
+repository's watchers. The step summary carries the health body verbatim, so "when did it break" is
+answerable from the run history rather than from memory.
+
+It reads only what any anonymous visitor can read. No cookie, no visitor data, no third party - the
+standing rule applies to monitoring as much as to the product.
+
+**What it deliberately does not claim**
+
+GitHub's scheduler is not a pager: runs can be minutes late under load, and a twenty-minute outage may
+be seen once. It proves the site is up, not healthy - a form returning 500 for every submission while
+`/api/health` answers 200 passes this check. Both limits are written into the workflow header and the
+README rather than left for someone to discover during an incident.
+
+- Commands run: the probe's logic run by hand against `https://t4.up.railway.app` before writing the
+  workflow - health 200 `{"status":"ok","database":"connected","migration_revision":"0012",
+  "environment":"staging"}`, `/` 200, `/api/public/config` 200, `/api/public/locations` 200; YAML parsed
+  with `yaml.safe_load`; `python3 scripts/agent_log_check.py` -> OK; the workflow dispatched manually
+  through `gh` after the push and watched to green
+- Tests: none of the application suites re-run, because no application file changed; the last full run
+  stands at AG-0063 (backend 436 pass / 14 by-design, frontend 243 of 243, build compiles) and the CI
+  workflow from AG-0063 is green on GitHub
+- Decisions / approvals: (a) GitHub Actions rather than a monitoring vendor, because it needs no secret,
+  no account and no data sharing, and the failure email already exists. (b) Fifteen minutes rather than
+  five, because GitHub's minimum interval is not honoured reliably below that and a check that fires late
+  is honest about being slow. (c) `BASE_URL` is written into the file as a constant instead of a secret:
+  the host is public, and a workflow that cannot be read is a workflow nobody trusts
+- Blockers / risks: the error sink is still missing, which is the half of A2 that would catch a form
+  failing while the service answers. SMTP (D2) is still the next item and still needs credentials from
+  Sam: host, port, username, password and the from-address. Until then nothing sends in production and
+  the quote link only exists as a page
+- Next action: D2 (SMTP credentials, then one live send through the console transport's real path and a
+  quote link that arrives), then A3 (lead paging and CSV export)
 - Snapshot updated: yes

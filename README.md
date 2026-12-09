@@ -199,6 +199,15 @@ One operational note: the shared `ADMIN_TOKEN` stops working as soon as the firs
 (checkpoint 12). A local database that already holds an owner will refuse it, so suites that rely on the
 bootstrap token need `ADMIN_ALLOW_SHARED_TOKEN=1` set, or a fresh database.
 
+### Uptime
+
+`.github/workflows/uptime.yml` (AG-0065) probes the hosted service every fifteen minutes: `/api/health`
+must answer 200 with `database: connected` and a migration revision, and `/`, `/api/public/config` and
+`/api/public/locations` must answer 200. A failure turns the run red and GitHub emails the repository's
+watchers. It is a synthetic check only - no cookies, no visitor data, no third party - and it proves the
+site is up rather than healthy: a 500 storm on one form still passes. Set `BASE_URL` in that file if the
+service ever moves.
+
 ### Conversion metrics
 
 `GET /api/admin/metrics?days=30&city=&include_demo=false` returns the funnel - requests, asked,

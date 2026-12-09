@@ -1,0 +1,75 @@
+# A clock that notices the site is down.
+#
+# Why this exists: `/api/health` has reported `status`, `database` and `migration_revision` for months,
+# and nothing has ever read it. A driver hitting a dead form at 9pm on a Saturday is currently discovered
+# by Sam answering the phone.
+#
+# What it checks, every fifteen minutes: the health endpoint answers 200 with a connected database, the
+# frontend root answers 200, and the public config answers 200. A failure turns the run red, and GitHub
+# emails whoever last changed this file. It checks a synthetic path only - no cookies, no visitor data,
+# no third party, and nothing about a person is ever sent anywhere.
+#
+# What it does not do, said plainly so nobody over-trusts it:
+#   - GitHub's scheduler is not a pager. Runs can be delayed by several minutes under load, so a 20-minute
+#     outage may be seen once, late.
+#   - It proves the site is up, not that it is healthy: a form that returns 500 for every submission while
+#     `/api/health` answers 200 will pass here. Error-rate watching needs a log drain and is still open.
+#   - The email lands with the repository's watchers, not with a phone. If that is not enough, the next
+#     step is a proper pager, not a longer cron.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_URL: https://t4.up.railway.app
+    steps:
+      - name: Health, frontend and config
+        run: |
+          set -eu
+          fail() { echo "::error::$1"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          echo "## Uptime $(date -u +%Y-%m-%dT%H:%MZ)" >> "$GITHUB_STEP_SUMMARY"
+
+          code=$(curl -sS -o health.json -w "%{http_code}" -m 20 "${BASE_URL}/api/health" || true)
+          [ "$code" = "200" ] || fail "GET /api/health returned ${code}"
+
+          python3 - <<'PY' || exit 1
+          import json, os, sys
+          body = json.load(open("health.json"))
+          problems = []
+          if body.get("status") != "ok":
+              problems.append(f"status is {body.get('status')!r}")
+          if body.get("database") != "connected":
+              problems.append(f"database is {body.get('database')!r}")
+          if not body.get("migration_revision"):
+              problems.append("no migration_revision reported")
+          print("health:", json.dumps(body))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"- health: `{json.dumps(body)}`\n")
+          if problems:
+              for problem in problems:
+                  print(f"::error::health endpoint: {problem}")
+                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                      summary.write(f"- FAILED: health endpoint: {problem}\n")
+              sys.exit(1)
+          PY
+
+          for path in "/" "/api/public/config" "/api/public/locations"; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -m 20 "${BASE_URL}${path}" || true)
+            echo "${path} -> ${code}"
+            echo "- \`${path}\` -> ${code}" >> "$GITHUB_STEP_SUMMARY"
+            [ "$code" = "200" ] || fail "GET ${path} returned ${code}"
+          done

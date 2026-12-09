@@ -1489,7 +1489,7 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | # | Shortcoming | Evidence | What "available" means | Effort |
 |---|---|---|---|---|
 | A1 | ~~No test CI.~~ **DONE AG-0063**: `.github/workflows/tests.yml` runs the backend suite against a Postgres service, the frontend suite, the production build and the log gate on every push and pull request. It does not deploy and needs no secret. The 14 by-design failures are named and deselected rather than skipped wholesale. | `.github/workflows/tests.yml` | remaining: nothing; keep it green | S |
-| A2 | Nothing watches the service. A crashed process, a failing Monday run or a full disk is discovered by a driver complaining. | only `/api/health` exists; no monitoring config in the repo | an uptime check on `/api/health`, an error sink, and the Monday workflow failing loudly to a human | S-M |
+| A2 | ~~Nothing watches the service.~~ **PARTLY DONE AG-0065**: `.github/workflows/uptime.yml` probes `/api/health` (status, database, migration revision), the frontend root, `/api/public/config` and `/api/public/locations` every 15 minutes and turns red - which emails the repository's watchers - on any failure or non-200. Still absent: an error sink (a 500 storm passes this check), and GitHub's scheduler is not a pager. The Monday run already fails loudly by design. | `.github/workflows/uptime.yml` | remaining: a log drain or error sink, and a real pager if this ever carries money | S-M |
 | A3 | The lead inbox cannot be read past the newest 200, and there is no export, so "who did we quote last month" is a SQL question. | `admin_api.py:330-341` (`limit` 200 max, no offset); no export route | cursor paging and a CSV of a filtered range | S |
 | A4 | There is no screen that answers "who did what". Names are stamped on events, but the only place they surface is one lead's availability panel. | `LeadAvailabilityPanel.jsx:268` is the only events renderer | an owner-only activity view: signed in, changed a role, published, sent a receipt | M |
 | A5 | Accounts can be revoked but a person's session is only re-checked on the next page load, and no place shows who is currently signed in. | `AdminGate.jsx` verifies on render; no `last_seen` screen | the Accounts list already carries `last_seen_at`; show it | S |
@@ -1529,8 +1529,9 @@ appears (D3, no call tracking), a repeat customer looks like a new one (no custo
 
 1. ~~**A9**~~ — resolved in AG-0064 by Sam's answer and a direct measurement: the host reads Supabase,
    which is at `0012` and closed to anon.
-2. **D2 + A2** as one slice: email that actually sends, and something watching `/api/health`. (A1 landed
-   first, in AG-0063, because a suite nobody runs cannot protect a funnel nobody checks.)
+2. **D2** (email that actually sends) plus the error half of **A2**. A1 landed first, in AG-0063, because a
+   suite nobody runs cannot protect a funnel nobody checks, and the uptime half of A2 landed in AG-0065
+   because it needed no credentials while SMTP does.
 3. ~~**D4** before any city is promoted.~~ Done in AG-0063.
 4. **D1**, because it is the only item that turns a demo into a business.
 5. **A3 + A7**, the two small things that make the operator's day answerable.
