@@ -3,14 +3,16 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 02:25 EST (AG-0035 - the operator's Today screen: the queue, the receipts owed
-and the fading prices on one read, with the exact ask one copy away; see `AGENT_LOG.md` AG-0035 for the newest entry and its Status Snapshot for the one-screen version of this
+Updated: 2026-12-09, 01:35 EST (AG-0037 - the ask email now carries three one-tap answers, Yes / Change /
+Gone, each a token-gated page that records the shop's answer under the operator's own rules; see
+`AGENT_LOG.md` AG-0037 for the newest entry and its Status Snapshot for the one-screen version of this
 file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0035 commit (the operator's Today screen; before it AG-0034's weekly
+- Current main HEAD: the AG-0037 commit (the shop's one-tap reply to an ask; before it AG-0036's log
+  correction, AG-0035's operator Today screen, AG-0034's weekly
   receipt run, then AG-0033, the shop's receipt
   and the driver's freshness line, then AG-0032's handoff and `848fc12`, the four-price listing and the
   operator queue). Earlier: the AG-0019
@@ -28,6 +30,14 @@ file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
+- Latest slice (2026-12-09, AG-0037): the shop's answer in one tap. The ask email now ends with three
+  links - Yes, Change, Gone - each a token-gated page at `/r/{token}` that shows the set, the price and
+  the timing and nothing about the driver. Opening the link answers nothing (mail scanners open links
+  before the shop does); the tap on the page records it, through the same `routing.record_answer` the
+  operator uses, with the event actor `shop`. A confirmation needs a real price - the listed one when
+  there is an offer, typed in when the offer has gone - and a different set needs a sentence. Repeating
+  an answer writes nothing; changing one is refused. Migration `0008` adds the token; 13 backend tests,
+  10 frontend tests. Nothing deployed; Supabase still at `0004`.
 - Latest build action (2026-12-09): the staging scenario city. `backend/scenario_open_city.py` opens one
   city as live-but-not-indexable with two `is_demo` shops carrying eight offers at two sizes, records who
   approved it, refuses to run in production, and is idempotent; 12 tests. The results screen no longer
@@ -56,8 +66,8 @@ file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0035): frontend 181 of 181 across 16 suites; backend
-  319 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0037): frontend 191 of 191 across 17 suites; backend
+  332 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
@@ -67,7 +77,8 @@ file)
   south demo shop has listed a used set since AG-0026. `scripts/agent_log_check.py` reports one
   pre-existing problem, AG-0022 missing its `Files changed` field; it is left uncorrected because the
   log is append-only.
-- Latest migration head: `0007_shop_receipt_sent_at` locally (single head, applied to the local test
+- Latest migration head: `0008_lead_ask_reply_token` locally (one nullable, unique column on `leads`;
+  never run against a hosted database). Before it `0007_shop_receipt_sent_at` locally (single head, applied to the local test
   database; Supabase is still at `0004` and has not been migrated). AG-0034 adds one nullable timestamp
   so the weekly receipt run is idempotent without a job table. AG-0030 adds `shops.offer_slot_limit` (default 4, even and at least 2)
   so a shop's listing is a commercial term rather than a constant in code. AG-0029 makes a lead reachable by email alone, gives each
@@ -117,8 +128,8 @@ file)
   shops to nudge, in one read-only response; the shop's page shows how much of its listing is used and
   offers more slots instead of a dead add button. Nothing was deployed and the Supabase project was not
   migrated.
-- Approved next action: the one-tap reply in the ask email (Yes / Change / Gone), then a per-shop page
-  that holds its listing, its receipt and its link, then a demand signal on the shop's own page. The two conversion items still unbuilt are the demand signal on the shop page
+- Approved next action: a per-shop page that holds its listing, its receipt and its link, then a demand
+  signal on the shop's own page. The one-tap reply in the ask email was built in AG-0037. The two conversion items still unbuilt are the demand signal on the shop page
   ("11 drivers in Hamilton wanted 205/55R16 and you had no price") and a one-tap reply in the ask email
   (Yes / Change / Gone), which is the highest-leverage change to the answer rate. Beyond those: either
   put one real phone photograph of a real set through the operator screen

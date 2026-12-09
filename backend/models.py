@@ -448,6 +448,10 @@ class Lead(Base, Timestamps):
     assigned_shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))
     routing_reason: Mapped[Optional[str]] = mapped_column(String(40))
     shop_alert_sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # The shop's own reply link: minted when the ask is sent, and reaching exactly this lead. No
+    # account and no password - the token is the credential, the same model as the intake and quote
+    # links. It can record an answer and nothing else.
+    ask_reply_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
     shop_confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     shop_confirmation: Mapped[Optional[dict]] = mapped_column(JSONB)
     lost_reason: Mapped[Optional[str]] = mapped_column(String(200))

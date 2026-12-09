@@ -72,33 +72,36 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 07:25 by AG-0036 (correction; sandbox clock; the earlier entries were stamped from the
-  user's machine, which reads about 45 minutes ahead of it)
-- Branch / HEAD: `main` at AG-0036's commit (its parent is `77cc08c`, AG-0035)
+- Updated (UTC): 2026-12-09 06:35 by AG-0037 (sandbox clock, which reads about 45 minutes behind the
+  user's machine; AG-0037's commit is the one that matters)
+- Branch / HEAD: `main` at AG-0037's commit (its parent is `abcc5e4`, AG-0036)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
   offer photographs end to end. CP8 is governed by the binding product model in `ROADMAP.md` section 1a.
   CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033, AG-0034 and AG-0035 built the shop
-  side, the receipt routine and the operator's day Sam asked for in this thread
-- Public API: read-only except the approved admin routes, three named exceptions
-  (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`) and
-  the shop routes under `/api/shop/{token}`, which can only touch that one shop's own offers. All are
-  asserted by name in `tests/test_checkpoint2_no_writes.py`
-- Test state (local, last full run, AG-0035): frontend 181 of 181 across 16 suites; backend 319 pass /
+  side, the receipt routine and the operator's day Sam asked for in this thread, and AG-0037 built the
+  one-tap shop reply the log had named as next
+- Public API: read-only except the approved admin routes, four named exceptions
+  (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
+  `POST /api/public/shop-reply/{token}/answer`) and the shop routes under `/api/shop/{token}`, which
+  can only touch that one shop's own offers. All are asserted by name in
+  `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
+  must not be able to answer for a shop
+- Test state (local, last full run, AG-0037): frontend 191 of 191 across 17 suites; backend 332 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles
-- Migration head: `0007_shop_receipt_sent_at` locally (single head, applied to the local test database
-  only). Supabase is still at `0004` and has not been migrated
+- Migration head: `0008_lead_ask_reply_token` locally (single head, applied to the local test database
+  only; one nullable unique column on `leads`). Supabase is still at `0004` and has not been migrated
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
   every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0035 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: the one-tap reply in the ask email (Yes / Change / Gone), then a per-shop page
-  that holds its listing, its receipt and its link, then a demand signal on the shop's own page
+- Approved next action: a per-shop page that holds its listing, its receipt and its link, then a demand
+  signal on the shop's own page
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -113,7 +116,6 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0037 | Perplexity Computer (`/root`), cloud sandbox | The one-tap shop reply in the ask email (Yes / Change / Gone): `backend/shop_reply.py` (new), `backend/routing.py` (token + links in the ask, actor on the answer), `backend/public_api.py` (two read/answer routes), `backend/models.py` + migration `0008`, `frontend/src/pages/ShopReplyPage.jsx` + route + `frontend/src/lib/shopReplyApi.js`, tests. No deployment, no migration against Supabase, no change to the ranking, quotes or receipts | `main` | 2026-12-09 06:23 | in progress |
 
 ---
 
@@ -1631,4 +1633,48 @@ read the "Half-written" block before you touch code.
   before pushing
 - Blockers / risks: none technical
 - Next action: the one-tap reply in the ask email (Yes / Change / Gone)
+- Snapshot updated: yes
+
+### AG-0037 — 2026-12-09 06:35 UTC — The shop answers the ask in one tap
+
+- Agent / session: Perplexity Computer (`/root`), cloud sandbox; GitHub CLI and git in the sandbox,
+  backend run against a local Postgres 18 with the three-city seed plus demo offers
+- Branch / base / HEAD: `main` from `abcc5e4` (AG-0036), ended at this entry's commit
+- Checkpoint / authorisation: CP9 shop side, the action the Status Snapshot named as approved next
+  ("the one-tap reply in the ask email (Yes / Change / Gone)"). No new checkpoint opened, no scope
+  added beyond that sentence, no deployment, no migration against Supabase, no tag
+- Scope claimed: `backend/shop_reply.py` (new), `backend/routing.py` (token and links in the ask, an
+  `actor` on the recorded answer), `backend/public_api.py` (two routes), `backend/models.py`, migration
+  `0008`, the no-writes allow-list, `frontend/src/pages/ShopReplyPage.jsx` and its route, `frontend/src/lib/shopReplyApi.js`,
+  and their tests. Left the ranking, the quote, the receipt, the desk and every driver-facing page alone
+- Files changed: `backend/shop_reply.py` (new), `backend/routing.py`, `backend/public_api.py`,
+  `backend/models.py`, `backend/alembic/versions/0008_lead_ask_reply_token.py` (new),
+  `backend/tests/test_checkpoint9_shop_reply.py` (new), `backend/tests/test_checkpoint2_no_writes.py`,
+  `frontend/src/App.js`, `frontend/src/lib/shopReplyApi.js` (new),
+  `frontend/src/pages/ShopReplyPage.jsx` (new), `frontend/src/pages/ShopReplyPage.test.jsx` (new),
+  `OPERATOR_DESK.md`, `ROADMAP.md`, `AGENT_PROGRESS.md`, `WORKSPACE_STATE.md`, `AGENT_LOG.md`
+- Commands run: `pg_ctlcluster 18 main start`, `alembic upgrade head` -> `0008` applied to the local
+  database only; `python -m pytest -n 0 -q` -> 332 passed, 14 failed (the same by-design set);
+  `python -m pytest -n 0 -q tests/test_checkpoint9_shop_reply.py` -> 13 passed;
+  `cd frontend && npm install --legacy-peer-deps`, then `CI=true npx craco test --watchAll=false` ->
+  191 passed across 17 suites; `CI=true npx craco build` -> compiles (after `ajv@8` installed locally,
+  the same workaround the log's blocker note records); `python3 scripts/agent_log_check.py` -> the same
+  single pre-existing AG-0022 failure
+- Tests: backend 332 pass / 14 by-design (unchanged by name and count); reply suite 13 of 13; frontend
+  191 pass / 17 suites; production build compiles. No test was changed to make the work pass except the
+  two additions to the no-writes allow-list, which name the new route deliberately
+- Decisions / approvals: the link reads and the tap records, because Outlook Safe Links and every mail
+  scanner open a URL before the shop does and a false "yes" is the one error this flow cannot make. The
+  answer goes through `routing.record_answer` rather than a second copy of the rules, which is why a
+  confirmation still needs a real price (the listed one where an offer exists, typed in where the offer
+  has gone) and a different set still needs a sentence. `actor="shop"` is the only change to the shared
+  rule, so the trail says who answered. The token is minted only when the ask is sent, never logged and
+  never written into an event payload (asserted). Repeating the same answer is idempotent; a different
+  one is refused, because changing an answer is a conversation
+- Blockers / risks: no public URL in this sandbox, so real emails fall back to "reply or call" - the
+  links appear only when `PUBLIC_APP_URL` is set, which is already on Sam's list. SMTP is still unset,
+  so the send goes to the console transport. Nothing deployed; Supabase still at `0004`, and this
+  sandbox's Postgres stands in for the test database because the sandbox has no `psql` of its own until
+  one is installed
+- Next action: a per-shop page that holds its listing, its receipt and its link
 - Snapshot updated: yes

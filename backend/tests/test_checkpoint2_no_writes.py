@@ -83,6 +83,12 @@ def test_every_api_route_is_read_only():
                             "/api/admin/offers/{offer_id}/photos/order",
                             "/api/admin/offers/{offer_id}/photos/{photo_id}",
                             "/api/public/leads", "/api/public/interest",
+                            # The shop's reply link (AG-0037). The token reaches one lead, and the
+                            # route records only what that shop answered - the same rule the operator
+                            # types in. It publishes no price, messages no driver and books nothing.
+                            # Its GET is read-only on purpose: a mail scanner must not be able to
+                            # answer for the shop.
+                            "/api/public/shop-reply/{token}/answer",
                             # Shop intake links: the token in the path is the shop's only credential.
                             # A shop can confirm its own price or add a draft; it cannot publish
                             # itself, and it can only touch rows that belong to it.
@@ -119,7 +125,9 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
     public_writers = sorted(r.path for r in writers
                             if not r.path.startswith(("/api/admin/", "/api/shop/")))
     assert public_writers == ["/api/public/interest", "/api/public/leads",
-                              "/api/public/quotes/{token}/accept"]
+                              "/api/public/quotes/{token}/accept",
+                              # The shop's reply link (AG-0037): one lead, one answer, nothing else.
+                              "/api/public/shop-reply/{token}/answer"]
     # Shop writers all carry a token in the path and refuse an unknown one without touching a row.
     shop_writers = sorted(r.path for r in writers if r.path.startswith("/api/shop/"))
     assert shop_writers == ["/api/shop/{token}/offers",
@@ -138,7 +146,8 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
             # 422 is the body being parsed before the token is read; no row is touched either way.
             assert response.status_code in (404, 422), response.text
             continue
-        if path == "/api/public/quotes/0000000000000000000000000000000000000000/accept":
+        if path in ("/api/public/quotes/0000000000000000000000000000000000000000/accept",
+                    "/api/public/shop-reply/0000000000000000000000000000000000000000/answer"):
             # 422 is the body being parsed before the token is read; no row is touched either way.
             assert response.status_code in (404, 422), response.text
             continue

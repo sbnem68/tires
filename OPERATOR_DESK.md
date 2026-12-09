@@ -98,10 +98,27 @@ Admin hull, and what is still missing:
 | `/admin/offers` | prices and photographs, publish and pause |
 | `/admin/prospects` | the shop call list, in demand order |
 
-Still missing, in the order they matter: a one-tap reply in the ask email (Yes / Change / Gone), a
-per-shop page that shows its listing, its receipt and its link in one place, a demand signal on the
-shop's own page ("11 drivers wanted this size and you had no price"), and a scheduler for the Monday
-run. None of them needs a new rule; they need a screen or a link.
+### The shop answers in one tap
+
+Every ask sent through `POST /api/admin/leads/{id}/ask` now carries three links - Yes, Change, Gone -
+that open the same page at `/r/{token}`. The shop taps one, and the answer lands on the lead as if you
+had typed it: the same rule, the same event, with `actor: shop` so the trail says who said it. A "yes"
+confirms the price already listed; when that price has gone (the week rolled over, the offer was
+paused), the page asks the shop for a new one rather than inventing it. A "different set" needs a
+sentence from the shop.
+
+Two things to know when a shop calls instead. First, opening a link answers nothing - only the tap on
+the page does - so a forwarded email cannot confirm for them. Second, a second tap on the same answer
+is harmless and changes nothing; a tap on a different answer is refused, because changing an answer is
+a conversation, and the lead is still edited in exactly one place.
+
+The links appear only when `PUBLIC_APP_URL` is set; without it the email keeps "reply to this email or
+call me", and no link is printed that cannot be built.
+
+Still missing, in the order they matter: a per-shop page that shows its listing, its receipt and its
+link in one place, a demand signal on the shop's own page ("11 drivers wanted this size and you had no
+price"), and a scheduler for the Monday run. None of them needs a new rule; they need a screen or a
+link.
 
 ## The Monday receipt - the reason a shop stays
 

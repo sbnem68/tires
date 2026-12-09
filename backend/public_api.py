@@ -6,6 +6,11 @@ quote routes: a read of one quote by its token, and the driver accepting that qu
 only public write in the quote/booking path and it can do exactly one thing: move one sent quote to
 accepted, for the driver holding the token. It books nothing.
 
+One more public write arrives with the shop's reply link: POST /shop-reply/{token}/answer. The token
+reaches one lead, and the route can only record what that shop said about it - the same answer the
+operator types in, under the same rules. It publishes no price, messages no driver and books nothing.
+The GET beside it is strictly read-only, because mail scanners open links before the shop does.
+
 Only cities with public_listing_enabled are ever returned or accepted. Planning counts, prospects and
 other shops' pipelines are never exposed here.
 """
@@ -25,6 +30,7 @@ import leads
 import offers
 import photos as photo_rules
 import quotes as quote_rules
+import shop_reply
 from models import City, OfferPhoto, ShopOffer
 
 router = APIRouter(prefix="/api/public", tags=["public"])
@@ -188,6 +194,42 @@ def accept_quote(token: str, session: Session = Depends(get_session)):
     try:
         result = quote_rules.accept_from_link(session, token)
     except quote_rules.QuoteError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+    return result
+
+
+@router.get("/shop-reply/{token}")
+def get_shop_reply(token: str, session: Session = Depends(get_session)):
+    """The ask as the shop sees it, behind its own link. Read-only: an inbox scanner opening this
+    must not answer anything on the shop's behalf."""
+    try:
+        lead = shop_reply.by_token(session, token)
+        return shop_reply.public_state(session, lead)
+    except shop_reply.ShopReplyError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+@router.post("/shop-reply/{token}/answer")
+def answer_shop_reply(token: str, body: dict = Body(...),
+                      session: Session = Depends(get_session)):
+    """The shop's answer: still available, a different set, or gone.
+
+    It records what a shop said and nothing more - it publishes no price, quotes no driver and books
+    nothing. Repeating the same answer is not an error; changing it is refused.
+    """
+    outcome = str((body or {}).get("outcome") or "").strip().lower()
+    if outcome not in shop_reply.CHOICES:
+        raise HTTPException(status_code=422, detail="Answer must be one of: "
+                            + ", ".join(shop_reply.CHOICES) + ".")
+    try:
+        lead = shop_reply.by_token(session, token)
+        result = shop_reply.record(
+            session, lead, outcome,
+            note=(body or {}).get("note"),
+            price_all_in_cents=(body or {}).get("price_all_in_cents"),
+        )
+    except shop_reply.ShopReplyError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     session.commit()
     return result

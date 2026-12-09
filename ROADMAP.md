@@ -877,6 +877,31 @@ Any agent who discovers a necessary scope change, upgrade, or deviation must:
 
 Do not silently expand scope. Do not mark a change approved without Sam's confirmation.
 
+### 2026-12-09 — The shop can answer the ask in one tap
+
+- Checkpoint: 9 (shop side), the action the log named as next
+- Type: Scope continuation
+- Proposed by: Sam, in the working thread: the one-tap reply in the ask email (Yes / Change / Gone)
+- Approved by: Sam (it was recorded as the approved next action in the `AGENT_LOG.md` Status Snapshot
+  and in `WORKSPACE_STATE.md`; nothing deployed)
+- Reason: the ask email already carried everything a shop needs to decide - the set, the price, the
+  size, the timing - and no way to answer it. The cheapest reply was "reply to this email and I will
+  pass it to the driver", which costs a transcription and waits until the shop next finds a keyboard.
+  A shop that answers in one tap at the counter answers while the driver is still deciding, and the
+  answer rate is the whole business.
+- Impact: `backend/shop_reply.py` (new); `leads.ask_reply_token` (migration `0008`, nullable and
+  unique, minted only when the ask is actually sent); `routing.shop_alert_text` gains the three links
+  and keeps the reply-or-call fallback when no public URL is configured; `routing.record_answer` takes
+  an `actor` so the audit trail says the shop answered, not the operator. Two public routes:
+  `GET /api/public/shop-reply/{token}` (read-only, because mail scanners open links before the shop
+  does) and `POST /api/public/shop-reply/{token}/answer` (the approved public write, named in
+  `tests/test_checkpoint2_no_writes.py`). `frontend/src/pages/ShopReplyPage.jsx` at `/r/{token}`.
+  No change to the ranking, the quote, the receipt, the driver's pages or the product model: a "yes"
+  records what the shop said at the price already listed, and still books nothing and messages nobody.
+- Status: Implemented and tested locally (backend 332 pass / 14 by-design failures, 13 new tests;
+  frontend 191 pass across 17 suites, 10 new tests; production build compiles). Not deployed;
+  Supabase remains at `0004` and was not migrated.
+
 ### 2026-12-09 — A shop's listing is four prices, and the operator gets one queue
 
 - Checkpoint: 9 (shop side), before the quote card is closed out

@@ -446,3 +446,32 @@ Test log: backend 319 pass with the same 14 by-design failures; desk suite 7 of 
 
 Still missing, in order: a one-tap reply in the ask email (Yes / Change / Gone), a per-shop page holding
 its listing, receipt and link, a demand signal on the shop's page, and a scheduler for the Monday run.
+
+## 2026-12-09 06:35 UTC — The shop answers the ask in one tap
+
+The ask email was already complete except for the reply. It named the set, the price, the size and the
+timing, then asked the shop to reply to an email - which means the answer arrives when the shop next
+sits at a keyboard, and costs a transcription when it does. Three links - Yes, Change, Gone - make the
+answer one decision on a phone at the counter.
+
+`backend/shop_reply.py` is the whole of it. The token is minted only when the ask is actually sent, so
+a lead nobody asked about has no link that could answer it, and it reaches exactly one lead. Opening
+the link reads; a mail scanner must not be able to answer for a shop, so the choice in the URL only
+preselects and the single POST records it.
+
+The rules are not new. The answer goes through `routing.record_answer`, the same function the operator
+types into, which is why a confirmation still needs a real price - the listed one where an offer
+exists, typed in where the week's price has gone - and a different set still needs a sentence. The one
+addition is `actor`, so the event trail says the shop answered rather than Sam. Repeating the same
+answer writes nothing; changing one is refused, because that is a conversation.
+
+Routes: `GET /api/public/shop-reply/{token}` (read-only) and `POST /api/public/shop-reply/{token}/answer`
+(named in the no-writes allow-list). Migration `0008`, one nullable unique column on `leads`. The page
+is `/r/{token}`; the email keeps "reply or call" when no public URL is configured, and prints no link
+it cannot build.
+
+Test log: backend 332 pass with the same 14 by-design failures; reply suite 13 of 13; frontend 191
+across 17 suites; build compiles. Nothing deployed; Supabase still at `0004`.
+
+Still missing, in order: a per-shop page holding its listing, receipt and link; a demand signal on the
+shop's page; a scheduler for the Monday run.

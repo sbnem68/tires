@@ -267,11 +267,15 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
             "lead_status": lead.status}
 
 
-def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[ShopOffer]) -> str:
+def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[ShopOffer],
+                    reply_links: Optional[dict] = None) -> str:
     """The message the shop receives. Everything the roadmap asks for, and nothing about the driver.
 
     Written as a favour between businesses, because it is one: we are asking whether a set is still
     there, not placing an order. No driver name, phone or email leaves the shop-side view.
+
+    With `reply_links`, the three answers are a tap each. Without a public URL there are no links and
+    the message still works: reply, or call. A link that cannot be built is never printed.
     """
     if offer is not None:
         set_line = (f"{PACKAGE_LABELS.get(offer.package_type, offer.package_type)} - {offer.brand} "
@@ -294,6 +298,21 @@ def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[Shop
         f"- Budget: {BUDGET_LABELS.get(lead.budget or '', 'not stated')}",
         f"- Timing: {URGENCY_LABELS.get(lead.urgency or '', 'not stated')}",
         "",
+    ]
+    if reply_links:
+        # One tap each, on a phone at the counter. The links answer this one request and nothing else,
+        # and they only record an answer - they do not publish a price or message the driver.
+        lines += [
+            "Answer in one tap (the link is for this request only):",
+            f"- Yes, still available: {reply_links['confirmed']}",
+            f"- A different set instead: {reply_links['alternative']}",
+            f"- Gone, I can't do this one: {reply_links['unavailable']}",
+            "",
+            "For a different set, the page asks what you can do instead. If you would rather talk, "
+            "reply to this email or call me.",
+            "",
+        ]
+    lines += [
         "Can you confirm three things when you get a second?",
         "1. Do you still have it, or something close?",
         "2. The all-in installed price, taxes and disposal included.",
@@ -324,7 +343,13 @@ def send_alert(session: Session, lead: Lead) -> dict:
 
     offer = _lead_offer(session, lead, shop)
     city = session.get(City, lead.requested_city_id)
-    body = shop_alert_text(lead, shop, city.name if city else "", offer)
+    # The token is minted only when the message is actually being sent, so a lead nobody asked about
+    # has no link that could answer it. Imported here to keep shop_reply → routing one-way.
+    import notifications as _notifications
+    import shop_reply
+    token = shop_reply.issue_token(session, lead)
+    links = shop_reply.links(lead, token, _notifications.public_app_url())
+    body = shop_alert_text(lead, shop, city.name if city else "", offer, reply_links=links)
     subject = f"Can you still do this set? {lead.tire_size or NEED_LABELS.get(lead.need_type, '')}".strip()
     result = notifications._send(shop.email, subject, body)
 
@@ -381,8 +406,12 @@ def _appointment(value) -> Optional[datetime]:
     return parsed
 
 
-def record_answer(session: Session, lead: Lead, body: dict) -> dict:
-    """Record what the shop said. This is the gate: no answer means no quote and no booking."""
+def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operator") -> dict:
+    """Record what the shop said. This is the gate: no answer means no quote and no booking.
+
+    `actor` is `operator` when the answer is typed in on the lead, and `shop` when it came from the
+    shop's own reply link. The rules are identical; only the audit trail says who said it.
+    """
     outcome = str((body or {}).get("outcome") or "").strip().lower()
     if outcome not in OUTCOMES:
         raise RoutingError("Outcome must be one of: " + ", ".join(OUTCOMES) + ".")
@@ -416,7 +445,7 @@ def record_answer(session: Session, lead: Lead, body: dict) -> dict:
         # A near miss is still recorded on the lead, but it never counts as a confirmation.
         lead.shop_confirmation = {**payload, "recorded_at": _now().isoformat()}
 
-    _event(session, lead, OUTCOME_EVENTS[outcome], notes=note or None, payload=payload)
+    _event(session, lead, OUTCOME_EVENTS[outcome], actor=actor, notes=note or None, payload=payload)
     session.flush()
     return availability_state(session, lead)
 

@@ -1,0 +1,199 @@
+"""The shop's answer, in one tap.
+
+Why this exists
+---------------
+The ask email already carried everything the shop needs to decide: the set, the price, the size, the
+timing. What it did not carry was a way to answer it. So the cheapest reply was "reply to this email
+and I will pass it to the driver", which means the answer arrives whenever the shop next opens its
+inbox and finds a keyboard - and it costs Sam a transcription.
+
+Three links - Yes, Change, Gone - turn the answer into one decision on a phone at the counter. The
+answer is the gate the roadmap describes: availability confirmed after the ask, never before. So the
+links can only do what `routing.record_answer` already allows, with the same events and the same rule
+that a confirmation needs a real price.
+
+Why the links do not answer on the GET
+--------------------------------------
+A link in an email is fetched by more than the person it was sent to: Outlook Safe Links and every
+corporate mail scanner open it before the shop ever sees it. A GET that wrote a confirmation would
+let a scanner answer on the shop's behalf, and a false "yes" is the one error this flow cannot make.
+So the GET only reads the ask, the choice in the query string is preselected, and the single POST
+records it. One tap on the page, and nothing in an inbox can answer by itself.
+
+What the shop may see
+---------------------
+The same allow-list the ask email already carries, and nothing more: no driver name, phone, email or
+postal code. The token reaches exactly one lead, and it cannot be used to read or touch another.
+"""
+from __future__ import annotations
+
+import secrets
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+import routing
+from models import City, Lead, Shop, ShopOffer
+
+# 24 bytes of urlsafe base64. Long enough that guessing is not a path, short enough to survive a
+# line break in an email client.
+TOKEN_BYTES = 24
+
+# The three answers a shop can give from the link, and the outcome each records. `no_answer` is not
+# offered: silence is what the absence of an answer already means.
+CHOICES = ("confirmed", "alternative", "unavailable")
+SHORT_CHOICES = {"yes": "confirmed", "change": "alternative", "gone": "unavailable"}
+CHOICE_LABELS = {
+    "confirmed": "Yes, still available",
+    "alternative": "A different set instead",
+    "unavailable": "Gone - I can't do this one",
+}
+CHOICE_HINTS = {
+    "confirmed": "Confirms the price we have listed for you. We pass it to the driver.",
+    "alternative": "Say what you can do instead - a brand, a size or a price. We offer that.",
+    "unavailable": "We stop asking, and the driver gets the closest alternatives.",
+}
+
+
+class ShopReplyError(Exception):
+    """A reply that cannot be recorded, with the sentence the page shows."""
+
+    def __init__(self, message: str, status_code: int = 422):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+# --------------------------------------------------------------------------- the token
+
+def issue_token(session: Session, lead: Lead) -> str:
+    """Mint (or return) the one token that answers this lead. Idempotent per lead."""
+    if lead.ask_reply_token:
+        return lead.ask_reply_token
+    lead.ask_reply_token = secrets.token_urlsafe(TOKEN_BYTES)
+    session.flush()
+    return lead.ask_reply_token
+
+
+def by_token(session: Session, token: str) -> Lead:
+    token = (token or "").strip()
+    if len(token) < 16:
+        raise ShopReplyError("That reply link is not valid. Ask Sam for a fresh one.", 404)
+    lead = session.scalar(select(Lead).where(Lead.ask_reply_token == token))
+    if lead is None:
+        raise ShopReplyError("That reply link is not valid. Ask Sam for a fresh one.", 404)
+    return lead
+
+
+# --------------------------------------------------------------------------- what the shop sees
+
+def _offer(session: Session, lead: Lead, shop: Shop) -> Optional[ShopOffer]:
+    return routing._lead_offer(session, lead, shop)
+
+
+def _money(cents: Optional[int]) -> str:
+    return f"${cents / 100:,.2f} all in" if cents else ""
+
+
+def public_state(session: Session, lead: Lead) -> dict:
+    """Everything the reply page may show. An allow-list, never a model dump."""
+    shop = session.get(Shop, lead.assigned_shop_id) if lead.assigned_shop_id else None
+    city = session.get(City, lead.requested_city_id)
+    offer = _offer(session, lead, shop) if shop else None
+    answered = lead.shop_confirmation or None
+    closed = lead.status in ("lost", "completed")
+
+    answer = None
+    if answered:
+        answer = {
+            "outcome": answered.get("outcome"),
+            "label": routing.OUTCOME_LABELS.get(answered.get("outcome") or "", ""),
+            "note": answered.get("note"),
+            "at": answered.get("confirmed_at") or answered.get("recorded_at"),
+            "counts_as_confirmation": lead.shop_confirmed_at is not None,
+        }
+
+    return {
+        "reference": str(lead.id)[:8].upper(),
+        "shop_name": shop.name if shop else "",
+        "city": city.name if city else "",
+        "request": {
+            "tire_size": lead.tire_size or "",
+            "need": routing.NEED_LABELS.get(lead.need_type, lead.need_type),
+            "timing": routing.URGENCY_LABELS.get(lead.urgency or "", ""),
+            "budget": routing.BUDGET_LABELS.get(lead.budget or "", ""),
+        },
+        "offer": None if offer is None else {
+            "label": f"{routing.PACKAGE_LABELS.get(offer.package_type, offer.package_type)}"
+                     f" - {offer.brand} {', '.join(offer.tire_sizes or [])}",
+            "condition": offer.condition,
+            "brand": offer.brand,
+            "tire_sizes": list(offer.tire_sizes or []),
+            "price_all_in_cents": offer.price_all_in_cents,
+            "price_display": _money(offer.price_all_in_cents),
+        },
+        # A confirmation needs a price. Where we have no agreed offer for this shop, the page asks
+        # for one rather than pretending the listed price is the shop's.
+        "price_required": lead.shop_confirmed_at is None and offer is None,
+        "state": "closed" if closed else ("answered" if answered else "open"),
+        "can_answer": not closed and answered is None,
+        "answer": answer,
+        "choices": [{"outcome": outcome, "label": CHOICE_LABELS[outcome],
+                     "hint": CHOICE_HINTS[outcome]} for outcome in CHOICES],
+    }
+
+
+def links(lead: Lead, token: str, base_url: str) -> dict:
+    """The three links the email carries, keyed by outcome. Empty when there is no public URL."""
+    base = (base_url or "").strip().rstrip("/")
+    if not base:
+        return {}
+    url = f"{base}/r/{token}"
+    return {outcome: f"{url}?choice={short}" for short, outcome in SHORT_CHOICES.items()}
+
+
+# --------------------------------------------------------------------------- recording it
+
+def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = None,
+           price_all_in_cents: Optional[int] = None) -> dict:
+    """Record what the shop tapped, with the same rules as the operator's own entry.
+
+    Idempotent on the same answer: a shop that taps twice, or reloads and taps again, is not an
+    error and does not write a second event. A different answer after one is recorded is refused -
+    changing an answer is a conversation, not a second tap.
+    """
+    if lead.status in ("completed", "lost"):
+        raise ShopReplyError("This request is closed. Nothing more to answer.", 409)
+    shop = session.get(Shop, lead.assigned_shop_id) if lead.assigned_shop_id else None
+    if shop is None:
+        raise ShopReplyError("This request is no longer with a shop.", 409)
+
+    existing = lead.shop_confirmation or None
+    if existing is not None:
+        if existing.get("outcome") == outcome:
+            return public_state(session, lead)
+        raise ShopReplyError(
+            "You have already answered this one. Call or email Sam if it has changed.", 409)
+
+    body: dict = {"outcome": outcome, "note": (note or "").strip()[:500]}
+    if outcome == "confirmed":
+        # The listed price is the agreed price. Only when no offer exists does the shop have to
+        # name one, because there is nothing on file to confirm.
+        offer = _offer(session, lead, shop)
+        cents = price_all_in_cents
+        if cents is None and offer is not None:
+            cents = offer.price_all_in_cents
+        if cents is None:
+            raise ShopReplyError("Tell us the all-in installed price so the driver has a number.", 422)
+        body["price_all_in_cents"] = cents
+    if outcome == "alternative" and not body["note"]:
+        raise ShopReplyError("Say what you can do instead, so the driver gets a real option.", 422)
+
+    routing.record_answer(session, lead, body, actor="shop")
+    return public_state(session, lead)
