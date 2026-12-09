@@ -3,9 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 01:35 EST (AG-0037 - the ask email now carries three one-tap answers, Yes / Change /
-Gone, each a token-gated page that records the shop's answer under the operator's own rules; see
-`AGENT_LOG.md` AG-0037 for the newest entry and its Status Snapshot for the one-screen version of this
+Updated: 2026-12-09, 02:05 EST (AG-0038 - a shop's recorded confirmation now draws and sends its own
+quote, itemised and stamped with who checked it; see
+`AGENT_LOG.md` AG-0038 for the newest entry and its Status Snapshot for the one-screen version of this
 file)
 
 ## Current baseline
@@ -30,7 +30,14 @@ file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0037): the shop's answer in one tap. The ask email now ends with three
+- Latest slice (2026-12-09, AG-0038): the yes becomes a quote in the same minute. A recorded
+  confirmation now draws the quote from itself and emails it, from both the desk route and the shop's
+  one-tap reply, so no operator sits between a warm answer and the driver's inbox. The quote and its
+  email itemise what "all in" covers from the shop's own flags and print who checked the price and
+  when, which is the claim a listing site cannot make. Idempotent against a double tap; a lead with no
+  email gets a draft plus a visible skip instead of a "sent" quote nobody received. 10 new backend
+  tests, 3 new frontend tests. Nothing deployed; Supabase still at `0004`.
+- Previous slice (2026-12-09, AG-0037): the shop's answer in one tap. The ask email now ends with three
   links - Yes, Change, Gone - each a token-gated page at `/r/{token}` that shows the set, the price and
   the timing and nothing about the driver. Opening the link answers nothing (mail scanners open links
   before the shop does); the tap on the page records it, through the same `routing.record_answer` the
@@ -66,8 +73,8 @@ file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0037): frontend 191 of 191 across 17 suites; backend
-  332 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0038): frontend 194 of 194 across 17 suites; backend
+  342 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
@@ -128,10 +135,11 @@ file)
   shops to nudge, in one read-only response; the shop's page shows how much of its listing is used and
   offers more slots instead of a dead add button. Nothing was deployed and the Supabase project was not
   migrated.
-- Approved next action: a per-shop page that holds its listing, its receipt and its link, then a demand
-  signal on the shop's own page. The one-tap reply in the ask email was built in AG-0037. The two conversion items still unbuilt are the demand signal on the shop page
-  ("11 drivers in Hamilton wanted 205/55R16 and you had no price") and a one-tap reply in the ask email
-  (Yes / Change / Gone), which is the highest-leverage change to the answer rate. Beyond those: either
+- Approved next action: a fresh-check request on the driver's quote page, so a price checked a few
+  days ago can be re-confirmed in one tap instead of a phone call; then the alternatives page a "gone"
+  answer deserves. The one-tap reply was built in AG-0037 and the auto-quote in AG-0038. The conversion
+  item still unbuilt is the demand signal on the shop page
+  ("11 drivers in Hamilton wanted 205/55R16 and you had no price"). Beyond those: either
   put one real phone photograph of a real set through the operator screen
   before trusting the strip with one, or the remaining detail of Checkpoint 9's quote card, at Sam's
   choice. The install/referral-fee part still needs Sam's approval to start; SMS needs a provider and its

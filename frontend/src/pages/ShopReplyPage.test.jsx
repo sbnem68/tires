@@ -126,6 +126,21 @@ test("yes answers with no price typed when the listed price is on file", async (
   expect(byTestId("reply-form")).toBeNull();
 });
 
+test("tells the shop the driver already has its price", async () => {
+  axios.get.mockResolvedValueOnce({ data: ask() });
+  await render(`/r/${token}?choice=yes`);
+  axios.post.mockResolvedValueOnce({
+    data: ask({
+      state: "answered", can_answer: false, driver_notified: true,
+      price_sent_at: new Date().toISOString(),
+      answer: { outcome: "confirmed", label: "Still available", note: null, counts_as_confirmation: true },
+    }),
+  });
+  await submit();
+  expect(text()).toContain("The driver already has your price");
+  expect(text()).not.toContain("We’ll pass this to the driver");
+});
+
 test("a different set will not send without a sentence", async () => {
   axios.get.mockResolvedValueOnce({ data: ask() });
   await render(`/r/${token}?choice=change`);

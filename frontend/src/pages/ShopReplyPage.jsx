@@ -174,7 +174,9 @@ export default function ShopReplyPage() {
                 )}
                 <p className="mt-2 text-sm text-muted-foreground">
                   {answered.counts_as_confirmation
-                    ? "We’ll pass this to the driver and come back only if they ask something we can’t answer. The driver pays you in person."
+                    ? state.driver_notified
+                      ? "The driver already has your price, with the time we checked it. They come to you and pay you in person — we come back only if they ask something."
+                      : "We’ll pass this to the driver and come back only if they ask something we can’t answer. The driver pays you in person."
                     : "The driver gets this as an option, and Sam will only come back if they want to take it further."}
                 </p>
               </section>

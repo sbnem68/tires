@@ -369,6 +369,9 @@ async def record_availability(lead_id: UUID, request: Request, session: Session 
         state = routing.record_answer(session, lead, await _body(request))
     except routing.RoutingError as exc:
         _routing_error(exc)
+    # The answer is recorded; now let a yes draw its own quote. Never raises, and commits with the
+    # answer so an operator sees one outcome, not a half-done one.
+    state["auto_quote"] = quote_rules.auto_quote_after_answer(session, lead)
     session.commit()
     return state
 

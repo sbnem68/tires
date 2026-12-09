@@ -156,6 +156,9 @@ def test_the_link_carries_nothing_about_the_pipeline(client, session):
         # The shop's pictures of the set the driver is accepting. Public by design, and the only
         # addition since this allow-list was written.
         "photos",
+        # What the all-in price covers and who confirmed it (AG-0038). Both are about this one
+        # quote and this one shop, so neither leaks the pipeline.
+        "inclusions", "checked",
     }
 
 

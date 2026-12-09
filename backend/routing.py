@@ -437,7 +437,10 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
 
     payload = {"shop_id": str(shop.id), "shop_name": shop.name, "outcome": outcome,
                "price_all_in_cents": price,
-               "appointment_at": appointment.isoformat() if appointment else None, "note": note or None}
+               "appointment_at": appointment.isoformat() if appointment else None, "note": note or None,
+               # Who answered. The driver-facing quote says the shop confirmed it; this is how the
+               # page knows whether a person typed it in or the shop tapped it themselves.
+               "via": actor}
     if outcome == "confirmed":
         lead.shop_confirmed_at = _now()
         lead.shop_confirmation = {**payload, "confirmed_at": lead.shop_confirmed_at.isoformat()}

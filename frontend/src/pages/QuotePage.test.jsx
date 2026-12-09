@@ -34,6 +34,14 @@ const quote = (overrides = {}) => ({
     counter_contact_name: "Marc",
   },
   city: "Ottawa",
+  inclusions: [
+    { label: "The tires", included: true },
+    { label: "Mounting", included: true },
+    { label: "Balancing", included: true },
+    { label: "Taking the old tires away", included: true },
+    { label: "Taxes", included: true },
+  ],
+  checked: { confirmed_at: "2026-12-09T14:12:00+00:00", confirmed_by: "shop", note: null },
   ...overrides,
 });
 
@@ -77,6 +85,33 @@ test("shows the set, the all-in price and where to go", async () => {
   expect(text()).toContain("Bytown Commercial Tires");
   expect(text()).toContain("3165 Swansea Crescent");
   expect(container.querySelector('[data-testid="quote-accept"]')).not.toBeNull();
+});
+
+test("shows what the all-in price covers and who checked it", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    inclusions: [
+      { label: "The tires", included: true },
+      { label: "Mounting", included: true },
+      { label: "Taking the old tires away", included: false },
+    ],
+    checked: { confirmed_at: "2026-12-09T14:12:00+00:00", confirmed_by: "operator",
+               note: "Four left, first come." },
+  }) });
+  await render();
+  const list = container.querySelector('[data-testid="quote-inclusions"]');
+  expect(list.textContent).toContain("Mounting");
+  expect(list.textContent).toContain("Taking the old tires away — not included");
+  const checked = container.querySelector('[data-testid="quote-checked"]');
+  expect(checked.textContent).toContain("Checked with Bytown Commercial Tires");
+  expect(checked.textContent).toContain("our desk");
+  expect(checked.textContent).toContain("Four left, first come.");
+});
+
+test("shows no checklist when the quote carries none", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({ inclusions: [], checked: {} }) });
+  await render();
+  expect(container.querySelector('[data-testid="quote-inclusions"]')).toBeNull();
+  expect(container.querySelector('[data-testid="quote-checked"]')).toBeNull();
 });
 
 test("says nothing about locked stock, payments taken or a confirmed booking", async () => {

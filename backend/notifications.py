@@ -19,7 +19,7 @@ import os
 import smtplib
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from datetime import timezone
+from datetime import datetime, timezone
 from typing import Optional
 
 import settings
@@ -164,7 +164,8 @@ def _when(moment, tz_name: str) -> str:
 
 
 def driver_quote_text(lead, quote, shop_name: str, city_name: str,
-                      tz_name: str = "America/Toronto") -> str:
+                      tz_name: str = "America/Toronto",
+                      inclusions: Optional[list] = None, checked: Optional[dict] = None) -> str:
     """The approved wording for the quote. Only what the shop confirmed, and no promise beyond it.
 
     Per ROADMAP section 1a the page is the offer and the shop has confirmed it: the price holds for 72
@@ -184,6 +185,20 @@ def driver_quote_text(lead, quote, shop_name: str, city_name: str,
     ]
     if quote.appointment_at:
         lines.append(f"- Time the shop offered: {_when(quote.appointment_at, tz_name)}")
+    if inclusions:
+        lines.append("")
+        lines.append(f"What the {price} all-in price covers:")
+        for item in inclusions:
+            lines.append(f"- {item['label']}: " + ("yes" if item.get("included") else "not included"))
+    checked_at = (checked or {}).get("confirmed_at")
+    if checked_at:
+        try:
+            stamp = _when(datetime.fromisoformat(checked_at), tz_name)
+        except ValueError:  # pragma: no cover - only a malformed stamp lands here
+            stamp = ""
+        if stamp:
+            lines.append("")
+            lines.append(f"{shop_name} confirmed this at {stamp}, with the set in hand.")
     lines += [
         "",
         "Open your quote to see the shop, its address and the price:",
@@ -200,12 +215,14 @@ def driver_quote_text(lead, quote, shop_name: str, city_name: str,
 
 
 def send_driver_quote(lead, quote, shop_name: str, city_name: str,
-                      tz_name: str = "America/Toronto") -> dict:
+                      tz_name: str = "America/Toronto",
+                      inclusions: Optional[list] = None, checked: Optional[dict] = None) -> dict:
     """Emails the quote link. A lead with no email gets a clear refusal, not a silent no-op."""
     if not lead.email:
         return {"to": "", "subject": "", "transport": transport_name(), "ok": False,
                 "error": "no email address on file"}
-    body = driver_quote_text(lead, quote, shop_name, city_name, tz_name)
+    body = driver_quote_text(lead, quote, shop_name, city_name, tz_name,
+                             inclusions=inclusions, checked=checked)
     subject = f"Your quote from {shop_name} — {quote.brand} {quote.tire_size}"
     return _send(lead.email, subject, body)
 

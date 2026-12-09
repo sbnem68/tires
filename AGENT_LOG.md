@@ -72,23 +72,24 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 06:35 by AG-0037 (sandbox clock, which reads about 45 minutes behind the
-  user's machine; AG-0037's commit is the one that matters)
-- Branch / HEAD: `main` at AG-0037's commit (its parent is `abcc5e4`, AG-0036)
+- Updated (UTC): 2026-12-09 07:05 by AG-0038 (sandbox clock, which reads about 45 minutes behind the
+  user's machine; AG-0038's commit is the one that matters)
+- Branch / HEAD: `main` at AG-0038's commit (its parent is `78cb57c`, AG-0037)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
   offer photographs end to end. CP8 is governed by the binding product model in `ROADMAP.md` section 1a.
   CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033, AG-0034 and AG-0035 built the shop
   side, the receipt routine and the operator's day Sam asked for in this thread, and AG-0037 built the
-  one-tap shop reply the log had named as next
+  one-tap shop reply the log had named as next; AG-0038 closed the gap behind it, so a recorded
+  confirmation now draws and sends its own quote
 - Public API: read-only except the approved admin routes, four named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`) and the shop routes under `/api/shop/{token}`, which
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0037): frontend 191 of 191 across 17 suites; backend 332 pass /
+- Test state (local, last full run, AG-0038): frontend 194 of 194 across 17 suites; backend 342 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles
@@ -100,8 +101,8 @@ Updated by the most recent entry. Keep to one screen.
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: a per-shop page that holds its listing, its receipt and its link, then a demand
-  signal on the shop's own page
+- Approved next action: a fresh-check request from the driver's quote page (one tap to ask us to
+  re-confirm a price that is a few days old), then the alternatives page a "gone" answer deserves
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -1677,4 +1678,70 @@ read the "Half-written" block before you touch code.
   sandbox's Postgres stands in for the test database because the sandbox has no `psql` of its own until
   one is installed
 - Next action: a per-shop page that holds its listing, its receipt and its link
+- Snapshot updated: yes
+
+### AG-0038 — 2026-12-09 07:05 UTC — The shop's yes becomes a quote in the same minute
+
+- Agent / session: Perplexity Computer (`/root`), cloud sandbox; backend on the local Postgres 18 with
+  the three-city seed plus demo offers; frontend through `npx craco`
+- Branch / base / HEAD: `main` from `78cb57c` (AG-0037), ended at this entry's commit
+- Checkpoint / authorisation: the approved next action of AG-0037's snapshot, extended by Sam in this
+  thread ("i approve your logical insight as long as its better than any other site around"), where the
+  first-ranked gap was that a confirmation waited for an operator to build and send the quote. No
+  checkpoint opened, no deployment, no migration, no tag
+- Scope claimed: the auto quote in `backend/quotes.py`, the inclusion and provenance payload, the email
+  wording in `backend/notifications.py`, the `via` actor on the confirmation in `backend/routing.py`,
+  the wiring in `backend/admin_api.py` and `backend/shop_reply.py`, and the two pages that show it. Left
+  the ranking, the receipt, the desk queue, the candidate list and every landing page alone
+- Files changed: `backend/quotes.py`, `backend/notifications.py`, `backend/routing.py`,
+  `backend/admin_api.py`, `backend/shop_reply.py`, `backend/tests/test_checkpoint10_auto_quote.py`
+  (new, 10 tests), `backend/tests/test_checkpoint8_availability.py`,
+  `backend/tests/test_checkpoint8_quote_booking.py`, `backend/tests/test_checkpoint8_quote_link.py`,
+  `frontend/src/pages/QuotePage.jsx`, `frontend/src/pages/QuotePage.test.jsx`,
+  `frontend/src/pages/ShopReplyPage.jsx`, `frontend/src/pages/ShopReplyPage.test.jsx`, this file
+- What it does: `quotes.auto_quote_after_answer()` runs after `routing.record_answer` in both the
+  admin availability route and the shop's one-tap reply route. On a recorded confirmation it draws the
+  quote from the confirmation and emails the driver, so the shop's tap is the whole handoff. It never
+  raises (the answer is already recorded and outranks the quote), it reuses a live quote instead of
+  duplicating one, it is idempotent against a double tap, and a lead with no email gets a draft quote
+  plus a `quote_auto_unsent` event rather than a quote marked sent that nobody received. Skips and
+  failures are recorded as `quote_auto_skipped` / `quote_auto_failed` with the reason
+- What the quote now says: `inclusions` (the five shop flags as a checklist, a false flag shown as not
+  included rather than hidden) and `checked` (confirmed-at, `confirmed_by` shop or operator, and the
+  shop's own note) on the public quote payload and in the quote email. `QuotePage` renders both;
+  `ShopReplyPage` tells the shop "the driver already has your price" once it is sent
+- Commands run: `python3 -m pytest -n 0 -q backend/tests` -> **342 pass, 14 by-design failures** (the
+  same 14 as AG-0037, unchanged); `CI=true npx craco test --watchAll=false` -> **194 pass across 17
+  suites** (191 + 3 new); `CI=true npx craco build` -> compiles. `python3 scripts/agent_log_check.py`
+  still fails on the pre-existing AG-0022 entry (missing `Files changed`), so the commit uses
+  `SKIP_AGENT_LOG=1`
+- Tests: backend 342 pass / 14 by-design (the same 14 by name as AG-0037); new
+  `test_checkpoint10_auto_quote.py` 10 of 10; frontend 194 of 194 across 17 suites; `craco build`
+  compiles. `agent_log_check.py` still fails on AG-0022 only, so the commit carries `SKIP_AGENT_LOG=1`
+- Tests changed on purpose, not to go green: three existing tests asserted the old gap. The
+  availability test asserted `lead.status == "matched"` with the comment "quoting is the next
+  checkpoint slice"; a quote is now drawn, so it asserts `quoted` plus the auto-quote result. The
+  booking test that expected "No quote has been sent yet" now builds its confirmation through
+  `routing.record_answer` directly, because the desk route can no longer leave that state behind, and
+  the guard it tests is on the state, not the route. The public-payload allow-list test gained
+  `inclusions` and `checked` by name
+- Decisions / approvals: Sam approved the slice in this thread ("i approve your logical insight as
+  long as its better than any other site around ... you can do what you think is WAY more convertible").
+  Decision: the quote is sent without an operator reading it first, because the price is the shop's own
+  and the answer is already recorded; the alternative - a second approval step - rebuilds the gap this
+  slice exists to close. Decision: a failure to quote never rolls back or hides the answer
+- Decision worth recording: the database already refuses an active offer that excludes any of the five
+  inclusions (`ck_shop_offers_all_in`), so the "not included" rendering can only arrive from a price
+  taken by phone. It is tested on `quotes.inclusions()` with a stub rather than by weakening the
+  constraint, which is a rule worth keeping
+- Not done: no SMS, no driver-side notification preference, no per-shop toggle for auto-send. The
+  operator can still supersede or reprice a quote by hand, and the trail keeps both prices
+- Blockers / risks: `NOTIFY_TRANSPORT=console` in this sandbox, so delivery is proven by the console
+  outbox rather than a real inbox; a real SMTP send is still unexercised. A quote emailed unread to a
+  driver makes the operator's correction path (`POST /api/admin/leads/{id}/quote` again) the only way
+  back from a wrong price, and it supersedes rather than edits - which is why the trail keeps both
+  prices. No SMS, no driver-side preference, no per-shop toggle for auto-send
+- Deployment: none. Supabase still at `0004`, untouched, as instructed
+- Next action: the fresh-check request the driver can make from a quote page, so a price checked days
+  ago can be refreshed in one tap instead of a phone call
 - Snapshot updated: yes

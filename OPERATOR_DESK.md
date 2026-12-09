@@ -115,8 +115,25 @@ a conversation, and the lead is still edited in exactly one place.
 The links appear only when `PUBLIC_APP_URL` is set; without it the email keeps "reply to this email or
 call me", and no link is printed that cannot be built.
 
-Still missing, in the order they matter: a per-shop page that shows its listing, its receipt and its
-link in one place, a demand signal on the shop's own page ("11 drivers wanted this size and you had no
+### The yes becomes a quote by itself
+
+When a confirmation lands - the shop's tap, or your own entry on the availability screen - the quote is
+drawn from it and emailed to the driver immediately, with the 72-hour window on it. You are no longer in
+the happy path: there is nothing to build and nothing to send. Open the lead only when the trail says
+`quote_auto_skipped` or `quote_auto_failed`, which happens when the price, the set or the email address
+is missing, and the reason is written next to the event.
+
+Two things to expect. A lead with no email keeps a draft quote rather than a sent one, so you can read
+it down the phone; the shop's reply page says nothing about a message that never went. And a second
+confirmation on the same lead does not send a second price - the live quote is reused.
+
+The quote the driver opens now lists what "all in" covers, part by part, and prints when the shop
+confirmed it and whether the shop or the desk did the checking. If a shop leaves a note, the driver sees
+it in their words, attributed to them.
+
+Still missing, in the order they matter: a fresh-check request on the driver's quote page, an
+alternatives page for a "gone" answer, a per-shop page that shows its listing, its receipt and its link
+in one place, a demand signal on the shop's own page ("11 drivers wanted this size and you had no
 price"), and a scheduler for the Monday run. None of them needs a new rule; they need a screen or a
 link.
 

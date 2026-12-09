@@ -119,8 +119,14 @@ def public_state(session: Session, lead: Lead) -> dict:
             "counts_as_confirmation": lead.shop_confirmed_at is not None,
         }
 
+    # Whether the driver already has the price. The shop that just said yes should see that its
+    # answer turned into something, not wonder whether the message went anywhere.
+    price_sent = _price_sent(session, lead)
+
     return {
         "reference": str(lead.id)[:8].upper(),
+        "driver_notified": price_sent is not None,
+        "price_sent_at": price_sent,
         "shop_name": shop.name if shop else "",
         "city": city.name if city else "",
         "request": {
@@ -147,6 +153,16 @@ def public_state(session: Session, lead: Lead) -> dict:
         "choices": [{"outcome": outcome, "label": CHOICE_LABELS[outcome],
                      "hint": CHOICE_HINTS[outcome]} for outcome in CHOICES],
     }
+
+
+def _price_sent(session: Session, lead: Lead) -> Optional[str]:
+    """When the driver's quote went out, if it has. Never the price or the driver's details."""
+    import quotes as quote_rules
+
+    quote = quote_rules.current_quote(session, lead)
+    if quote is None or quote.status not in ("sent", "accepted"):
+        return None
+    return quote_rules.serialize(quote)["sent_at"]
 
 
 def links(lead: Lead, token: str, base_url: str) -> dict:
@@ -196,4 +212,9 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
         raise ShopReplyError("Say what you can do instead, so the driver gets a real option.", 422)
 
     routing.record_answer(session, lead, body, actor="shop")
+    if outcome == "confirmed":
+        # The yes draws its own quote and emails the driver, so the shop's tap is the whole handoff.
+        import quotes as quote_rules
+
+        quote_rules.auto_quote_after_answer(session, lead, actor="shop")
     return public_state(session, lead)

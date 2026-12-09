@@ -39,6 +39,17 @@ MAX_PRICE_CENTS = routing.MAX_PRICE_CENTS
 
 PACKAGE_LABELS = offer_rules.PACKAGE_LABELS
 
+# "All in" is the whole promise, and the only way a driver can check it is to see the parts. The
+# shop's own flags are the answer; a flag that is false is shown as not included rather than hidden,
+# because a quote that quietly omits disposal is the kind of surprise that turns a visit into a review.
+INCLUSIONS = (
+    ("includes_tires", "The tires"),
+    ("includes_mounting", "Mounting"),
+    ("includes_balancing", "Balancing"),
+    ("includes_disposal", "Taking the old tires away"),
+    ("includes_taxes", "Taxes"),
+)
+
 # Statuses that mean "this quote is still the one the driver is looking at".
 LIVE_QUOTE_STATUSES = ("draft", "sent", "accepted")
 
@@ -168,6 +179,25 @@ def serialize(quote: Quote) -> dict:
         "accepted_at": _aware(quote.accepted_at).isoformat() if quote.accepted_at else None,
         "public_token": quote.public_token,
         "is_demo": quote.is_demo,
+    }
+
+
+def inclusions(offer: Optional[ShopOffer]) -> list[dict]:
+    """What the price covers, from the shop's own flags. Empty when there is no offer to read."""
+    if offer is None:
+        return []
+    return [{"label": label, "included": bool(getattr(offer, field, False))}
+            for field, label in INCLUSIONS]
+
+
+def checked(session: Session, lead: Lead) -> dict:
+    """Who confirmed the price, and when. The one thing a listing site cannot fake."""
+    confirmation = lead.shop_confirmation or {}
+    return {
+        "confirmed_at": (_aware(lead.shop_confirmed_at).isoformat()
+                         if lead.shop_confirmed_at else None),
+        "confirmed_by": confirmation.get("via") or "operator",
+        "note": confirmation.get("note"),
     }
 
 
@@ -397,9 +427,11 @@ def send_link(session: Session, quote: Quote) -> dict:
     shop = session.get(Shop, quote.shop_id)
     city = session.get(City, lead.requested_city_id)
     shop_name = shop.name if shop else "the shop"
+    offer = session.get(ShopOffer, quote.offer_id) if quote.offer_id else None
     delivery = notifications.send_driver_quote(
         lead, quote, shop_name, city.name if city else "",
-        city.timezone if city and city.timezone else "America/Toronto")
+        city.timezone if city and city.timezone else "America/Toronto",
+        inclusions=inclusions(offer), checked=checked(session, lead))
 
     if quote.status == "draft":
         quote.status = "sent"
@@ -410,6 +442,66 @@ def send_link(session: Session, quote: Quote) -> dict:
     session.flush()
     return {"quote": serialize(quote), "link": notifications.quote_link(quote),
             "delivery": {k: delivery.get(k) for k in ("to", "subject", "transport", "ok", "error")}}
+
+
+def auto_quote_after_answer(session: Session, lead: Lead, actor: str = "operator") -> dict:
+    """The shop said yes: put the price in the driver's inbox in the same minute.
+
+    The quote used to wait for an operator to read the answer, open the lead, build the quote and send
+    it. That gap is where a warm answer goes cold, so a recorded confirmation now draws its own quote
+    and emails it, with the shop's inclusions and the time it was checked.
+
+    Never raises. The answer is already recorded and is the thing that matters; a quote that cannot be
+    drawn (no size, no price, no email) is reported back and left as a visible skip on the lead, the
+    same way a failed send is. Repeating it is safe: a live quote is reused, not duplicated.
+    """
+    confirmation = lead.shop_confirmation or {}
+    if lead.shop_confirmed_at is None or confirmation.get("outcome") != "confirmed":
+        return {"quoted": False, "sent": False, "reason": "not_a_confirmation", "quote": None}
+
+    existing = current_quote(session, lead)
+    if existing is not None and existing.status in ("sent", "accepted"):
+        return {"quoted": False, "sent": existing.status == "sent", "reason": "already_quoted",
+                "quote": serialize(existing)}
+
+    reason = quote_blocked_reason(lead)
+    if reason:
+        _event(session, lead, "quote_auto_skipped", actor=actor, notes=reason)
+        session.flush()
+        return {"quoted": False, "sent": False, "reason": reason, "quote": None}
+
+    try:
+        create(session, lead)
+    except QuoteError as exc:
+        _event(session, lead, "quote_auto_failed", actor=actor, notes=exc.message)
+        session.flush()
+        return {"quoted": False, "sent": False, "reason": exc.message, "quote": None}
+
+    quote = current_quote(session, lead)
+    if quote is None:  # pragma: no cover - create() would have raised
+        return {"quoted": False, "sent": False, "reason": "no_quote", "quote": None}
+    if not lead.email:
+        # Drawn but not delivered. Leaving it "sent" would tell the desk the driver has a price they
+        # never received, so it goes back to a draft the operator can read down the phone.
+        quote.status = "draft"
+        quote.sent_at = None
+        _event(session, lead, "quote_auto_unsent", actor=actor, notes="no email address on file",
+               payload={"quote_id": str(quote.id)})
+        session.flush()
+        return {"quoted": True, "sent": False, "reason": "no_email", "quote": serialize(quote)}
+
+    try:
+        result = send_link(session, quote)
+    except QuoteError as exc:
+        _event(session, lead, "quote_auto_failed", actor=actor, notes=exc.message,
+               payload={"quote_id": str(quote.id)})
+        session.flush()
+        return {"quoted": True, "sent": False, "reason": exc.message, "quote": serialize(quote)}
+
+    ok = bool(result["delivery"]["ok"])
+    return {"quoted": True, "sent": ok,
+            "reason": None if ok else (result["delivery"].get("error") or "delivery_failed"),
+            "quote": result["quote"]}
 
 
 def by_token(session: Session, token: str) -> Quote:
@@ -456,6 +548,10 @@ def public_state(session: Session, quote: Quote) -> dict:
         "city": city.name if city else None,
         # The shop's pictures of the set, so the driver sees what they are agreeing to.
         "photos": photo_rules.photo_strip(session, quote.offer_id) if quote.offer_id else [],
+        # What "all in" actually covers, and who confirmed it. Both answer the objection a cold shop
+        # website creates: a number with no parts and no person behind it.
+        "inclusions": inclusions(session.get(ShopOffer, quote.offer_id) if quote.offer_id else None),
+        "checked": checked(session, lead) if lead is not None else {},
     }
 
 

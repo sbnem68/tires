@@ -475,3 +475,28 @@ across 17 suites; build compiles. Nothing deployed; Supabase still at `0004`.
 
 Still missing, in order: a per-shop page holding its listing, receipt and link; a demand signal on the
 shop's page; a scheduler for the Monday run.
+
+## 2026-12-09 - The yes becomes a quote in the same minute (AG-0038)
+
+The relay had one hand-off left in a person's hands: a shop taps yes, and then the price waits in the
+desk for someone to open the lead, draw the quote and send it. That gap is where a warm answer goes
+cold, and it is the operator's time spent on the happy path rather than on the exceptions.
+
+`quotes.auto_quote_after_answer()` closes it. It runs after `routing.record_answer` in both the desk
+route and the shop's one-tap reply, draws the quote from the confirmation the shop actually gave, and
+emails the driver with the 72-hour window attached. It never raises - the recorded answer outranks the
+quote - it reuses a live quote instead of duplicating one, a second tap sends nothing, and a lead with
+no email gets a draft quote and a `quote_auto_unsent` event rather than a quote marked sent that nobody
+received. Every skip names its reason in the trail.
+
+The quote itself now answers the objection a cold shop site creates. `inclusions` lists the five parts
+of "all in" from the shop's own flags, with a false flag shown as not included rather than hidden;
+`checked` says who confirmed the price and when, and carries the shop's own words when it left a note.
+Both appear on the driver's quote page and in the email. The shop's reply page now tells the shop when
+its price has already reached the driver.
+
+Test log: backend 342 pass with the same 14 by-design failures; auto-quote suite 10 of 10; frontend
+194 across 17 suites; build compiles. Nothing deployed; Supabase still at `0004`.
+
+Still missing, in order: a fresh-check request from the driver's quote page; an alternatives page for a
+"gone" answer; a per-shop page holding its listing, receipt and link; a scheduler for the Monday run.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Clock, MapPin, Phone } from "lucide-react";
+import { CheckCircle2, Clock, MapPin, Phone, X } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { Seo } from "@/components/site/Seo";
 import { acceptQuote, getQuote, quoteProblem } from "@/lib/quoteApi";
@@ -34,6 +34,46 @@ const hoursLeft = (seconds) => {
 };
 
 const money = (quote) => quote?.price_display || "";
+
+/**
+ * "All in" is the only claim this page makes about money, so it shows its parts. A line that is not
+ * covered is shown as not covered: hiding it is how a quote turns into an argument at the counter.
+ */
+function Inclusions({ items, testId }) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  return (
+    <ul className="mt-4 space-y-1" data-testid={testId}>
+      {items.map((item) => (
+        <li key={item.label} className="flex items-center gap-2 text-sm">
+          {item.included ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+          ) : (
+            <X className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          )}
+          <span className={item.included ? "" : "text-muted-foreground"}>
+            {item.label}
+            {item.included ? "" : " — not included"}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Who confirmed the price and when. This is the line a listing site cannot print, and the reason a
+ * driver trusts the number: a person at the shop said it, at a time we can name.
+ */
+function CheckedLine({ checked, shopName }) {
+  if (!checked || !checked.confirmed_at) return null;
+  const by = checked.confirmed_by === "shop" ? "the shop" : "our desk";
+  return (
+    <p className="mt-4 rounded-xl bg-muted p-3 text-xs text-muted-foreground" data-testid="quote-checked">
+      {`Checked with ${shopName || "the shop"} (${by}) ${when(checked.confirmed_at)}.`}
+      {checked.note ? ` Their words: “${checked.note}”` : ""}
+    </p>
+  );
+}
 
 function Row({ label, value, testId }) {
   if (!value) return null;
@@ -137,6 +177,8 @@ export default function QuotePage() {
                 <span className="font-heading text-3xl font-bold" data-testid="quote-price">{money(quote)}</span>
                 <span className="text-sm text-muted-foreground">all in, fitted</span>
               </p>
+              <Inclusions items={quote.inclusions} testId="quote-inclusions" />
+              <CheckedLine checked={quote.checked} shopName={shop?.name} />
             </section>
 
             <section className="mt-4 rounded-2xl border bg-card p-6" aria-labelledby="quote-where">

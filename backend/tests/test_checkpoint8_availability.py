@@ -401,7 +401,11 @@ def test_a_confirmed_answer_unlocks_the_booking_gate(client, session):
     assert body["confirmation"]["appointment_at"].startswith("2026-12-11T09:30")
     session.refresh(lead)
     assert lead.shop_confirmed_at is not None
-    assert lead.status == "matched"  # quoting is the next checkpoint slice, not this one
+    # The yes draws its own quote now (AG-0038): the driver should not wait for an operator to
+    # retype a price the shop just confirmed.
+    assert lead.status == "quoted"
+    assert body["auto_quote"]["quoted"] is True
+    assert body["auto_quote"]["sent"] is True  # console transport in tests
 
 
 def test_a_booking_is_blocked_before_any_shop_is_asked(client, session):

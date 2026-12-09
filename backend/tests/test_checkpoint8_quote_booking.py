@@ -216,8 +216,10 @@ def test_an_operator_can_override_the_price_and_it_is_recorded(client, session):
     assert current["price_all_in_cents"] == 55000
     assert current["brand"] == "Michelin"
     events = client.get(f"/api/admin/leads/{lead.id}/availability", headers=AUTH).json()["events"]
-    sent = [e for e in events if e["type"] == "quote_sent"][0]
-    assert sent["payload"]["price_all_in_cents"] == 55000
+    # The confirmation draws its own quote first (AG-0038), so the operator's override is not the
+    # only quote_sent event; both prices are in the trail and the override is one of them.
+    prices = [e["payload"].get("price_all_in_cents") for e in events if e["type"] == "quote_sent"]
+    assert 55000 in prices
 
 
 def test_a_second_quote_supersedes_the_first(client, session):
@@ -252,7 +254,17 @@ def test_a_booking_is_refused_without_an_accepted_quote(client, session):
 
 
 def test_a_booking_is_refused_before_any_quote_exists(client, session):
-    lead = confirmed_lead(client, session)
+    # A confirmation recorded outside the desk does not draw a quote by itself, and the gate still
+    # holds: the guard is on the state, not on the route that usually creates it.
+    import routing
+
+    shop = make_shop(session)
+    make_offer(session, shop)
+    lead = make_lead(session)
+    routing.assign(session, lead, shop.id)
+    routing.mark_asked(session, lead, "phone")
+    routing.record_answer(session, lead, {"outcome": "confirmed", "price_all_in_cents": 56000})
+    session.commit()
     response = book(client, lead)
     assert response.status_code == 409
     assert response.json()["detail"] == "No quote has been sent yet."

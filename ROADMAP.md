@@ -877,6 +877,28 @@ Any agent who discovers a necessary scope change, upgrade, or deviation must:
 
 Do not silently expand scope. Do not mark a change approved without Sam's confirmation.
 
+### 2026-12-09 — The yes becomes a quote in the same minute
+
+- Checkpoint: 8 (the quote) and 9 (the shop side), the action AG-0037's snapshot named as next
+- Type: Scope continuation
+- Proposed by: Sam, in the working thread: "you can do what you think is WAY more convertible for my
+  clients", after the ranked gaps were put in front of him
+- Approved by: Sam, in the same message; nothing deployed, no migration
+- Reason: the one-tap reply closed the shop's side of the relay and left the other half open. A shop
+  taps yes, and the price then sits in the desk until an operator opens the lead, draws the quote and
+  sends it. Every minute of that gap is heat lost on an answer that was already warm, and the operator
+  is on the happy path instead of only on the exceptions. The confirmation already carries the price,
+  the set, the inclusions and the time; the quote can be drawn and emailed from it at once.
+- Impact: `quotes.auto_quote_after_answer()` draws and sends on a recorded confirmation, from both the
+  admin availability route and the shop-reply route. It never raises (the answer outranks the quote),
+  reuses a live quote instead of duplicating one, is idempotent against a double tap, and leaves a
+  draft plus a `quote_auto_unsent` event when the lead has no email. The public quote payload and the
+  quote email gain `inclusions` (the five shop flags, a false one shown as not included) and `checked`
+  (confirmed-at, shop or desk, and the shop's own words). `QuotePage` renders both; `ShopReplyPage`
+  tells the shop its price reached the driver. No new public writes.
+- Copy rule unchanged and re-tested: this is a price the shop confirmed for 72 hours, not stock held,
+  not a booking, not a payment.
+
 ### 2026-12-09 — The shop can answer the ask in one tap
 
 - Checkpoint: 9 (shop side), the action the log named as next
