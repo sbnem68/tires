@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { adminMe } from "@/lib/adminApi";
 import { clearAdminSession, readAdminSession, saveAdminSession } from "@/lib/adminSession";
 
@@ -140,9 +141,14 @@ export default function AdminGate({ children, role }) {
           {busy ? "Checking..." : "Sign in"}
         </button>
       </form>
+      <p className="mt-4 text-sm">
+        <Link className="t4t-focus underline underline-offset-4" to="/access" data-testid="admin-signin-link">
+          Email me a sign-in link instead
+        </Link>
+      </p>
       <p className="mt-6 text-sm text-muted-foreground">
         No token? Ask whoever runs the desk to make you an account. Each person gets their own, and
-        it is revoked on its own.
+        it is revoked on its own. A link is the same thing said once, so there is nothing to keep.
       </p>
     </main>
   );

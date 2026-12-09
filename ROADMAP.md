@@ -885,6 +885,37 @@ Any agent who discovers a necessary scope change, upgrade, or deviation must:
 
 Do not silently expand scope. Do not mark a change approved without Sam's confirmation.
 
+### 2026-12-09 — The way in is an email, not a password (AG-0086)
+
+- Checkpoint: 12 (who works the desk), continuation of AG-0048/AG-0054/AG-0055
+- Type: Scope continuation, approved in the request itself
+- Proposed by: Sam, in the working thread: "make sure login is seamless for admin / shops from adding an
+  access portal and page that allows for fast access without password use. receiving an email link to
+  enter is probably best", with the standing authority "if you discover pieces that can be added to
+  elevate it, application is approved"
+- Approved by: Sam, in the same message. No migration was run against Supabase and nothing was deployed
+  by hand; the migration reaches the hosted database only when this branch is merged, because
+  `backend/railway.json` runs `alembic upgrade head` on deploy
+- Reason: the desk had exactly one key. `ADMIN_TOKEN` is one secret for everybody, it dies when anybody's
+  device is lost, every `lead_event` it writes says "operator", and the shop side has no sign-in at all -
+  a shop that loses its link has to phone. The product's own plans already lean on "who confirmed this",
+  which a shared secret cannot answer.
+- Impact: migration `0017` adds `access_links` (one-time asks, 20 minutes, token stored as SHA-256) and
+  `admin_sessions` (a 12-hour session per device, revocable, cascading from `admin_users`). `backend/access.py`
+  holds the four rules, `backend/access_api.py` the four public routes (`GET /state`, `POST /admin`,
+  `POST /shop`, `POST /verify`), `adminauth.authenticate` now resolves a session token as well as an
+  account token, and revoking an account ends its sessions in the same breath. Two new email kinds
+  (`admin_signin`, `shop_link`). Frontend: `/access` (`AccessPage`), `lib/accessApi.js`, and a link from
+  `AdminGate` for anyone who has no token. Answers are identical for known and unknown addresses; a
+  shop is re-sent the link it already has rather than being issued a new credential; the page states when
+  the deployment has no mail server instead of inviting someone to wait for a message that cannot arrive.
+- Verified: backend 521 passed / 14 by-design failures locally against PostgreSQL 18 with the CI
+  deselects; the no-writes contract extended deliberately (`/api/access/*` on both allow-lists, with a
+  comment); frontend 279 passed across 27 suites; production build compiles.
+- Status: Implemented on `build/access-portal`. Not deployed; the hosted database stays at `0016` until
+  this is merged, and the portal is only real once SMTP is set.
+
+
 ### 2026-12-09 — The driver can ask for a fresh check in one tap
 
 - Checkpoint: 8 (the quote), continuation of AG-0038
@@ -1508,7 +1539,7 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | A2 | ~~Nothing watches the service.~~ **PARTLY DONE AG-0065**: `.github/workflows/uptime.yml` probes `/api/health` (status, database, migration revision), the frontend root, `/api/public/config` and `/api/public/locations` every 15 minutes and turns red - which emails the repository's watchers - on any failure or non-200. Still absent: an error sink (a 500 storm passes this check), and GitHub's scheduler is not a pager. The Monday run already fails loudly by design. | `.github/workflows/uptime.yml` | remaining: a log drain or error sink, and a real pager if this ever carries money | S-M |
 | A3 | The lead inbox cannot be read past the newest 200, and there is no export, so "who did we quote last month" is a SQL question. | `admin_api.py:330-341` (`limit` 200 max, no offset); no export route | cursor paging and a CSV of a filtered range | S |
 | A4 | There is no screen that answers "who did what". Names are stamped on events, but the only place they surface is one lead's availability panel. | `LeadAvailabilityPanel.jsx:268` is the only events renderer | an owner-only activity view: signed in, changed a role, published, sent a receipt | M |
-| A5 | Accounts can be revoked but a person's session is only re-checked on the next page load, and no place shows who is currently signed in. | `AdminGate.jsx` verifies on render; no `last_seen` screen | the Accounts list already carries `last_seen_at`; show it | S |
+| A5 | ~~Accounts can be revoked but a person's session is only re-checked on the next page load.~~ **PARTLY DONE AG-0086**: a session now carries its own expiry and `revoked_at`, is re-checked on every admin request rather than only on render, and dies with the account (a revocation ends every session for it). Still absent: no screen lists who is signed in and from where. | `adminauth._session_user`, `revoke_sessions`; no `last_seen` screen | remaining: show `last_seen_at` on the Accounts list | S |
 | A6 | A driver's personal data cannot be deleted through the product. There is no lead-delete route, so a deletion request is a migration. | no `DELETE /leads/{id}` in `admin_api.py` | an owner-only erase that nulls contact fields and records the erasure, with a test | M |
 | A7 | Whether the Monday run is armed is invisible. It needs `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` as GitHub secrets, and the screen that creates the account cannot tell you whether the workflow has them. | `.github/workflows/monday-receipts.yml`; `admin_api.py` account creation | a "last scheduler sign-in" and "last run" line on Today, from `last_seen_at` | S |
 | A8 | Point-in-time restore has never been exercised, so nobody knows how long a lost receipt or a bad bulk import would cost. | no backup section in `README.md` or `OPERATOR_DESK.md` | a documented restore rehearsal with a date in `OPERATOR_DESK.md` | M |

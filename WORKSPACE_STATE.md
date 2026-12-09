@@ -3,12 +3,48 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 12:45 EST (AG-0085 - `RELAY_AUTOMATION_PLAN.md` written: who sees what, every
-signal and whether anything consumes it, the earned-automation ladder with measured gates, and the
-six-slice sequence. Documentation only - no code, migration, route or schema changed. It also records two
-places where `OPERATOR_DESK.md` and the code disagree: a recheck has no row on the desk, and the "gone"
-answer promises alternatives the build does not send. AG-0084 before it merged PR #15 as `1fa4ad7` and
-verified the deploy at `0016`)
+Updated: 2026-12-09, 12:40 EST (AG-0087 - AG-0086 is PR **#16**, open against `main` and **green in CI** on
+`e001c4d` for backend, frontend and log. Nothing is merged, so `main` is still `a6f639a` and the hosted
+database is still at `0016`. Resume point if this session ends: merge #16, set SMTP + `EMAIL_REPLY_TO`,
+create the first owner account, then `RELAY_AUTOMATION_PLAN.md` slice A)
+
+Updated before it: 2026-12-09, 12:55 EST (AG-0086 - the access portal is built on `build/access-portal`: an email
+link instead of a password for the desk, a re-send instead of a new credential for a shop, migration
+`0017`, four public routes and `/access`. Backend 521 passed / 14 by-design; frontend 279 across 27
+suites; build compiles. Not merged, so the hosted database is still at `0016`, and the portal cannot
+deliver a link until SMTP is configured - it says so on the page rather than pretending)
+
+## Latest state (2026-12-09, AG-0086) - the way in is an email, not a password
+
+The desk had one key for everybody: `ADMIN_TOKEN`. That is enough to keep strangers out and useless for
+anything else - it cannot say which person confirmed an ask, it has to be reissued when a phone is lost,
+and a shop that loses its link has to telephone. `build/access-portal` adds the other door and leaves the
+old one working.
+
+- **Desk.** `POST /api/access/admin` with an address the account is on file with emails a one-use link
+  that dies after 20 minutes. Opening it (`POST /api/access/verify`) spends the link and returns a
+  12-hour session token, which `adminauth.authenticate` accepts on every `/api/admin` route beside the
+  account's own token. Revoking an account ends every session for it. The account token is never in an
+  email.
+- **Shop.** `POST /api/access/shop` re-sends the link the shop already has. No new credential: the copy
+  already taped to the counter keeps working.
+- **Honesty.** The answer is byte-for-byte identical whether the address is an owner's, a shop's, or
+  nobody's. The only variation is a fact about the deployment: with SMTP the page says a link is coming,
+  on staging it says the mail goes to the log, and in production without SMTP it says nothing could be
+  sent. `GET /api/access/state` reports the same in three fields.
+- **Shape.** Migration `0017` (`access_links`, `admin_sessions`), `backend/access.py` (the rules),
+  `backend/access_api.py` (four routes), two email kinds, `frontend/src/pages/AccessPage.jsx` at
+  `/access`, `lib/accessApi.js`, and a "Email me a sign-in link instead" link under `AdminGate`'s token
+  form.
+
+**Measured locally.** PostgreSQL 18.7 with migration `0017` applied; backend `521 passed, 14 deselected`
+with the exact CI deselect list; `tests/test_access_portal.py` 10 tests; `tests/test_checkpoint2_no_writes.py`
+6 passed with the three new public writes added to both allow-lists deliberately. Frontend `279 passed
+across 27 suites`; `yarn build` compiles.
+
+**Not done, on purpose.** Nothing was merged, so the hosted database remains at `0016` and the Railway
+host does not have the portal. The portal cannot actually email until SMTP exists; that is the same
+blocker as every other email in the build, and the page states it instead of hiding it.
 
 ## Latest state (2026-12-09, AG-0085) - the relay, the desk and earned automation are on one map
 

@@ -75,6 +75,16 @@ KINDS: dict[str, dict] = {
         "label": "The desk digest",
         "about": "One message a day: what needs a human, and nothing else.",
     },
+    "admin_signin": {
+        "audience": "admin",
+        "label": "A sign-in link",
+        "about": "Asked for from the access page: one use, twenty minutes, and no password to remember.",
+    },
+    "shop_link": {
+        "audience": "shop",
+        "label": "The page link, asked for again",
+        "about": "A shop asking to be re-sent the link it already has. No new credential is made.",
+    },
 }
 
 

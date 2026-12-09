@@ -140,7 +140,14 @@ def test_every_api_route_is_read_only():
                             # Checkpoint 12: who works the desk. Creating an account writes one row
                             # and hands back a token once; revoking one writes a timestamp. Neither
                             # touches a lead, a price or a driver, and both are owner-only.
-                            "/api/admin/accounts", "/api/admin/accounts/{account_id}"}
+                            "/api/admin/accounts", "/api/admin/accounts/{account_id}",
+                            # The way in (AG-0086): three routes with no token in front of them, on
+                            # purpose - a person who cannot get in cannot present one. Asking for a link
+                            # writes one row that expires in twenty minutes and emails it; spending it
+                            # marks that row used and mints a session. None of the three can create a
+                            # lead, a price, a shop or a driver's contact detail, and the answers are
+                            # identical for known and unknown addresses.
+                            "/api/access/admin", "/api/access/shop", "/api/access/verify"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes
@@ -158,7 +165,8 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
     assert writers
     public_writers = sorted(r.path for r in writers
                             if not r.path.startswith(("/api/admin/", "/api/shop/")))
-    assert public_writers == ["/api/public/interest", "/api/public/leads",
+    assert public_writers == ["/api/access/admin", "/api/access/shop", "/api/access/verify",
+                              "/api/public/interest", "/api/public/leads",
                               "/api/public/quotes/{token}/accept",
                               # The driver's fresh-check request (AG-0039): one stamp, one alert.
                               "/api/public/quotes/{token}/recheck",
@@ -179,7 +187,8 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
         path = route.path.replace("{offer_id}", "00000000-0000-0000-0000-000000000000")
         path = path.replace("{token}", "0000000000000000000000000000000000000000")
         response = client.post(path, content="x")
-        if path in ("/api/public/leads", "/api/public/interest"):
+        if path in ("/api/public/leads", "/api/public/interest",
+                    "/api/access/admin", "/api/access/shop", "/api/access/verify"):
             assert response.status_code == 422, response.text
             continue
         if path.startswith("/api/shop/"):

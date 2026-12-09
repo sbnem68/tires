@@ -43,7 +43,7 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | Database | PostgreSQL, SQLAlchemy 2 models, Alembic migrations, psycopg 3 driver |
 | Hosting plan | Backend + PostgreSQL on Railway, frontend on Vercel (not deployed yet) |
 | Notifications (Checkpoint 7) | Email first; structured so SMS can be added later |
-| Sign-in | Drivers never sign in. The admin area has one gate in front of all six screens: a named account per person (owner, operator or scheduler), checked against `GET /api/admin/me` before a screen renders, held in `sessionStorage` only, with an email that must match the token's own. Failed sign-ins are counted per caller - eight in five minutes buys a 429 with `Retry-After` (AG-0048, AG-0054, AG-0055) |
+| Sign-in | Drivers never sign in. The admin area has one gate in front of all six screens: a named account per person (owner, operator or scheduler), checked against `GET /api/admin/me` before a screen renders, held in `sessionStorage` only, with an email that must match the token's own. Failed sign-ins are counted per caller - eight in five minutes buys a 429 with `Retry-After` (AG-0048, AG-0054, AG-0055). **There is also a way in without a token** (AG-0086): `/access` emails a one-use link to the address an account is already on file with, which becomes a 12-hour session; a shop can ask for its page link there too. Neither answer says whether an address is known, and the page states plainly when the deployment has no mail server |
 
 ## Project structure
 
@@ -166,7 +166,7 @@ alembic revision --autogenerate -m "describe change"   # create a new migration 
 alembic check                        # verify models and database match
 ```
 
-Migration history: `0001` initial schema → `0002` Checkpoint 1 flags and review-city listing → `0003` unique index for live offers (Checkpoint 5/6) → `0004` offer photos → `0005` email-first leads and offer freshness → `0006` shop listing slots → `0007` shop receipt timestamp → `0008` the shop's one-tap reply token → `0009` the driver's recheck request → `0010` named admin accounts → `0011` the `scheduler` role → `0012` RLS on the 17 application tables in `public`, default deny (`alembic_version` deliberately outside it) → `0013` a shop goes live on its first price → `0014` the shop's first ten minutes → `0015` one record per outbound email → `0016` the shop nudge ledger (one Alembic head).
+Migration history: `0001` initial schema → `0002` Checkpoint 1 flags and review-city listing → `0003` unique index for live offers (Checkpoint 5/6) → `0004` offer photos → `0005` email-first leads and offer freshness → `0006` shop listing slots → `0007` shop receipt timestamp → `0008` the shop's one-tap reply token → `0009` the driver's recheck request → `0010` named admin accounts → `0011` the `scheduler` role → `0012` RLS on the 17 application tables in `public`, default deny (`alembic_version` deliberately outside it) → `0013` a shop goes live on its first price → `0014` the shop's first ten minutes → `0015` one record per outbound email → `0016` the shop nudge ledger → `0017` access links and admin sessions (one Alembic head).
 Approved migrations are never edited or deleted; changes are made in a new migration.
 
 ### Seed commands
@@ -200,7 +200,7 @@ applies the migrations, seeds the three-city preview plus demo offers, runs the 
 `scripts/agent_log_check.py`. It deploys nothing and needs no secret. A local run must match it:
 
 ```bash
-cd backend && python -m pytest -n 0 -q          # 511 passed, 14 by-design failures
+cd backend && python -m pytest -n 0 -q          # 521 passed, 14 by-design failures
 ```
 
 One operational note: the shared `ADMIN_TOKEN` stops working as soon as the first owner account exists

@@ -380,15 +380,29 @@ it back to rung 1 with the reason written down.
 when something automated has been silent too long, and a line on Today saying whether the schedulers
 actually ran and when. Cheap, and the prerequisite for leaving slice E unattended.
 
+**Slice 0 — the way in, built first (AG-0086).** Not in the original six, and added ahead of all of them
+because every slice below ends with a sentence someone has to read - and until now the only people who
+could read it were the people holding a token. `/access` takes an address, emails a one-use link, and the
+link becomes a 12-hour session named after the person; a shop asks the same page for the link it already
+has. This is not decoration: the ladder in §5 gates on *which named operator* confirmed an ask, and a desk
+with one shared token cannot answer that at all. It also makes decision 1 below visible rather than
+theoretical - a deployment with no SMTP now says so on the page a person reaches when they are locked out,
+instead of accepting a request and silently dropping it.
+
 Order rationale: A closes two existing promises before adding any; B and C are the shop's half and make
 the supply loop visible to the person who supplies; D makes the numbers defensible; E is the only slice
-that changes who acts, so it goes after the measurement exists; F makes E safe to leave alone.
+that changes who acts, so it goes after the measurement exists; F makes E safe to leave alone. Slice 0 came
+first only because it needed no credential and unblocked the measurement of who did what.
 
 ## 9. Decisions needed
 
 Recorded rather than assumed, since each changes what gets built.
 
-1. **SMTP credentials and `EMAIL_REPLY_TO` mailbox** (blocks G1, E, and every email in §5).
+1. **SMTP credentials and `EMAIL_REPLY_TO` mailbox** (blocks G1, E, and every email in §5). Since AG-0086
+   this is also the switch that makes the access portal real: the link route, the tables and the page exist
+   and pass their tests, but on a deployment without SMTP the email is recorded `held` and the page says
+   so. Setting the two variables turns the same code from honest refusal into working sign-in - no further
+   build needed.
 2. **The first owner account** - name, email, role (blocks G4; the command is in `OPERATOR_DESK.md`).
 3. **Approve, change or reject the gate numbers in §5.2.** They are defaults, not findings.
 4. **Whether rung 3 should ever auto-quote without a person** - the honest answer may be "rung 2 is the
