@@ -15,10 +15,10 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - [x] CP0 Project setup & architecture — APPROVED with conditions (tag checkpoint-0-approved)
 - [x] CP1 APPROVED (branch checkpoint-1-city-landing, merged to main) — City-aware landing page (/ottawa, /toronto, /hamilton; URL param capture; planned/onboarding/live/paused states; planned = noindex, no availability implied)
 - [x] CP2 CONDITIONALLY APPROVED; both required fixes done and retested; awaiting Sam's approval of the updated report — Tire Match wizard steps 1–2 (branch `checkpoint-2-wizard-steps-1-2-continuation`). Do NOT start CP3 until approved.
-- [x] CP3 BUILT & VERIFIED, awaiting approval — Wheel-Size embed + manual tire size entry (live widget blocked: Wheel-Size shows "Domain Not Authorized"; selection capture not built)
-- [x] CP4 BUILT & VERIFIED, awaiting approval — Preferences (priority, budget cap, urgency), browser-only draft, hands off to Step 5
-- [x] CP5 BUILT & VERIFIED, awaiting approval — Offer pipeline, publish/pause rules, admin API + page (token-gated, not account sign-in), `--with-demo-offers` ABC Auto demo partner + 4 offers, production guard
-- [x] CP6 BUILT & VERIFIED, awaiting approval — Offer matching & display (exact size, package, city, condition, tire type, budget cap, no-match state); display only until CP7
+- [x] CP3 APPROVED 2026-12-08 — Wheel-Size embed + manual tire size entry (live widget blocked: Wheel-Size shows "Domain Not Authorized"; selection capture not built)
+- [x] CP4 APPROVED 2026-12-08 — Preferences (priority, budget cap, urgency), browser-only draft, hands off to Step 5
+- [x] CP5 APPROVED 2026-12-08 — Offer pipeline, publish/pause rules, admin API + page (token-gated, not account sign-in), `--with-demo-offers` ABC Auto demo partner + 4 offers, production guard
+- [x] CP6 APPROVED 2026-12-08 — Offer matching & display (exact size, package, city, condition, tire type, budget cap, no-match state); display only until CP7
 - [ ] CP7 Lead capture, attribution, driver confirmation + operator alert (email), admin lead view, idempotency
 - [ ] CP8 Lead routing & shop workflow (statuses; no booking before shop confirmation)
 - [ ] CP9 Quote card, 72h expiry, acceptance, booking trail

@@ -278,3 +278,40 @@ no approval tags.
 - The Request This Offer action is deliberately absent from the offer card until Checkpoint 7 can create a lead.
 - No Railway access: `t4t.up.railway.app` returns a Railway "Application not found" page, the credential request was declined and the Railway dashboard is logged out. Nothing is deployed.
 - No GitHub authentication in this environment, so the commits below are local only and could not be pushed.
+
+## 2026-12-08 — Driver-facing polish (approved)
+
+Sam approved Checkpoints 3, 4, 5 and 6 and asked that the flow convert drivers while staying
+logical, efficient and intuitive. Work was limited to presentation: no new checkpoint, no lead
+capture, no deployment.
+
+### What changed
+
+| Area | Change |
+|---|---|
+| Offer card | Price is the headline at 3xl, with the per-tire figure and a "nothing added at the counter" line; the heading no longer repeats the price |
+| Ordering | Results sort by all-in price in the client so "lowest first" is true regardless of API order |
+| Badge | "Lowest price" appears only when there is more than one offer |
+| Budget cap | When a cap hides every offer, results say how many offers sit above it and the cheapest price, with one tap to show them |
+| Recovery actions | "Change tire size" alongside "Change my preferences"; `edit-vehicle` now works from step 5 |
+| Step 4 layout | Budget and timing options render two-up on a phone, so the step is about two screens instead of a long scroll |
+| Progress | Step name on phones, full six-step track from 640px, plain "Back to Ottawa" instead of "Exit intake" |
+| Copy | Step 1 explains only shops that install in the chosen city are shown; preference legend no longer duplicates the heading |
+
+### Test log
+
+| Check | Result |
+|---|---|
+| Frontend unit | 53 of 53 (3 new: budget reveal, price headline with badge, change-size action) |
+| Backend, three-city seed | 72 pass, 13 by-design failures |
+| Production build | compiles |
+| Checkpoint 2 browser suite | 54 of 54 |
+| Checkpoint 3 browser run | pass, both viewports |
+| Checkpoint 4 browser run | pass, both viewports |
+| Screenshots reviewed | Step 4 and Step 5 at 390x844 and 1440x900; one defect found and fixed (badge shown on a single offer, price printed twice) |
+
+### Still open
+
+- The funnel ends at the price list with no request action. That is Checkpoint 7 (lead capture and operator alert) and needs its own approval.
+- The lowest budget tier is "Under $400", so a driver with a $300 budget cannot say so. Tier prices deserve a product decision.
+- The city badge reads "Not open for requests yet" while demo prices are shown, because Ottawa is `onboarding` in the seed. Correct for staging, confusing in a demo.

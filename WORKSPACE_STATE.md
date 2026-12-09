@@ -1,20 +1,21 @@
 # Tires4Today Workspace State
 
-Updated: 2026-12-09 (after Checkpoints 4, 5 and 6 completion)
+Updated: 2026-12-08 (after Sam approved Checkpoints 3-6 and the driver-facing polish)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
 - Current main HEAD before this commit: `2fe9e8b` (WORKSPACE_STATE handoff). Recovery merge: `db315c0` (PR #7, squash).
-- Latest verified checkpoint: none approved beyond Checkpoints 0 and 1 (tags `checkpoint-0-approved`, `checkpoint-1-approved`). Checkpoints 2, 3, 4, 5 and 6 are merged/built on `main` and verified locally; no approval tag exists. Sam has not tagged them.
+- Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. No new tags were created: the commits exist locally only and a tag that cannot be pushed would be misleading.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
-- Latest build action (2026-12-09): completed Checkpoint 4 (preferences step), Checkpoint 5 demo partner seeding, and Checkpoint 6 offer results wiring, including a `tire_type` filter and a production guard that hides demo rows. Local commits only; nothing pushed (no GitHub authentication in this environment).
-- Latest test status (local): frontend 50 of 50 (5 suites); backend 72 pass and 13 fail on the three-city seed plus demo offers (by design: they assert the full 28-city directory); 72 pass and 9 fail on the full 28-city seed (by design: they assert the restricted three-city state); browser Checkpoint 2 54 of 54; Checkpoint 3 manual checks pass; Checkpoint 4 browser run passes at 390x844 and 1440x900; production build compiles.
+- Latest build action (2026-12-08): driver-facing polish on Steps 3-5 - price-led offer cards, real price ordering, a budget cap that reveals above-budget offers instead of dead-ending, change-size recovery, two-column preference answers on phones, and a six-step progress track. Local commits only; nothing pushed (no GitHub authentication in this environment).
+- Latest test status (local): frontend 53 of 53 (5 suites); backend 72 pass and 13 fail on the three-city seed plus demo offers (by design: they assert the full 28-city directory); 72 pass and 9 fail on the full 28-city seed (by design: they assert the restricted three-city state); browser Checkpoint 2 54 of 54; Checkpoint 3 manual checks pass; Checkpoint 4 browser run passes at 390x844 and 1440x900; production build compiles.
 - Latest migration head: `0003_active_offer_unique_index` (single head). No new migration was needed for Checkpoints 4 to 6.
 - Seed mode in use: local `python seed.py --review-cities-only --with-demo-offers` (Ottawa, Toronto, Hamilton plus the `is_demo` partner ABC Auto and four offers).
+- Known product gaps: the funnel ends at the price list with no request action (that is Checkpoint 7, not started); budget tiers start at "Under $400"; the city badge reads "Not open for requests yet" while demo prices are shown, because Ottawa is `onboarding` in the seed.
 - Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); no GitHub authentication, so no push; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; admin page is token-gated rather than account-based.
-- Approved next action: Sam reviews the local build and decides on approving Checkpoints 2 to 6.
-- Prohibited next actions: Checkpoint 7, tagging anything approved, deploying, running migrations against Railway, modifying Railway settings, touching `asb1.up.railway.app` (unrelated application), force-push, reset, rebase.
+- Approved next action: build Checkpoint 7 (lead capture and operator alert) once Sam approves that checkpoint; or deploy once Railway access exists.
+- Prohibited next actions: starting Checkpoint 7 without approval, deploying, running migrations against Railway, modifying Railway settings, touching `asb1.up.railway.app` (unrelated application), force-push, reset, rebase.
 
 ## Local environment
 - Local repository location: `/app` (remote `https://github.com/sbnem68/tires`; reuse it, do not re-clone)
@@ -38,5 +39,5 @@ Updated: 2026-12-09 (after Checkpoints 4, 5 and 6 completion)
 ## Handoff
 - What the next agent must do first: read this file, confirm `git status` and `git fetch origin`. If the working tree has local commits, they exist only on this machine; ask Sam how to authenticate a push before attempting to publish them.
 - What the next agent must not do: deploy, run migrations on Railway, change Railway settings, touch `asb1.up.railway.app`, start Checkpoint 7, tag anything approved, put a secret in chat or in the repository.
-- Current approval status: recovery merge approved. Checkpoints 2 to 6 not tagged. Deployment not approved.
-- Outstanding Sam decisions: approve Checkpoints 2, 3, 4, 5 and 6; authorize the Wheel-Size domains for the preview and production hosts; supply or approve real partner and offer data; decide which Railway project and service own `t4t.up.railway.app`; database choice (Railway Postgres or Supabase, and which pooler port); approve migrations and seed mode for preview; whether to delete the unused Railway Postgres.
+- Current approval status: Checkpoints 3-6 approved 2026-12-08; Checkpoint 2 approved for development only. Deployment not approved.
+- Outstanding Sam decisions: approve Checkpoint 7 and its email-alert path; decide whether to add budget tiers below $400; authorize the Wheel-Size domains for the preview and production hosts; supply or approve real partner and offer data; decide which Railway project and service own `t4t.up.railway.app`; database choice (Railway Postgres or Supabase, and which pooler port); approve migrations and seed mode for preview; whether to delete the unused Railway Postgres.

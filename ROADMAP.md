@@ -41,10 +41,10 @@ Before coding, every agent must:
 | 0 | Project setup and architecture | Approved with conditions; deployment remains on hold |
 | 1 | City-aware landing pages | Approved |
 | 2 | Tire Match Wizard — Steps 1 and 2 | Approved for development only; merged to main by the recovery merge; still no launch or deployment authorization |
-| 3 | Wheel-Size widget and manual tire-size entry | Implemented and merged to main; live widget blocked on Wheel-Size domain authorization; awaiting Sam's approval |
-| 4 | Preferences and lead intent | Built on main (Step 4); awaiting Sam's approval |
-| 5 | Shop and offer database | Backend, admin pipeline and the ABC Auto demo partner are on main; awaiting Sam's approval |
-| 6 | Offer matching and display | Built on main (Step 5); offer cards display only until Checkpoint 7; awaiting Sam's approval |
+| 3 | Wheel-Size widget and manual tire-size entry | Approved 2026-12-08; live widget blocked on Wheel-Size domain authorization |
+| 4 | Preferences and lead intent | Approved 2026-12-08 |
+| 5 | Shop and offer database | Approved 2026-12-08; demo partner and demo offers only |
+| 6 | Offer matching and display | Approved 2026-12-08; display only until Checkpoint 7 |
 | 7 | Lead capture and operator alert | Not started |
 | 8 | Lead routing and shop workflow | Not started |
 | 9 | Quote card and booking | Not started |
@@ -54,7 +54,7 @@ Before coding, every agent must:
 | 13 | WordPress embed and deployment | Not started |
 | 14 | Final end-to-end test | Not started |
 
-**Current checkpoint:** Checkpoints 4, 5 and 6 are built on `main` and awaiting Sam's approval. Checkpoints 2 and 3 are merged and await approval tags. Checkpoint 7 must not start until Sam approves. No deployment is authorized.
+**Current checkpoint:** Checkpoints 3, 4, 5 and 6 were approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 (lead capture and operator alert) is the next checkpoint and has not started. No deployment is authorized.
 
 ## 5. Global Build Rules
 
@@ -258,7 +258,7 @@ Tire types: Winter, All-season, Summer, Performance, Unknown. Conditions: New, G
 
 **Approval gate:** Sam approves the preferences step.
 
-**Current status:** Built on `main` (2026-12-09) and awaiting approval. Step 4 captures priority, budget and urgency, requires all three, persists them in browser storage only, and hands off to Step 5.
+**Current status:** Approved 2026-12-08. Built on `main` (2026-12-09). Step 4 captures priority, budget and urgency, requires all three, persists them in browser storage only, and hands off to Step 5.
 
 ### Checkpoint 5 — Shop and Offer Database
 
@@ -292,7 +292,7 @@ Tire types: Winter, All-season, Summer, Performance, Unknown. Conditions: New, G
 
 **Approval gate:** Sam approves the shop and offer database.
 
-**Current status:** Built on `main` and awaiting approval. The offer pipeline, publish and pause rules, admin API (bearer token, fail closed) and admin page exist; `python seed.py --with-demo-offers` adds ABC Auto and its four offers as `is_demo`, staging only. Real admin sign-in is still pending, so the admin page is token-gated rather than account-based.
+**Current status:** Approved 2026-12-08. The offer pipeline, publish and pause rules, admin API (bearer token, fail closed) and admin page exist; `python seed.py --with-demo-offers` adds ABC Auto and its four offers as `is_demo`, staging only. Real admin sign-in is still pending, so the admin page is token-gated rather than account-based.
 
 ### Checkpoint 6 — Offer Matching and Display
 
@@ -336,7 +336,7 @@ Same-day or next-day appointment available
 
 **Approval gate:** Sam approves offer matching and public offer display.
 
-**Current status:** Built on `main` and awaiting approval. Step 5 shows cards from the public matcher with exact size, package, city, tire type, condition and budget cap; no-match state included. The Request This Offer action is deliberately absent until Checkpoint 7 can create a lead.
+**Current status:** Approved 2026-12-08. Step 5 shows cards from the public matcher with exact size, package, city, tire type, condition and budget cap; no-match state included. The Request This Offer action is deliberately absent until Checkpoint 7 can create a lead.
 
 ### Checkpoint 7 — Lead Capture and Operator Alert
 
@@ -903,6 +903,22 @@ Use this template for future entries:
 - Impact: Every wizard step from vehicle to offer now works end to end against the local stack. Nothing is deployed and nothing is tagged.
 - Status: Awaiting Sam's approval.
 
+### 2026-12-08 — Driver-facing polish after approval
+
+- Checkpoint: 3, 4, 5, 6 (presentation only, no new checkpoint)
+- Type: Copy, layout and results presentation
+- Approved by: Sam, with the instruction that the flow must convert drivers and stay logical, efficient and intuitive
+- Action: The offer card now leads with the price as a single large figure, adds the per-tire figure and a plain "nothing added at the counter" line, and no longer repeats the price in the heading.
+- Action: Results state how many confirmed offers exist and enforce lowest-price-first ordering rather than trusting input order.
+- Action: A budget cap that would hide every offer now says how many offers sit above the cap and how much the cheapest costs, with one tap to show them. A driver is never left at a dead end for saying "Under $400".
+- Action: Results offer "Change tire size" as well as "Change my preferences", and an empty result can be fixed from inside the results step.
+- Action: Step 4 groups budget and timing answers in two columns on a phone, cutting the step from a long scroll to roughly two screens.
+- Action: Progress shows the step name and, from 640px up, the full six-step track (City, Need, Size, Preferences, Prices, Request).
+- Action: "Exit intake" became "Back to Ottawa" (or "Back"), and step 1 explains that only shops that install in the chosen city are shown.
+- Verified: frontend 53 of 53; backend 72 pass, 13 by-design failures; production build compiles; Checkpoint 2 browser suite 54 of 54; Checkpoint 3 and 4 browser runs pass at mobile and desktop.
+- Known gaps: the funnel still ends without a request action, because lead capture is Checkpoint 7. Budget tiers start at "Under $400", so a driver with a tighter budget cannot express it.
+- Status: Presentation changes are live on `main` locally; nothing is deployed.
+
 ## 9. Agent Session Protocol
 
 **At the start of every session**
@@ -943,7 +959,7 @@ A checkpoint is complete only when:
 
 No agent may begin the next checkpoint without Sam's explicit approval of the current checkpoint.
 
-**Current gate:** Sam approves Checkpoints 2, 3, 4, 5 and 6 as built on `main`. Checkpoint 7 (lead capture and operator alert) does not begin before that approval, and no deployment is authorized.
+**Current gate:** Checkpoints 3 to 6 are approved. Checkpoint 7 needs its own approval before work starts, and no deployment is authorized.
 
 ## Recovery implementation note (2026-12-09)
 

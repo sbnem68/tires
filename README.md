@@ -18,10 +18,10 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | 0 | Project setup and architecture | Approved (with conditions) |
 | 1 | City-aware landing page | Approved |
 | 2 | Tire Match wizard: city and need steps | Built and verified — awaiting approval |
-| 3 | Tire-size entry (manual and Wheel-Size embed) | Built and verified — awaiting approval; live widget blocked on Wheel-Size domain authorization |
-| 4 | Preferences (priority, budget cap, urgency) | Built and verified — awaiting approval |
-| 5 | Shop and offer database, admin API and page | Built and verified — awaiting approval; demo data only, admin page is token-gated |
-| 6 | Offer matching and display | Built and verified — awaiting approval; display only, no lead action yet |
+| 3 | Tire-size entry (manual and Wheel-Size embed) | Approved 2026-12-08; live widget blocked on Wheel-Size domain authorization |
+| 4 | Preferences (priority, budget cap, urgency) | Approved 2026-12-08 |
+| 5 | Shop and offer database, admin API and page | Approved 2026-12-08; demo data only, admin page is token-gated |
+| 6 | Offer matching and display | Approved 2026-12-08; display only, no lead action yet |
 | 7–14 | Leads, routing, quotes, installs, admin polish, multi-city, deployment | Not started |
 
 ## Stack
