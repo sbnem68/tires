@@ -45,7 +45,7 @@ Before coding, every agent must:
 | 4 | Preferences and lead intent | Approved 2026-12-08 |
 | 5 | Shop and offer database | Approved 2026-12-08; demo partner and demo offers only |
 | 6 | Offer matching and display | Approved 2026-12-08; display only until Checkpoint 7 |
-| 7 | Lead capture and operator alert | Built and verified 2026-12-08; awaiting Sam's approval |
+| 7 | Lead capture and operator alert | Approved 2026-12-08, conditional on driver conversion and shop onboarding framing |
 | 8 | Lead routing and shop workflow | Not started |
 | 9 | Quote card and booking | Not started |
 | 10 | Install and referral reconciliation | Not started |
@@ -54,7 +54,7 @@ Before coding, every agent must:
 | 13 | WordPress embed and deployment | Not started |
 | 14 | Final end-to-end test | Not started |
 
-**Current checkpoint:** Checkpoints 3, 4, 5 and 6 were approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 (lead capture and operator alert) was authorised by Sam on 2026-12-08 ("use the most logical. i am testing the build as a driver on t4.up.railway.app, so it should make sense"), built and verified, and now awaits approval. No deployment is authorized.
+**Current checkpoint:** Checkpoints 3, 4, 5, 6 and 7 are approved on 2026-12-08. Checkpoint 7 was approved with a condition: "approved as long as it is logical and high converting to the user(driver) towards discovery of the data the project intuitively puts in front of the user. also keep into consideration onboarding of the shops is where the revenue and reason for the flow comes". Checkpoint 2 remains approved for development only. Checkpoint 8 has not started. No deployment is authorized.
 
 ## 5. Global Build Rules
 
@@ -375,13 +375,19 @@ Same-day or next-day appointment available
 
 **Approval gate:** Sam approves lead capture and operator alerts.
 
-**Current status:** Built and verified 2026-12-08, awaiting approval. Step 6 collects first name, mobile
+**Current status:** Approved 2026-12-08, conditional on the flow staying logical and high-converting for
+the driver and on keeping shop onboarding, the revenue reason for the flow, in view. Step 6 collects first name, mobile
 phone, optional email, preferred contact method, required consent and optional notes, then creates one
 lead with full attribution. The driver sees the approved confirmation copy; the operator gets an alert
 email with the dashboard deep link. Email transport is chosen by environment so nothing sends by
 accident (`smtp`, `console`, `none`). The admin lead inbox at `/admin/leads` is read-only and token-gated.
 A stable idempotency key per page load means a retry, double tap or refresh returns the same lead
-instead of creating a second one. No routing, quotes, bookings or installs were built.
+instead of creating a second one. The coming-soon "Register interest" form is also real: it records a
+city, one contact detail, consent and attribution in `interest_registrations`, never a lead, never a
+shop contact, and it de-duplicates so repeated taps cannot inflate demand. `GET /api/admin/interest`
+returns `demand_by_city`, which is the shop-onboarding signal: it ranks the cities where drivers are
+waiting, so shop calls are aimed where demand already exists. No routing, quotes, bookings or installs
+were built.
 
 ### Checkpoint 8 — Lead Routing and Shop Workflow
 

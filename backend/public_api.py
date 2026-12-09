@@ -1,8 +1,9 @@
 """Public, unauthenticated API for drivers.
 
-Checkpoint 1 read routes (locations, offers) plus the single public write route added in
-Checkpoint 7: POST /leads. Only cities with public_listing_enabled are ever returned or accepted.
-Planning counts, prospects and other shops' pipelines are never exposed here.
+Checkpoint 1 read routes (locations, offers) plus the two public write routes added in Checkpoint 7:
+POST /leads (the driver's request) and POST /interest (coming-soon interest, which is never a lead).
+Only cities with public_listing_enabled are ever returned or accepted. Planning counts, prospects and
+other shops' pipelines are never exposed here.
 """
 from typing import Optional
 
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 
 import settings
 from db import get_session
+import interest
 import leads
 import offers
 from models import City
@@ -109,6 +111,27 @@ def create_lead(body: dict = Body(...), session: Session = Depends(get_session))
     payload = {
         "lead": {"reference": str(lead.id)[:8].upper(), "status": lead.status},
         "confirmation": leads.confirmation_for(lead, lead.requested_city.name),
+        "duplicate": not created,
+    }
+    return JSONResponse(status_code=201 if created else 200, content=payload)
+
+
+@router.post("/interest", status_code=201)
+def register_interest(body: dict = Body(...), session: Session = Depends(get_session)):
+    """Coming-soon interest. Never a lead, never a shop notification, never a promise.
+
+    A live city is refused with a pointer to the real request, so this can never become a shadow
+    lead path. Asking twice with the same email or phone returns the original (200).
+    """
+    try:
+        registration, created = interest.create(session, body)
+    except interest.InterestValidationError as exc:
+        raise HTTPException(status_code=422, detail={"problems": exc.problems})
+
+    city = session.get(City, registration.city_id)
+    payload = {
+        "registration": {"id": str(registration.id)},
+        "confirmation": interest.confirmation_for(registration, city),
         "duplicate": not created,
     }
     return JSONResponse(status_code=201 if created else 200, content=payload)

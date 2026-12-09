@@ -3,10 +3,15 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
+import { adminListInterest } from "@/lib/interestApi";
 
 jest.mock("@/lib/leadsApi", () => ({
   adminListLeads: jest.fn(),
   adminGetLead: jest.fn(),
+}));
+
+jest.mock("@/lib/interestApi", () => ({
+  adminListInterest: jest.fn(),
 }));
 
 const LEAD = {
@@ -70,6 +75,7 @@ const click = async (selector) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  adminListInterest.mockResolvedValue({ registrations: [], count: 0, demand_by_city: [] });
 });
 
 afterEach(async () => {
@@ -152,4 +158,26 @@ test("the token is never written to browser storage", async () => {
   expect(JSON.stringify(window.localStorage)).not.toMatch(/super-secret/);
   expect(JSON.stringify(window.sessionStorage)).not.toMatch(/super-secret/);
   expect(container.querySelector('[data-testid="admin-leads-count"]').textContent).toContain("No leads yet");
+});
+
+test("coming-soon demand shows which city has drivers waiting, the shop-onboarding signal", async () => {
+  adminListLeads.mockResolvedValue({ leads: [], count: 0 });
+  adminListInterest.mockResolvedValue({
+    registrations: [],
+    count: 3,
+    demand_by_city: [
+      { city: "Hamilton", city_slug: "hamilton", city_status: "planned", count: 2 },
+      { city: "Toronto", city_slug: "toronto", city_status: "planned", count: 1 },
+    ],
+  });
+  await render();
+  await setValue('[data-testid="admin-leads-token"]', "secret");
+  await click('[data-testid="admin-leads-load"]');
+
+  const panel = container.querySelector('[data-testid="admin-demand"]').textContent;
+  expect(panel).toContain("shop");
+  expect(panel).toContain("Hamilton");
+  expect(panel).toContain("2 drivers waiting");
+  expect(panel).toContain("Toronto");
+  expect(panel).toContain("1 driver waiting");
 });

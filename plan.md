@@ -19,7 +19,7 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - [x] CP4 APPROVED 2026-12-08 — Preferences (priority, budget cap, urgency), browser-only draft, hands off to Step 5
 - [x] CP5 APPROVED 2026-12-08 — Offer pipeline, publish/pause rules, admin API + page (token-gated, not account sign-in), `--with-demo-offers` ABC Auto demo partner + 4 offers, production guard
 - [x] CP6 APPROVED 2026-12-08 — Offer matching & display (exact size, package, city, condition, tire type, budget cap, no-match state); display only until CP7
-- [x] CP7 BUILT 2026-12-08, awaiting approval — Lead capture (step 6), attribution, driver confirmation + operator alert (email), read-only admin lead inbox, idempotency
+- [x] CP7 APPROVED 2026-12-08 (conditional on driver conversion and shop onboarding framing) — Lead capture (step 6), attribution, driver confirmation + operator alert (email), read-only admin lead inbox, idempotency, real coming-soon interest registration with demand-by-city for shop onboarding
 - [ ] CP8 Lead routing & shop workflow (statuses; no booking before shop confirmation)
 - [ ] CP9 Quote card, 72h expiry, acceptance, booking trail
 - [ ] CP10 Installs, referral fees ($45 / $22.50), Friday reconciliation, weekly statement
@@ -59,7 +59,7 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - 29 frontend unit tests, 7 backend CP2 tests, 54 real-browser checks on the preview and 40 on the production bundle pass; build compiles.
 - Canonical plan is ROADMAP.md; progress and test log are in AGENT_PROGRESS.md.
 
-## CP7 delivered — awaiting approval
+## CP7 delivered — approved 2026-12-08
 - Step 6 asks for first name, mobile phone, optional email, preferred contact method (text/call),
   required consent ("I agree to be contacted about my tire request.") and optional notes.
 - Each offer card has a "Request this offer" action; the list and the no-match state have
@@ -75,13 +75,17 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
   `/admin/leads` page with status/city filters and the `?lead=` deep link used by the operator alert.
 - Privacy: contact details are never written to browser storage, and a sent request clears the saved
   wizard progress.
-- Tests: 27 backend CP7 tests; frontend 64 of 64; production build compiles.
+- Coming-soon interest is a real form: `POST /api/public/interest` (201/200 repeat/422, live city
+  refused), storing city, one contact detail, consent and attribution, never a lead and never a shop
+  contact. `GET /api/admin/interest` returns registrations plus `demand_by_city`, the shop-onboarding
+  signal that ranks cities by waiting drivers.
+- Tests: 42 backend CP7 tests (27 lead, 15 interest); frontend 70 of 70; production build compiles.
 - Not built, by design: routing, shop alerts, quotes, booking, installs.
 
 ## Open decisions for Sam
 - Approve the updated Checkpoint 2 report (then CP3 may start; not before).
 - Before public launch: restore the full location seed or split full-directory and three-city test suites.
 - Minor: template meta description still reads "A product of emergent.sh"; fonts load from Google Fonts.
-- Which checkpoint builds the real interest-registration form (CP1 collects no customer data)
+- ~~Which checkpoint builds the real interest-registration form~~ — answered: built in CP7 (2026-12-08).
 - Do NOT deploy to Railway/Vercel until told. Separate production DB before CP13. Tax verification admin task before CP13.
 - Expansion gate text when built: "Below expansion threshold — prospect research required." (Gatineau, Kingston)

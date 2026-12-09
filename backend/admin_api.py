@@ -1,4 +1,5 @@
-"""Admin routes: offer pipeline (CSV preview/import, publish, pause) and the lead view (Checkpoint 7).
+"""Admin routes: offer pipeline (CSV preview/import, publish, pause), the lead inbox (Checkpoint 7)
+and coming-soon interest with its per-city demand counts, the signal for where to onboard shops.
 
 Protected by a bearer ADMIN_TOKEN. If ADMIN_TOKEN is not set the routes are disabled (fail closed).
 Imports create drafts only; the lead routes are read-only.
@@ -12,8 +13,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from db import get_session
-from models import City, Lead, ShopOffer
+from models import City, InterestRegistration, Lead, ShopOffer
 from sqlalchemy.orm import joinedload
+import interest
 import leads
 import offers
 
@@ -122,3 +124,23 @@ def get_lead(lead_id: UUID, session: Session = Depends(get_session)):
     if lead is None:
         raise HTTPException(status_code=404, detail="Lead not found")
     return leads.serialize_lead(lead, session.get(City, lead.requested_city_id))
+
+
+@router.get("/interest")
+def list_interest(city: str = Query("", max_length=120),
+                  limit: int = Query(50, ge=1, le=200),
+                  session: Session = Depends(get_session)):
+    """Registrations plus demand per city. Read-only: interest is never routed, quoted or booked."""
+    q = select(InterestRegistration).order_by(InterestRegistration.created_at.desc()).limit(limit)
+    if city:
+        match = session.scalar(select(City).where(City.slug == city.lower()))
+        if match is None:
+            raise HTTPException(status_code=404, detail="City not found")
+        q = q.where(InterestRegistration.city_id == match.id)
+    rows = session.scalars(q).all()
+    cities = {c.id: c for c in session.scalars(select(City)).all()}
+    return {
+        "registrations": [interest.serialize(row, cities.get(row.city_id)) for row in rows],
+        "count": len(rows),
+        "demand_by_city": interest.demand_by_city(session),
+    }

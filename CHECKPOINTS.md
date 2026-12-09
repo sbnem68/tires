@@ -13,7 +13,7 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 4 | Preferences and lead intent | Approved | 2026-12-08 |
 | 5 | Shop and offer database, admin | Approved; demo data only | 2026-12-08 |
 | 6 | Offer matching and display | Approved | 2026-12-08 |
-| 7 | Lead capture and operator alert | Built and verified — awaiting approval | — |
+| 7 | Lead capture and operator alert | Approved, conditional on driver conversion and shop onboarding | 2026-12-08 |
 | 8 | Lead routing and shop workflow | Not started | — |
 | 9 | Quote card and booking | Not started | — |
 | 10 | Install and referral reconciliation | Not started | — |
@@ -83,8 +83,8 @@ offers, lead capture, admin, notifications, quotes, bookings or reconciliation.
 **Known limitations**
 - No city is live, so the approved hero copy is visible only through the staging preview
   (`?preview_state=live`). Customers would currently see "Coming soon" on all three cities.
-- "Register interest" explains its purpose but does not collect anything yet, because this checkpoint
-  must collect no customer data. The form needs a decision on which checkpoint it belongs to.
+- "Register interest" explained its purpose but collected nothing at this checkpoint, which could collect
+  no customer data. The real form was built in Checkpoint 7 (see "Coming-soon interest" there).
 - Attribution is stored in the browser only; it is submitted with the lead at Checkpoint 7.
 - Robots tags are set in the browser. Server-rendered tags or prerendering should be decided before launch.
 - No privacy or terms pages yet (no reviewed wording exists).
@@ -232,9 +232,13 @@ only after Checkpoint 1 is approved.
 
 ## Checkpoint 7 — Lead capture and operator alert
 
-- **Status:** Built and verified 2026-12-08; awaiting Sam's approval. Authorised by Sam on 2026-12-08
-  ("use the most logical. i am testing the build as a driver on t4.up.railway.app, so it should make
-  sense").
+- **Status:** Approved 2026-12-08, conditional on the driver flow staying logical and high-converting
+  and on keeping shop onboarding, the revenue reason for the flow, in view. Built after Sam's
+  authorisation on 2026-12-08 ("use the most logical. i am testing the build as a driver on
+  t4.up.railway.app, so it should make sense").
+- **Condition recorded:** "approved as long as it is logical and high converting to the user(driver)
+  towards discovery of the data the project intuitively puts in front of the user. also keep into
+  consideration onboarding of the shops is where the revenue and reason for the flow comes".
 - **Step 6:** First name and mobile phone required, email optional, preferred contact method (text or
   call), required consent checkbox ("I agree to be contacted about my tire request.") and optional
   notes. Field problems appear only after the driver touches a field; server problems always show.
@@ -262,7 +266,19 @@ only after Checkpoint 1 is approved.
   cookies or session recording were added.
 - **Not built, by design:** Shop routing, shop alerts, quotes, appointment booking, install
   reconciliation and referral payments.
-- **Verification:** 27 backend Checkpoint 7 tests; full backend suite 98 passed with the same 14
-  by-design directory failures as before (three-city seed); frontend 64 of 64; production build
-  compiles. The no-writes test was amended to allow exactly one public write route, this one.
-- **Held:** Approval, tag, merge to `main`, deployment.
+- **Coming-soon interest:** The "Register interest" dialog is a real form, because a driver in a city we
+  have not opened yet otherwise reaches a dead end and leaves. First name optional, email required,
+  mobile optional, explicit consent ("I agree to be contacted when Tires4Today opens in my city.").
+  It stores a city, the one contact detail, the locale and attribution, and nothing else. It never
+  creates a lead, never contacts a shop, never reserves anything and never counts toward bookings,
+  installs or expansion thresholds.
+- **Interest API:** `POST /api/public/interest` returns 201, 200 for a repeat from the same email or
+  phone in the same city (so a second tap cannot inflate demand), and 422 with a `problems` list. A live
+  city is refused with a pointer to start a request instead. `GET /api/admin/interest` returns the
+  registrations and `demand_by_city`, which is the shop-onboarding signal: it shows where drivers are
+  waiting, so calls are aimed at the cities that already have demand.
+- **Verification:** 27 backend lead tests plus 15 interest tests (42 Checkpoint 7 tests); full backend
+  suite 113 passed with the same 14 by-design directory failures as before (three-city seed); frontend
+  70 of 70 across 7 suites; production build compiles. The no-writes test was amended to allow exactly
+  two public write routes, the lead and the interest route.
+- **Held:** Tag, merge to `main`, deployment.

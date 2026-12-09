@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
+import { adminListInterest } from "@/lib/interestApi";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -35,6 +36,7 @@ export default function AdminLeadsPage() {
   const [status, setStatus] = useState("");
   const [city, setCity] = useState("");
   const [detail, setDetail] = useState(null);
+  const [demand, setDemand] = useState([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -53,11 +55,14 @@ export default function AdminLeadsPage() {
       setCount(typeof data.count === "number" ? data.count : (data.leads || []).length);
       if (leadId) setDetail(await adminGetLead(token, leadId));
       else setDetail(null);
+      // Coming-soon demand is the shop-onboarding signal: which city has drivers waiting on us.
+      setDemand((await adminListInterest(token, { limit: 100 })).demand_by_city || []);
     } catch (error) {
       setNotice(msg(error));
       setLeads([]);
       setCount(null);
       setDetail(null);
+      setDemand([]);
     } finally {
       setBusy(false);
     }
@@ -192,6 +197,26 @@ export default function AdminLeadsPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {demand.length > 0 && (
+        <section className="mt-6 rounded-xl border p-4 sm:p-5" data-testid="admin-demand">
+          <h2 className="text-lg font-bold">Coming-soon demand</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Drivers waiting for tire match to open. This is where shops need to be onboarded first.
+          </p>
+          <ul className="mt-3 grid gap-2 text-sm">
+            {demand.map((row) => (
+              <li key={row.city_slug || row.city} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0">
+                <span className="font-medium">{row.city || row.city_slug}</span>
+                <span className="text-muted-foreground">
+                  {row.count} {row.count === 1 ? "driver waiting" : "drivers waiting"}
+                  {row.city_status ? ` · ${row.city_status}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {detail && (

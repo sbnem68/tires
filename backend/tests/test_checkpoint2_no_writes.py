@@ -1,11 +1,11 @@
 """No-write guarantees for the intake, amended at Checkpoint 7.
 
-Checkpoint 2 shipped an intake that could not write. Checkpoint 7 deliberately adds one public
-write: POST /api/public/leads, which creates a lead, a driver confirmation and an operator alert
-and nothing else. These tests keep the original guarantee tight around that single exception:
-the API still exposes exactly one public write route, every other write route is the token-gated
-admin offer pipeline, and no probe creates a lead, quote or registration. They stay read-only and
-independent of which location seed is loaded.
+Checkpoint 2 shipped an intake that could not write. Checkpoint 7 deliberately adds two public
+writes and no more: POST /api/public/leads, which creates a lead, a driver confirmation and an
+operator alert, and POST /api/public/interest, which records coming-soon interest and is never a
+lead. These tests keep the original guarantee tight around those exceptions: every other write
+route is the token-gated admin offer pipeline, and no probe creates a lead, quote or registration.
+They stay read-only and independent of which location seed is loaded.
 """
 import sys
 from pathlib import Path
@@ -56,44 +56,46 @@ def test_every_api_route_is_read_only():
     routes = api_routes()
     assert routes, "expected the API to expose at least the health and public routes"
     allowed_write_routes = {"/api/admin/offers/import", "/api/admin/offers/{offer_id}/publish",
-                            "/api/admin/offers/{offer_id}/pause", "/api/public/leads"}
+                            "/api/admin/offers/{offer_id}/pause", "/api/public/leads",
+                            "/api/public/interest"}
     for route in routes:
         if route.path in allowed_write_routes:
-            continue  # Checkpoint 5 token-gated offer admin and the Checkpoint 7 lead route
+            continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes
         assert set(route.methods) <= READ_ONLY_METHODS, f"{route.path} accepts {sorted(route.methods)}"
     # Nothing else may join that list silently.
     writers = {r.path for r in routes if set(r.methods) - READ_ONLY_METHODS}
     assert writers <= allowed_write_routes, sorted(writers - allowed_write_routes)
 
 
-def test_only_token_gated_admin_and_the_lead_route_accept_writes(client):
-    """Checkpoint 5 amendment, extended at Checkpoint 7: writes are the token-gated offer admin and
-    POST /api/public/leads. The admin routes refuse requests without the token; the lead route
-    rejects an empty or invalid submission and creates nothing."""
+def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(client):
+    """Checkpoint 5 amendment, extended at Checkpoint 7: writes are the token-gated offer admin,
+    POST /api/public/leads and POST /api/public/interest. The admin routes refuse requests without
+    the token; both public routes reject an empty or invalid submission and create nothing."""
     writers = [r for r in api_routes() if set(r.methods) - READ_ONLY_METHODS]
     assert writers
-    public_writers = [r.path for r in writers if not r.path.startswith("/api/admin/")]
-    assert public_writers == ["/api/public/leads"]
+    public_writers = sorted(r.path for r in writers if not r.path.startswith("/api/admin/"))
+    assert public_writers == ["/api/public/interest", "/api/public/leads"]
     before = record_counts()
     for route in writers:
         path = route.path.replace("{offer_id}", "00000000-0000-0000-0000-000000000000")
         response = client.post(path, content="x")
-        if path == "/api/public/leads":
+        if path in ("/api/public/leads", "/api/public/interest"):
             assert response.status_code == 422, response.text
             continue
         assert response.status_code in (401, 403, 404, 503), f"POST {path} returned {response.status_code}"
     assert record_counts() == before
 
 
-def test_the_only_public_lead_endpoint_is_the_single_lead_route():
-    """Checkpoint 7 replaced the Checkpoint 2 "no lead endpoint" rule with exactly one public one.
-    Everything else that mentions leads is the token-gated admin view and is read-only."""
-    lead_routes = [r for r in api_routes() if any(word in r.path.lower() for word in LEAD_WORDS)]
-    public = [r.path for r in lead_routes if not r.path.startswith("/api/admin/")]
-    admin = [r.path for r in lead_routes if r.path.startswith("/api/admin/")]
-    assert public == ["/api/public/leads"], public
-    assert sorted(admin) == ["/api/admin/leads", "/api/admin/leads/{lead_id}"], admin
-    for route in lead_routes:
+def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
+    """Checkpoint 7 replaced the Checkpoint 2 "no lead endpoint" rule with exactly two public routes:
+    the lead itself and coming-soon interest, which is never a lead. Everything else that mentions
+    leads or interest is the token-gated admin view and is read-only."""
+    intake_routes = [r for r in api_routes() if any(word in r.path.lower() for word in LEAD_WORDS)]
+    public = sorted(r.path for r in intake_routes if not r.path.startswith("/api/admin/"))
+    admin = sorted(r.path for r in intake_routes if r.path.startswith("/api/admin/"))
+    assert public == ["/api/public/interest", "/api/public/leads"], public
+    assert admin == ["/api/admin/interest", "/api/admin/leads", "/api/admin/leads/{lead_id}"], admin
+    for route in intake_routes:
         if route.path.startswith("/api/admin/"):
             assert set(route.methods) <= READ_ONLY_METHODS, f"{route.path} must stay read-only"
 
@@ -103,8 +105,8 @@ def test_write_attempts_are_rejected_and_create_no_records(client):
     for path in PROBE_PATHS:
         for method in WRITE_METHODS:
             response = getattr(client, method)(path, **({} if method == "delete" else {"json": WIZARD_PAYLOAD}))
-            if path == "/api/public/leads" and method == "post":
-                # The one public write route: an invalid submission is refused and stores nothing.
+            if path in ("/api/public/leads", "/api/public/interest") and method == "post":
+                # The two public write routes: an invalid submission is refused and stores nothing.
                 assert response.status_code == 422, response.text
             else:
                 assert response.status_code in (404, 405), f"{method.upper()} {path} returned {response.status_code}"

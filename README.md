@@ -25,7 +25,7 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | 4 | Preferences (priority, budget cap, urgency) | Approved 2026-12-08 |
 | 5 | Shop and offer database, admin API and page | Approved 2026-12-08; demo data only, admin page is token-gated |
 | 6 | Offer matching and display | Approved 2026-12-08 |
-| 7 | Lead capture, driver confirmation, operator alert, admin lead inbox | Built and verified — awaiting approval |
+| 7 | Lead capture, driver confirmation, operator alert, admin lead inbox | Approved 2026-12-08, conditional on driver conversion |
 | 8–14 | Routing, quotes, installs, admin polish, multi-city, deployment | Not started |
 
 ## Stack
@@ -45,9 +45,12 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 backend/
   server.py              FastAPI app: /api/health, staging-only /api/system/architecture
   public_api.py          Public API: read-only config/locations/offers plus POST /api/public/leads
+                         and POST /api/public/interest (coming-soon interest)
   leads.py               Checkpoint 7 lead validation, creation, idempotency, serialisation
+  interest.py            Checkpoint 7 coming-soon interest: validation, de-duplication, demand_by_city
   notifications.py       Checkpoint 7 driver confirmation and operator alert (smtp | console | none)
-  admin_api.py           Token-gated admin API: offers import/publish/pause, lead inbox (read-only)
+  admin_api.py           Token-gated admin API: offers import/publish/pause, lead inbox and
+                         coming-soon demand (read-only)
   settings.py            Environment-driven settings (APP_ENV, SITE_INDEXING_ENABLED)
   db.py                  Engine + session (reads DATABASE_URL)
   models.py              All tables
@@ -61,7 +64,8 @@ frontend/
   src/App.js             Routes
   src/pages/             HomePage, CityPage, TireMatchPage, NotFoundPage, ArchitectureReviewPage,
                          AdminOffersPage, AdminLeadsPage
-  src/components/site/   PageShell (header/footer), CityHero, CitySelector, Sections, Seo, ReviewBar
+  src/components/site/   PageShell (header/footer), CityHero, CitySelector, Sections, Seo, ReviewBar,
+                         InterestDialog (coming-soon interest form)
   src/components/ui/     shadcn/ui primitives
   src/context/           SiteContext (locations, city state, staging preview)
   src/lib/attribution.js URL parameter capture and preservation

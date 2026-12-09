@@ -62,16 +62,17 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0002
-- Branch / HEAD: `main`, based on `fb5666f`, this entry's commit on top
+- Updated (UTC): 2026-12-08 by AG-0003
+- Branch / HEAD: `main`, based on `7dd8938`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
-  2026-12-08; CP7 built and verified 2026-12-08, awaiting approval (authorised to build by Sam)
-- Test state (local, last full run): frontend 64 of 64 (6 suites); backend 98 pass / 14 by-design
+  2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest
+- Test state (local, last full run): frontend 70 of 70 (7 suites); backend 113 pass / 14 by-design
   failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
   architecture endpoint test); production build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: Sam approves CP7; CP8 only after that. Separately, fix the preview database
+- Approved next action: CP8 (routing and shop workflow) needs Sam's go-ahead. Separately, fix the
+  preview database, and map Sam's 348-shop master list onto `prospects`
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
@@ -186,4 +187,64 @@ write `none` rather than leaving a field blank.
   without them the operator alert has no recipient and the dashboard link is relative
 - Next action: Sam approves Checkpoint 7; until then the preview database is the only thing standing
   between this build and a driver completing a request
+- Snapshot updated: yes
+
+### AG-0003 — 2026-12-08 — Record CP7 approval and build the real coming-soon interest form
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 and AG-0002; repository at
+  `~/work/tires`, GitHub CLI authenticated as `sbnem68`
+- Branch / base / HEAD: `main` from `7dd8938`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 7. Sam approved it on 2026-12-08 "as long as it is logical
+  and high converting to the user(driver) towards discovery of the data the project intuitively puts in
+  front of the user. also keep into consideration onboarding of the shops is where the revenue and
+  reason for the flow comes". Tag, merge to `main` beyond this branch and deployment stay withheld
+- Scope claimed: CP7 close-out only - record the approval in the documents, then close the one
+  conversion hole the approval exposed (a driver in a not-yet-live city could only tap "Register
+  interest" and read a placeholder). Deliberately left alone: CP8 routing and shop workflow, quotes,
+  booking, installs, referral fees, Railway settings, migrations against a hosted database
+- Investigation that set the scope: a browser pass on the local build as a driver in Ottawa, where the
+  offers list shows four demo offers but the only action is "Register interest", because Ottawa is
+  `onboarding` in the seed. The dialog itself still said "Interest registration isn't open yet. Nothing
+  is collected on this page." That is a dead end on the exact page a driver reaches from an ad, and it
+  is the inflow that tells Sam which city to open next
+- Files changed: added `backend/interest.py`, `backend/tests/test_checkpoint7_interest.py`,
+  `frontend/src/lib/interest.js`, `frontend/src/lib/interestApi.js`,
+  `frontend/src/components/site/InterestDialog.test.jsx`; modified `backend/public_api.py`,
+  `backend/admin_api.py`, `backend/tests/test_checkpoint2_no_writes.py`,
+  `frontend/src/components/site/InterestDialog.jsx`, `frontend/src/pages/AdminLeadsPage.jsx`,
+  `frontend/src/pages/AdminLeadsPage.test.jsx`, `README.md`, `CHECKPOINTS.md`, `ROADMAP.md`,
+  `plan.md`, `WORKSPACE_STATE.md`, this file
+- Commands run: `python3 -m pytest -q` against local Postgres (`tires`, three-city seed plus demo
+  offers) with `APP_ENV=staging` and `DATABASE_URL` exported; `CI=true yarn test --watchAll=false`;
+  `CI=true yarn build`; a live `python3 -m uvicorn server:app --port 8003` smoke test with curl
+  (201 new, 200 duplicate, 422 for missing consent, `/api/health` 200); `python3
+  scripts/agent_log_check.py`; `git commit` and `git push origin main`
+- Tests: backend 113 passed, 14 failed by design (unchanged set, no test or seed altered to pass); 15
+  of the passes are the new interest tests. Frontend 70 of 70 across 7 suites, up from 64 (6 new: 5 for
+  the interest dialog, 1 for the admin demand panel). Production build compiles. The no-writes test now
+  allows exactly two public write routes and asserts that list, plus the admin read routes
+- Live smoke test: a real POST created one registration, the repeat returned the same registration with
+  `duplicate: true` and 200, a missing consent returned 422 with a `consent` problem, and `leads`
+  stayed at 0 rows, which is the point - interest is never a lead. The smoke row was deleted afterwards
+  so the local suite stays green
+- Decisions / approvals: interest stores a city, one contact detail, consent and attribution and
+  nothing else; it de-duplicates per city by email or phone so a double tap cannot inflate demand; a
+  city that has gone live refuses interest with a pointer to start a request instead; a server problem
+  that belongs to no visible field (for example the city going live mid-visit) is now shown as a
+  message rather than being swallowed, which the tests caught; `demand_by_city` in the admin API is
+  presented to Sam as the shop-onboarding signal, so calls go to cities where drivers are already
+  waiting
+- Blockers / risks: the live preview still cannot serve a driver - `/api/health` 503 and
+  `/api/public/locations` 500 - because the Railway service has no working `DATABASE_URL`. That value
+  must be entered in Railway by Sam, never in chat. Also unset on the host: `NOTIFY_TRANSPORT`,
+  `SMTP_*`, `OPERATOR_ALERT_EMAIL`, `PUBLIC_APP_URL`. Separately, Sam supplied
+  `Shops-Master-List-CSV.csv`: 348 shops across the 27 seeded cities (Toronto 57, Ottawa 21, Vaughan
+  18, ...), every row at stage "1 Not called", 31 flagged as selling used tires, with name, address,
+  phone, rating, review count and website. It maps onto the existing `prospects` table
+  (`business_name`, `address`, `phone`, `website`, `import_source`, `contact_status`) and is the input
+  the shop-onboarding workflow needs; no importer exists yet and the file itself must not be committed
+  if it is treated as business data
+- Next action: Sam confirms CP8 (routing and shop workflow) may start. The first CP8 slice proposed is
+  a token-gated prospect import with preview and confirm that turns the master list into `prospects`
+  rows per city, so onboarding is measured against the interest demand already captured
 - Snapshot updated: yes
