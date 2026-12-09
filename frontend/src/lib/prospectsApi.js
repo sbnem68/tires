@@ -19,3 +19,15 @@ export const adminListProspects = (token, { city = "", status = "", limit = 200 
   axios
     .get(`${API}/admin/prospects`, { headers: admin(token), params: { city, status, limit } })
     .then((response) => response.data);
+
+/** Record a call: status and note. A status the list cannot produce is refused by the server. */
+export const adminUpdateProspect = (token, id, changes) =>
+  axios
+    .patch(`${API}/admin/prospects/${id}`, changes, { headers: admin(token) })
+    .then((response) => response.data);
+
+/** The shop said yes: create the partner record, still onboarding and not public. */
+export const adminConvertProspect = (token, id, body = {}) =>
+  axios
+    .post(`${API}/admin/prospects/${id}/convert`, body, { headers: admin(token) })
+    .then((response) => response.data);

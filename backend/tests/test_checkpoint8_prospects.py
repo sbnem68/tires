@@ -250,3 +250,126 @@ def test_a_contacted_prospect_is_counted_as_worked(client, session):
                                            headers={"Authorization": f"Bearer {TOKEN}"}).json()["cities"]
                if item["city_slug"] == "ottawa")
     assert row["contacted"] == 1 and row["prospects"] == 2
+
+
+def patch(client, prospect_id, body):
+    return client.patch(f"/api/admin/prospects/{prospect_id}", json=body,
+                        headers={"Authorization": f"Bearer {TOKEN}"})
+
+
+def one(session, name):
+    return session.scalar(select(Prospect).where(Prospect.business_name == name))
+
+
+def test_recording_a_call_sets_the_status_and_a_contact_time(client, session):
+    post(client, "Shop,City\nCall Me,Ottawa\n", confirm=True)
+    row = one(session, "Call Me")
+    assert row.last_contacted_at is None
+
+    response = patch(client, row.id, {"contact_status": "contacted", "notes": "Wants a callback Tuesday"})
+    assert response.status_code == 200, response.text
+    assert response.json()["contact_status"] == "contacted"
+    session.refresh(row)
+    assert row.contact_status == "contacted"
+    assert row.last_contacted_at is not None
+    assert row.notes == "Wants a callback Tuesday"
+
+
+def test_a_status_the_list_cannot_produce_is_refused(client, session):
+    post(client, "Shop,City\nOdd Shop,Ottawa\n", confirm=True)
+    row = one(session, "Odd Shop")
+    assert patch(client, row.id, {"contact_status": "vibes"}).status_code == 422
+
+
+def test_a_prospect_cannot_be_called_converted_without_a_shop(client, session):
+    post(client, "Shop,City\nLabel Only,Ottawa\n", confirm=True)
+    row = one(session, "Label Only")
+    response = patch(client, row.id, {"contact_status": "converted"})
+    assert response.status_code == 422
+    assert "mark the shop as signed" in response.json()["detail"].lower()
+    session.refresh(row)
+    assert row.contact_status == "not_contacted"
+
+
+def test_recorded_work_cannot_be_reset_to_not_called(client, session):
+    post(client, "Shop,City\nWorked Shop,Ottawa\n", confirm=True)
+    row = one(session, "Worked Shop")
+    patch(client, row.id, {"contact_status": "declined"})
+    assert patch(client, row.id, {"contact_status": "not_contacted"}).status_code == 422
+
+
+def test_converting_creates_an_onboarding_shop_and_links_the_prospect(client, session):
+    post(client, 'Shop,City,Phone,Address\nSigned Shop,Ottawa,6135550111,"1 Main St, Ottawa"\n',
+         confirm=True)
+    row = one(session, "Signed Shop")
+    response = client.post(f"/api/admin/prospects/{row.id}/convert", json={"email": "shop@example.com"},
+                           headers={"Authorization": f"Bearer {TOKEN}"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["shop"]["status"] == "onboarding"  # never active, never live
+    assert body["shop"]["city"] == "Ottawa"
+    assert body["prospect"]["contact_status"] == "converted"
+
+    shop = session.scalar(select(Shop).where(Shop.slug == body["shop"]["slug"]))
+    assert shop.is_demo is False
+    assert shop.email == "shop@example.com"
+    assert shop.phone == "(613) 555-0111"
+    assert shop.approved_at is not None
+    session.refresh(row)
+    assert row.converted_shop_id == shop.id
+
+
+def test_conversion_publishes_nothing_and_creates_no_leads_or_offers(client, session):
+    post(client, "Shop,City\nQuiet Shop,Ottawa\n", confirm=True)
+    row = one(session, "Quiet Shop")
+    before = counts(session)
+    client.post(f"/api/admin/prospects/{row.id}/convert", json={},
+                headers={"Authorization": f"Bearer {TOKEN}"})
+    after = counts(session)
+    assert after["shops"] == before["shops"] + 1
+    for model in ("shop_offers", "leads", "quotes"):
+        assert after[model] == before[model], f"{model} must not change"
+
+    public = client.get("/api/public/offers?city=ottawa&need=buy_4&size=205/55R16")
+    assert public.status_code == 200
+    assert all(offer.get("shop") != "Quiet Shop" for offer in public.json().get("offers", []))
+
+
+def test_a_shop_cannot_be_signed_twice(client, session):
+    post(client, "Shop,City\nTwice Shop,Ottawa\n", confirm=True)
+    row = one(session, "Twice Shop")
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    assert client.post(f"/api/admin/prospects/{row.id}/convert", json={}, headers=headers).status_code == 200
+    second = client.post(f"/api/admin/prospects/{row.id}/convert", json={}, headers=headers)
+    assert second.status_code == 422
+    assert "already signed" in second.json()["detail"].lower()
+
+
+def test_status_and_conversion_need_the_admin_token(client, session):
+    post(client, "Shop,City\nGuarded Shop,Ottawa\n", confirm=True)
+    row = one(session, "Guarded Shop")
+    assert client.patch(f"/api/admin/prospects/{row.id}", json={"contact_status": "contacted"}).status_code == 401
+    assert client.post(f"/api/admin/prospects/{row.id}/convert", json={}).status_code == 401
+
+
+def test_an_unknown_prospect_is_a_clean_404(client):
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    missing = "00000000-0000-0000-0000-000000000000"
+    assert client.patch(f"/api/admin/prospects/{missing}", json={}, headers=headers).status_code == 404
+    assert client.post(f"/api/admin/prospects/{missing}/convert", json={}, headers=headers).status_code == 404
+
+
+def test_signing_a_shop_moves_its_city_off_the_top_of_the_call_order(client, session):
+    hamilton = session.scalar(select(City).where(City.slug == "hamilton"))
+    session.add(InterestRegistration(city_id=hamilton.id, email="waiting@example.com",
+                                     consent_given=True, consent_text="x"))
+    session.flush()
+    post(client, "Shop,City\nHamilton First,Hamilton\n", confirm=True)
+    row = one(session, "Hamilton First")
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    assert client.post(f"/api/admin/prospects/{row.id}/convert", json={}, headers=headers).status_code == 200
+
+    cities = client.get("/api/admin/prospects", headers=headers).json()["cities"]
+    hamilton_row = next(item for item in cities if item["city_slug"] == "hamilton")
+    assert hamilton_row["converted"] == 1
+    assert hamilton_row["priority"] == "ready"

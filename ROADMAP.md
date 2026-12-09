@@ -424,7 +424,9 @@ prospects beside the drivers waiting in each city, so a city with demand and no 
 `POST /api/admin/prospects/import` previews by default and saves only with `confirm=true`;
 `GET /api/admin/prospects` is read-only. The `/admin/prospects` page runs the same import in the
 browser: file picker, preview report, confirm, the onboarding order (drivers waiting with no shops
-first), and the call list with dialable phone numbers. Routing, shop alerts, quotes, booking and lead status
+first), and the call list with dialable phone numbers. A call is recorded from the list itself (not called,
+called, interested, declined) and a shop that says yes is marked signed, which creates the partner
+record as `onboarding` - never active, never public, no driver contacted. Routing, shop alerts, quotes, booking and lead status
 transitions are not built yet.
 
 **Current status:** Not started.

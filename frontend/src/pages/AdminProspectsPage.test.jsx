@@ -2,11 +2,18 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminProspectsPage from "@/pages/AdminProspectsPage";
-import { adminImportProspects, adminListProspects } from "@/lib/prospectsApi";
+import {
+  adminConvertProspect,
+  adminImportProspects,
+  adminListProspects,
+  adminUpdateProspect,
+} from "@/lib/prospectsApi";
 
 jest.mock("@/lib/prospectsApi", () => ({
+  adminConvertProspect: jest.fn(),
   adminImportProspects: jest.fn(),
   adminListProspects: jest.fn(),
+  adminUpdateProspect: jest.fn(),
 }));
 
 const CITIES = [
@@ -66,6 +73,8 @@ const click = async (selector) => {
 beforeEach(() => {
   jest.clearAllMocks();
   adminListProspects.mockResolvedValue({ prospects: PROSPECTS, count: 2, cities: CITIES });
+  adminUpdateProspect.mockResolvedValue({});
+  adminConvertProspect.mockResolvedValue({ shop: { id: "s1", status: "onboarding" } });
 });
 
 afterEach(async () => {
@@ -175,4 +184,37 @@ test("filtering by city asks the API for that city only", async () => {
   adminListProspects.mockClear();
   await setValue('[data-testid="admin-prospects-city-filter"]', "ottawa");
   expect(adminListProspects).toHaveBeenCalledWith("secret", { city: "ottawa", status: "" });
+});
+
+test("recording a call writes the status and refreshes the list", async () => {
+  await render();
+  await setValue('[data-testid="admin-prospects-token"]', "secret");
+  adminListProspects.mockClear();
+
+  await setValue('[data-testid="admin-prospect-status"]', "interested");
+
+  expect(adminUpdateProspect).toHaveBeenCalledWith("secret", "p1", { contact_status: "interested" });
+  expect(adminListProspects).toHaveBeenCalled(); // the table reflects the change immediately
+});
+
+test("marking a shop signed creates the partner and takes it off the call controls", async () => {
+  adminListProspects.mockResolvedValueOnce({ prospects: PROSPECTS, count: 2, cities: CITIES });
+  await render();
+  await setValue('[data-testid="admin-prospects-token"]', "secret");
+  await click('[data-testid="admin-prospect-sign"]');
+
+  expect(adminConvertProspect).toHaveBeenCalledWith("secret", "p1");
+  expect(adminListProspects).toHaveBeenCalledTimes(2);
+});
+
+test("a refused status shows the server's own reason", async () => {
+  adminUpdateProspect.mockRejectedValue({
+    response: { status: 422, data: { detail: "Mark the shop as signed to record a conversion; a label alone would claim a partner that does not exist." } },
+  });
+  await render();
+  await setValue('[data-testid="admin-prospects-token"]', "secret");
+  await setValue('[data-testid="admin-prospect-status"]', "contacted");
+
+  expect(container.querySelector('[data-testid="admin-prospects-error"]').textContent)
+    .toContain("Mark the shop as signed");
 });

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { adminImportProspects, adminListProspects } from "@/lib/prospectsApi";
+import {
+  adminConvertProspect,
+  adminImportProspects,
+  adminListProspects,
+  adminUpdateProspect,
+} from "@/lib/prospectsApi";
 
 const msg = (error) => {
   const detail = error?.response?.data?.detail;
@@ -91,6 +96,33 @@ export default function AdminProspectsPage() {
   };
 
   const rows = showEmpty ? cities : cities.filter((row) => row.prospects > 0 || row.drivers_waiting > 0);
+
+  // Recording a call is one click, because the operator is on the phone, not at a desk.
+  const record = async (row, contact_status) => {
+    setBusy(true);
+    setNotice("");
+    try {
+      await adminUpdateProspect(token, row.id, { contact_status });
+      await load();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signShop = async (row) => {
+    setBusy(true);
+    setNotice("");
+    try {
+      await adminConvertProspect(token, row.id);
+      await load();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <main className="mx-auto max-w-5xl p-4 sm:p-8" data-testid="admin-prospects">
@@ -313,6 +345,7 @@ export default function AdminProspectsPage() {
                 <th className="p-2">Website</th>
                 <th className="p-2">Status</th>
                 <th className="p-2">Notes</th>
+                <th className="p-2">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -332,13 +365,46 @@ export default function AdminProspectsPage() {
                       "—"
                     )}
                   </td>
-                  <td className="p-2">{STATUS_LABEL[row.contact_status] || row.contact_status}</td>
+                  <td className="p-2">
+                    {row.converted_shop_id ? (
+                      <span className="font-medium text-emerald-700">Signed</span>
+                    ) : (
+                      <select
+                        className="t4t-focus min-h-9 rounded-md border bg-background px-1 text-sm"
+                        value={row.contact_status}
+                        disabled={busy}
+                        onChange={(event) => record(row, event.target.value)}
+                        aria-label={`Call status for ${row.business_name}`}
+                        data-testid="admin-prospect-status"
+                      >
+                        <option value="not_contacted">Not called</option>
+                        <option value="contacted">Called</option>
+                        <option value="interested">Interested</option>
+                        <option value="declined">Declined</option>
+                      </select>
+                    )}
+                  </td>
                   <td className="p-2 text-xs text-muted-foreground">{row.notes || "—"}</td>
+                  <td className="p-2">
+                    {row.converted_shop_id ? (
+                      <span className="text-xs text-muted-foreground">Onboarding</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="t4t-btn-secondary t4t-focus whitespace-nowrap text-xs"
+                        disabled={busy}
+                        onClick={() => signShop(row)}
+                        data-testid="admin-prospect-sign"
+                      >
+                        Mark signed
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
               {prospects.length === 0 && (
                 <tr>
-                  <td className="p-3 text-sm text-muted-foreground" colSpan={6}>
+                  <td className="p-3 text-sm text-muted-foreground" colSpan={7}>
                     {token ? "No prospects for this filter." : "Enter the admin token to load the call list."}
                   </td>
                 </tr>

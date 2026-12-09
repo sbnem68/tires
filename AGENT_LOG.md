@@ -72,12 +72,12 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0007
+- Updated (UTC): 2026-12-08 by AG-0008
 - Branch / HEAD: `main`, based on `7dd8938`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
   CP8 approved 2026-12-08, first slice (prospect intake) built
-- Test state (local, last full run): frontend 78 of 78 (8 suites); backend 136 pass / 14 by-design
+- Test state (local, last full run): frontend 81 of 81 (8 suites); backend 146 pass / 14 by-design
   failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
   architecture endpoint test); production build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
@@ -94,7 +94,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0007 | Perplexity Computer `/root` | CP8 slice 2: prospect status update and prospect-to-shop conversion (`backend/prospects.py`, `backend/admin_api.py`, `frontend/src/pages/AdminProspectsPage.jsx`, tests) | `main` | 2026-12-08 03:30 | In progress - backend routes and tests written, frontend controls not started |
+| — | — | No active claims | — | — | — |
 
 ---
 
@@ -390,4 +390,34 @@ write `none` rather than leaving a field blank.
   frontend suites, then replace this entry with a completion entry naming AG-0007
 - Blockers / risks: none technical. The local database holds 86 real prospects imported from Sam's
   list, so the prospect tests clear the pipeline inside their savepoint before asserting
+- Snapshot updated: yes
+
+### AG-0008 — 2026-12-08 — Supersedes the AG-0007 handoff: prospect status and conversion are finished
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0007
+- Branch / base / HEAD: `main` from `e5b1b64`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08
+- Scope claimed: finishes the slice AG-0007 recorded as in progress - call recording and
+  prospect-to-shop conversion, backend and browser, with behaviour tests. Deliberately left alone:
+  routing, shop alerts, quotes, booking, lead status transitions
+- Files changed: `backend/tests/test_checkpoint8_prospects.py` (10 new behaviour tests),
+  `frontend/src/lib/prospectsApi.js`, `frontend/src/pages/AdminProspectsPage.jsx`,
+  `frontend/src/pages/AdminProspectsPage.test.jsx` (3 new), `ROADMAP.md`, `plan.md`, this file
+- Commands run: `python3 -m pytest -q tests/test_checkpoint8_prospects.py` (33 passed), full
+  `python3 -m pytest -q` (146 passed, 14 by design), `CI=true yarn test --watchAll=false` (81 passed),
+  `CI=true yarn build`, `python3 scripts/agent_log_check.py`, `git commit` and `git push origin main`
+- Tests: backend 146 passed with the same 14 by-design failures, 33 of them the prospect tests (10 new:
+  recording a call, refused status, converted-without-a-shop, no reset of recorded work, conversion
+  creating an onboarding shop, conversion publishing nothing, double conversion, token required, clean
+  404, and signing moving a city off the top of the order). Frontend 81 of 81 across 8 suites (3 new).
+  Production build compiles
+- Decisions / approvals: a converted shop is always `onboarding`, so nothing is public and no driver is
+  contacted by signing; a prospect cannot be labelled converted without a shop record, because a label
+  would claim a partner that does not exist; recorded work cannot be reset to "not called"; the status
+  control is a plain select on the row because the operator is on the phone, not at a desk; a PATCH-only
+  admin route may answer 405 to the no-writes probe, which the probe now allows explicitly
+- Blockers / risks: none new. Routing still has nothing to route to until at least one shop has agreed
+  offers, so the next slice should agree and import offers for a signed shop before routing leads
+- Next action: CP8 core - operator assignment of a lead to a signed shop with agreed offers, then the
+  shop alert and confirmation recording
 - Snapshot updated: yes
