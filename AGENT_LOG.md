@@ -72,10 +72,11 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 13:50 by AG-0061 (the three narrative documents that still stopped before the
-  admin-account work now describe it: `README.md`, `ROADMAP.md`'s change log and `AGENT_PROGRESS.md`.
-  Times are indicative - treat the sequence of entries, not the clock, as the order)
-- Branch / HEAD: `main` at AG-0060's commit `382a430`, verified identical to `origin/main` before this
+- Updated (UTC): 2026-12-09 14:10 by AG-0062 (the deploy state measured rather than repeated - the host is
+  live at `0012`, not 404 - and `ROADMAP.md` section 12 added: what the driver, the shop and the admin
+  still cannot do, with evidence and effort. Times are indicative - treat the sequence of entries, not
+  the clock, as the order)
+- Branch / HEAD: `main` at AG-0061's commit `8f90507`, verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -199,7 +200,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0058 | Perplexity Computer `/root` | Documentation sync after AG-0056 and AG-0057: `WORKSPACE_STATE.md` migration head, Supabase RLS state, listing vocabulary | `main` | 2026-12-09 12:05 | done, this commit |
 | AG-0059 | Perplexity Computer `/root` | Correction: `cd6f1ce` was pushed while `agent_log_check.py` reported the snapshot-reference failure, fixed in `fbb2201` | `main` | 2026-12-09 12:25 | done, this commit |
 | AG-0060 | Perplexity Computer `/root` | Independent verification of AG-0054 to AG-0059: both suites from an empty database, live-server check of the sign-in behaviours, `WORKSPACE_STATE.md` and this snapshot refreshed, `AG-0022`'s missing `Files changed` field restored | `main` | 2026-12-09 13:00 | done, pushed as `382a430` |
-| AG-0061 | Perplexity Computer `/root` | Documentation backfill for AG-0044 to AG-0060: `README.md` sign-in row, env table and migration history; `ROADMAP.md` change-log entry; `AGENT_PROGRESS.md` narrative section. No product code | `main` | 2026-12-09 13:40 | done, this commit |
+| AG-0061 | Perplexity Computer `/root` | Documentation backfill for AG-0044 to AG-0060: `README.md` sign-in row, env table and migration history; `ROADMAP.md` change-log entry; `AGENT_PROGRESS.md` narrative section. No product code | `main` | 2026-12-09 13:40 | done, pushed as `8f90507` |
+| AG-0062 | Perplexity Computer `/root` | Deploy state measured (host live at `0012`), `ROADMAP.md` section 12 written: driver, shop and admin gaps with evidence and effort; `WORKSPACE_STATE.md` Railway section corrected | `main` | 2026-12-09 14:00 | done, this commit |
 
 ---
 
@@ -2919,4 +2921,48 @@ read the "Half-written" block before you touch code.
   SMTP/SMS are unconfigured, so nothing sends in production. `README.md` still states Python 3.11, which
   matches the `Dockerfile` and Railway rather than the 3.14 this sandbox ran the suites on
 - Next action: apply `0012` to Supabase, then re-run the two receipt routes against the hosted service
+- Snapshot updated: yes
+
+### AG-0062 — 2026-12-09 14:10 UTC — The host is live, and the gap list is written down with evidence
+
+- Agent / session: Perplexity Computer `/root`, this thread, asked by Sam to update the roadmap and list the
+  shortcomings a driver (user) and an admin still face
+- Branch / base / HEAD: `main` from `8f90507`, ended at this entry's commit
+- Checkpoint / authorisation: none opened. Documentation and read-only measurement: no product code, no
+  migration, no deploy, no Railway setting touched
+- Scope claimed: `ROADMAP.md` (new section 12, and one point in the change log of the state), and the
+  `## Railway` section of `WORKSPACE_STATE.md`. Deliberately left alone: `backend/`, `frontend/src/`, the
+  Supabase project, and every Railway setting
+- Files changed: `ROADMAP.md`, `WORKSPACE_STATE.md`, `AGENT_LOG.md` (this entry, the snapshot and the claim
+  row)
+- Commands run: `curl` against `https://t4.up.railway.app` (`/api/health`, `/`, `/api/public/config`,
+  `/api/public/locations`, `/api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16`,
+  `/api/admin/me` without a token); read-only `grep` and `sed` over `admin_api.py`, `leads.py`,
+  `interest.py`, `notifications.py`, `photos.py`, `shop_api.py`, `frontend/public/index.html` and
+  `.github/workflows/` to attach a file and line to every gap; `python3 scripts/agent_log_check.py` -> `OK`.
+  Results: `/api/health` 200 `{"status":"ok","database":"connected","migration_revision":"0012",
+  "environment":"staging"}`; `/` 200; config `site_indexing_enabled: false`; three cities; five Hamilton
+  offers all `Demo Hamilton Tire *`; admin 401
+- Tests: none run and none needed - no executable file changed. The last full run stands at AG-0060:
+  backend 422 pass / 14 by-design failures, frontend 239 of 239 across 22 suites, build compiles
+- Decisions / approvals: (a) The notes in this repository said the host returned a Railway 404 and that
+  nothing since AG-0029 was deployed. The host is live, at `0012`, serving demo offers. The notes named
+  `t4t.up.railway.app`; the service this repository deploys answers on `t4.up.railway.app`. That is recorded
+  as the correction rather than quietly edited, because a previous agent could not reach the host and a
+  future one needs to know which hostname is real. (b) The gap list in `ROADMAP.md` section 12 is split by
+  who is blocked - driver, shop, admin - because those are three different people with three different
+  tolerances, and a single ranked bug list would hide that the driver's biggest problem (D1, every offer is
+  demo) is commercial while the admin's biggest (A9, anon key exposure) is a credential fact. (c) Every item
+  carries a file and line or an HTTP response, so the next agent can start without re-deriving it. (d) I did
+  not implement any of them: the list is the deliverable, and picking the order is Sam's
+- Blockers / risks: (i) A9 is unresolved in the direction that matters: whether `t4.up.railway.app` reads
+  Railway Postgres or the Supabase project `yhvnhzkwbvbfpozofjnw`. If it is the Supabase project, that
+  database is at `0012` and closed by RLS; if it is Railway, the Supabase project is an abandoned copy that
+  is still open to its anon key. An outside HTTP call cannot tell the difference, and neither can this
+  sandbox without the connection strings. (ii) Email still does not send in production (D2/A1), so a driver
+  who asks for a price today gets a page and no email. (iii) The Monday run is still unarmed (A7). (iv) The
+  lists are honest to the code at `8f90507`; anything merged after that may close items without this entry
+  knowing
+- Next action: resolve A9 by asking Sam which database `t4.up.railway.app` uses, then either apply `0012`
+  there or retire the Supabase project; in the same slice, wire a test workflow (A1) and SMTP (D2)
 - Snapshot updated: yes

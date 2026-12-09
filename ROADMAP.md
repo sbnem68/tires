@@ -1450,6 +1450,63 @@ No agent may begin the next checkpoint without Sam's explicit approval of the cu
 
 **Current gate:** Checkpoints 3 to 6 are approved. Checkpoint 7 needs its own approval before work starts, and no deployment is authorized.
 
+## 12. Where the build actually stands, and what it still cannot do (2026-12-09)
+
+Measured, not remembered. `https://t4.up.railway.app` is live, reports `environment: staging`,
+`migration_revision: 0012` and `database: connected` on `/api/health`; `/api/public/config` returns
+`site_indexing_enabled: false`; `/api/public/locations` returns three cities; Hamilton returns five
+`buy_4_tires` offers at 205/55R16, all `Demo Hamilton Tire *`; `/api/admin/me` answers 401 without a
+token. So the earlier notes that said "nothing is deployed" and that the host returned a Railway 404 are
+wrong, and anything that still says Supabase is at `0010` needs to be checked against the database this
+host actually uses before it is repeated.
+
+This section is the honest to-do list, split by who is blocked. Effort is S (a session), M (a day or
+two), L (a week or more). Nothing here is a contradiction of the product model in section 1a.
+
+### 12a. The driver (the person the product exists for)
+
+| # | Shortcoming | Evidence | What "available" means | Effort |
+|---|---|---|---|---|
+| D1 | Every offer is demo data. There is no signed shop, so the five results a Hamilton driver sees are invented. | live `/api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16` returns `Demo Hamilton Tire South/North`; `seed.py` `is_demo` | one real partner with three published prices, `is_demo = false`, and a receipt cycle it has agreed to | L, commercial more than technical |
+| D2 | The quote link reaches the driver only by email. If SMTP is unset, production records the message as skipped and the driver has no way back to the price. | `notifications.py:35-41` (`console` in staging, `none` in production), `public_api.py` `/quotes/{token}` | SMTP configured and a delivery confirmed end to end, plus a visible "we emailed it to you" with a resend | S |
+| D3 | No text message, on a product used at the roadside by people who are not watching email. | `SMS_*` commented out in `backend/.env.example`; Twilio A2P registration not started | Canadian A2P registration, Twilio credentials, a `sms` transport beside `smtp` | L, external |
+| D4 | Public write routes have no abuse control: `POST /api/public/leads` and `/interest` are protected only by an idempotency key, so a script can create unlimited leads and an operator alert per lead. | `leads.py:119`, `interest.py`; no throttle import outside `admin_api.py` | per-address rate limit and a cheap bot check on the two public POSTs, with the same 429 shape the admin gate already uses | S |
+| D5 | A driver cannot correct or withdraw a request (wrong phone, changed mind); there is no route and no UI for it. | no `DELETE`/`PATCH` on a lead in `admin_api.py`; quote page offers accept and recheck only | a "change or cancel this request" action on the quote page, token-scoped, recorded as an event | M |
+| D6 | Twenty-five of twenty-eight cities are not live, and the site is `noindex` site-wide by default, so no driver can arrive from search. | `config` above; `site_indexing_enabled: false`; `frontend/public/index.html:25` | per-city launch checklist and one city opened with indexing on, plus a `sitemap.xml` and `robots.txt` | M |
+| D7 | Tax is an unverified placeholder, so "all-in" may be wrong in the one number the whole product rests on. | `test_tax_components_are_unverified_placeholders` (a by-design failure); `CHECKPOINTS.md` item 4 before Checkpoint 13 | Sam's verified tax table per province, then the test flips from by-design failure to assertion | S once the rates are supplied |
+| D8 | Wheel-Size sizes cannot be captured automatically until the domain is authorised, so a driver types a size that a widget could read off their car. | `ROADMAP.md` Checkpoint 3 note; widget shows "Domain Not Authorized" | domain authorisation, then capture the widget selection into the size field | M, external |
+
+### 12b. The shop (the supply side, also a person, not an admin)
+
+| # | Shortcoming | Evidence | What "available" means | Effort |
+|---|---|---|---|---|
+| S1 | A shop can add, confirm and pause one price at a time, and nothing else; a shop with thirty sizes re-types thirty forms every week. | `shop_api.py` has exactly four routes: `GET /{token}`, `POST /{token}/offers`, `.../confirm`, `.../pause` | a paste-a-list or CSV intake behind the same token, validated by the same rules | M |
+| S2 | The link is the only credential, so there is no history: a shop cannot see its last receipt, its asking rate, or how many drivers it actually won. | receipt is emailed only (`receipt.py`); no shop-facing read of history | a token-scoped "your last four weeks" block on the same page | M |
+| S3 | A rotated link silently kills the one in the shop's inbox, with no way for the shop to tell why its page stopped working. | `admin_api.py` `/shops/{id}/intake-link` rotates | rotation shows the new link and says the old one stops working, which the operator already sees | S |
+
+### 12c. The admin (operator and owner)
+
+| # | Shortcoming | Evidence | What "available" means | Effort |
+|---|---|---|---|---|
+| A1 | No test CI. The only workflow is the Monday receipt job, so a push is verified by whoever remembered to run pytest. | `.github/workflows/monday-receipts.yml` is the only file there | a workflow running backend pytest, frontend tests, the build and `agent_log_check.py` on every push | S |
+| A2 | Nothing watches the service. A crashed process, a failing Monday run or a full disk is discovered by a driver complaining. | only `/api/health` exists; no monitoring config in the repo | an uptime check on `/api/health`, an error sink, and the Monday workflow failing loudly to a human | S-M |
+| A3 | The lead inbox cannot be read past the newest 200, and there is no export, so "who did we quote last month" is a SQL question. | `admin_api.py:330-341` (`limit` 200 max, no offset); no export route | cursor paging and a CSV of a filtered range | S |
+| A4 | There is no screen that answers "who did what". Names are stamped on events, but the only place they surface is one lead's availability panel. | `LeadAvailabilityPanel.jsx:268` is the only events renderer | an owner-only activity view: signed in, changed a role, published, sent a receipt | M |
+| A5 | Accounts can be revoked but a person's session is only re-checked on the next page load, and no place shows who is currently signed in. | `AdminGate.jsx` verifies on render; no `last_seen` screen | the Accounts list already carries `last_seen_at`; show it | S |
+| A6 | A driver's personal data cannot be deleted through the product. There is no lead-delete route, so a deletion request is a migration. | no `DELETE /leads/{id}` in `admin_api.py` | an owner-only erase that nulls contact fields and records the erasure, with a test | M |
+| A7 | Whether the Monday run is armed is invisible. It needs `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` as GitHub secrets, and the screen that creates the account cannot tell you whether the workflow has them. | `.github/workflows/monday-receipts.yml`; `admin_api.py` account creation | a "last scheduler sign-in" and "last run" line on Today, from `last_seen_at` | S |
+| A8 | Point-in-time restore has never been exercised, so nobody knows how long a lost receipt or a bad bulk import would cost. | no backup section in `README.md` or `OPERATOR_DESK.md` | a documented restore rehearsal with a date in `OPERATOR_DESK.md` | M |
+| A9 | The Supabase project `yhvnhzkwbvbfpozofjnw` is recorded as sitting at `0010` with every public table open, while the live host reports `0012`. One of those two facts is stale, and an anon key that can still read a phone number is the largest single exposure in the build. | `/api/health` on the host vs AG-0056/AG-0058 in `AGENT_LOG.md` | confirm which database the host uses, then either apply `0012` there or retire the Supabase project | S |
+
+### 12d. Suggested order
+
+1. **A9**, because it is the only item on this list that is a live exposure rather than a missing capability.
+2. **D2 + A1 + A2** as one slice: email that actually sends, and a suite that runs without a human.
+3. **D4**, before any city is promoted, so the first real traffic is not the first spam.
+4. **D1**, because it is the only item that turns a demo into a business.
+5. **A3 + A7**, the two small things that make the operator's day answerable.
+6. Then **D6/D7** for launch, and **S1** once a real shop asks for it.
+
 ## Recovery implementation note (2026-12-09)
 
 The 2026-12-08 recovery plan is implemented and merged to `main`. Checkpoint 3: manual entry, the exact Wheel-Size embed and the handoff to Step 4 are in; the widget shows "Domain Not Authorized" until the preview and production domains are authorised with Wheel-Size, and automatic capture of the widget selection is not built (event names undocumented). Checkpoints 4, 5 and 6 were completed on `main` on 2026-12-09 and are wired end to end; see the change-log entry above. Not approved: Checkpoints 2, 3, 4, 5 and 6 all need Sam's sign-off. No deployment is authorised, and `t4t.up.railway.app` currently returns a Railway "Application not found" page.

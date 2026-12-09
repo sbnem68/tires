@@ -263,14 +263,25 @@ the newest entry and its Status Snapshot for the one-screen version of this file
 - Seed status: `tires` has the three review cities plus the four demo offers; `full28` has the full 28-city seed without demo offers.
 
 ## Railway
-- Preview URL: https://t4t.up.railway.app
-- Railway project: none found. The only project this agent can access is "Tires4Today Build Audit" (`0ad4232e`), and it has no service on that domain.
-- Connected repository: none found for the preview URL
-- Deployment branch: unknown (no service)
-- Automatic deployment status: unknown (no service)
-- Database status: the project has one Railway Postgres service (template, deployed 2026-12-09 by this agent, empty, no domain, no TCP proxy). Nothing is connected to it. Sam mentioned a Supabase pooler; undecided, and the connection string must be entered in Railway directly, never in chat.
-- Current deployed commit: none. `GET https://t4t.up.railway.app/` returns 404 "Application not found" (Railway fallback).
-- Deployment authorization status: not authorized. Deployment gate (10 conditions) not met.
+
+Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this section had drifted badly
+(they said "no service" and a 404 on a different hostname).
+
+- Live host: `https://t4.up.railway.app` (note: `t4`, not `t4t`, which is the hostname older notes name
+  and which is not the service this repository deploys)
+- `GET /api/health` -> 200 `{"status":"ok","database":"connected","migration_revision":"0012","environment":"staging"}`
+  so the host is at the same migration head as `main` and the local test database
+- `GET /` -> 200, the built frontend; `/api/public/config` -> `{"environment":"staging","preview_enabled":true,"site_indexing_enabled":false}`
+- `GET /api/public/locations` -> three cities; `GET /api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16`
+  -> five offers, every one `Demo Hamilton Tire North` / `South` (demo data, `is_demo = true`)
+- `GET /api/admin/me` without a token -> 401, so the admin gate is live on the host too
+- Which database backs it is not observable from outside; `/api/health` proves only that a database is
+  connected at `0012`. That fact is what makes the Supabase note below worth checking rather than
+  repeating
+- Railway project ownership, service name, backup retention and whether the deployment is the one Sam
+  intends to keep: still unknown from this sandbox, and changing any Railway setting is prohibited
+- Deployment authorisation: still not approved by Sam for production traffic. The staging host is
+  reachable and is being treated here as staging, not as a launch
 
 ## Handoff
 - What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, then this
