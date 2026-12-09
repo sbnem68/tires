@@ -17,7 +17,7 @@ const SiteHeader = ({ city }) => {
   const isLive = city && stateOf(city) === "live";
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background" data-testid="site-header">
+    <header className="sticky top-0 z-40 border-b border-[hsl(var(--t4t-hairline))] bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70" data-testid="site-header">
       <div className="t4t-container flex h-16 items-center justify-between gap-3">
         <Link to={carry("/")} className="t4t-focus rounded-md font-heading text-xl font-bold tracking-tight" data-testid="site-wordmark">
           Tires<span className="text-[hsl(var(--t4t-cta))]">4</span>Today
@@ -26,7 +26,7 @@ const SiteHeader = ({ city }) => {
           <button
             type="button"
             onClick={openSelector}
-            className="t4t-focus inline-flex min-h-[44px] items-center gap-2 rounded-xl border bg-card px-3 text-sm font-medium shadow-sm transition-colors duration-150 hover:bg-muted"
+            className="t4t-focus inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-3.5 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors duration-150 hover:border-[hsl(var(--t4t-cta))]/40 hover:bg-muted"
             data-testid="city-selector-trigger"
           >
             <MapPin className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
@@ -57,27 +57,33 @@ const SiteFooter = () => {
   ];
 
   return (
-    <footer className="mt-16 border-t bg-card" data-testid="site-footer">
-      <div className="t4t-container grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="lg:col-span-2">
+    <footer className="mt-20 border-t border-[hsl(var(--t4t-hairline))] bg-card" data-testid="site-footer">
+      <div className="t4t-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="lg:col-span-5">
           <div className="font-heading text-lg font-bold tracking-tight">
             Tires<span className="text-[hsl(var(--t4t-cta))]">4</span>Today
           </div>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground" data-testid="footer-all-in-statement">
-            All-in pricing includes tires, mounting, balancing, disposal, and taxes.
+          <p className="mt-3 max-w-sm text-sm leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="footer-all-in-statement">
+            One installed price, confirmed by the shop that fits it. All-in pricing includes tires,
+            mounting, balancing, disposal and taxes.
           </p>
+          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[hsl(var(--t4t-slate))]">
+            <li>No account</li>
+            <li>No payment taken</li>
+            <li>No obligation</li>
+          </ul>
         </div>
         {groups.map((group) =>
           group.items.length === 0 && !group.empty ? null : (
-            <nav key={group.title} aria-label={group.title}>
-              <div className="text-sm font-semibold">{group.title}</div>
+            <nav key={group.title} className="lg:col-span-2" aria-label={group.title}>
+              <div className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">{group.title}</div>
               <ul className="mt-3 space-y-2">
                 {group.items.length === 0 && <li className="text-sm text-muted-foreground">{group.empty}</li>}
                 {group.items.map((c) => (
                   <li key={c.slug}>
                     <Link
                       to={carry(`/${c.slug}`)}
-                      className="t4t-focus rounded text-sm text-muted-foreground hover:text-foreground"
+                      className="t4t-focus rounded text-sm font-medium text-foreground/80 hover:text-[hsl(var(--t4t-cta))]"
                       data-testid={`footer-city-link-${c.slug}`}
                     >
                       {c.name}
@@ -89,9 +95,10 @@ const SiteFooter = () => {
           )
         )}
       </div>
-      <div className="border-t">
-        <div className="t4t-container py-4 text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Tires4Today. Installation is carried out by independent local partner shops.
+      <div className="border-t border-[hsl(var(--t4t-hairline))]">
+        <div className="t4t-container flex flex-col gap-2 py-5 text-xs text-[hsl(var(--t4t-slate))] sm:flex-row sm:items-center sm:justify-between">
+          <span>&copy; {new Date().getFullYear()} Tires4Today. Installation is carried out by independent local partner shops.</span>
+          <span>Made in Hamilton, Ontario.</span>
         </div>
       </div>
     </footer>

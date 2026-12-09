@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Info, ShieldCheck } from "lucide-react";
 import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Seo } from "@/components/site/Seo";
 import VehicleTireStep from "@/components/site/VehicleTireStep";
@@ -14,10 +14,13 @@ import {
   createInitialWizardState,
   markUrlCityApplied,
   maxPriceCentsFor,
+  BUDGET_OPTIONS,
   NEED_OPTIONS,
   outcomeCopy,
+  PRIORITY_OPTIONS,
   RADIUS_OPTIONS,
   resolveInitialCity,
+  URGENCY_OPTIONS,
   clearWizardProgress,
   saveWizardProgress,
   wizardReducer,
@@ -36,35 +39,121 @@ const FieldLabel = ({ htmlFor, children, optional = false }) => (
 const STEP_NAMES = ["City", "Need", "Size", "Preferences", "Prices", "Request"];
 
 const WizardProgress = ({ step }) => (
-  <div className="mb-8" data-testid="wizard-progress">
-    <div className="mb-2 flex items-baseline justify-between gap-4">
-      <span className="text-sm font-semibold" data-testid="wizard-progress-label">Step {step} of 6</span>
-      <span className="text-sm text-muted-foreground sm:hidden" data-testid="wizard-progress-step-name">
+  <div className="mb-7" data-testid="wizard-progress">
+    <div className="mb-3 flex items-baseline justify-between gap-4">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--t4t-slate))]" data-testid="wizard-progress-label">
+        Step {step} of {STEP_NAMES.length}
+      </span>
+      <span className="text-xs font-medium text-[hsl(var(--t4t-slate))]" data-testid="wizard-progress-step-name">
         {STEP_NAMES[step - 1]}
+        <span className="ml-2 text-[11px] font-normal uppercase tracking-[0.14em]">
+          {step === 6 ? "last step" : `${STEP_NAMES.length - step} to go`}
+        </span>
       </span>
     </div>
     <div
       role="progressbar"
       aria-label="Wizard progress"
       aria-valuemin="1"
-      aria-valuemax="6"
+      aria-valuemax={STEP_NAMES.length}
       aria-valuenow={step}
-      className="h-2 overflow-hidden rounded-full bg-secondary"
+      className="flex items-center gap-1.5"
     >
-      <div
-        className="h-full rounded-full bg-[hsl(var(--t4t-cta))] transition-all"
-        style={{ width: `${(step / 6) * 100}%` }}
-      />
-    </div>
-    <ol className="mt-2 hidden justify-between gap-1 text-[11px] font-medium text-muted-foreground sm:flex" aria-hidden="true">
       {STEP_NAMES.map((name, index) => (
-        <li key={name} className={index + 1 === step ? "font-semibold text-foreground" : index + 1 < step ? "text-[hsl(var(--t4t-cta))]" : ""}>
+        <span
+          key={name}
+          className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+            index + 1 <= step ? "bg-[hsl(var(--t4t-cta))]" : "bg-[hsl(var(--t4t-hairline))]"
+          }`}
+        />
+      ))}
+    </div>
+    <ol className="mt-2.5 hidden justify-between gap-1 text-[11px] font-medium text-[hsl(var(--t4t-slate))] sm:flex" aria-hidden="true">
+      {STEP_NAMES.map((name, index) => (
+        <li key={name} className={index + 1 === step ? "font-semibold text-foreground" : ""}>
           {name}
         </li>
       ))}
     </ol>
   </div>
 );
+
+/**
+ * Everything the driver has already told us, in one place, with a way back to each answer.
+ * The wizard used to hide this behind a "Back" button per screen, so a driver who mistyped a size
+ * three steps ago had to guess how far back to go.
+ */
+const WizardSummary = ({ state, city, dispatch }) => {
+  const needLabel = NEED_OPTIONS.find((option) => option.value === state.need)?.label;
+  const budgetLabel = BUDGET_OPTIONS.find((option) => option.value === state.preferences.budget)?.label;
+  const urgencyLabel = URGENCY_OPTIONS.find((option) => option.value === state.preferences.urgency)?.label;
+  const priorityLabel = PRIORITY_OPTIONS.find((option) => option.value === state.preferences.priority)?.label;
+
+  const rows = [
+    { key: "city", label: "City", value: city?.name || (state.citySlug ? state.citySlug : ""), step: 1 },
+    { key: "need", label: "Need", value: needLabel || "", step: 2 },
+    { key: "size", label: "Tire size", value: state.vehicle.tireSize || "", step: 3 },
+    { key: "priority", label: "Priority", value: priorityLabel || "", step: 4 },
+    { key: "budget", label: "Budget", value: budgetLabel || "", step: 4 },
+    { key: "urgency", label: "Timing", value: urgencyLabel || "", step: 4 },
+  ];
+
+  return (
+    <aside className="hidden lg:col-span-3 lg:block" data-testid="wizard-summary">
+      <div className="sticky top-24 space-y-4">
+        <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[var(--t4t-shadow-card)]">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold">Your request so far</h2>
+            <span className="rounded-full bg-[hsl(var(--t4t-surface-2))] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--t4t-slate))]">
+              Private
+            </span>
+          </div>
+          <dl className="mt-4 divide-y divide-[hsl(var(--t4t-hairline))]">
+            {rows.map(({ key, label, value, step }) => {
+              const editable = Boolean(value) && step < state.step && state.request.status !== "sent";
+              return (
+                <div key={key} className="flex items-start justify-between gap-3 py-2.5" data-testid={`summary-${key}`}>
+                  <dt className="text-xs font-medium uppercase tracking-[0.06em] text-[hsl(var(--t4t-slate))] leading-5">{label}</dt>
+                  <dd className="flex min-w-0 items-center gap-1.5 text-right">
+                    <span className={`truncate text-sm ${value ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+                      {value || "Not yet"}
+                    </span>
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() => dispatch({ type: "goto-step", step })}
+                        className="t4t-focus shrink-0 rounded text-xs font-semibold text-[hsl(var(--t4t-cta))] hover:underline"
+                        data-testid={`summary-change-${key}`}
+                      >
+                        Change
+                      </button>
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+          {state.selectedOffer && (
+            <p className="mt-3 rounded-lg bg-[hsl(var(--t4t-surface-2))] p-3 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+              Chosen: {state.selectedOffer.package_label} at {state.selectedOffer.shop_name}.
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-5">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <ShieldCheck className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+            Nothing is sent until the last step
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+            Your answers stay in this browser. We ask for a name and a way to reach you only when
+            you send the request, and you can close the tab before then.
+          </p>
+        </div>
+      </div>
+    </aside>
+  );
+};
 
 const ChoiceCard = ({ checked, label, name, onChange, value, testId }) => (
   <label
@@ -181,8 +270,8 @@ export default function TireMatchPage() {
   return (
     <PageShell city={city}>
       <Seo title="Tire Match" indexable={false} path="/tire-match" />
-      <section className="t4t-container py-8 sm:py-14" data-testid="tire-match-page">
-        <div className="mx-auto max-w-2xl">
+      <section className="t4t-container py-6 sm:py-10" data-testid="tire-match-page">
+        <div className="mx-auto max-w-6xl">
           <div className="mb-5 flex items-center justify-between gap-3">
             <Link
               to={carry(city ? `/${city.slug}` : "/")}
@@ -199,7 +288,9 @@ export default function TireMatchPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-9">
+          <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className={state.step === 6 ? "lg:col-span-12" : "lg:col-span-9"}>
+          <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[var(--t4t-shadow-card)] sm:p-8">
             <WizardProgress step={state.step} />
 
             {loading && (
@@ -476,10 +567,13 @@ export default function TireMatchPage() {
             )}
 
             {state.step < 6 && (
-              <div className="mt-6 border-t pt-4 text-xs leading-relaxed text-muted-foreground" data-testid="privacy-note">
+              <div className="mt-6 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="privacy-note">
                 Your answers so far stay in this browser. Your name and number are only asked for on the last step, when you send the request.
               </div>
             )}
+          </div>
+          </div>
+          {state.step < 6 && <WizardSummary state={state} city={city} dispatch={dispatch} />}
           </div>
         </div>
       </section>

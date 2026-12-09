@@ -10,22 +10,30 @@ const STEPS = [
 
 export const HowItWorks = () => (
   <section className="t4t-container py-12 sm:py-16" data-testid="how-it-works-section" aria-labelledby="how-it-works-title">
-    <h2 id="how-it-works-title" className="text-2xl font-bold tracking-tight sm:text-3xl">How It Works</h2>
-    <ol className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="max-w-2xl">
+      <p className="t4t-eyebrow">The process</p>
+      <h2 id="how-it-works-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">How it works</h2>
+      <p className="mt-2 text-base text-[hsl(var(--t4t-slate))]">
+        Four steps, about two minutes of your time. Only the last one asks for a name.
+      </p>
+    </div>
+    <ol className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-hairline))] sm:grid-cols-2 lg:grid-cols-4">
       {STEPS.map(({ icon: Icon, title, desc }, index) => (
         <li
           key={title}
-          className="rounded-2xl border bg-card p-6 shadow-sm transition-shadow duration-200 hover:shadow-md"
+          className="group relative bg-card p-6 transition-colors duration-200 hover:bg-[hsl(var(--t4t-surface-2))]"
           data-testid={`how-it-works-step-${index + 1}`}
         >
           <div className="flex items-center justify-between">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[hsl(var(--t4t-wash-1))]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))]">
               <Icon className="h-5 w-5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
             </span>
-            <span className="font-heading text-sm font-semibold text-muted-foreground">Step {index + 1}</span>
+            <span className="t4t-price text-sm font-semibold text-muted-foreground/70">
+              {String(index + 1).padStart(2, "0")}
+            </span>
           </div>
-          <h3 className="mt-5 text-lg font-semibold leading-snug">{title}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{desc}</p>
+          <h3 className="mt-5 text-base font-semibold leading-snug">{title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">{desc}</p>
         </li>
       ))}
     </ol>
@@ -66,19 +74,27 @@ const FAQS = [
 ];
 
 export const Faq = () => (
-  <section className="t4t-container pb-4 pt-4 sm:pb-8" data-testid="faq-section" aria-labelledby="faq-title">
-    <h2 id="faq-title" className="text-2xl font-bold tracking-tight sm:text-3xl">Frequently Asked Questions</h2>
-    <Accordion type="single" collapsible className="mt-8 rounded-2xl border bg-card">
-      {FAQS.map(({ slug, q, a }) => (
-        <AccordionItem key={slug} value={slug} className="px-4 last:border-b-0 sm:px-6" data-testid={`faq-item-${slug}`}>
-          <AccordionTrigger className="py-5 text-left text-base font-semibold" data-testid={`faq-trigger-${slug}`}>
-            {q}
-          </AccordionTrigger>
-          <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground sm:text-base" data-testid={`faq-answer-${slug}`}>
-            {a}
-          </AccordionContent>
-        </AccordionItem>
-      ))}
-    </Accordion>
+  <section className="t4t-container pb-4 pt-2 sm:pb-8" data-testid="faq-section" aria-labelledby="faq-title">
+    <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+      <div className="lg:col-span-4">
+        <p className="t4t-eyebrow">Straight answers</p>
+        <h2 id="faq-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Common questions</h2>
+        <p className="mt-3 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
+          If something is not covered here, reply to any message from us and a person answers it.
+        </p>
+      </div>
+      <Accordion type="single" collapsible className="overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card lg:col-span-8">
+        {FAQS.map(({ slug, q, a }) => (
+          <AccordionItem key={slug} value={slug} className="border-b border-[hsl(var(--t4t-hairline))] px-5 last:border-b-0 sm:px-6" data-testid={`faq-item-${slug}`}>
+            <AccordionTrigger className="py-5 text-left text-[15px] font-semibold hover:no-underline sm:text-base" data-testid={`faq-trigger-${slug}`}>
+              {q}
+            </AccordionTrigger>
+            <AccordionContent className="pb-5 pr-6 text-sm leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-[15px]" data-testid={`faq-answer-${slug}`}>
+              {a}
+            </AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>
+    </div>
   </section>
 );

@@ -7,33 +7,39 @@ import {
   URGENCY_OPTIONS,
 } from "@/lib/tireMatchWizard";
 
-const ChoiceCard = ({ checked, label, name, onChange, value, testId, compact = false }) => (
+const ChoiceCard = ({ checked, label, name, onChange, value, testId, compact = false, hint = null }) => (
   <label
-    className={`t4t-focus flex min-h-[56px] cursor-pointer items-center rounded-xl border transition-colors ${
-      compact ? "gap-2 px-3 py-2" : "gap-3 p-4"
+    className={`t4t-focus group flex cursor-pointer items-center rounded-xl border transition-[border-color,background-color,box-shadow] duration-150 ${
+      compact ? "min-h-[56px] gap-2.5 px-3 py-2.5" : "min-h-[56px] gap-3 p-4"
     } ${
-      checked ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]" : "bg-card hover:bg-muted"
+      checked
+        ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] shadow-[0_0_0_1px_hsl(var(--t4t-cta))]"
+        : "border-[hsl(var(--t4t-hairline))] bg-card hover:border-[hsl(var(--t4t-cta))]/40 hover:bg-[hsl(var(--t4t-surface-2))]"
     }`}
     data-testid={testId}
   >
     <input
-      className="h-4 w-4 accent-[hsl(var(--t4t-cta))]"
+      className="h-4 w-4 shrink-0 accent-[hsl(var(--t4t-cta))]"
       type="radio"
       name={name}
       value={value}
       checked={checked}
       onChange={() => onChange(value)}
     />
-    <span className={compact ? "whitespace-nowrap text-sm font-medium" : "font-medium"}>{label}</span>
+    <span className="min-w-0">
+      <span className={compact ? "block whitespace-nowrap text-sm font-semibold" : "block font-medium"}>{label}</span>
+      {hint && <span className="mt-0.5 block text-xs leading-snug text-[hsl(var(--t4t-slate))]">{hint}</span>}
+    </span>
   </label>
 );
 
 // `compact` keeps short answers (prices, time windows) in two columns even on a phone, so the
 // three questions fit in far less scrolling than a single tall column of cards.
-const PreferenceGroup = ({ legend, options, field, preferences, dispatch, testIdPrefix, compact = false }) => (
-  <fieldset className="mt-6" data-testid={`${testIdPrefix}-group`}>
-    <legend className="mb-3 text-sm font-semibold">{legend}</legend>
-    <div className={`grid gap-3 sm:grid-cols-2 ${compact ? "grid-cols-2" : ""}`}>
+const PreferenceGroup = ({ legend, hint, options, field, preferences, dispatch, testIdPrefix, compact = false, columns = "sm:grid-cols-2" }) => (
+  <fieldset className="mt-7" data-testid={`${testIdPrefix}-group`}>
+    <legend className="text-sm font-semibold">{legend}</legend>
+    {hint && <p className="mt-1 text-xs text-[hsl(var(--t4t-slate))]">{hint}</p>}
+    <div className={`mt-3 grid gap-2.5 ${columns} ${compact ? "grid-cols-2" : ""}`}>
       {options.map((option) => (
         <ChoiceCard
           key={option.value}
@@ -67,16 +73,16 @@ export default function PreferencesStep({ preferences, dispatch }) {
       <button
         type="button"
         onClick={() => dispatch({ type: "back" })}
-        className="t4t-focus -ml-2 mb-4 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+        className="t4t-focus -ml-2 mb-4 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-[hsl(var(--t4t-slate))] hover:text-foreground"
         data-testid="wizard-back"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
       </button>
-      <p className="text-sm font-semibold uppercase tracking-wide text-[hsl(var(--t4t-cta))]">Your preferences</p>
-      <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="step-heading">
+      <p className="t4t-eyebrow">Your preferences</p>
+      <h1 ref={heading} tabIndex={-1} className="mt-2 text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]" data-testid="step-heading">
         What matters most to you?
       </h1>
-      <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]">
         Three quick answers and you will see real all-in prices from shops in your city.
       </p>
 
@@ -90,6 +96,7 @@ export default function PreferencesStep({ preferences, dispatch }) {
       />
       <PreferenceGroup
         legend="Your budget for the full installed price"
+        hint="The whole job, not per tire. Pick the top of what you would pay."
         options={BUDGET_OPTIONS}
         field="budget"
         preferences={preferences}
@@ -105,10 +112,11 @@ export default function PreferencesStep({ preferences, dispatch }) {
         dispatch={dispatch}
         testIdPrefix="urgency"
         compact
+        columns="sm:grid-cols-3"
       />
 
-      <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+      <div className="mt-8 flex flex-col-reverse gap-3 border-t border-[hsl(var(--t4t-hairline))] pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           Every price is all-in: tires, mounting, balancing, disposal and taxes. We never show a price you cannot get.
         </p>
