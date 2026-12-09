@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Car, Check, Clock, MapPin, PauseCircle, Ruler, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Clock, MapPin, PauseCircle, Receipt, ShieldCheck, Wrench } from "lucide-react";
 import { useCarry } from "@/components/site/PageShell";
 import { useSite } from "@/context/SiteContext";
 
@@ -15,16 +15,20 @@ const useEnter = () => {
 
 const HeroFrame = ({ children, testId, state }) => (
   <section className="t4t-container pt-6 sm:pt-10" data-testid={testId} data-city-state={state}>
-    <div className="t4t-noise relative overflow-hidden rounded-2xl border bg-gradient-to-b from-[hsl(var(--t4t-wash-1))] to-[hsl(var(--t4t-wash-2))]">
+    <div className="relative overflow-hidden rounded-[20px] border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.55] [background-image:linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(120%_100%_at_15%_0%,black,transparent_72%)]"
+      />
       <div className="relative px-5 py-10 sm:px-10 sm:py-14 lg:px-14 lg:py-16">{children}</div>
     </div>
   </section>
 );
 
 const ASKS = [
-  { icon: Car, label: "Your vehicle", detail: "Year, make and model" },
-  { icon: Ruler, label: "Your tire size", detail: "Or we help you find it" },
-  { icon: Clock, label: "Your timing", detail: "And how to reach you" },
+  { icon: Receipt, label: "One all-in installed price", detail: "Tires, mounting, balancing, disposal and taxes" },
+  { icon: Wrench, label: "The shop that fits them", detail: "Name, address and phone, so you can call ahead" },
+  { icon: Clock, label: "A time they can take you", detail: "Held for a few days, not an open-ended estimate" },
 ];
 
 /** Live city: the approved hero copy. Only rendered when the city state is live. */
@@ -35,20 +39,21 @@ export const LiveHero = ({ city }) => {
 
   return (
     <HeroFrame testId="hero-live" state="live">
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
         <motion.div className="lg:col-span-7" {...enter}>
-          <h1 className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl" data-testid="hero-title">
+          <p className="t4t-eyebrow" data-testid="hero-eyebrow">{city.name}, Ontario &middot; winter tires</p>
+          <h1 className="mt-4 text-balance text-[2.1rem] font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.4rem]" data-testid="hero-title">
             Winter Tires Installed in {city.name}
           </h1>
-          <p className="mt-4 font-heading text-xl font-semibold text-[hsl(var(--t4t-cta))] sm:text-2xl" data-testid="hero-subhead">
-            Real All-In Prices. Same-Week Booking.
+          <p className="mt-4 font-heading text-lg font-semibold text-[hsl(var(--t4t-cta))] sm:text-xl" data-testid="hero-subhead">
+            Real all-in prices, confirmed by the shop that fits them.
           </p>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground sm:text-lg" data-testid="hero-body">
-            Tell us your vehicle and tire needs. We&rsquo;ll match you with available options from local partner shops
-            and send you a clear all-in installed price.
+          <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg" data-testid="hero-body">
+            Tell us your vehicle and tire needs. We check with partner shops in {city.name} and come
+            back with one installed price you can accept in a tap.
           </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link to={carry("/tire-match")} className="t4t-btn-primary t4t-focus w-full sm:w-auto" data-testid="primary-cta-hero">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Link to={carry("/tire-match")} className="t4t-btn-primary t4t-focus group w-full sm:w-auto" data-testid="primary-cta-hero">
               Find My Tire Match
               <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </Link>
@@ -57,32 +62,49 @@ export const LiveHero = ({ city }) => {
               Change location
             </button>
           </div>
-          <p className="mt-5 flex max-w-xl items-start gap-2 text-sm leading-relaxed text-muted-foreground" data-testid="hero-trust-line">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-            <span>No cost to request a quote. All-in pricing includes tires, mounting, balancing, disposal, and taxes.</span>
-          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[hsl(var(--t4t-slate))]" data-testid="hero-trust-line">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+              No cost to ask
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+              Nothing to pay now
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+              Booked only once the shop confirms
+            </span>
+          </div>
         </motion.div>
 
         <motion.aside className="lg:col-span-5" {...enter} transition={{ ...enter.transition, delay: 0.08 }}>
-          <div className="rounded-2xl border bg-card p-6 shadow-[0_1px_0_rgba(15,23,42,0.06),0_12px_24px_rgba(15,23,42,0.06)]" data-testid="hero-what-we-ask">
-            <h2 className="text-lg font-semibold">What we&rsquo;ll ask you</h2>
-            <p className="mt-1 text-sm text-muted-foreground">A short form. Just the essentials to match you correctly.</p>
+          {/* What comes back is the thing being sold, so the card shows the shape of the answer
+              rather than the shape of the form. No price is invented: the numbers are placeholders
+              only in the sense that the shop fills them in. */}
+          <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-6 shadow-[var(--t4t-shadow-card)]" data-testid="hero-what-we-ask">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold">What comes back to you</h2>
+              <span className="rounded-full bg-[hsl(var(--t4t-surface-2))] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-slate))]">
+                One message
+              </span>
+            </div>
             <ul className="mt-5 space-y-4">
               {ASKS.map(({ icon: Icon, label, detail }) => (
-                <li key={label} className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
-                    <Icon className="h-5 w-5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                <li key={label} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))]">
+                    <Icon className="h-[18px] w-[18px] text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                   </span>
                   <span>
                     <span className="block text-sm font-semibold">{label}</span>
-                    <span className="block text-sm text-muted-foreground">{detail}</span>
+                    <span className="block text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">{detail}</span>
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="mt-5 flex items-start gap-2 border-t pt-4 text-sm text-muted-foreground">
+            <p className="mt-5 flex items-start gap-2 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-sm text-[hsl(var(--t4t-slate))]">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-              Your appointment is only set once the shop confirms it.
+              Confirmed with the shop, not estimated by us.
             </p>
           </div>
         </motion.aside>

@@ -14,7 +14,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
  * `alt` is built from the offer, so a screen reader hears what the picture is of and which one it is.
  */
 export default function OfferPhotos({ photos, alt, testId = "offer-photos", className = "" }) {
-  const list = (photos || []).filter((photo) => photo && photo.url);
+  const [failed, setFailed] = useState([]);
+  const list = (photos || []).filter((photo) => photo && photo.url && !failed.includes(photo.url));
   const [openAt, setOpenAt] = useState(null);
   const closeRef = useRef(null);
 
@@ -63,6 +64,7 @@ export default function OfferPhotos({ photos, alt, testId = "offer-photos", clas
                 width={photo.width || undefined}
                 height={photo.height || undefined}
                 loading="lazy"
+                onError={() => setFailed((current) => (current.includes(photo.url) ? current : [...current, photo.url]))}
                 className="h-20 w-28 object-cover sm:h-24 sm:w-32"
               />
             </button>

@@ -142,13 +142,13 @@ export default function ContactStep({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to prices
         </button>
-        <p className="text-sm font-semibold uppercase tracking-wide text-[hsl(var(--t4t-cta))]">Your request</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="step-heading">
-          Where should we send your options?
+        <p className="t4t-eyebrow">Last step &middot; your request</p>
+        <h1 className="mt-2 text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]" data-testid="step-heading">
+          How should we reach you?
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-          We email you the all-in installed prices for {tireSize || "your size"} in {cityName}. One
-          message, no obligation, nothing to pay now.
+        <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]">
+          We come back with the all-in installed prices for {tireSize || "your size"} in {cityName}.
+          One message, no obligation, nothing to pay now.
         </p>
         {/* Said on the last screen before they type, because this is where "ask" competes with
             phoning the shop. It promises our own reply time and nothing about stock. */}
@@ -157,31 +157,60 @@ export default function ContactStep({
         </p>
       </div>
 
-      <div className="mb-6 rounded-xl border bg-secondary/60 p-4 text-sm" data-testid="request-summary">
-        <p className="font-semibold">Your request</p>
-        <ul className="mt-2 grid gap-1 text-muted-foreground">
-          {needLabel && <li>{needLabel}</li>}
-          {tireCount && (
-            <li data-testid="request-summary-tires">
-              Tires: {tireCount}, {tireWord} - the all-in price covers all {tireCount}
-            </li>
+      <div className="mt-6 grid gap-6 lg:grid-cols-12 lg:gap-8">
+      <div className="lg:order-2 lg:col-span-5">
+      <div className="overflow-hidden rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card" data-testid="request-summary">
+        <div className="flex items-center justify-between gap-3 border-b border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-4 py-2.5">
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What you are asking for</p>
+          <span className="text-xs text-[hsl(var(--t4t-slate))]">{cityName}</span>
+        </div>
+        <div className="px-4 py-3">
+          <ul className="grid gap-1.5 text-[13px] text-[hsl(var(--t4t-slate))]">
+            {needLabel && <li>{needLabel}</li>}
+            {tireCount && (
+              <li data-testid="request-summary-tires">
+                Tires: {tireCount}, {tireWord} - the all-in price covers all {tireCount}
+              </li>
+            )}
+            {tireSize && <li>Exact size {tireSize}</li>}
+            {preferences?.urgency && <li>Timing: {preferences.urgency.replace(/_/g, " ")}</li>}
+          </ul>
+          {selectedOffer ? (
+            <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[hsl(var(--t4t-hairline))] pt-3" data-testid="request-summary-offer">
+              <span className="min-w-0 text-[13px]">
+                <span className="block font-semibold text-foreground">{selectedOffer.package_label} — {selectedOffer.brand} {selectedOffer.tire_size}</span>
+                <span className="block text-[hsl(var(--t4t-slate))]">at {selectedOffer.shop_name}</span>
+              </span>
+              <span className="t4t-price shrink-0 text-lg font-bold">{formatPrice(selectedOffer.price_all_in_cents)} <span className="text-xs font-medium text-[hsl(var(--t4t-slate))]">all-in</span></span>
+            </div>
+          ) : (
+            <p className="mt-2 text-[13px] text-[hsl(var(--t4t-slate))]" data-testid="request-summary-open">
+              No specific offer chosen. We match every confirmed option in your city.
+            </p>
           )}
-          {tireSize && <li>Exact size {tireSize}</li>}
-          {preferences?.urgency && <li>Timing: {preferences.urgency.replace(/_/g, " ")}</li>}
-        </ul>
-        {selectedOffer ? (
-          <p className="mt-2 font-semibold" data-testid="request-summary-offer">
-            {selectedOffer.package_label} — {selectedOffer.brand} {selectedOffer.tire_size} at{" "}
-            {selectedOffer.shop_name}: {formatPrice(selectedOffer.price_all_in_cents)} all-in
-          </p>
-        ) : (
-          <p className="mt-2 text-muted-foreground" data-testid="request-summary-open">
-            No specific offer chosen. We match every confirmed option in your city.
-          </p>
-        )}
+        </div>
       </div>
 
-      <form
+      <div className="mt-4 hidden rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card p-4 lg:block" data-testid="after-submit">
+        <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
+        <ol className="mt-3 space-y-2.5">
+          {[
+            "A person checks your request and rings the shop.",
+            "You get the all-in price, the shop and a time, in one message.",
+            "You accept if it suits you. Nothing is charged, here or at the shop.",
+          ].map((line, index) => (
+            <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--t4t-surface-2))] text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">
+                {index + 1}
+              </span>
+              {line}
+            </li>
+          ))}
+        </ol>
+      </div>
+      </div>
+
+      <form className="lg:order-1 lg:col-span-7"
         onSubmit={(event) => {
           event.preventDefault();
           if (ready) onSubmit();
@@ -190,30 +219,6 @@ export default function ContactStep({
         data-testid="contact-form"
       >
         <div className="space-y-5">
-          <div>
-            <label htmlFor="contact-email" className="mb-2 block text-sm font-semibold">
-              Email
-            </label>
-            <input
-              id="contact-email"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              maxLength={200}
-              className={inputClass(problems["contact.email"])}
-              value={contact.email}
-              onChange={(event) => edit("email", event.target.value)}
-              placeholder="you@example.com"
-              data-testid="contact-email"
-            />
-            <FieldError message={problems["contact.email"]} />
-            {!problems["contact.email"] && (
-              <p className="mt-1 text-xs text-muted-foreground" data-testid="contact-email-hint">
-                This is all we need. No phone number, no account, no payment details.
-              </p>
-            )}
-          </div>
-
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">How should we reach you?</legend>
             <p className="mb-2 text-xs text-muted-foreground" data-testid="contact-method-hint">
@@ -256,8 +261,35 @@ export default function ContactStep({
           </fieldset>
 
           <div>
+            <label htmlFor="contact-email" className="mb-2 block text-sm font-semibold">
+              Email
+              {effectiveContactMethod(contact) !== "email" && <span className="ml-1 font-normal text-muted-foreground">(optional)</span>}
+            </label>
+            <input
+              id="contact-email"
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              maxLength={200}
+              className={inputClass(problems["contact.email"])}
+              value={contact.email}
+              onChange={(event) => edit("email", event.target.value)}
+              placeholder="you@example.com"
+              data-testid="contact-email"
+            />
+            <FieldError message={problems["contact.email"]} />
+            {!problems["contact.email"] && (
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="contact-email-hint">
+                This is all we need. No phone number, no account, no payment details.
+              </p>
+            )}
+          </div>
+
+
+          <div>
             <label htmlFor="contact-phone" className="mb-2 block text-sm font-semibold">
-              Mobile number <span className="font-normal text-muted-foreground">(optional)</span>
+              Mobile number
+              {effectiveContactMethod(contact) === "email" && <span className="ml-1 font-normal text-muted-foreground">(optional)</span>}
             </label>
             <input
               id="contact-phone"
@@ -336,14 +368,10 @@ export default function ContactStep({
           </p>
         )}
 
-        <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            Your email is only used to send you these options. No account, no payment details.
-          </p>
+        <div className="mt-5 flex flex-col gap-3">
           <button
             type="submit"
-            className="t4t-btn-primary w-full sm:w-auto"
+            className="t4t-btn-primary w-full sm:w-auto sm:min-w-[240px]"
             disabled={!ready}
             data-testid="submit-request"
           >
@@ -356,8 +384,31 @@ export default function ContactStep({
               "Send my request"
             )}
           </button>
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Your details are only used to send you these options. No account, no payment details.
+          </p>
+        </div>
+
+        <div className="mt-5 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4 lg:hidden" data-testid="after-submit-mobile">
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
+          <ol className="mt-3 space-y-2.5">
+            {[
+              "A person checks your request and rings the shop.",
+              "You get the all-in price, the shop and a time, in one message.",
+              "You accept if it suits you. Nothing is charged, here or at the shop.",
+            ].map((line, index) => (
+              <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-card text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">
+                  {index + 1}
+                </span>
+                {line}
+              </li>
+            ))}
+          </ol>
         </div>
       </form>
+      </div>
     </section>
   );
 }

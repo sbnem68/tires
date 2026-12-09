@@ -410,6 +410,14 @@ export const wizardReducer = (state, action) => {
       return { ...state, step: Math.max(1, state.step - 1), outcome: null };
     case "edit-need":
       return { ...state, step: 2, outcome: null };
+    // The summary rail lets a driver step back to an earlier answer without walking the whole
+    // wizard. It only ever moves backwards, so a half-filled step can never be skipped past.
+    case "goto-step": {
+      const target = Number(action.step);
+      if (!Number.isInteger(target) || target < 1 || target > 6 || target > state.step) return state;
+      if (target === 3) return { ...state, step: 3, vehicle: { ...state.vehicle, saved: false }, outcome: null };
+      return { ...state, step: target, outcome: null };
+    }
     case "hydrate-city": {
       if (action.returnToLocation || !action.value) {
         return { ...state, citySlug: action.value, step: 1, outcome: null };

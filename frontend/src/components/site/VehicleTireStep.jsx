@@ -3,7 +3,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import WheelSizeWidget from "@/components/site/WheelSizeWidget";
 import { guessTireSize, normalizeTireSize, TIRE_TYPE_OPTIONS } from "@/lib/tireMatchWizard";
 
-const fieldClass = "t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base";
+const fieldClass = "t4t-focus min-h-12 w-full rounded-xl border border-[hsl(var(--t4t-hairline))] bg-background px-3 text-base shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)]";
 const labelClass = "mb-2 block text-sm font-semibold";
 
 // A driver who types "225 65 17" or "225/65/17" meant 225/65R17. Rather than bounce them with an
@@ -70,15 +70,21 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
         className="t4t-focus -ml-2 mb-4 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
       </button>
-      <p className="text-sm font-semibold uppercase tracking-wide text-[hsl(var(--t4t-cta))]">Tire size</p>
-      <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="step-heading">
+      <p className="t4t-eyebrow">Tire size</p>
+      <h1 ref={heading} tabIndex={-1} className="mt-2 text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]" data-testid="step-heading">
         {saved ? "Tire size saved" : "What tire size do you need?"}
       </h1>
+      {!saved && (
+        <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]">
+          One size, from the sidewall of a tire. This is what shops price against.
+        </p>
+      )}
       {saved ? (
-        <div className="mt-5 rounded-xl border border-[hsl(var(--t4t-cta))]/30 bg-[hsl(var(--t4t-wash-1))] p-4" data-testid="vehicle-saved">
-          <p className="flex items-center gap-2 font-semibold">
+        <div className="mt-5 rounded-xl border border-[hsl(var(--t4t-cta))]/25 bg-[hsl(var(--t4t-wash-1))] p-4" data-testid="vehicle-saved">
+          <p className="flex items-center gap-2">
             <Check className="h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-            <span>{normalized}</span>
+            <span className="t4t-price text-xl font-bold">{normalized}</span>
+            <span className="rounded-full bg-card/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-cta))]">Saved</span>
           </p>
           {repairNote}
           <p className="mt-2 text-sm text-muted-foreground">Saved in this browser. No tire request has been submitted.</p>
@@ -100,9 +106,12 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
           )}
           <WheelSizeWidget />
           <div>
-            <label htmlFor="wizard-tire-size" className={labelClass}>Tire size</label>
+            <div className="flex items-baseline justify-between gap-3">
+              <label htmlFor="wizard-tire-size" className={labelClass}>Tire size</label>
+              <span className="mb-2 text-xs text-[hsl(var(--t4t-slate))]">Example: 225/65R17</span>
+            </div>
             <input ref={sizeInput} id="wizard-tire-size" type="text" autoComplete="off" maxLength={40}
-              placeholder="205/55R16" className={fieldClass} value={tireSize} onChange={update("tireSize")}
+              placeholder="205/55R16" className={`${fieldClass} t4t-price h-14 text-lg font-semibold tracking-[0.02em]`} value={tireSize} onChange={update("tireSize")}
               onBlur={handleBlur}
               aria-describedby={`wizard-size-help${invalid ? " wizard-size-error" : ""}`} aria-invalid={invalid} required />
             <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -116,7 +125,7 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
             )}
           </div>
           <div>
-            <label htmlFor="wizard-tire-type" className={labelClass}>Tire type</label>
+            <label htmlFor="wizard-tire-type" className={labelClass}>Tire type <span className="font-normal text-muted-foreground">(optional)</span></label>
             <select id="wizard-tire-type" className={fieldClass} value={vehicle.tireType} onChange={update("tireType")}>
               {TIRE_TYPE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>

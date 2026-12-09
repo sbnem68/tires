@@ -1,10 +1,20 @@
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { ArrowRight, MapPin } from "lucide-react";
+import { ArrowRight, CircleCheck, MapPin, Receipt, ShieldCheck, Wrench } from "lucide-react";
 import { StatusBadge } from "@/components/site/CitySelector";
 import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Faq, HowItWorks } from "@/components/site/Sections";
 import { Seo } from "@/components/site/Seo";
 import { useSite } from "@/context/SiteContext";
+
+// The four things the quoted number covers. They are the product's whole promise, so they sit in
+// the hero rather than in a footnote: a driver comparing us with a $99 "installation" ad needs to
+// see what the other number leaves out.
+const INCLUDED = [
+  { icon: Receipt, label: "The tires" },
+  { icon: Wrench, label: "Mounting and balancing" },
+  { icon: CircleCheck, label: "Disposal of the old set" },
+  { icon: ShieldCheck, label: "Taxes" },
+];
 
 export default function HomePage() {
   const { cities, loading, error, reload, stateOf, findCity, openSelector } = useSite();
@@ -15,6 +25,8 @@ export default function HomePage() {
   const requested = findCity(new URLSearchParams(search).get("city"));
   if (requested) return <Navigate to={{ pathname: `/${requested.slug}`, search }} replace />;
 
+  const openCities = cities.filter((city) => stateOf(city) === "live");
+
   return (
     <PageShell>
       <Seo
@@ -24,31 +36,91 @@ export default function HomePage() {
         path="/"
       />
       <section className="t4t-container pt-6 sm:pt-10" data-testid="home-hero">
-        <div className="t4t-noise relative overflow-hidden rounded-2xl border bg-gradient-to-b from-[hsl(var(--t4t-wash-1))] to-[hsl(var(--t4t-wash-2))]">
-          <div className="relative px-5 py-10 sm:px-10 sm:py-14 lg:px-14 lg:py-16">
-            <h1 className="max-w-3xl text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl" data-testid="hero-title">
-              Find tire installation in your city
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground sm:text-lg">
-              Tell us your vehicle and tire needs and get a clear all-in installed price from a local partner shop.
-              Start by choosing your city.
-            </p>
-            <div className="mt-8">
-              <button type="button" onClick={openSelector} className="t4t-btn-primary t4t-focus w-full sm:w-auto" data-testid="home-choose-city-button">
-                <MapPin className="h-5 w-5" aria-hidden="true" />
-                Choose your city
-              </button>
+        <div className="relative overflow-hidden rounded-[20px] border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))]">
+          {/* A hairline grid, only behind the headline: it reads as a spec sheet, not decoration. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.55] [background-image:linear-gradient(to_right,rgba(15,23,42,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(120%_100%_at_15%_0%,black,transparent_72%)]"
+          />
+          <div className="relative grid gap-10 px-5 py-10 sm:px-10 sm:py-14 lg:grid-cols-12 lg:items-center lg:gap-14 lg:px-14 lg:py-16">
+            <div className="lg:col-span-7">
+              <p className="t4t-eyebrow">Ontario · winter tire installation</p>
+              <h1 className="mt-4 max-w-2xl text-balance text-[2.1rem] font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]" data-testid="hero-title">
+                Find tire installation in your city
+              </h1>
+              <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg">
+                Tell us your vehicle and tire needs, and a local partner shop comes back with one
+                installed price — tires, mounting, balancing, disposal and taxes inside it.
+              </p>
+
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <button type="button" onClick={openSelector} className="t4t-btn-primary t4t-focus group w-full sm:w-auto" data-testid="home-choose-city-button">
+                  <MapPin className="h-5 w-5" aria-hidden="true" />
+                  Choose your city
+                </button>
+                {/* The live cities, one tap away. Choosing a city is the only gate on this page, so
+                    it should not require opening a menu to find out which ones exist. */}
+                {!loading && openCities.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2" data-testid="home-quick-cities">
+                    <span className="text-sm text-[hsl(var(--t4t-slate))]">or start in</span>
+                    {openCities.map((city) => (
+                      <Link
+                        key={city.slug}
+                        to={carry(`/${city.slug}`)}
+                        className="t4t-focus inline-flex min-h-11 items-center rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-4 text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
+                        data-testid={`home-quick-city-${city.slug}`}
+                      >
+                        {city.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <p className="mt-6 flex max-w-xl items-start gap-2 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="hero-trust-line">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                <span>No cost to request a quote. You are not booked until the shop confirms a time.</span>
+              </p>
             </div>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted-foreground" data-testid="hero-trust-line">
-              No cost to request a quote. All-in pricing includes tires, mounting, balancing, disposal, and taxes.
-            </p>
+
+            {/* The price promise, itemised. Four lines, one number — the shape of the quote itself. */}
+            <div className="lg:col-span-5">
+              <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-6 shadow-[var(--t4t-shadow-card)]">
+                <p className="text-sm font-semibold text-foreground">One price, all of this included</p>
+                <ul className="mt-4 divide-y divide-[hsl(var(--t4t-hairline))]" data-testid="home-included-list">
+                  {INCLUDED.map(({ icon: Icon, label }) => (
+                    <li key={label} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--t4t-surface-2))]">
+                        <Icon className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                      </span>
+                      <span className="text-sm text-foreground">{label}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
+                  Nothing is added at the counter. The number you accept is the number you pay the shop.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="t4t-container pt-12 sm:pt-16" data-testid="home-locations" aria-labelledby="locations-title">
-        <h2 id="locations-title" className="text-2xl font-bold tracking-tight sm:text-3xl">Locations</h2>
-        {loading && <p className="mt-6 text-sm text-muted-foreground" data-testid="locations-loading">Loading locations&hellip;</p>}
+      <section className="t4t-container pt-14 sm:pt-16" data-testid="home-locations" aria-labelledby="locations-title">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="locations-title" className="text-2xl font-bold tracking-tight sm:text-3xl">Locations</h2>
+            <p className="mt-2 text-sm text-[hsl(var(--t4t-slate))]">
+              We open a city only when local shops are ready to quote.
+            </p>
+          </div>
+        </div>
+        {loading && (
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="locations-loading">
+            {[0, 1, 2].map((i) => <div key={i} className="t4t-skeleton h-[104px] rounded-2xl" />)}
+            <span className="sr-only">Loading locations…</span>
+          </div>
+        )}
         {error && (
           <div className="mt-6 rounded-xl border bg-card p-5 text-sm" data-testid="locations-error">
             We couldn&rsquo;t load the list of locations.{" "}
@@ -65,21 +137,31 @@ export default function HomePage() {
               </p>
             )}
             <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {cities.map((c) => (
-                <li key={c.slug}>
-                  <Link
-                    to={carry(`/${c.slug}`)}
-                    className="t4t-focus group flex min-h-[72px] items-center justify-between gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-shadow duration-200 hover:shadow-md"
-                    data-testid={`home-city-card-${c.slug}`}
-                  >
-                    <span>
-                      <span className="block font-heading text-lg font-semibold">{c.name}</span>
-                      <span className="mt-1 block"><StatusBadge state={stateOf(c)} testId={`home-city-status-${c.slug}`} /></span>
-                    </span>
-                    <ArrowRight className="h-5 w-5 text-muted-foreground transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
+              {cities.map((c) => {
+                const live = stateOf(c) === "live";
+                return (
+                  <li key={c.slug}>
+                    <Link
+                      to={carry(`/${c.slug}`)}
+                      className={`t4t-focus group flex min-h-[112px] flex-col justify-between gap-3 rounded-2xl border p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 ${
+                        live
+                          ? "border-[hsl(var(--t4t-hairline))] bg-card hover:border-[hsl(var(--t4t-cta))]/40 hover:shadow-[var(--t4t-shadow-lift)]"
+                          : "border-dashed bg-[hsl(var(--t4t-surface-2))] hover:border-[hsl(var(--t4t-hairline))]"
+                      }`}
+                      data-testid={`home-city-card-${c.slug}`}
+                    >
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="block font-heading text-xl font-semibold">{c.name}</span>
+                        <span className="mt-0.5"><StatusBadge state={stateOf(c)} testId={`home-city-status-${c.slug}`} /></span>
+                      </span>
+                      <span className={`flex items-center justify-between gap-2 text-sm ${live ? "font-semibold text-[hsl(var(--t4t-cta))]" : "text-[hsl(var(--t4t-slate))]"}`}>
+                        {live ? "Get an all-in price" : "Not open yet"}
+                        <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

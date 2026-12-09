@@ -11,116 +11,124 @@ import {
 // Per-tire figures are exact division results, so they keep cents: $142.50, never $142.5.
 const formatPerTire = (cents, count) => `$${(cents / count / 100).toFixed(2)}`;
 
-const CARD_BADGE = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1 text-xs font-semibold text-[hsl(var(--t4t-cta))]";
+const BADGE = "inline-flex items-center gap-1 rounded-full border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-2.5 py-1 text-[11px] font-semibold text-[hsl(var(--t4t-slate))]";
+const BADGE_STRONG = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--t4t-cta))] px-2.5 py-1 text-[11px] font-semibold text-white";
 
-function OfferCard({ offer, showLowestBadge, onRequest }) {
-  // "Pair" and "set of 4" are shop words. The count is what a driver and a shop actually agree on, so
-  // it is on the card in plain numbers, and the per-tire figure is a guide rather than a price tag.
+/**
+ * One offer, read top down: what it is, who stands behind it, and the number. The price sits opposite
+ * the title on every card, so five offers can be compared by scanning one edge of the deck instead of
+ * reading five paragraphs.
+ */
+function OfferCard({ offer, showLowestBadge, onRequest, index }) {
   const tireCount = tireCountFor(offer.package_type);
   const word = packageWord(offer.package_type);
-  // The whole difference between this and a classified ad: a person at the shop stood behind this price
-  // inside the last week. It says who checked and when, and still promises nothing about stock.
   const freshness = freshnessLine(offer);
+  const hasPhotos = (offer.photos || []).some((photo) => photo && photo.url);
+
   return (
     <article
-      className="rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+      className="group overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-4 shadow-[var(--t4t-shadow-card)] transition-shadow duration-200 hover:shadow-[var(--t4t-shadow-lift)] sm:p-5"
       data-testid="offer-card"
       data-package={offer.package_type}
+      style={{ animationDelay: `${Math.min(index, 4) * 40}ms` }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base font-bold leading-snug" data-testid="offer-title">{offerTitle(offer)}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {showLowestBadge && (
+              <span className={BADGE_STRONG} data-testid="offer-badge-lowest">Lowest price</span>
+            )}
+            {tireCount && (
+              <span className={BADGE} data-testid="offer-tire-count">{tireCountLabel(offer.package_type)}</span>
+            )}
+          </div>
+          <h3 className="mt-2 text-[16px] font-bold leading-snug tracking-[-0.01em]" data-testid="offer-title">
+            {offerTitle(offer)}
+          </h3>
+          <p className="mt-1 text-[13px] text-[hsl(var(--t4t-slate))]">
             {offer.condition === "used" ? "Used tires" : "New tires"} &middot;{" "}
             {offer.brand_tier === "well_known" ? "Well-known brand" : "Value brand"}
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          {tireCount && (
-            <span className={CARD_BADGE} data-testid="offer-tire-count">{tireCountLabel(offer.package_type)}</span>
-          )}
-          {showLowestBadge && (
-            <span className={CARD_BADGE} data-testid="offer-badge-lowest">Lowest price</span>
-          )}
+
+        <div className="shrink-0 text-right">
+          <p className="t4t-price text-[1.75rem] font-bold leading-none sm:text-[2rem]" data-testid="offer-price">
+            {formatPrice(offer.price_all_in_cents)}
+          </p>
+          <p className="mt-1.5 text-[12px] font-medium leading-tight text-[hsl(var(--t4t-slate))]">
+            all-in for {tireCount ? `${tireCount} tires` : "the job"}
+          </p>
+          <p className="mt-1 hidden text-[11px] leading-snug text-[hsl(var(--t4t-slate))] sm:block">
+            Taxes, mounting, balancing and disposal included.
+          </p>
         </div>
       </div>
 
-      <OfferPhotos
-        photos={offer.photos}
-        alt={`${offer.brand} ${offer.package_label} at ${offer.shop_name}`}
-        className="mt-4"
-      />
-
-      <div className="mt-4 flex flex-wrap items-end gap-x-3 gap-y-1">
-        <p className="text-3xl font-bold tracking-tight tabular-nums" data-testid="offer-price">
-          {formatPrice(offer.price_all_in_cents)}
-        </p>
-        <p className="pb-1 text-sm font-medium text-muted-foreground">
-          all-in for {tireCount ? `${tireCount} tires` : "the job"}
-        </p>
-      </div>
-      <p className="mt-1 text-xs text-muted-foreground">Taxes, mounting, balancing and disposal included. Nothing added at the counter.</p>
-      {/* Per-tire is how people compare, so it stays - but folded away and labelled as a guide, because
-          a second big number beside the real price reads like a second charge. */}
-      {tireCount && (
-        <details className="mt-2 rounded-lg bg-secondary/60 px-3 py-2" data-testid="offer-per-tire">
-          <summary className="t4t-focus cursor-pointer text-sm font-medium text-muted-foreground">
-            About {formatPerTire(offer.price_all_in_cents, tireCount)} a tire
-          </summary>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            {formatPrice(offer.price_all_in_cents)} is the whole job for {tireCount} tires, so that is{" "}
-            {formatPerTire(offer.price_all_in_cents, tireCount)} each. It is a guide for comparing offers,
-            not a separate charge - and you are not paying {tireCount} times anything at the counter.
-          </p>
-        </details>
+      {hasPhotos && (
+        <div className="mt-4 border-t border-[hsl(var(--t4t-hairline))] pt-3">
+          <OfferPhotos
+            photos={offer.photos}
+            alt={`${offer.brand} ${offer.package_label} at ${offer.shop_name}`}
+          />
+        </div>
       )}
 
-      <p className="mt-4 text-sm font-semibold">Included</p>
-      <ul className="mt-2 grid grid-cols-2 gap-1.5 text-sm" data-testid="offer-includes">
+      <ul className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-[hsl(var(--t4t-slate))]" data-testid="offer-includes">
         {offer.includes.map((item) => (
-          <li key={item} className="flex items-center gap-2">
-            <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+          <li key={item} className="inline-flex items-center gap-1.5">
+            <Check className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
             {item}
           </li>
         ))}
       </ul>
 
-      <p className="mt-3 border-t pt-3 text-sm" data-testid="offer-shop">
-        <span className="font-semibold">{offer.shop_name}</span>
-        <span data-testid="offer-city"> &middot; gave us this price &middot; Installed in {offer.city_name}</span>
-      </p>
-      {freshness && (
-        <p className="mt-1 text-xs font-medium text-[hsl(var(--t4t-cta))]" data-testid="offer-freshness">
-          <ShieldCheck className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
-          {freshness}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[hsl(var(--t4t-hairline))] pt-3">
+        <p className="text-[13px]" data-testid="offer-shop">
+          <span className="font-semibold text-foreground">{offer.shop_name}</span>
+          <span className="text-[hsl(var(--t4t-slate))]" data-testid="offer-city"> &middot; gave us this price &middot; Installed in {offer.city_name}</span>
         </p>
-      )}
+        {freshness && (
+          <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[hsl(var(--t4t-cta))]" data-testid="offer-freshness">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            {freshness}
+          </p>
+        )}
+      </div>
 
-      {onRequest && (
-        <button
-          type="button"
-          onClick={() => onRequest(offer)}
-          className="t4t-btn-primary t4t-focus mt-4 w-full"
-          data-testid="offer-request"
-        >
-          Ask about this offer
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
-      {onRequest && (
-        <>
-        <p className="mt-2 text-xs text-muted-foreground" data-testid="offer-ask-note">
-          Asking sends your details to us, not to the shop. A person rings {offer.shop_name} and
-          checks these {tireCount ? `${tireCount} tires (${word})` : "tires"} in with them, then replies
-          with a yes, or with the closest alternatives.
-        </p>
-        {/* The other half of the decision: who answers, and how long they wait. Said here because
-            this is the moment "ask" competes with phoning the shop directly. */}
-        <p className="mt-1 text-xs font-medium text-muted-foreground" data-testid="offer-desk-promise">
-          {DESK_PROMISE}
-        </p>
-        </>
-      )}
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        {/* Per-tire is how people compare, so it stays - but folded away and labelled as a guide, because
+            a second big number beside the real price reads like a second charge. */}
+        <div className="min-w-0 flex-1">
+          {tireCount && (
+            <details className="rounded-lg bg-[hsl(var(--t4t-surface-2))] px-3 py-2" data-testid="offer-per-tire">
+              <summary className="t4t-focus cursor-pointer text-[13px] font-medium text-[hsl(var(--t4t-slate))]">
+                About {formatPerTire(offer.price_all_in_cents, tireCount)} a tire
+              </summary>
+              <p className="mt-1.5 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+                {formatPrice(offer.price_all_in_cents)} is the whole job for {tireCount} tires, so that is{" "}
+                {formatPerTire(offer.price_all_in_cents, tireCount)} each. It is a guide for comparing offers,
+                not a separate charge - and you are not paying {tireCount} times anything at the counter.
+              </p>
+            </details>
+          )}
+        </div>
+        {onRequest && (
+          <div className="sm:w-[190px] sm:shrink-0">
+            <button
+              type="button"
+              onClick={() => onRequest(offer)}
+              className="t4t-btn-primary t4t-focus w-full text-sm"
+              data-testid="offer-request"
+            >
+              Ask about this
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <p className="mt-1.5 text-center text-[11px] leading-snug text-[hsl(var(--t4t-slate))]" data-testid="offer-ask-note">
+              Checks this {word} with {offer.shop_name} first.
+            </p>
+          </div>
+        )}
+      </div>
     </article>
   );
 }
@@ -192,40 +200,49 @@ export default function OffersResults({
   // The list claims "lowest all-in price first", so enforce it rather than trusting input order.
   const offers = [...(result.offers || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const overBudget = [...(result.overBudget || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
-
+  const cheapest = offers[0]?.price_all_in_cents;
+  const tireCount = package_ ? tireCountFor(package_) : null;
 
   return (
-    <section aria-labelledby="wizard-results-heading" data-testid="wizard-results">
-      <p className="text-sm font-semibold text-muted-foreground">Your matches</p>
-      <h2 id="wizard-results-heading" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-        {package_
-          ? `${tireCountLabel(package_)} for ${tireSize}`
-          : "We can help you find the right option"}
-      </h2>
-      {package_ && (
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground" data-testid="results-summary">
-          {[needLabel, `exact size ${tireSize}`].filter(Boolean).join(" · ")}
-        </p>
-      )}
+    <section aria-labelledby="wizard-results-heading" data-testid="wizard-results" className="pb-24 sm:pb-0">
+      <p className="t4t-eyebrow">Your matches</p>
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+        <h2 id="wizard-results-heading" className="text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]">
+          {package_
+            ? `${tireCountLabel(package_)} for ${tireSize}`
+            : "We can help you find the right option"}
+        </h2>
+        {package_ && (
+          <p className="text-[13px] text-[hsl(var(--t4t-slate))]" data-testid="results-summary">
+            {[needLabel, `exact size ${tireSize}`].filter(Boolean).join(" · ")}
+          </p>
+        )}
+      </div>
 
       {!package_ && (
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground" data-testid="results-review-needed">
+        <p className="mt-3 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="results-review-needed">
           We don’t have an available offer for this option yet. Nothing has been sent.
         </p>
       )}
-      {package_ && result.status === "loading" && <p className="mt-4 text-sm" role="status">Checking available offers…</p>}
+
+      {package_ && result.status === "loading" && (
+        <div className="mt-5 space-y-3" role="status" data-testid="results-loading">
+          <span className="sr-only">Checking available offers…</span>
+          {[0, 1, 2].map((i) => <div key={i} className="t4t-skeleton h-[168px] rounded-2xl" />)}
+        </div>
+      )}
       {package_ && result.status === "error" && (
-        <p className="mt-4 text-sm font-medium text-destructive" role="alert" data-testid="results-error">
+        <p className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm font-medium text-destructive" role="alert" data-testid="results-error">
           We couldn’t load offers. Please go back and try again.
         </p>
       )}
 
       {package_ && result.status === "done" && offers.length === 0 && (
-        <div className="mt-4 rounded-xl border bg-secondary p-4 text-sm" data-testid="results-empty">
-          <p className="font-semibold">No exact match for {tireSize} right now.</p>
+        <div className="mt-4 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4 text-sm" data-testid="results-empty">
+          <p className="font-semibold text-foreground">No exact match for {tireSize} right now.</p>
           {overBudget.length > 0 ? (
             <>
-              <p className="mt-2">
+              <p className="mt-2 text-[hsl(var(--t4t-slate))]">
                 {overBudget.length} confirmed {overBudget.length === 1 ? "offer goes" : "offers go"} over your budget
                 {" "}starting at {formatPrice(overBudget[0].price_all_in_cents)} all-in. We held them back so nothing
                 comes as a surprise.
@@ -241,7 +258,7 @@ export default function OffersResults({
             </>
           ) : biggerPackage ? (
             <>
-              <p className="mt-2" data-testid="results-bigger-package">
+              <p className="mt-2 text-[hsl(var(--t4t-slate))]" data-testid="results-bigger-package">
                 No pair is posted for {tireSize} right now, but {biggerPackage.length === 1
                   ? "a shop here quotes a set of four"
                   : `${biggerPackage.length} offers here are sets of four`} from{" "}
@@ -260,9 +277,9 @@ export default function OffersResults({
               )}
             </>
           ) : (
-            <p className="mt-2">We can still check nearby sizes and partner-shop inventory.</p>
+            <p className="mt-2 text-[hsl(var(--t4t-slate))]">We can still check nearby sizes and partner-shop inventory.</p>
           )}
-          <p className="mt-2 text-muted-foreground">Nothing has been sent. Offers are confirmed by shops and may change.</p>
+          <p className="mt-2 text-[hsl(var(--t4t-slate))]">Nothing has been sent. Offers are confirmed by shops and may change.</p>
           {onRequestOffer && (
             <button
               type="button"
@@ -279,33 +296,55 @@ export default function OffersResults({
 
       {package_ && result.status === "done" && offers.length > 0 && (
         <div className="mt-5 grid gap-4" data-testid="results-list">
-          <p className="text-sm text-muted-foreground" data-testid="results-count">
-            {offers.length === 1
-              ? "1 available offer in your city."
-              : `${offers.length} available offers, lowest all-in price first.`}
-            {showOverBudget && " Your budget cap is lifted."}
-          </p>
-          <p className="-mt-3 text-xs text-muted-foreground" data-testid="results-availability">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-sm font-medium text-foreground" data-testid="results-count">
+              {offers.length === 1
+                ? "1 available offer in your city"
+                : `${offers.length} available offers`}
+              <span className="font-normal text-[hsl(var(--t4t-slate))]">
+                {offers.length === 1 ? "." : ", lowest all-in price first."}
+              </span>
+              {showOverBudget && <span className="font-normal text-[hsl(var(--t4t-slate))]"> Your budget cap is lifted.</span>}
+            </p>
+            {cheapest && (
+              <p className="t4t-price text-sm text-[hsl(var(--t4t-slate))]">
+                From <span className="font-bold text-foreground">{formatPrice(cheapest)}</span> all-in
+              </p>
+            )}
+          </div>
+          <p className="-mt-1 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="results-availability">
             These are posted offers, not locked stock. We confirm availability with the shop when you
             ask - a person checks the tires in - and reply with a yes, or with the closest alternatives.
             Every price here is one the shop stood behind this week.
           </p>
+
           {offers.map((offer, index) => (
             <OfferCard
               key={offer.id}
               offer={offer}
+              index={index}
               showLowestBadge={index === 0 && offers.length > 1}
               onRequest={onRequestOffer}
             />
           ))}
+
+          {onRequestOffer && (
+            <div className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3" data-testid="results-ask-note">
+              <p className="text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
+                Asking sends your details to us, not to the shop. A person rings the shop, checks these
+                tires in with them, then replies with a yes or the closest alternatives.
+              </p>
+              <p className="mt-1 text-[13px] font-medium text-foreground" data-testid="offer-desk-promise">{DESK_PROMISE}</p>
+            </div>
+          )}
           {onRequestOffer && (
             <button
               type="button"
               onClick={() => onRequestOffer(null)}
-              className="t4t-btn-primary t4t-focus w-full sm:w-auto"
+              className="t4t-btn-secondary t4t-focus w-full sm:w-auto"
               data-testid="results-request-options"
             >
-              Ask about these options
+              Ask about these options instead
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
@@ -313,14 +352,14 @@ export default function OffersResults({
       )}
 
       {package_ && result.status === "done" && (
-        <ul className="mt-5 grid gap-2 rounded-xl border bg-card p-4 text-sm text-muted-foreground sm:grid-cols-3" data-testid="results-trust">
+        <ul className="mt-5 grid gap-2.5 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card p-4 text-[13px] text-[hsl(var(--t4t-slate))] sm:grid-cols-3" data-testid="results-trust">
           <li className="flex items-start gap-2"><Tag className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />One all-in price</li>
           <li className="flex items-start gap-2"><Wrench className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Installed by the shop</li>
           <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Re-checked with the shop every week</li>
         </ul>
       )}
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+      <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
         {onBack && (
           <button type="button" onClick={onBack} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-to-preferences">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -333,6 +372,24 @@ export default function OffersResults({
           </button>
         )}
       </div>
+
+      {/* On a phone the deck can run long; the cheapest number and the action follow the thumb. */}
+      {onRequestOffer && offers.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[hsl(var(--t4t-hairline))] bg-card/95 px-4 py-3 backdrop-blur sm:hidden" data-testid="results-sticky-bar">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[hsl(var(--t4t-slate))]">
+                {offers.length} offers · from
+              </p>
+              <p className="t4t-price text-xl font-bold leading-none">{formatPrice(cheapest)}</p>
+            </div>
+            <button type="button" onClick={() => onRequestOffer(null)} className="t4t-btn-primary t4t-focus flex-1 max-w-[220px]">
+              Ask about these
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

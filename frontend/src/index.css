@@ -6,8 +6,8 @@
 
 @layer base {
     :root {
-        --background: 210 33% 99%;
-        --foreground: 222 47% 11%;
+        --background: 210 36% 98.5%;
+        --foreground: 222 47% 9%;
         --card: 0 0% 100%;
         --card-foreground: 222 47% 11%;
         --popover: 0 0% 100%;
@@ -17,13 +17,13 @@
         --secondary: 210 24% 96%;
         --secondary-foreground: 222 47% 11%;
         --muted: 210 24% 96%;
-        --muted-foreground: 215 16% 35%;
+        --muted-foreground: 215 18% 34%;
         --accent: 199 89% 92%;
         --accent-foreground: 222 47% 11%;
         --destructive: 0 84% 55%;
         --destructive-foreground: 210 40% 98%;
-        --border: 214 20% 88%;
-        --input: 214 20% 88%;
+        --border: 215 24% 90%;
+        --input: 215 24% 86%;
         --ring: 214 88% 40%;
         --radius: 0.75rem;
 
@@ -36,6 +36,16 @@
         --t4t-warning-border: 38 80% 70%;
         --t4t-warning-ink: 28 80% 22%;
         --t4t-internal: 222 30% 14%;
+
+        /* Polish layer: a cooler ink, a hairline that reads as a drawn rule rather than a box,
+           and two shadows that separate "resting" surfaces from "raised" ones without a glow. */
+        --t4t-ink: 222 47% 9%;
+        --t4t-slate: 215 18% 38%;
+        --t4t-hairline: 215 24% 90%;
+        --t4t-surface: 0 0% 100%;
+        --t4t-surface-2: 210 32% 97%;
+        --t4t-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
+        --t4t-shadow-lift: 0 2px 4px rgba(15, 23, 42, 0.05), 0 18px 32px -20px rgba(15, 23, 42, 0.28);
     }
 
     * {
@@ -55,6 +65,11 @@
     h3,
     .font-heading {
         font-family: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
+        letter-spacing: -0.022em;
+    }
+
+    p {
+        line-height: 1.62;
     }
 
     .font-mono-internal {
@@ -72,12 +87,58 @@
     }
 
     .t4t-btn-primary {
-        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[hsl(var(--t4t-cta))] px-6 text-base font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-[hsl(var(--t4t-cta-hover))] active:scale-[0.98];
+        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[hsl(var(--t4t-cta))] px-6 text-base font-semibold text-white shadow-[0_1px_2px_rgba(15,23,42,0.14),0_10px_20px_-14px_rgba(15,23,42,0.5)] transition-[background-color,box-shadow,transform] duration-150 hover:bg-[hsl(var(--t4t-cta-hover))] hover:shadow-[0_2px_4px_rgba(15,23,42,0.16),0_14px_26px_-16px_rgba(15,23,42,0.55)] active:translate-y-px active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[hsl(var(--t4t-cta))];
+    }
+
+    .t4t-btn-primary svg {
+        transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .t4t-btn-primary:hover svg.lucide-arrow-right {
+        transform: translateX(2px);
     }
 
     .t4t-btn-secondary {
-        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-border bg-card px-5 text-base font-medium text-foreground transition-colors duration-150 hover:bg-muted active:scale-[0.98];
+        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-5 text-base font-medium text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[background-color,border-color,transform] duration-150 hover:border-[hsl(215_24%_84%)] hover:bg-muted active:translate-y-px;
     }
+
+    /* A surface with a drawn rule instead of a floating card: used for panels that sit inside
+       another card, where a second shadow would read as clutter. */
+    .t4t-panel {
+        @apply rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))];
+    }
+
+    /* Every price on the site is compared at some point, so every price is tabular. */
+    .t4t-price {
+        @apply font-heading tabular-nums tracking-[-0.02em];
+    }
+
+    .t4t-eyebrow {
+        @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--t4t-cta))];
+    }
+
+    .t4t-hairline {
+        @apply border-[hsl(var(--t4t-hairline))];
+    }
+}
+
+/* Placeholder pages and loading states share one sheen, so a slow network looks intentional
+   rather than broken. */
+@keyframes t4t-sheen {
+    0% { background-position: -220px 0; }
+    100% { background-position: 220px 0; }
+}
+
+.t4t-skeleton {
+    background-image: linear-gradient(90deg, hsl(var(--t4t-surface-2)) 0%, hsl(210 32% 94%) 40%, hsl(var(--t4t-surface-2)) 80%);
+    background-size: 220px 100%;
+    background-repeat: no-repeat;
+    animation: t4t-sheen 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .t4t-skeleton { animation: none; }
+    .t4t-btn-primary svg { transition: none; }
 }
 
 /* Very subtle grain, hero background only. */
