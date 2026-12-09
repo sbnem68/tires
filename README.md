@@ -137,7 +137,7 @@ alembic revision --autogenerate -m "describe change"   # create a new migration 
 alembic check                        # verify models and database match
 ```
 
-Migration history: `0001` initial schema → `0002` Checkpoint 1 flags and review-city listing.
+Migration history: `0001` initial schema → `0002` Checkpoint 1 flags and review-city listing → `0003` unique index for live offers (Checkpoint 5/6; one Alembic head).
 Approved migrations are never edited or deleted; changes are made in a new migration.
 
 ### Seed commands

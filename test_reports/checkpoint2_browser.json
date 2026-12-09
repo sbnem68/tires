@@ -1,7 +1,7 @@
 {
   "suite": "Checkpoint 2 real-browser acceptance",
-  "run_at_utc": "2026-11-24 17:04",
-  "base_url_host": "tire-match-cp2--16m7pwkc.preview.emergentagent.com",
+  "run_at_utc": "2026-12-09 01:51",
+  "base_url_host": "localhost:8080",
   "viewports": {
     "mobile": {
       "width": 390,
@@ -18,8 +18,7 @@
   "network_findings": {
     "mobile": {
       "non_api_writes_by_destination": {
-        "/__emergent_overlay__": 3,
-        "/cdn-cgi": 2
+        "/__emergent_overlay__": 3
       },
       "typed_values_found_in": [],
       "third_party_hosts_contacted": [
@@ -28,17 +27,12 @@
       ],
       "third_party_writes": 0,
       "analytics_requests": 0,
-      "scripts_injected_by_preview_host": [
-        "static.cloudflareinsights.com"
-      ],
-      "scripts_injected_by_dev_server": [
-        "/__emergent_overlay__/recorder.js"
-      ]
+      "scripts_injected_by_preview_host": [],
+      "scripts_injected_by_dev_server": []
     },
     "desktop": {
       "non_api_writes_by_destination": {
-        "/__emergent_overlay__": 3,
-        "/cdn-cgi": 2
+        "/__emergent_overlay__": 3
       },
       "typed_values_found_in": [],
       "third_party_hosts_contacted": [
@@ -47,12 +41,8 @@
       ],
       "third_party_writes": 0,
       "analytics_requests": 0,
-      "scripts_injected_by_preview_host": [
-        "static.cloudflareinsights.com"
-      ],
-      "scripts_injected_by_dev_server": [
-        "/__emergent_overlay__/recorder.js"
-      ]
+      "scripts_injected_by_preview_host": [],
+      "scripts_injected_by_dev_server": []
     }
   },
   "results": [
@@ -201,7 +191,7 @@
       "test": "16",
       "title": "No server write occurs",
       "status": "PASS",
-      "detail": "API calls: ['/api/public/config', '/api/public/locations'], GET only, no body; typed values found in 0 of 20 requests; non-API writes (preview tooling/analytics): {'/__emergent_overlay__': 3, '/cdn-cgi': 2}"
+      "detail": "API calls: ['/api/public/config', '/api/public/locations'], GET only, no body; typed values found in 0 of 14 requests; non-API writes (preview tooling/analytics): {'/__emergent_overlay__': 3}"
     },
     {
       "viewport": "mobile",
@@ -222,7 +212,7 @@
       "test": "19",
       "title": "No analytics or session recording (required fix)",
       "status": "PASS",
-      "detail": "no analytics globals, requests, third-party writes or cookies; third-party hosts contacted (GET only): ['fonts.googleapis.com', 'fonts.gstatic.com']; injected by preview host: ['static.cloudflareinsights.com']; injected by dev server: ['/__emergent_overlay__/recorder.js']"
+      "detail": "no analytics globals, requests, third-party writes or cookies; third-party hosts contacted (GET only): ['fonts.googleapis.com', 'fonts.gstatic.com']; injected by preview host: []; injected by dev server: []"
     },
     {
       "viewport": "mobile",
@@ -390,7 +380,7 @@
       "test": "16",
       "title": "No server write occurs",
       "status": "PASS",
-      "detail": "API calls: ['/api/public/config', '/api/public/locations'], GET only, no body; typed values found in 0 of 20 requests; non-API writes (preview tooling/analytics): {'/__emergent_overlay__': 3, '/cdn-cgi': 2}"
+      "detail": "API calls: ['/api/public/config', '/api/public/locations'], GET only, no body; typed values found in 0 of 14 requests; non-API writes (preview tooling/analytics): {'/__emergent_overlay__': 3}"
     },
     {
       "viewport": "desktop",
@@ -411,7 +401,7 @@
       "test": "19",
       "title": "No analytics or session recording (required fix)",
       "status": "PASS",
-      "detail": "no analytics globals, requests, third-party writes or cookies; third-party hosts contacted (GET only): ['fonts.googleapis.com', 'fonts.gstatic.com']; injected by preview host: ['static.cloudflareinsights.com']; injected by dev server: ['/__emergent_overlay__/recorder.js']"
+      "detail": "no analytics globals, requests, third-party writes or cookies; third-party hosts contacted (GET only): ['fonts.googleapis.com', 'fonts.gstatic.com']; injected by preview host: []; injected by dev server: []"
     },
     {
       "viewport": "desktop",

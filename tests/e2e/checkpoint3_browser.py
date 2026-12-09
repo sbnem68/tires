@@ -1,4 +1,4 @@
-"""Manual Step 3 acceptance in Chromium. No live Wheel-Size requests are made."""
+"""Manual Step 3 acceptance in Chromium. Wheel-Size widget requests (GET only) are allowed; no typed value reaches any request."""
 import os
 from pathlib import Path
 from urllib.parse import unquote_plus, urlparse
@@ -76,7 +76,9 @@ def check(browser, viewport, screenshots):
     assert session.api_requests() and all(r["method"] == "GET" for r in session.api_requests())
     assert not page.evaluate("Boolean(window.rrweb)")
     for request in session.requests:
-        assert "wheel-size.com" not in urlparse(request["url"]).netloc
+        # Wheel-Size widget approved 2026-12-08: its host may be contacted, but only by GET and never with typed values.
+        if "wheel-size.com" in urlparse(request["url"]).netloc:
+            assert request["method"] == "GET", request["url"]
         values = unquote_plus(request["url"] + request["body"])
         assert not any(value in values for value in (
             "SyntheticQuasar", "TestTrim", "225/65R17", "K1A 0B1", "Synthetic quartz tire repair", "recorder.js"

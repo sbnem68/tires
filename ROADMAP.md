@@ -928,3 +928,7 @@ A checkpoint is complete only when:
 No agent may begin the next checkpoint without Sam's explicit approval of the current checkpoint.
 
 **Current gate:** Checkpoint 2 must be completed, verified, and approved before Checkpoint 3 begins.
+
+## Recovery implementation note (2026-12-09)
+
+Recovery branch `recovery/rebaseline-main-from-checkpoint-2` implements RECOVERY_PLAN.md. Checkpoint 3 status: manual entry and the Wheel-Size embed are in; the widget shows "Domain Not Authorized" until the preview and production domains are authorised with Wheel-Size; automatic capture of the widget selection is not built (event names undocumented). Checkpoint 5/6 components are ported but not wired into the wizard (Step 4 stays reserved for Checkpoint 4). Not approved: Checkpoints 2 and 3 need Sam's sign-off on this branch.

@@ -192,6 +192,25 @@ Times marked ~ are approximate (taken before the first commit of this session); 
 | 2026-11-24 ~15:58 | Local API after migration and seed | `GET /api/health`, `GET /api/public/locations` | PASS — 200, revision `0002`, three cities |
 | 2026-11-24 ~15:50 | Frontend unit suite and build at `d8daf86` (audit) | `yarn test`, `yarn build` | PASS — 21 of 21; build compiled |
 
+## Recovery branch test log (2026-12-09, local only)
+
+Branch `recovery/rebaseline-main-from-checkpoint-2`. Local Postgres 16, three-city seed, `APP_ENV=staging`. Nothing deployed.
+
+| Check | Result |
+|---|---|
+| Frontend unit (`CI=true yarn test --watchAll=false`) | 45 of 45 pass (WheelSizeWidget 3, OffersResults 7 incl. display-only, CP2/CP3 wizard 28, attribution, noAnalytics) |
+| Production build (`yarn build`) | compiles |
+| Backend, three-city seed | 66 pass, 14 fail before the CP2 no-writes amendment; 13 are the known full-28-city tests, 1 (`test_every_api_route_is_read_only`) conflicted with the CP5 admin POST routes and is amended in its own commit; 13 known failures remain |
+| Backend, full 28-city seed (scratch db) | 72 pass, 9 fail: the tests that assert the three-city restricted state, by design |
+| Migrations | single head `0003`; downgrade to `0002` drops `uq_shop_offers_active_combo`; upgrade restores it; second upgrade is a no-op |
+| Seed rerun | `--review-cities-only` twice: cities, market groups, province configs unchanged (3, 3, 1) |
+| Browser `checkpoint2_browser.py` at 390x844 and 1440x900 | 54 of 54 |
+| Browser `checkpoint3_browser.py` at both viewports | pass (its "no wheel-size.com request" assertion changed to "GET only, no typed value" after the approved widget) |
+| Wheel-Size widget in a real browser | script and iframe load; the vendor shows "Domain Not Authorized" for `localhost`, so the domain must be authorised with Wheel-Size. Manual entry works. Selection events are undocumented, so the confirmed selection is not captured automatically |
+| Third-party hosts on step 3 | `services.wheel-size.com`, `fonts.googleapis.com`, `fonts.gstatic.com`; no PostHog, `ap.emergent.sh` or `assets.emergent.sh` |
+
+Screenshots: `docs/recovery-screenshots/`.
+
 ## Decisions pending user approval
 
 - Checkpoint 3 vendor entitlement and permissions, or approval of a revised lookup requirement. No tag,
