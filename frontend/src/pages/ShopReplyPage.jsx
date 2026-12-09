@@ -150,8 +150,15 @@ export default function ShopReplyPage() {
               <h2 id="reply-set" className="font-heading text-lg font-semibold">The ask</h2>
               <dl className="mt-2">
                 <Row label="Set" value={offer?.label || request?.need} testId="reply-set-line" />
+                <Row label="Vehicle" value={request?.vehicle} testId="reply-vehicle" />
                 <Row label="Condition" value={offer?.condition} testId="reply-condition" />
-                <Row label="Tire size" value={request?.tire_size} testId="reply-size" />
+                <Row
+                  label="Tire size"
+                  value={request?.tire_size
+                    ? `${request.tire_size}${request.tire_size_source === "manual" ? " (driver typed)" : ""}`
+                    : ""}
+                  testId="reply-size"
+                />
                 <Row label="Timing" value={request?.timing} testId="reply-timing" />
                 <Row label="Driver’s budget" value={request?.budget} testId="reply-budget" />
               </dl>

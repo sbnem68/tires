@@ -267,6 +267,26 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
             "lead_status": lead.status}
 
 
+def vehicle_line(lead: Lead) -> Optional[str]:
+    """The car, in the words a counter person uses: year, make, model, trim.
+
+    It exists so a shop can check fitment before it says yes. A shop that has to ask "what is it
+    going on?" has already spent the tap the one-tap reply was meant to save, and a wrong size costs
+    it an order it cannot return.
+    """
+    parts = [str(lead.vehicle_year) if lead.vehicle_year else "", lead.vehicle_make, lead.vehicle_model]
+    name = " ".join(part.strip() for part in parts if part and str(part).strip())
+    if not name:
+        return None
+    trim = (lead.vehicle_trim or "").strip()
+    return f"{name} {trim}".strip()
+
+
+def size_note(lead: Lead) -> str:
+    """Whether the size is the driver's own typing, which is the one a shop should glance at."""
+    return " (the driver typed this in - worth a glance)" if lead.tire_size_source == "manual" else ""
+
+
 def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[ShopOffer],
                     reply_links: Optional[dict] = None) -> str:
     """The message the shop receives. Everything the roadmap asks for, and nothing about the driver.
@@ -292,7 +312,8 @@ def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[Shop
         "",
         f"- Set: {set_line}",
         f"- {tier_line}",
-        f"- Tire size: {lead.tire_size or 'not provided'}",
+        f"- Vehicle: {vehicle_line(lead) or 'not given'}",
+        f"- Tire size: {(lead.tire_size or 'not provided') + size_note(lead)}",
         f"- Need: {NEED_LABELS.get(lead.need_type, lead.need_type)}"
         + (f", {str(lead.tire_type).replace('_', ' ')}" if lead.tire_type else ""),
         f"- Budget: {BUDGET_LABELS.get(lead.budget or '', 'not stated')}",

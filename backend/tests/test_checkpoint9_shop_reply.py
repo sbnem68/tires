@@ -169,6 +169,33 @@ def test_the_page_names_the_set_and_never_the_driver(client, session):
         assert secret not in flat
 
 
+def test_the_ask_names_the_vehicle_so_the_shop_can_check_fitment(client, session):
+    shop = make_shop(session)
+    make_offer(session, shop)
+    lead = make_lead(session, vehicle_year=2018, vehicle_make="Honda", vehicle_model="Civic",
+                     vehicle_trim="LX", tire_size_source="manual")
+    routing.assign(session, lead)
+    routing.send_alert(session, lead)
+    session.flush()
+
+    message = [m for m in notifications.OUTBOX if m["to"] == shop.email][-1]["body"]
+    assert "- Vehicle: 2018 Honda Civic LX" in message
+    # The size is the driver's own typing, which is the one worth a glance before ordering.
+    assert "worth a glance" in message
+
+    body = state(client, lead.ask_reply_token).json()
+    assert body["request"]["vehicle"] == "2018 Honda Civic LX"
+    assert body["request"]["tire_size_source"] == "manual"
+
+
+def test_a_lead_with_no_vehicle_still_asks_cleanly(client, session):
+    shop, lead = asked_lead(session)
+    message = [m for m in notifications.OUTBOX if m["to"] == shop.email][-1]["body"]
+    assert "- Vehicle: not given" in message
+    assert "worth a glance" not in message
+    assert state(client, lead.ask_reply_token).json()["request"]["vehicle"] == ""
+
+
 def test_an_unknown_link_is_not_a_lead(client):
     response = state(client, "nope-nope-nope-nope-nope")
     assert response.status_code == 404

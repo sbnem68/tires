@@ -13,7 +13,14 @@ const ask = (overrides = {}) => ({
   reference: "AB12CD34",
   shop_name: "Bytown Commercial Tires",
   city: "Ottawa",
-  request: { tire_size: "225/45R17", need: "4 tires", timing: "this week", budget: "$400-$600" },
+  request: {
+    vehicle: "2018 Honda Civic LX",
+    tire_size: "225/45R17",
+    tire_size_source: "manual",
+    need: "4 tires",
+    timing: "this week",
+    budget: "$400-$600",
+  },
   offer: {
     label: "Set of 4 - Toyo 225/45R17",
     condition: "new",
@@ -124,6 +131,22 @@ test("yes answers with no price typed when the listed price is on file", async (
   expect(byTestId("reply-answer")).not.toBeNull();
   expect(text()).toContain("Still available");
   expect(byTestId("reply-form")).toBeNull();
+});
+
+test("shows the car so the shop can check the size before it answers", async () => {
+  axios.get.mockResolvedValueOnce({ data: ask() });
+  await render();
+  expect(byTestId("reply-vehicle").textContent).toBe("2018 Honda Civic LX");
+  expect(byTestId("reply-size").textContent).toBe("225/45R17 (driver typed)");
+});
+
+test("says nothing about a vehicle when the driver did not give one", async () => {
+  axios.get.mockResolvedValueOnce({ data: ask({
+    request: { vehicle: "", tire_size: "225/45R17", tire_size_source: "", need: "4 tires",
+               timing: "this week", budget: "$400-$600" },
+  }) });
+  await render();
+  expect(container.querySelector('[data-testid="reply-vehicle"]')).toBeNull();
 });
 
 test("tells the shop the driver already has its price", async () => {

@@ -130,7 +130,9 @@ def public_state(session: Session, lead: Lead) -> dict:
         "shop_name": shop.name if shop else "",
         "city": city.name if city else "",
         "request": {
+            "vehicle": routing.vehicle_line(lead) or "",
             "tire_size": lead.tire_size or "",
+            "tire_size_source": lead.tire_size_source or "",
             "need": routing.NEED_LABELS.get(lead.need_type, lead.need_type),
             "timing": routing.URGENCY_LABELS.get(lead.urgency or "", ""),
             "budget": routing.BUDGET_LABELS.get(lead.budget or "", ""),

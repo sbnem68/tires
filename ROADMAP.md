@@ -900,6 +900,28 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
 - Copy rule unchanged: the request asks us to confirm. It does not hold stock, book a visit or move a
   price - the shop still answers, and the answer still comes back as a fresh quote.
 
+### 2026-12-09 — The shop sees the car before it answers
+
+- Checkpoint: 9 (shop side), the first item `PROPOSAL_SHOP_RELAY.md` recommended
+- Type: Scope continuation
+- Proposed by: the proposal's ranking of the shops' objections, put to Sam in this thread
+- Approved by: Sam, in the working thread: "use best judgement that is logical and keeps conversion and
+  ease of use and friction reduction into consideration for ALL PARTIES ... lets not make this harder
+  than it needs to be" (nothing deployed, no migration)
+- Reason: "let me check and call you back" is most often the shop not knowing what the car is. The
+  driver already gave the vehicle at intake, and until now only the driver's own page used it. One line
+  in the ask removes the most common follow-up question, so a yes needs no second conversation.
+- Impact: `routing.vehicle_line()` and `routing.size_note()` feed two new lines in `shop_alert_text`
+  (vehicle, and the tire size marked "the driver typed this in - worth a glance" when the size came
+  from the driver rather than a lookup). `shop_reply.public_state` exposes `request.vehicle` and
+  `request.tire_size_source`; `ShopReplyPage` renders a Vehicle row and the typed-size note. A lead
+  with no vehicle says "not given" in the email and renders no row at all.
+- Copy rule unchanged and re-tested: the note asks nothing of the shop, adds no field to its reply, and
+  still implies no stock, no confirmation and no booking. No new public writes, no migration.
+- Status: Implemented and tested locally (backend 351 pass / 14 by-design failures, 2 new tests;
+  frontend 199 pass across 17 suites, 2 new tests; production build compiles). Not deployed; Supabase
+  remains at `0004`.
+
 ### 2026-12-09 — The yes becomes a quote in the same minute
 
 - Checkpoint: 8 (the quote) and 9 (the shop side), the action AG-0037's snapshot named as next

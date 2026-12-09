@@ -72,19 +72,19 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 08:05 by AG-0040 (sandbox clock, which reads about 45 minutes behind the
-  user's machine; AG-0040's commit is the one that matters)
-- Branch / HEAD: `main` at AG-0040's commit (its parent is `4195a52`, AG-0039)
+- Updated (UTC): 2026-12-09 10:20 by AG-0041 (sandbox clock, which reads about 45 minutes behind the
+  user's machine; AG-0041's commit is the one that matters)
+- Branch / HEAD: `main` at AG-0041's commit (its parent is `fb51abb`, AG-0040)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
   offer photographs end to end. CP8 is governed by the binding product model in `ROADMAP.md` section 1a.
   CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033, AG-0034 and AG-0035 built the shop
-  side, the receipt routine and the operator's day Sam asked for in this thread, and AG-0037 built the
-  one-tap shop reply the log had named as next; AG-0038 closed the gap behind it, so a recorded
-  confirmation now draws and sends its own quote, and AG-0039 gave the driver one tap to ask for an
-  aged price to be checked again. AG-0040 added no code: it appraised the shop-onboarding list in
-  `PROPOSAL_SHOP_RELAY.md` and put six decisions to Sam
+  side, the receipt routine and the operator's day Sam asked for in this thread, AG-0037 built the
+  one-tap shop reply, AG-0038 made a recorded confirmation draw and send its own quote, AG-0039 gave
+  the driver one tap to ask for an aged price to be checked again, and AG-0040 appraised the
+  shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`. AG-0041 built the first item that proposal
+  recommended: the shop now sees the vehicle and where the tire size came from
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -92,22 +92,24 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0039): frontend 197 of 197 across 17 suites; backend 349 pass /
+- Test state (local, last full run, AG-0041): frontend 199 of 199 across 17 suites; backend 351 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles
 - Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
   database only; `0008` added a nullable unique token on `leads`, `0009` a nullable timestamp).
-  Supabase is still at `0004` and has not been migrated
+  Supabase is still at `0004` and has not been migrated. AG-0041 added no migration
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0035 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0041 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: none of the proposal's items is approved yet. Six decisions are open in
-  `PROPOSAL_SHOP_RELAY.md`; the recommended first one is vehicle and size source on the shop's email
-  and reply page. Previously approved and still unbuilt: the alternatives a "gone" answer deserves
+- Approved next action: Sam approved the reasoning and asked that nothing be made harder than it needs
+  to be, which is why AG-0041 shipped only the vehicle line. Next in the proposal's order: the shop's
+  inclusion checklist and an exclusions line, then a structured "propose a time" on the reply page,
+  then minimum notice as display only, then recording came / did not come. Still unapproved and
+  unanswered: migrations `0005`-`0009` on Supabase, SMS, and the alternatives a "gone" answer deserves
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -122,6 +124,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0041 | Perplexity Computer `/root` | `backend/routing.py`, `backend/shop_reply.py`, `frontend/src/pages/ShopReplyPage.jsx` and their two tests - shop-side vehicle line | `main` | 2026-12-09 10:05 | done, pushed with its entry |
 
 ---
 
@@ -1852,4 +1855,53 @@ read the "Half-written" block before you touch code.
 - Deployment: none
 - Next action: on Sam's approval, the shop-side vehicle fields and size source first - hours of work,
   and the one item that stops a shop ordering the wrong rubber
+- Snapshot updated: yes
+
+### AG-0041 — 2026-12-09 10:20 UTC — The shop sees the car before it answers
+
+- Agent / session: Perplexity Computer (`/root`), cloud sandbox, continuing this thread's build
+- Branch / base / HEAD: `main` from `fb51abb` (AG-0040), ended at this entry's commit
+- Checkpoint / authorisation: Sam, in this thread: "use best judgement that is logical and keeps
+  conversion and ease of use and friction reduction into consideration for ALL PARTIES ... the goal is
+  simply getting someone's intent to buy, quenched and relayed ... and isn't a factor to the user or the
+  shop in any 'big job to do' way". This is the first item `PROPOSAL_SHOP_RELAY.md` recommended, taken
+  as the smallest possible slice of it
+- Scope claimed: the vehicle line and the size provenance on the shop's ask email and reply page.
+  Deliberately left alone: the identity of the driver (still never named), the reply form itself (still
+  one tap, no new required field), the database (no migration), and every other proposal item
+- Files changed: `backend/routing.py` (new `vehicle_line()` and `size_note()`, both used by
+  `shop_alert_text`), `backend/shop_reply.py` (`public_state` request gains `vehicle` and
+  `tire_size_source`), `backend/tests/test_checkpoint9_shop_reply.py` (2 tests),
+  `frontend/src/pages/ShopReplyPage.jsx` (a Vehicle row, and "(driver typed)" beside a hand-typed
+  size), `frontend/src/pages/ShopReplyPage.test.jsx` (2 tests), plus this file and the three state
+  documents
+- What the shop sees now: the ask email carries `- Vehicle: 2018 Honda Civic LX` and
+  `- Tire size: 225/45R17 (the driver typed this in - worth a glance)`, and the reply page carries the
+  same two lines in the ask summary it already had. A lead with no vehicle says "not given" in the
+  email and renders no Vehicle row at all, rather than an empty label
+- Why this and not the rest of the proposal: the shop's most common reason to answer "let me check and
+  call you back" is not knowing what the car is. It costs one function and one row, adds no field to
+  the shop's form, no message to the driver and no column to the database, so it cannot make the
+  shop's job bigger - it removes the question that made the shop's job bigger
+- The size note is deliberately soft: "worth a glance", not "unverified" or "please confirm". The
+  driver typing a size is the one input a shop can catch cheaply before ordering, but the request is
+  still a request, and nothing in the copy implies the shop owes the driver a confirmation step
+- Commands run: `python3 -m pytest -n 0 -q backend/tests` (351 pass, 14 by-design failures),
+  `CI=true npx craco test --watchAll=false` (199 pass, 17 suites), `CI=true npx craco build` (compiles,
+  after `npm install --no-save --legacy-peer-deps ajv@8`, then `git checkout frontend/yarn.lock` and
+  `rm frontend/package-lock.json`), `python3 scripts/agent_log_check.py` (fails on AG-0022 only, so the
+  commit carries `SKIP_AGENT_LOG=1`)
+- Tests: 2 new backend tests (the ask names the vehicle and flags a hand-typed size; a vehicle-less lead
+  says "not given" and exposes an empty string), 2 new frontend tests (the row renders the car and the
+  typed-size note; no row and no empty label when the driver gave no vehicle). Totals moved 349 -> 351
+  backend and 197 -> 199 frontend with no change to the 14 by-design failures
+- Decisions / approvals: no new question is put to Sam. The copy avoids "confirmed", "hold" and
+  "booking" throughout, per `ROADMAP.md` section 1a. The driver's name, phone and email still do not
+  appear anywhere on the shop's page, and a test asserts the page leaks nothing about the driver
+- Blockers / risks: the shop-side benefit is inferred from the call pattern in the proposal, not from
+  recorded shop feedback. A shop that already knows the car now reads one extra line - the cheapest
+  possible cost of being wrong here. Supabase remains at `0004` and nothing was migrated
+- Deployment: none
+- Next action: the inclusion checklist and the exclusions line on the same ask, so "out the door" means
+  the same thing on both screens - then a structured "propose a time" on the shop's answer
 - Snapshot updated: yes

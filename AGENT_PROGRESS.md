@@ -526,3 +526,31 @@ still at `0004`.
 Still missing, in order: the alternatives a "gone" answer deserves; a per-shop page holding its
 listing, receipt and link; a demand signal on the shop page; a scheduler, which the desk alert and the
 Monday receipt both quietly need.
+
+## 2026-12-09 - The shop sees the car before it answers (AG-0041)
+
+The most common reason a shop answers an ask with "let me check and call you back" is that it does not
+know what the car is. `PROPOSAL_SHOP_RELAY.md` ranked that first because it is the cheapest objection
+to remove: the driver already gave the vehicle at intake, and until now only the driver's own page used
+it.
+
+`routing.vehicle_line()` joins the year, make, model and trim into one line, and `size_note()` adds
+"(the driver typed this in - worth a glance)" when the size came from the driver's hands rather than a
+lookup. Both land in the ask email and in the ask summary of the shop's one-tap reply page. A lead with
+no vehicle says "not given" in the email and renders no Vehicle row at all, because an empty label
+reads like a form the shop failed to fill.
+
+The note is deliberately soft. The driver's own typing is the one input a shop can catch for free
+before ordering rubber it cannot return, but the request is still a request, and nothing here asks the
+shop to confirm anything before it answers.
+
+Nothing else moved: the reply is still one tap with no new required field, no migration was needed, the
+driver's name, phone and email still appear nowhere on the shop's side, and no copy implies stock,
+confirmation or a booking.
+
+Test log: backend 351 pass with the same 14 by-design failures; frontend 199 across 17 suites; build
+compiles. Nothing deployed; Supabase still at `0004`.
+
+Next in the proposal's order: the inclusion checklist and an exclusions line on the same ask, then a
+structured "propose a time".
+

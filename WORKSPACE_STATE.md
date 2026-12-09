@@ -3,9 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 02:40 EST (AG-0039 - a driver holding a price checked more than a day ago can ask
-for it to be checked again in one tap, and the desk is told; see
-`AGENT_LOG.md` AG-0039 for the newest entry and its Status Snapshot for the one-screen version of this
+Updated: 2026-12-09, 05:20 EST (AG-0041 - the shop now sees what the driver actually drives, and
+whether the size was typed by hand, before it answers; see
+`AGENT_LOG.md` AG-0041 for the newest entry and its Status Snapshot for the one-screen version of this
 file)
 
 ## Current baseline
@@ -30,7 +30,12 @@ file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0039): the driver can ask for a fresh check. A quote more than 24
+- Latest slice (2026-12-09, AG-0041): the shop sees the car. The ask email and the one-tap reply page
+  now carry the vehicle as the driver gave it (`2018 Honda Civic LX`), and a hand-typed tire size is
+  marked "(the driver typed this in - worth a glance)". A lead with no vehicle says "not given" in the
+  email and renders no row at all. No migration, no new field on the shop's form, no driver identity
+  exposed; 2 backend tests and 2 frontend tests added. Nothing deployed.
+- Previous slice (2026-12-09, AG-0039): the driver can ask for a fresh check. A quote more than 24
   hours old now offers one tap - "Is this still the price?" with its age in hours - which stamps
   `leads.recheck_requested_at`, writes one `recheck_requested` event and emails the desk the set, the
   price, the shop and the dashboard link. A second tap returns the same state; a price checked this
@@ -79,8 +84,8 @@ file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0039): frontend 197 of 197 across 17 suites; backend
-  349 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0041): frontend 199 of 199 across 17 suites; backend
+  351 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
