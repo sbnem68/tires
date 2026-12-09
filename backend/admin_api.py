@@ -637,9 +637,8 @@ def _shop_or_404(session: Session, shop_id: UUID) -> Shop:
 
 
 def _intake_url(token: str) -> str:
-    base = notifications.public_app_url()
-    path = f"/shop/{token}"
-    return f"{base}{path}" if base else path
+    """Deprecated shim: the one implementation is intake.intake_url, so rotation is a single change."""
+    return intake.intake_url_for_token(token)
 
 
 @router.post("/shops/{shop_id}/intake-link")

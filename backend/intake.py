@@ -34,12 +34,17 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+import notifications
 import offers as offer_rules
 import receipt
 from models import City, Shop, ShopOffer
 
 TOKEN_BYTES = 24  # 32 url-safe characters
 MAX_OFFERS_PER_RESPONSE = 60
+# How far a shop may move its own price and still publish without an operator. A normal repricing,
+# a supplier increase or a seasonal markdown fits inside 30%; a typo or a decimal point in the wrong
+# place does not. One constant so the page, the operator screen and the tests cannot disagree.
+PRICE_SELF_PUBLISH_BAND = 0.30
 
 # What a shop is allowed to send. Everything else about an offer is decided by the product, not typed by
 # a shop on a phone: the package implies the tire count, the city comes from the shop, "all-in" is
@@ -206,6 +211,34 @@ def _check_capacity(session: Session, shop: Shop, package_type: str, ignore: Opt
             "Take one down, or reply to this email and we will add more slots.", 409)
 
 
+def intake_url_for_token(token: str, anchor: str = "") -> str:
+    """The one way to build a shop's own link, from a token or from the shop row."""
+    if not token:
+        return ""
+    base = notifications.public_app_url()
+    path = f"/shop/{token}{anchor}"
+    return f"{base}{path}" if base else path
+
+
+def intake_url(shop: Shop, anchor: str = "") -> str:
+    """The one way to build a shop's own link. Rotation then means one thing in one place.
+
+    The receipt, the reminders and the operator screen all call this, so a rotated token cannot leave a
+    dead link in an inbox. An anchor keeps the shop on the exact card it was mailed about.
+    """
+    return intake_url_for_token(shop.intake_token or "", anchor)
+
+
+def set_reminders(session: Session, shop: Shop, opt_in: bool) -> dict:
+    """The on/off switch. Reminders only - the weekly numbers email is not marketing and stays."""
+    shop.nudge_opt_in = bool(opt_in)
+    session.flush()
+    return {"nudge_opt_in": shop.nudge_opt_in,
+            "message": ("Reminders are on. At most once a week, and only when a price is about to stop "
+                        "showing.") if shop.nudge_opt_in
+                       else "Reminders are off. Your weekly numbers still arrive."}
+
+
 def shop_view(session: Session, shop: Shop) -> dict:
     """Everything the shop's page needs in one response, so the phone makes one request, not five."""
     now = datetime.now(timezone.utc)
@@ -223,6 +256,16 @@ def shop_view(session: Session, shop: Shop) -> dict:
             "phone": shop.phone,
             "install_capacity_per_day": shop.install_capacity_per_day,
             "sells_used_tires": shop.sells_used_tires,
+            "nudge_opt_in": bool(shop.nudge_opt_in),
+            "went_live_at": shop.went_live_at.isoformat() if shop.went_live_at else None,
+        },
+        # The one fact the page was missing: a shop could read "4 live" while every driver saw
+        # nothing, because its own freshness and the public gates are different questions. Same
+        # sentence the operator screen uses, from offers.shop_visibility_reason - never a second wording.
+        "visibility": {
+            "showing": offer_rules.shop_visibility_reason(shop) is None,
+            "reason": offer_rules.shop_visibility_reason(shop),
+            "went_live_at": shop.went_live_at.isoformat() if shop.went_live_at else None,
         },
         "summary": {
             "total": len(rows),
@@ -327,25 +370,76 @@ def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] =
         if new_cents <= 0:
             raise IntakeError("That price does not look like a number.", 422)
         if new_cents != offer.price_all_in_cents:
-            # A price change is not a confirmation: it is a new promise that needs the operator's
-            # publish gate, exactly like a new offer.
+            # A price change on a live offer is the shop standing behind a new number, not a new
+            # listing. Inside the self-publish band it reaches drivers immediately - without that, the
+            # link in every reminder email ends in an operator queue and the loop is theatre. Outside
+            # the band it holds for review, because a decimal point in the wrong place is exactly the
+            # change a person should see before a driver does. A paused offer never republishes here.
+            previous = offer.price_all_in_cents or 0
+            was_active = offer.status == "active"
             values = values_from_body(body, offer)
             _validate(session, shop, values)
             if values["package_type"] != offer.package_type:
                 _check_capacity(session, shop, values["package_type"], ignore=offer)
             _apply(offer, values)
+            inside_band = (
+                was_active and previous > 0
+                and abs(new_cents - previous) <= int(previous * PRICE_SELF_PUBLISH_BAND)
+            )
+            if inside_band:
+                offer.status = "active"
+                offer_rules.confirm(session, offer, via="intake")
+                went_live = offer_rules.maybe_activate(session, shop)
+                session.flush()
+                return {"offer": serialize_offer(offer),
+                        "went_live": went_live,
+                        "message": "Price updated and showing to drivers."}
             offer.status = "draft"
             offer.confirmed_at = None
             offer.confirmed_via = None
             session.flush()
             return {"offer": serialize_offer(offer),
-                    "message": "Price updated and sent for publishing. It will show once we check it."}
+                    "went_live": False,
+                    "message": "Price updated. That is a big jump from your last price, so we will "
+                               "check it before it shows."}
     offer_rules.confirm(session, offer, via="intake")
     if offer.status != "active":
         # Re-confirming a paused or expired offer never silently republishes it.
-        return {"offer": serialize_offer(offer), "message": "Saved. This set is not live yet."}
+        return {"offer": serialize_offer(offer), "went_live": False,
+                "message": "Saved. This set is not live yet."}
+    went_live = offer_rules.maybe_activate(session, shop)
     session.flush()
-    return {"offer": serialize_offer(offer), "message": "Confirmed for this week."}
+    return {"offer": serialize_offer(offer), "went_live": went_live,
+            "message": "Confirmed for this week."}
+
+
+def confirm_all(session: Session, shop: Shop) -> dict:
+    """The weekly ritual in one tap: every active price that needs a tap, confirmed at once.
+
+    Drafts are not confirmed (they are unpublished and need a person), paused prices are not
+    resurrected, and prices already inside the week are counted as skipped rather than re-stamped -
+    the count the shop reads should be the work the tap actually did.
+    """
+    confirmed = 0
+    skipped = 0
+    for offer in shop_offers(session, shop):
+        if offer.status != "active" or offer_state(offer) not in ("unconfirmed", "expiring"):
+            skipped += 1
+            continue
+        offer_rules.confirm(session, offer, via="intake")
+        confirmed += 1
+    went_live = offer_rules.maybe_activate(session, shop)
+    session.flush()
+    if confirmed == 0:
+        message = "Nothing needed a tap this week."
+    elif confirmed == 1:
+        message = "1 price confirmed for this week."
+    else:
+        message = f"{confirmed} prices confirmed for this week."
+    if went_live:
+        message += " Your prices are showing to drivers now."
+    return {"confirmed": confirmed, "skipped": skipped, "went_live": went_live,
+            "message": message}
 
 
 def pause_offer(session: Session, shop: Shop, offer_id, reason: Optional[str] = None) -> dict:

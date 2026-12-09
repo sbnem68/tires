@@ -144,7 +144,10 @@ def test_a_stale_price_leaves_the_site_and_comes_back_when_confirmed(client, ses
     assert str(offer.id) in public_ids(client)
 
 
-def test_a_changed_price_is_not_a_confirmation_and_needs_publishing(client, session):
+def test_a_price_change_outside_the_band_holds_for_publishing(client, session):
+    # Since AG-0073 a change inside +/-30% publishes immediately (the band is the reason the reminder
+    # email's link is worth tapping). A change outside it still waits for a person - that is what this
+    # test now pins: $520 to $300 is a 42% cut, which is the shape of a decimal point in the wrong place.
     shop = make_shop(session, slug="intake-reprice")
     offer = make_offer(session, shop)
     session.flush()
@@ -152,12 +155,12 @@ def test_a_changed_price_is_not_a_confirmation_and_needs_publishing(client, sess
     session.flush()
     assert str(offer.id) in public_ids(client)
 
-    response = client.post(f"/api/shop/{token}/offers/{offer.id}/confirm", json={"price_all_in": "480"})
+    response = client.post(f"/api/shop/{token}/offers/{offer.id}/confirm", json={"price_all_in": "300"})
     assert response.status_code == 200, response.text
-    assert "publishing" in response.json()["message"].lower()
+    assert "check it" in response.json()["message"].lower()
     session.refresh(offer)
     assert offer.status == "draft"
-    assert offer.price_all_in_cents == 48000
+    assert offer.price_all_in_cents == 30000
     # The old price is off the site immediately rather than showing a number the shop has replaced.
     assert str(offer.id) not in public_ids(client)
 

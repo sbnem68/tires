@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { CheckCircle2, Loader2, Lock, Plus } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import { formatPrice } from "@/lib/offers";
-import { addOffer, confirmOffer, getShop, pauseOffer, shopProblem } from "@/lib/shopApi";
+import { addOffer, confirmAllOffers, confirmOffer, getShop, pauseOffer, setQuiet, shopProblem } from "@/lib/shopApi";
 
 /**
  * The shop's own page, opened from the private link we email them (Checkpoint 9).
@@ -307,6 +307,34 @@ export default function ShopPage() {
     }
   };
 
+  const confirmAll = async () => {
+    setBusyId("all");
+    setNotice("");
+    try {
+      const result = await confirmAllOffers(token);
+      setNotice(result.message || "");
+      load();
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const toggleReminders = async () => {
+    setBusyId("quiet");
+    setNotice("");
+    try {
+      const result = await setQuiet(token, !(shop?.nudge_opt_in ?? true));
+      setNotice(result.message || "");
+      load();
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const shop = view?.shop;
   const summary = view?.summary;
   const capacity = view?.capacity;
@@ -348,9 +376,11 @@ export default function ShopPage() {
 
             <section className="mt-4 rounded-2xl border bg-card p-4" data-testid="shop-summary">
               <p className="text-sm">
-                <strong data-testid="shop-summary-live">{summary.live}</strong> of{" "}
+                <strong data-testid="shop-summary-live">
+                  {view.visibility && view.visibility.showing === false ? 0 : summary.live}
+                </strong> of{" "}
                 <strong data-testid="shop-summary-total">{summary.total}</strong> prices are showing to
-                drivers.
+                drivers{view.visibility && view.visibility.showing === false ? " yet" : ""}.
                 {summary.needs_confirmation > 0 && (
                   <>
                     {" "}
@@ -370,6 +400,42 @@ export default function ShopPage() {
                   {week.open > 0 ? `, ${week.open} still waiting` : ""}.
                 </p>
               )}
+              {view.visibility && view.visibility.showing === false && (
+                <div className="mt-3 rounded-xl border border-dashed p-3 text-xs" data-testid="shop-visibility">
+                  <p className="font-medium">Drivers can’t see these prices yet.</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {view.visibility.reason} One confirmed price, how many installs a day you can take,
+                    and your address are what make the listing live — nothing else is needed.
+                  </p>
+                </div>
+              )}
+              {view.visibility && view.visibility.showing && (
+                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-visibility">
+                  {view.visibility.went_live_at
+                    ? "Your prices are showing to drivers. This listing went live on the day you confirmed your first price."
+                    : "Your prices are showing to drivers."}
+                </p>
+              )}
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border p-3">
+                <div>
+                  <p className="text-sm font-medium">Remind me when a price needs a tap</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    At most once a week, and only when something is actually about to stop showing.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={shop.nudge_opt_in ?? true}
+                  aria-label="Remind me when a price needs a tap"
+                  disabled={busyId === "quiet"}
+                  onClick={toggleReminders}
+                  data-testid="shop-reminders"
+                  className="t4t-focus min-h-[44px] min-w-[64px] shrink-0 rounded-full border px-3 text-sm font-semibold disabled:opacity-60"
+                >
+                  {(shop.nudge_opt_in ?? true) ? "On" : "Off"}
+                </button>
+              </div>
               {capacity && (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-capacity">
                   Your listing: {capacity.used} of {capacity.limit} prices used
@@ -388,7 +454,18 @@ export default function ShopPage() {
 
             {needing.length > 0 && (
               <section className="mt-6" aria-labelledby="shop-needing">
-                <h2 id="shop-needing" className="font-heading text-lg font-semibold">Needs a tap this week</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="shop-needing" className="font-heading text-lg font-semibold">Needs a tap this week</h2>
+                  <button
+                    type="button"
+                    onClick={confirmAll}
+                    disabled={busyId === "all"}
+                    data-testid="shop-confirm-all"
+                    className="t4t-btn-primary t4t-focus min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60"
+                  >
+                    {busyId === "all" ? "Confirming…" : "These are still right — confirm all"}
+                  </button>
+                </div>
                 <div className="mt-3 grid gap-3">
                   {needing.map((offer) => (
                     <OfferCard

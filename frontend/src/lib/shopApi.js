@@ -16,6 +16,14 @@ export const confirmOffer = (token, offerId, price) =>
     .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/confirm`, price ? { price_all_in: price } : {})
     .then((response) => response.data);
 
+/** The weekly ritual in one tap: every price that needs a tap, confirmed at once. */
+export const confirmAllOffers = (token) =>
+  axios.post(`${base(token)}/offers/confirm-all`).then((response) => response.data);
+
+/** The reminder switch: on or off, from the page or from an email's footer link. */
+export const setQuiet = (token, optIn) =>
+  axios.post(`${base(token)}/quiet`, { opt_in: optIn }).then((response) => response.data);
+
 export const pauseOffer = (token, offerId, reason) =>
   axios
     .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/pause`, reason ? { reason } : {})

@@ -59,6 +59,16 @@ def email_from() -> str:
     return os.environ.get("EMAIL_FROM", "").strip() or "Tires4Today <no-reply@tires4today.ca>"
 
 
+def email_reply_to() -> str:
+    """Where a shop's reply actually lands.
+
+    `EMAIL_FROM` defaults to `no-reply@tires4today.ca` while the receipt and the ask email both invite a
+    reply, so without this header a shop that answers is writing to nobody. One setting, one header, on
+    every outbound message.
+    """
+    return os.environ.get("EMAIL_REPLY_TO", "").strip()
+
+
 def public_app_url() -> str:
     return os.environ.get("PUBLIC_APP_URL", "").strip().rstrip("/")
 
@@ -265,6 +275,9 @@ def _send(to_address: str, subject: str, body: str) -> dict:
     message["From"] = email_from()
     message["To"] = to_address
     message["Subject"] = subject
+    reply_to = email_reply_to()
+    if reply_to:
+        message["Reply-To"] = reply_to
     message.set_content(body)
     try:
         host = os.environ.get("SMTP_HOST", "")

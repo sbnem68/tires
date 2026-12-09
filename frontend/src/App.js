@@ -15,6 +15,7 @@ import HomePage from "@/pages/HomePage";
 import NotFoundPage from "@/pages/NotFoundPage";
 import QuotePage from "@/pages/QuotePage";
 import ShopPage from "@/pages/ShopPage";
+import ShopQuietPage from "@/pages/ShopQuietPage";
 import ShopReplyPage from "@/pages/ShopReplyPage";
 import TireMatchPage from "@/pages/TireMatchPage";
 
@@ -41,6 +42,7 @@ function App() {
           <Route path="/q/:token" element={<QuotePage />} />
           {/* The shop's own private link, same idea and same place in the route order. */}
           <Route path="/shop/:token" element={<ShopPage />} />
+          <Route path="/shop/:token/quiet" element={<ShopQuietPage />} />
           {/* The shop's reply to an ask, opened from the email. Same credential model, same place. */}
           <Route path="/r/:token" element={<ShopReplyPage />} />
           <Route path="/:citySlug" element={<CityPage />} />

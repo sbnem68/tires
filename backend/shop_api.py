@@ -67,3 +67,26 @@ def pause_offer(token: str, offer_id: str, body: Optional[dict] = Body(default=N
     result = _wrap(intake.pause_offer, session, shop, offer_id, (body or {}).get("reason"))
     session.commit()
     return result
+
+
+@router.post("/{token}/offers/confirm-all")
+def confirm_all_offers(token: str, session: Session = Depends(get_session)):
+    """The weekly ritual in one tap: every active price that needs a tap, confirmed at once."""
+    shop = _shop(token, session)
+    result = _wrap(intake.confirm_all, session, shop)
+    session.commit()
+    return result
+
+
+@router.post("/{token}/quiet")
+def set_quiet(token: str, body: Optional[dict] = Body(default=None),
+              session: Session = Depends(get_session)):
+    """The one-tap reminder switch, from the page and from every email's footer link."""
+    shop = _shop(token, session)
+    body = body if isinstance(body, dict) else {}
+    opt_in = body.get("opt_in")
+    if opt_in is None:
+        opt_in = not bool(shop.nudge_opt_in)
+    result = _wrap(intake.set_reminders, session, shop, bool(opt_in))
+    session.commit()
+    return result

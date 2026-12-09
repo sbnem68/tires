@@ -208,6 +208,12 @@ def _slots_line(shop: Shop) -> str:
     return f"Your listing holds {cap} pair prices and {cap} sets of 4."
 
 
+def _link_line(shop: Shop) -> str:
+    """The shop's own link, from the one helper, imported here to keep the module boundary clean."""
+    from intake import intake_url
+    return intake_url(shop) or "(the link we last sent you)"
+
+
 def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
                  now: Optional[datetime] = None) -> dict:
     """The email the shop receives. Same numbers as the JSON, written for a counter, not a dashboard."""
@@ -244,7 +250,8 @@ def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         receipt["ask_of_the_shop"],
         "",
         _slots_line(shop),
-        "Reply to this email if you want more slots, or open your own link for this week's prices.",
+        "Reply to this email if you want more slots, or open your own link for this week's prices:",
+        _link_line(shop),
         "",
         "Sam",
         "Tires4Today",

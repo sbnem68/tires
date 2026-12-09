@@ -244,3 +244,54 @@ test("a week with no requests says so plainly instead of hiding", async () => {
     "we sent you 0 requests, you answered 0",
   );
 });
+
+test("the weekly ritual is one tap: confirm all posts once and reports the count", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  axios.post.mockResolvedValueOnce({ data: { confirmed: 1, skipped: 1, went_live: false, message: "1 price confirmed for this week." } });
+  axios.get.mockResolvedValueOnce({ data: view({ summary: { ...view().summary, live: 2, needs_confirmation: 0 } }) });
+
+  await click("shop-confirm-all");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers/confirm-all`);
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("1 price confirmed");
+});
+
+test("the reminder switch is on by default and turns off in one tap", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  const toggle = container.querySelector('[data-testid="shop-reminders"]');
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+  axios.post.mockResolvedValueOnce({ data: { nudge_opt_in: false, message: "Reminders are off. Your weekly numbers still arrive." } });
+  axios.get.mockResolvedValueOnce({ data: view({ shop: { ...view().shop, nudge_opt_in: false } }) });
+
+  await click("shop-reminders");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/quiet`, { opt_in: false });
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("Reminders are off");
+});
+
+test("a shop whose prices cannot show is told why, not left with a false four", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      visibility: { showing: false, reason: "The shop is onboarding, so no price can show yet.", went_live_at: null },
+    }),
+  });
+  await render();
+
+  const line = container.querySelector('[data-testid="shop-visibility"]');
+  expect(line).not.toBeNull();
+  expect(line.textContent).toContain("onboarding");
+  expect(container.querySelector('[data-testid="shop-summary-live"]').textContent.trim()).toBe("0");
+  expect(text()).toContain("yet");
+});
+
+test("a live shop sees that it is live", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({ visibility: { showing: true, reason: null, went_live_at: "2026-12-09T14:02:00+00:00" } }),
+  });
+  await render();
+  expect(container.querySelector('[data-testid="shop-visibility"]').textContent).toContain("showing to drivers");
+  expect(container.querySelector('[data-testid="shop-summary-live"]').textContent.trim()).toBe("1");
+});

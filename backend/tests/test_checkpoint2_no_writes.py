@@ -103,6 +103,11 @@ def test_every_api_route_is_read_only():
                             "/api/shop/{token}/offers",
                             "/api/shop/{token}/offers/{offer_id}/confirm",
                             "/api/shop/{token}/offers/{offer_id}/pause",
+                            # The onboarding loop (AG-0073): one tap confirms the prices the shop already
+                            # published, and the switch turns reminders off. Neither can invent a price,
+                            # publish a draft or reach another shop; both are gated by the same token.
+                            "/api/shop/{token}/offers/confirm-all",
+                            "/api/shop/{token}/quiet",
                             "/api/admin/shops/{shop_id}/intake-link",
                             "/api/admin/offers/{offer_id}/confirm",
                             # The listing a shop may hold: four prices free, more when it buys more.
@@ -149,8 +154,10 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
     # Shop writers all carry a token in the path and refuse an unknown one without touching a row.
     shop_writers = sorted(r.path for r in writers if r.path.startswith("/api/shop/"))
     assert shop_writers == ["/api/shop/{token}/offers",
+                            "/api/shop/{token}/offers/confirm-all",
                             "/api/shop/{token}/offers/{offer_id}/confirm",
-                            "/api/shop/{token}/offers/{offer_id}/pause"]
+                            "/api/shop/{token}/offers/{offer_id}/pause",
+                            "/api/shop/{token}/quiet"]
     before = record_counts()
     for route in writers:
         path = route.path.replace("{offer_id}", "00000000-0000-0000-0000-000000000000")
