@@ -41,4 +41,10 @@ EXPOSE 8080
 # Migrations and the idempotent location seed run on boot, then the API and the site come up.
 # APP_ENV is deliberately not defaulted here: the host sets it, and an unset value fails closed
 # to production behaviour rather than exposing staging data.
-CMD ["sh", "-c", "alembic upgrade head && python seed.py && exec uvicorn server:app --host 0.0.0.0 --port ${PORT:-8080}"]
+#
+# On staging only, the preview also opens one city with the built-in demo pair, so a driver can walk
+# the whole journey (prices, request, quote) instead of landing on "no matching offers". Both the
+# tool and the data are staging-gated: scenario_open_city.py refuses to run in production, and the
+# flag it writes names the launch a staging scenario rather than a real approval. The step is
+# idempotent (shops and offers are matched on slug), so every boot leaves the same two shops.
+CMD ["sh", "-c", "alembic upgrade head && python seed.py && if [ \"$APP_ENV\" = \"staging\" ] || [ \"$APP_ENV\" = \"development\" ]; then python scenario_open_city.py --city hamilton --demo || echo 'demo scenario failed; serving without it'; fi; exec uvicorn server:app --host 0.0.0.0 --port ${PORT:-8080}"]
