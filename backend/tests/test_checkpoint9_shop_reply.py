@@ -25,7 +25,7 @@ import routing  # noqa: E402
 import server  # noqa: E402
 import shop_reply  # noqa: E402
 from db import engine, get_session  # noqa: E402
-from models import City, Lead, LeadEvent, Shop, ShopOffer  # noqa: E402
+from models import City, Lead, LeadEvent, Quote, Shop, ShopOffer  # noqa: E402
 
 SIZE = "215/65R16"
 ADMIN = {"Authorization": "Bearer reply-test-token"}
@@ -241,6 +241,55 @@ def test_yes_confirms_at_the_listed_price_and_names_the_shop_as_the_actor(client
         LeadEvent.lead_id == lead.id,
         LeadEvent.event_type == "shop_availability_confirmed")).one()
     assert event.actor == "shop"
+
+
+def test_a_yes_can_carry_a_time_and_the_driver_gets_a_real_date(client, session):
+    shop, lead = asked_lead(session)
+    # "Tomorrow morning" must become a date at the moment it is picked, not a word that drifts.
+    response = client.post(f"/api/public/shop-reply/{lead.ask_reply_token}/answer",
+                           json={"outcome": "confirmed", "window": "tomorrow_morning"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["answer"]["window"].endswith("morning")
+
+    session.expire(lead)
+    assert lead.shop_confirmation["window"] == "tomorrow_morning"
+    assert lead.shop_confirmation["appointment_at"]
+    quote = session.scalars(select(Quote).where(Quote.lead_id == lead.id)).one()
+    assert quote.appointment_at is not None
+    assert quote.appointment_at.date() > lead.shop_confirmed_at.date()
+
+
+def test_a_time_is_optional_and_only_an_offered_one_is_accepted(client, session):
+    shop, lead = asked_lead(session)
+    assert state(client, lead.ask_reply_token).json()["windows"]
+    refused = client.post(f"/api/public/shop-reply/{lead.ask_reply_token}/answer",
+                          json={"outcome": "confirmed", "window": "sunday_brunch"})
+    assert refused.status_code == 422
+    assert "already passed" in refused.json()["detail"]
+    # With no window at all the yes is still the whole answer.
+    ok = client.post(f"/api/public/shop-reply/{lead.ask_reply_token}/answer",
+                     json={"outcome": "confirmed"})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["answer"]["window"] is None
+
+
+def test_a_time_cannot_be_attached_to_a_gone(client, session):
+    shop, lead = asked_lead(session)
+    response = client.post(f"/api/public/shop-reply/{lead.ask_reply_token}/answer",
+                           json={"outcome": "unavailable", "window": "tomorrow_morning"})
+    assert response.status_code == 422
+    assert "only goes with the yes" in response.json()["detail"]
+
+
+def test_windows_that_have_passed_are_not_offered():
+    # At 4pm the morning is gone, so the page must not show it.
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    late = datetime(2026, 12, 9, 16, 0, tzinfo=ZoneInfo("America/Toronto"))
+    keys = [item["key"] for item in shop_reply.offered_windows(late)]
+    assert keys == ["tomorrow_morning", "tomorrow_afternoon"]
 
 
 def test_the_second_tap_writes_nothing(client, session):

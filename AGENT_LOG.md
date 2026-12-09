@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 10:55 by AG-0042 (sandbox clock, which reads about 45 minutes behind the
-  user's machine; AG-0042's commit is the one that matters)
-- Branch / HEAD: `main` at AG-0042's commit (its parent is `f73b2d6`, AG-0041)
+- Updated (UTC): 2026-12-09 11:40 by AG-0043 (sandbox clock, which reads about 45 minutes behind the
+  user's machine; AG-0043's commit is the one that matters)
+- Branch / HEAD: `main` at AG-0043's commit (its parent is `06a74fe`, AG-0042)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -82,9 +82,9 @@ Updated by the most recent entry. Keep to one screen.
   CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033, AG-0034 and AG-0035 built the shop
   side, the receipt routine and the operator's day Sam asked for in this thread, AG-0037 built the
   one-tap shop reply, AG-0038 made a recorded confirmation draw and send its own quote, AG-0039 gave
-  the driver one tap to ask for an aged price to be checked again, and AG-0040 appraised the
-  shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`. AG-0041 put the vehicle on the shop's ask;
-  AG-0042 put the meaning of "all-in" there too
+  the driver one tap to ask for an aged price to be checked again, AG-0040 appraised the
+  shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`, AG-0041 put the vehicle on the shop's ask,
+  AG-0042 put the meaning of "all-in" there, and AG-0043 let the yes carry a time
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -92,25 +92,24 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0042): frontend 200 of 200 across 17 suites; backend 353 pass /
+- Test state (local, last full run, AG-0043): frontend 203 of 203 across 17 suites; backend 357 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles
 - Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
-  database only). Supabase is still at `0004` and has not been migrated. AG-0041 and AG-0042 added no
-  migration
+  database only). Supabase is still at `0004` and has not been migrated. AG-0041 to AG-0043 added no
+  migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0042 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0043 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
 - Approved next action: Sam approved the reasoning and asked that nothing be made harder than it needs
-  to be, which is why AG-0041 and AG-0042 are one email line and one caption each. Next in the
-  proposal's order: a structured "propose a time" on the reply page, then minimum notice as display
-  only, then recording came / did not come. Deliberately not built, with reasons in AG-0042: an
-  exclusions editor and a deposit. Still unanswered: migrations `0005`-`0009` on Supabase, SMS, and the
-  alternatives a "gone" answer deserves
+  to be, which is why AG-0041 to AG-0043 are an email line, a caption and an optional chip row. Next in
+  the proposal's order: minimum notice as display only, then recording came / did not come. Deliberately
+  not built, with reasons in AG-0042: an exclusions editor and a deposit. Still unanswered: migrations
+  `0005`-`0009` on Supabase, SMS, and the alternatives a "gone" answer deserves
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
   the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
@@ -125,7 +124,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0042 | Perplexity Computer `/root` | the all-in sentence on the shop's ask (routing, shop_reply, ShopReplyPage) and its tests | `main` | 2026-12-09 10:35 | done, pushed with its entry |
+| AG-0043 | Perplexity Computer `/root` | the optional time window on the shop's yes (shop_reply, routing, quotes, public_api, ShopReplyPage, QuotePage) and its tests | `main` | 2026-12-09 11:05 | done, pushed with its entry |
 
 ---
 
@@ -1955,4 +1954,53 @@ read the "Half-written" block before you touch code.
 - Next action: a structured "propose a time" on the shop's answer, so a yes arrives with a window
   attached instead of a follow-up call - then minimum notice as display only, then recording came /
   did not come
+- Snapshot updated: yes
+
+### AG-0043 — 2026-12-09 11:40 UTC — The yes can carry a time, in one more tap
+
+- Agent / session: Perplexity Computer (`/root`), cloud sandbox, continuing this thread's build
+- Branch / base / HEAD: `main` from `06a74fe` (AG-0042), ended at this entry's commit
+- Checkpoint / authorisation: Sam, in this thread ("ok" after AG-0041/AG-0042 were pushed, following
+  the standing instruction to use judgement and not make things harder, and the proposal's order).
+  This is item three of `PROPOSAL_SHOP_RELAY.md`
+- Scope claimed: an optional time on the shop's yes, and its display to the driver. Deliberately left
+  alone: the operator's own answer form, the booking route, the receipt, and every other proposal item
+- Files changed: `backend/shop_reply.py` (`WINDOWS`, `offered_windows()`, `resolve_window()`,
+  `window_label()`, `windows` in `public_state`, `window` on `record`), `backend/routing.py`
+  (`record_answer` keeps the window on the confirmation), `backend/public_api.py` (passes the field),
+  `backend/quotes.py` (`checked` exposes it), `frontend/src/pages/ShopReplyPage.jsx` (chip row and the
+  saved line), `frontend/src/pages/QuotePage.jsx` (the checked line names the window), both test files
+  (4 backend tests, 3 frontend tests), plus this file and the three state documents
+- Why a window and not an appointment picker: a shop at the counter should not type a date into a
+  phone, and an exact time is a promise nobody can keep. Four windows - today morning, today afternoon,
+  tomorrow morning, tomorrow afternoon - resolve to a real date at the moment the shop taps, so
+  "tomorrow" never drifts and the driver reads "Thu 10 Dec, morning" rather than a word that goes stale.
+  Windows whose time has already gone are not offered at all, by hour, in the shop's own timezone
+- It is optional everywhere. A yes with no time is still the whole answer; the chips only appear under
+  a yes, and a time attached to a "gone" is refused because it would be a promise we cannot keep
+- The driver gets it for free: `quotes.create` already copies `appointment_at` from the confirmation,
+  which the driver's email already prints, so the win is one chip rather than new machinery. The quote
+  page's checked line says "They can take it Thu 10 Dec, morning."
+- Commands run: `python3 -m pytest -n 0 -q backend/tests` (357 pass, 14 by-design failures),
+  `CI=true npx craco test --watchAll=false` (203 pass, 17 suites), `CI=true npx craco build` (compiles,
+  then `git checkout frontend/yarn.lock` and `rm frontend/package-lock.json`),
+  `python3 scripts/agent_log_check.py` (fails on AG-0022 only, so this commit carries
+  `SKIP_AGENT_LOG=1`)
+- Tests: 4 new backend tests (a yes with a window stores the label and produces a quote with a later
+  `appointment_at`; an unknown window is refused with "already passed" and a bare yes still works; a
+  window on "gone" is refused; at 4pm only tomorrow's windows are offered), 3 new frontend tests (the
+  chip submits `window` and the saved line shows the pinned date; no chips on the different-set choice;
+  the quote page prints the window). The suite moved 353 -> 357 backend and 200 -> 203 frontend with
+  the 14 by-design failures unchanged
+- Decisions / approvals: no new question for Sam. Two design choices are recorded so they are not
+  reopened: windows are relative-but-resolved (never a relative string shown to the driver), and the
+  operator's answer form was left as it is because it already accepts `appointment_at` and the desk's
+  job is not to change here
+- Blockers / risks: with no scheduler, nothing reminds anybody of the window - it is displayed, not
+  enforced, which is what the next item (minimum notice as display only) will say out loud. Business
+  hours vary by shop, so the 9am-12pm and 1-5pm bands are an approximation the shop can correct in
+  words; a shop that opens at 7am will find the bands late
+- Deployment: none. Supabase still at `0004`; no migration was needed
+- Next action: minimum notice as display only - show the driver the earliest a shop could realistically
+  take them, without turning it into a field the shop must maintain - then recording came / did not come
 - Snapshot updated: yes

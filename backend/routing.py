@@ -491,6 +491,10 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
     payload = {"shop_id": str(shop.id), "shop_name": shop.name, "outcome": outcome,
                "price_all_in_cents": price,
                "appointment_at": appointment.isoformat() if appointment else None, "note": note or None,
+               # The window the shop named, if it named one. The date is already resolved, so this
+               # label is what both the driver and the desk read instead of a phone call.
+               "window": (str(body.get("window") or "").strip() or None),
+               "window_label": (str(body.get("window_label") or "").strip() or None),
                # Who answered. The driver-facing quote says the shop confirmed it; this is how the
                # page knows whether a person typed it in or the shop tapped it themselves.
                "via": actor}

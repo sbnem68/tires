@@ -3,9 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 05:55 EST (AG-0042 - "all-in" now means the same thing on the shop's ask as on
-the driver's quote: one sentence, derived from the shop's own flags; see
-`AGENT_LOG.md` AG-0042 for the newest entry and its Status Snapshot for the one-screen version of this
+Updated: 2026-12-09, 06:40 EST (AG-0043 - a yes from the shop can now carry an optional time window,
+resolved to a real date, and the driver's quote shows it; see
+`AGENT_LOG.md` AG-0043 for the newest entry and its Status Snapshot for the one-screen version of this
 file)
 
 ## Current baseline
@@ -30,7 +30,14 @@ file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0042): "all-in" means the same thing on both screens. The ask email and
+- Latest slice (2026-12-09, AG-0043): the yes can carry a time. When a shop taps "Yes, still
+  available" the reply page offers four optional chips - today morning, today afternoon, tomorrow
+  morning, tomorrow afternoon - and the one it taps resolves to a real date at that moment, so the
+  driver reads "Thu 10 Dec, morning" instead of a word that goes stale. Windows already past are not
+  offered; a clock is never a required field; a time on "gone" is refused. The driver's quote and its
+  email show the window, because `appointment_at` was already plumbed through. No migration. 4 backend
+  tests, 3 frontend tests. Nothing deployed.
+- Previous slice (2026-12-09, AG-0042): "all-in" means the same thing on both screens. The ask email and
   the one-tap reply page now say what the listed price covers, in words taken from the shop's own
   inclusion flags ("The price covers the tires, mounting, balancing, taking the old tires away and
   taxes - nothing added at the counter"), and name anything missing rather than glossing it. No new
@@ -90,8 +97,8 @@ file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0042): frontend 200 of 200 across 17 suites; backend
-  353 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0043): frontend 203 of 203 across 17 suites; backend
+  357 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the

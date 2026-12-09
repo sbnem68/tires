@@ -47,6 +47,7 @@ export default function ShopReplyPage() {
   const [problem, setProblem] = useState("");
   const [choice, setChoice] = useState(preselected);
   const [note, setNote] = useState("");
+  const [window, setWindow] = useState("");
   const [price, setPrice] = useState("");
   const [sending, setSending] = useState(false);
   const [sendProblem, setSendProblem] = useState("");
@@ -80,6 +81,7 @@ export default function ShopReplyPage() {
       }
       body.note = note.trim();
     }
+    if (choice === "confirmed" && window) body.window = window;
     if (choice === "confirmed" && state?.price_required) {
       const cents = Math.round(parseFloat(price.replace(/[^0-9.]/g, "")) * 100);
       if (!Number.isFinite(cents) || cents <= 0) {
@@ -179,6 +181,11 @@ export default function ShopReplyPage() {
                   <Icon className="h-5 w-5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                   {answered.label}
                 </p>
+                {answered.window && (
+                  <p className="mt-2 text-sm" data-testid="reply-window-saved">
+                    You said they could come {answered.window}. The driver sees that with the price.
+                  </p>
+                )}
                 {answered.note && (
                   <p className="mt-2 text-sm text-muted-foreground" data-testid="reply-answer-note">{answered.note}</p>
                 )}
@@ -219,6 +226,30 @@ export default function ShopReplyPage() {
                     );
                   })}
                 </div>
+
+                {choice === "confirmed" && state.windows?.length > 0 && (
+                  <div className="mt-4" data-testid="reply-windows">
+                    <p className="text-sm font-medium">
+                      When could they come? <span className="font-normal text-muted-foreground">Optional.</span>
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {state.windows.map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setWindow(window === item.key ? "" : item.key)}
+                          aria-pressed={window === item.key}
+                          className={`t4t-focus rounded-full border px-3 py-1.5 text-xs ${
+                            window === item.key ? "border-[hsl(var(--t4t-cta))] bg-muted font-semibold" : "bg-background hover:bg-muted"
+                          }`}
+                          data-testid={`reply-window-${item.key}`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {choice === "alternative" && (
                   <label className="mt-4 block text-sm font-medium" htmlFor="reply-note">

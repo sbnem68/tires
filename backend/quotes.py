@@ -204,6 +204,8 @@ def checked(session: Session, lead: Lead) -> dict:
                          if lead.shop_confirmed_at else None),
         "confirmed_by": confirmation.get("via") or "operator",
         "note": confirmation.get("note"),
+        # A time the shop named, already resolved to a date. Absent when the shop did not say.
+        "window": confirmation.get("window_label"),
     }
 
 

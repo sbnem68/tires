@@ -900,6 +900,28 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
 - Copy rule unchanged: the request asks us to confirm. It does not hold stock, book a visit or move a
   price - the shop still answers, and the answer still comes back as a fresh quote.
 
+### 2026-12-09 — The yes can carry a time
+
+- Checkpoint: 9 (shop side), the third item `PROPOSAL_SHOP_RELAY.md` recommended
+- Type: Scope continuation
+- Proposed by: the proposal's concierge idea, reframed as a structured time on the shop's answer
+- Approved by: Sam, in the working thread ("ok"), under the standing instruction to use judgement and
+  keep friction low for every party (nothing deployed, no migration)
+- Reason: a yes with no time leaves the driver with a price and no idea when to turn up, which is the
+  phone call the flow exists to remove. Asking a person at a counter to type a date into a phone is
+  friction, so the page offers four chips and requires none.
+- Impact: `shop_reply.WINDOWS`, `offered_windows()` (past windows are not offered), `resolve_window()`
+  (a chip becomes a real date at the moment it is tapped) and `window_label()`; `record` accepts an
+  optional `window`, refuses one that has passed and refuses one attached to anything but a yes;
+  `routing.record_answer` keeps `window` and `window_label` on the confirmation, so `quotes.create`
+  copies `appointment_at` exactly as it already did and the driver's email and `QuotePage` print the
+  date. `public_state` exposes the offered windows and the saved label.
+- Copy rule unchanged and re-tested: a window is what the shop said it could do, not a booking and not
+  a hold. The page says so, and the driver is still told they pay the shop in person.
+- Status: Implemented and tested locally (backend 357 pass / 14 by-design failures, 4 new tests;
+  frontend 203 pass across 17 suites, 3 new tests; production build compiles). Not deployed; Supabase
+  remains at `0004`.
+
 ### 2026-12-09 — "All-in" means the same thing on both screens
 
 - Checkpoint: 9 (shop side), the second item `PROPOSAL_SHOP_RELAY.md` recommended

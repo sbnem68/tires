@@ -28,8 +28,9 @@ postal code. The token reaches exactly one lead, and it cannot be used to read o
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -57,6 +58,20 @@ CHOICE_HINTS = {
 }
 
 
+# Two days of windows, no calendar. A shop tapping at the counter should not be asked to type a date
+# into a phone, and the driver only needs to know roughly when to turn up. Each window resolves to a
+# real date the moment the shop picks it, so the answer never drifts ("tomorrow" stays the day the
+# shop meant), and the driver's quote can print a date rather than a relative word.
+SHOP_TZ = ZoneInfo("America/Toronto")
+WINDOWS = (
+    # key, label on the page, days from today, hour it starts, last hour it is still offered
+    ("today_morning", "Today, morning (9am-12pm)", 0, 9, 11),
+    ("today_afternoon", "Today, afternoon (1-5pm)", 0, 13, 16),
+    ("tomorrow_morning", "Tomorrow, morning (9am-12pm)", 1, 9, None),
+    ("tomorrow_afternoon", "Tomorrow, afternoon (1-5pm)", 1, 13, None),
+)
+
+
 class ShopReplyError(Exception):
     """A reply that cannot be recorded, with the sentence the page shows."""
 
@@ -68,6 +83,37 @@ class ShopReplyError(Exception):
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# --------------------------------------------------------------------------- when they could do it
+
+def offered_windows(now: Optional[datetime] = None) -> list[dict]:
+    """Only the windows that are still ahead. A time that has passed is not offered at all."""
+    local = (now or _now()).astimezone(SHOP_TZ)
+    return [{"key": key, "label": label}
+            for key, label, _days, _hour, cutoff in WINDOWS
+            if cutoff is None or local.hour < cutoff]
+
+
+def resolve_window(key: str, now: Optional[datetime] = None) -> datetime:
+    """Turn "tomorrow morning" into a real instant, and refuse one that has already gone."""
+    key = (key or "").strip().lower()
+    if key not in {item["key"] for item in offered_windows(now)}:
+        raise ShopReplyError("That time has already passed. Pick one of the times on the page.", 422)
+    local = (now or _now()).astimezone(SHOP_TZ)
+    for window_key, _label, days, hour, _cutoff in WINDOWS:
+        if window_key == key:
+            start = (local + timedelta(days=days)).replace(hour=hour, minute=0, second=0,
+                                                           microsecond=0)
+            return start
+    raise ShopReplyError("Pick one of the times on the page.", 422)
+
+
+def window_label(at: datetime) -> str:
+    """The shop's window, said back with the date pinned to it."""
+    local = at.astimezone(SHOP_TZ) if at.tzinfo else at
+    part = "morning" if local.hour < 12 else "afternoon"
+    return f"{local:%a %d %b}, {part}"
 
 
 # --------------------------------------------------------------------------- the token
@@ -116,6 +162,7 @@ def public_state(session: Session, lead: Lead) -> dict:
             "label": routing.OUTCOME_LABELS.get(answered.get("outcome") or "", ""),
             "note": answered.get("note"),
             "at": answered.get("confirmed_at") or answered.get("recorded_at"),
+            "window": answered.get("window_label"),
             "counts_as_confirmation": lead.shop_confirmed_at is not None,
         }
 
@@ -157,6 +204,9 @@ def public_state(session: Session, lead: Lead) -> dict:
         "answer": answer,
         "choices": [{"outcome": outcome, "label": CHOICE_LABELS[outcome],
                      "hint": CHOICE_HINTS[outcome]} for outcome in CHOICES],
+        # Offered only while they are still ahead, and only where the page asks for an answer: the
+        # shop can say when, but it is never a required field.
+        "windows": offered_windows() if not closed and answered is None else [],
     }
 
 
@@ -182,7 +232,7 @@ def links(lead: Lead, token: str, base_url: str) -> dict:
 # --------------------------------------------------------------------------- recording it
 
 def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = None,
-           price_all_in_cents: Optional[int] = None) -> dict:
+           price_all_in_cents: Optional[int] = None, window: Optional[str] = None) -> dict:
     """Record what the shop tapped, with the same rules as the operator's own entry.
 
     Idempotent on the same answer: a shop that taps twice, or reloads and taps again, is not an
@@ -215,6 +265,14 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
         body["price_all_in_cents"] = cents
     if outcome == "alternative" and not body["note"]:
         raise ShopReplyError("Say what you can do instead, so the driver gets a real option.", 422)
+    if (window or "").strip() and outcome != "confirmed":
+        # A time only means something on a yes. On a "gone" it would be a promise we cannot keep.
+        raise ShopReplyError("A time only goes with the yes answer.", 422)
+    if (window or "").strip():
+        at = resolve_window(window)
+        body["window"] = window.strip().lower()
+        body["window_label"] = window_label(at)
+        body["appointment_at"] = at.isoformat()
 
     routing.record_answer(session, lead, body, actor="shop")
     if outcome == "confirmed":

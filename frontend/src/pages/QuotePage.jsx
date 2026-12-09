@@ -70,6 +70,7 @@ function CheckedLine({ checked, shopName }) {
   return (
     <p className="mt-4 rounded-xl bg-muted p-3 text-xs text-muted-foreground" data-testid="quote-checked">
       {`Checked with ${shopName || "the shop"} (${by}) ${when(checked.confirmed_at)}.`}
+      {checked.window ? ` They can take it ${checked.window}.` : ""}
       {checked.note ? ` Their words: “${checked.note}”` : ""}
     </p>
   );

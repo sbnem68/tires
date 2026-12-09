@@ -30,6 +30,10 @@ const ask = (overrides = {}) => ({
     price_display: "$565.00 all in",
     all_in: "The price covers the tires, mounting, balancing, taking the old tires away and taxes - nothing added at the counter.",
   },
+  windows: [
+    { key: "today_afternoon", label: "Today, afternoon (1-5pm)" },
+    { key: "tomorrow_morning", label: "Tomorrow, morning (9am-12pm)" },
+  ],
   price_required: false,
   state: "open",
   can_answer: true,
@@ -132,6 +136,31 @@ test("yes answers with no price typed when the listed price is on file", async (
   expect(byTestId("reply-answer")).not.toBeNull();
   expect(text()).toContain("Still available");
   expect(byTestId("reply-form")).toBeNull();
+});
+
+test("a yes can name a time without typing anything", async () => {
+  axios.get.mockResolvedValueOnce({ data: ask() });
+  await render(`/r/${token}?choice=yes`);
+  const chip = byTestId("reply-window-tomorrow_morning");
+  expect(chip).not.toBeNull();
+  await act(async () => { chip.click(); });
+  axios.post.mockResolvedValueOnce({
+    data: ask({
+      state: "answered", can_answer: false, windows: [],
+      answer: { outcome: "confirmed", label: "Still available", note: null,
+                window: "Thu 10 Dec, morning", counts_as_confirmation: true },
+    }),
+  });
+  await submit();
+  expect(axios.post).toHaveBeenCalledWith(`/api/public/shop-reply/${token}/answer`,
+    { outcome: "confirmed", window: "tomorrow_morning" });
+  expect(byTestId("reply-window-saved").textContent).toContain("Thu 10 Dec, morning");
+});
+
+test("no time is asked for on a different-set answer", async () => {
+  axios.get.mockResolvedValueOnce({ data: ask() });
+  await render(`/r/${token}?choice=change`);
+  expect(container.querySelector('[data-testid="reply-windows"]')).toBeNull();
 });
 
 test("shows the car so the shop can check the size before it answers", async () => {

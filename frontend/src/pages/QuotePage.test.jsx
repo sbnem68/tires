@@ -109,6 +109,16 @@ test("shows what the all-in price covers and who checked it", async () => {
   expect(checked.textContent).toContain("Four left, first come.");
 });
 
+test("shows the window the shop named, with the date pinned to it", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    checked: { confirmed_at: "2026-12-09T14:12:00+00:00", confirmed_by: "shop", note: null,
+               window: "Thu 10 Dec, morning" },
+  }) });
+  await render();
+  const checked = container.querySelector('[data-testid="quote-checked"]');
+  expect(checked.textContent).toContain("They can take it Thu 10 Dec, morning.");
+});
+
 test("offers one tap to check an aged price again", async () => {
   axios.get.mockResolvedValueOnce({ data: quote({
     recheck: { can_request: true, reason_code: null, requested_at: null,

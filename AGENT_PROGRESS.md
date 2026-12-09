@@ -577,3 +577,24 @@ compiles. Nothing deployed; no migration, Supabase still at `0004`.
 
 Next in the proposal's order: a structured "propose a time" on the shop's answer.
 
+## 2026-12-09 - The yes can carry a time (AG-0043)
+
+A shop that says "yes, still available" and stops there leaves the driver with a price and no idea when
+to turn up, which is the phone call this whole flow exists to remove. The operator's form could already
+take an appointment time; the shop's one-tap link never asked, because asking a person at a counter to
+type a date into a phone is its own friction.
+
+So the link offers four chips instead - today morning, today afternoon, tomorrow morning, tomorrow
+afternoon - and none of them is required. The one the shop taps is resolved to a real date the instant
+it is picked (`shop_reply.resolve_window`), so "tomorrow" cannot drift: the driver reads "Thu 10 Dec,
+morning" on the quote, and the quote email, which already printed `appointment_at`, prints it too.
+Windows whose time has already gone are not offered at all, judged in the shop's own timezone.
+
+The rules stay as narrow as the rest of the flow: a time only goes with a yes (attaching one to "gone"
+is refused, because it would be a promise nobody can keep), and the window is displayed rather than
+enforced. Nothing reminds anybody of it yet, which is exactly the next item on the list - minimum
+notice as display only.
+
+Test log: backend 357 pass with the same 14 by-design failures; frontend 203 across 17 suites; build
+compiles. No migration; nothing deployed; Supabase still at `0004`.
+

@@ -239,6 +239,7 @@ def answer_shop_reply(token: str, body: dict = Body(...),
             session, lead, outcome,
             note=(body or {}).get("note"),
             price_all_in_cents=(body or {}).get("price_all_in_cents"),
+            window=(body or {}).get("window"),
         )
     except shop_reply.ShopReplyError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
