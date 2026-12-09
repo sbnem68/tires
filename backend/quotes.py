@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import offers as offer_rules
+import photos as photo_rules
 import routing
 from models import City, Lead, LeadEvent, Quote, Shop, ShopOffer
 
@@ -453,6 +454,8 @@ def public_state(session: Session, quote: Quote) -> dict:
             or shop.counter_contact_name,
         },
         "city": city.name if city else None,
+        # The shop's pictures of the set, so the driver sees what they are agreeing to.
+        "photos": photo_rules.photo_strip(session, quote.offer_id) if quote.offer_id else [],
     }
 
 

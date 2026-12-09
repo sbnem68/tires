@@ -76,6 +76,12 @@ def test_every_api_route_is_read_only():
                             # only credential, and the route can only move one sent quote to
                             # accepted - it books nothing and touches no other row.
                             "/api/public/quotes/{token}/accept",
+                            # Checkpoint 8: the pictures a shop sent with an offer. Token-gated, and
+                            # they change what a driver sees about an offer - never the offer's price,
+                            # its status or its shop. Uploading one publishes it with the offer.
+                            "/api/admin/offers/{offer_id}/photos",
+                            "/api/admin/offers/{offer_id}/photos/order",
+                            "/api/admin/offers/{offer_id}/photos/{photo_id}",
                             "/api/public/leads", "/api/public/interest"}
     for route in routes:
         if route.path in allowed_write_routes:

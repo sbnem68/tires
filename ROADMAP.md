@@ -499,6 +499,16 @@ message is built from the shop's confirmation, renders times in the city's own z
 never logs or stores it in the event trail, and treats a failed delivery as a reason to read the link out
 rather than a reason to claim it was sent. SMS remains unbuilt.
 
+**Offer photographs (started 2026-12-09).** Sam's call: images are the largest conversion lever, so a shop
+is asked for 3 to 11 pictures of the actual set and the driver sees them while deciding. `backend/photos.py`
+holds the rules - a file is decoded before it is stored (a renamed executable is refused), re-encoded so no
+EXIF or GPS survives, capped at a 1600px long edge, bounded to 11 per offer with no duplicates and
+positions always 1..n, and fewer than 3 is reported as "needs more" rather than refused. The bytes live in
+the row (`offer_photos`, migration `0004`) because the app has no durable volume where it is deployed; the
+public route serves them with an immutable cache header and a digest ETag, and a picture stops being
+reachable the moment its offer does. The public offer payload and the quote payload both carry the strip,
+so the driver sees the shop's own pictures of the exact set before the ask and again before accepting.
+
 **Two gates, not one.** Checkpoint 8 made the difference explicit: `offers.evaluate_offer` asks
 whether a signed partner may hold an agreed price, while `for_public=True` - used by the public
 results and by `why_not_public` - asks whether a driver may see it. An `onboarding` shop with agreed

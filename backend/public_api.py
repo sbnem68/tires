@@ -11,7 +11,9 @@ other shops' pipelines are never exposed here.
 """
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from uuid import UUID
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -21,8 +23,9 @@ from db import get_session
 import interest
 import leads
 import offers
+import photos as photo_rules
 import quotes as quote_rules
-from models import City
+from models import City, OfferPhoto, ShopOffer
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -62,6 +65,33 @@ def public_config():
         "preview_enabled": not settings.is_production(),
         "site_indexing_enabled": settings.site_indexing_enabled(),
     }
+
+
+@router.get("/offers/{offer_id}/photos/{photo_id}")
+def public_offer_photo(offer_id: UUID, photo_id: UUID, session: Session = Depends(get_session)):
+    """One photograph a shop sent with an offer.
+
+    Served only while the offer behind it is visible to drivers at all, so pausing an offer takes its
+    pictures out of reach in the same moment. A picture is immutable once stored, so it is cached hard:
+    the ETag is the digest of the bytes and the URL never changes.
+    """
+    photo = session.get(OfferPhoto, photo_id)
+    if photo is None or photo.offer_id != offer_id:
+        raise HTTPException(status_code=404, detail="Picture not found")
+    offer = session.get(ShopOffer, offer_id)
+    if offer is None or offers.why_not_public(session, offer):
+        raise HTTPException(status_code=404, detail="Picture not found")
+    if settings.is_production() and (offer.is_demo or offer.shop.is_demo):
+        raise HTTPException(status_code=404, detail="Picture not found")
+    return Response(
+        content=photo.data,
+        media_type=photo.content_type,
+        headers={
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "ETag": f'"{photo.sha256}"',
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
 
 
 @router.get("/locations")

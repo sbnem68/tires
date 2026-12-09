@@ -14,6 +14,7 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+import photos as photo_rules
 import settings
 from models import City, Shop, ShopOffer
 
@@ -323,6 +324,8 @@ def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
         "city_name": offer.shop.city.name,
         "availability_note": offer.availability_note,
         "valid_until": offer.valid_until.date().isoformat(),
+        # The shop's own pictures of the set. This is what a driver is actually choosing between.
+        "photos": photo_rules.serialize_many(offer.photos or []),
     }
 
 

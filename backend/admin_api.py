@@ -10,7 +10,7 @@ import hmac
 import os
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from sqlalchemy.orm import joinedload
 import interest
 import leads
 import offers
+import photos as photo_rules
 import prospects as prospect_rules
 import quotes as quote_rules
 import routing
@@ -78,13 +79,15 @@ def list_offers(status: str = "", session: Session = Depends(get_session)):
     q = select(ShopOffer).order_by(ShopOffer.created_at.desc())
     if status:
         q = q.where(ShopOffer.status == status)
+    rows = session.scalars(q).all()
     return {"offers": [{"id": str(o.id), "shop": o.shop.name, "city": o.shop.city.name, "status": o.status,
                         "package_type": o.package_type, "tire_sizes": o.tire_sizes, "brand": o.brand,
                         "brand_tier": o.brand_tier, "condition": o.condition,
                         "price_all_in_cents": o.price_all_in_cents,
                         "valid_until": o.valid_until.date().isoformat() if o.valid_until else None,
+                        "photos": photo_rules.coverage(session, o),
                         "why_not_public": offers.why_not_public(session, o)}
-                       for o in session.scalars(q).all()]}
+                       for o in rows]}
 
 
 @router.post("/offers/{offer_id}/publish")
@@ -103,6 +106,72 @@ def pause(offer_id: UUID, session: Session = Depends(get_session)):
     offer.status = "inactive"
     session.commit()
     return {"id": str(offer.id), "status": offer.status}
+
+
+# ---- Offer photographs: the pictures a shop sent with the set ----
+#
+# A shop sends 3 to 11 pictures; the operator loads them here. They are public once the offer is
+# public, because they are what the driver is choosing between - there is no separate "publish the
+# photos" step to forget. Fewer than 3 is reported back as `needs_more` rather than refused.
+
+def _offer_or_404(session: Session, offer_id: UUID) -> ShopOffer:
+    offer = session.get(ShopOffer, offer_id)
+    if offer is None:
+        raise HTTPException(status_code=404, detail="Offer not found")
+    return offer
+
+
+def _photo_error(exc: "photo_rules.PhotoError"):
+    raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+@router.get("/offers/{offer_id}/photos")
+def list_offer_photos(offer_id: UUID, session: Session = Depends(get_session)):
+    offer = _offer_or_404(session, offer_id)
+    return {"photos": photo_rules.serialize_many(photo_rules.photos_of(session, offer.id)),
+            "coverage": photo_rules.coverage(session, offer)}
+
+
+@router.post("/offers/{offer_id}/photos")
+async def upload_offer_photo(offer_id: UUID, file: UploadFile = File(...),
+                             caption: str = Form(default=""),
+                             session: Session = Depends(get_session)):
+    """Attach one picture. The file is decoded, re-encoded without metadata and shrunk first."""
+    offer = _offer_or_404(session, offer_id)
+    raw = await file.read()
+    try:
+        result = photo_rules.add(session, offer, raw, caption)
+    except photo_rules.PhotoError as exc:
+        session.commit()  # nothing new was written, but the attempt belongs on the record
+        _photo_error(exc)
+    session.commit()
+    return result
+
+
+@router.delete("/offers/{offer_id}/photos/{photo_id}")
+def delete_offer_photo(offer_id: UUID, photo_id: UUID, session: Session = Depends(get_session)):
+    offer = _offer_or_404(session, offer_id)
+    try:
+        result = photo_rules.remove(session, offer, photo_id)
+    except photo_rules.PhotoError as exc:
+        _photo_error(exc)
+    session.commit()
+    return result
+
+
+@router.post("/offers/{offer_id}/photos/order")
+async def reorder_offer_photos(offer_id: UUID, request: Request,
+                               session: Session = Depends(get_session)):
+    """Set the order. Position 1 is the picture the driver sees first."""
+    offer = _offer_or_404(session, offer_id)
+    body = await _body(request)
+    ids = body.get("photo_ids") or []
+    try:
+        result = photo_rules.reorder(session, offer, ids)
+    except photo_rules.PhotoError as exc:
+        _photo_error(exc)
+    session.commit()
+    return result
 
 
 # ---- Checkpoint 7: lead view (read-only) ----

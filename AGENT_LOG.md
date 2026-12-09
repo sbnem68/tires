@@ -72,27 +72,30 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 05:10 by AG-0017
-- Branch / HEAD: `main` at this entry's commit (`2fee545` when the slice started)
+- Updated (UTC): 2026-12-09 06:05 by AG-0018
+- Branch / HEAD: `main` at this entry's commit (`2df3721` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
-  2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
-  CP8 approved 2026-12-08 and all five of its deliverables built, plus the driver's page at `/q/{token}`
-  and the email that carries the link. Lead status runs `new` -> `matched` -> `quoted` -> `booked`.
-  CP8 is governed by the binding product model in `ROADMAP.md` section 1a
+  2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
+  deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and now
+  the photograph backend for offers. CP8 is governed by the binding product model in `ROADMAP.md`
+  section 1a
 - Public API: read-only except the approved admin routes and two named exceptions,
-  `POST /api/public/quotes/{token}/accept` (approved 2026-12-09) and the older
-  `POST /api/public/leads` / `POST /api/public/interest`, all asserted by name in
-  `tests/test_checkpoint2_no_writes.py`
-- Test state (local, last full run): frontend 114 of 114 (11 suites); backend 236 pass / 14 by-design
-  failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
-  `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production
-  build compiles
-- Deployment: nothing deployed by this session. The Railway preview still serves the frontend with no
+  `POST /api/public/quotes/{token}/accept` (approved 2026-12-09) and the older `POST /api/public/leads`
+  / `POST /api/public/interest`, all asserted by name in `tests/test_checkpoint2_no_writes.py`. The new
+  picture route is a GET
+- Test state (local, last full run): frontend 114 of 114 (11 suites, unchanged by this slice); backend
+  259 pass / 14 by-design failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in
+  `test_checkpoint1` including `test_no_public_write_endpoints_exist`, and the staging
+  architecture-endpoint test); production build compiles
+- Migration head: `0004_offer_photos` (single head, applied locally only)
+- Deployment: nothing deployed by any session. The Railway preview still serves the frontend with no
   working database - `/api/health` is 503 "Database unavailable or not migrated"
-- Approved next action: Sam has said the photographs a shop sends with an offer (3 to 11 per offer) are
-  how a driver will feel confident enough to pick one, so offer images are the next slice (AG-0018,
-  unclaimed). Separately, fix the preview database
+- Approved next action: the driver-facing picture strip (AG-0019, unclaimed) - a gallery on the offer
+  cards and on `/q/{token}`, plus a way for the operator to load pictures without curl - and then demo
+  photographs in the scenario so the journey can be walked with pictures in it. Separately, fix the
+  preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
+  (and therefore real photographs)
 - Working rule: push every completed, tested change immediately
 
 ## Active Claims
@@ -102,7 +105,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| — | — | No active claims (AG-0017 released its claim when it pushed; AG-0018 is next and unclaimed) | — | — | — |
+| — | — | No active claims (AG-0018 released its claim when it pushed; AG-0019 is next and unclaimed) | — | — | — |
 
 ---
 
@@ -841,4 +844,61 @@ write `none` rather than leaving a field blank.
   support on offers at all, which Sam has now named as the biggest conversion lever
 - Next action: build offer photographs (AG-0018): a shop sends 3 to 11 images with an offer, the
   operator attaches them, and the driver sees them on the offer cards and the quote page
+- Snapshot updated: yes
+
+### AG-0018 — 2026-12-09 06:05 UTC — Offer photographs: the pictures a shop sends, and how they reach a driver
+
+- Agent / session: Perplexity Computer (`/root`), invoked from the Perplexity thread; local Postgres and
+  a virtualenv in a cloud sandbox
+- Branch / base / HEAD: `main` from `2df3721`, ended at this entry's commit
+- Checkpoint / authorisation: Checkpoint 8 support work, authorised by Sam's instruction that "images
+  will be a big part of the conversion" and that shops will send 3 to 11 pictures of the offers so a
+  driver can feel confident enough to pick one. No deployment, no hosted migration, no tag
+- Scope claimed: the photograph model, migration, validation and storage rules, the public read, the
+  admin upload/delete/reorder API, the payloads that carry the strip, and the tests. Deliberately left
+  alone: the driver-facing gallery, the operator's upload screen, object storage, and the demo
+  photographs for the scenario. Note on sequencing: the claim row was written in this same commit rather
+  than at the very start of the slice, which is a slip against rule 2 and is recorded here rather than
+  tidied over
+- Files changed: `backend/photos.py` (new); `backend/models.py` (`OfferPhoto`, `PHOTO_CONTENT_TYPES`,
+  the `ShopOffer.photos` relationship, the deferred `data` column); `backend/alembic/versions/
+  0004_offer_photos.py` (new); `backend/offers.py` (the strip in the public payload); `backend/
+  public_api.py` (`GET /api/public/offers/{offer_id}/photos/{photo_id}`); `backend/admin_api.py` (list,
+  upload, delete, reorder, and picture coverage on the offer list); `backend/quotes.py` (the strip in
+  the driver's quote); `backend/tests/test_checkpoint8_offer_photos.py` (new, 23 tests);
+  `backend/tests/test_checkpoint2_no_writes.py` and `backend/tests/test_checkpoint8_quote_link.py`
+  (the guard lists and the allow-list named the new routes and key); `ROADMAP.md`, `AGENT_LOG.md`
+- Commands run: `pip install pillow` (already a declared dependency, missing from this sandbox's venv);
+  `alembic upgrade head` -> `0004`; `alembic downgrade 0003` then `upgrade head` after the deferred
+  constraint changed; `pytest -n 0 -q` -> 259 passed, 14 by design; `python3
+  scripts/agent_log_check.py`
+- Tests: 23 new. They cover: a phone photo with GPS in its EXIF coming back with no EXIF at all and a
+  1600px long edge; a renamed executable refused with a readable message rather than a stack trace; an
+  empty upload and a 9 MB upload refused; PNG and WebP accepted and normalised to JPEG; the eleventh
+  picture accepted and the twelfth refused; the same picture twice refused by digest; fewer than three
+  allowed but reported as `needs_more`, and three clearing it; deleting closing the gap so positions stay
+  1..n; reordering putting the operator's choice first, with a partial list refused; the public offer
+  payload carrying the strip in order with a URL, width, height and caption; the bytes served with
+  `immutable` caching, the digest as ETag and a real JPEG feeder; a paused offer and an expired offer
+  each 404ing their pictures; demo pictures 404ing under a production check; a picture not answering
+  under another offer's id; the quote payload carrying the pictures of the set being accepted; uploads
+  needing the admin token; and the admin offer list reporting which offers are still short of pictures
+- Decisions / approvals: the bytes are stored in the row, not on disk, because the app has no durable
+  volume in any environment it is deployed to and a file path would be a broken image after the first
+  restart; that is a deliberate trade, bounded by the column's size check and the re-encode, and it can
+  move to object storage later without changing what the driver or the operator sees. Every picture is
+  decoded with Pillow before it is stored, and re-encoded from its pixels, which strips EXIF and the GPS
+  a phone writes - a shop's address is public on its offer, the coordinates in its back-room photo are
+  not. Three to eleven is the product rule, enforced as a ceiling and reported as a prompt below three
+  rather than a refusal, because a partial upload from a real shop is normal. Positions are unique per
+  offer with a deferred constraint so a delete or a reorder can finish inside one transaction. A picture is
+  public exactly when its offer is: the route asks `offers.why_not_public`, so pausing an offer, letting it
+  expire or running against demo data in production all take the pictures out of reach at the same moment
+- Blockers / risks: no real photographs exist yet, so every picture in the system so far is generated in
+  a test. Nothing has been verified against a phone photograph of an actual tire beyond the synthetic
+  cases. Postgres `bytea` will need revisiting if a city's offers reach the hundreds with full strips;
+  the shape of the code is ready for that move. The admin upload route is token-gated like the rest of
+  the admin API, and the operator still has no screen for it, so loading pictures today means curl
+- Next action: put the pictures in front of the driver (AG-0019): a gallery on the offer cards and on
+  `/q/{token}`, and an uploader on the admin offers screen, then demo photographs in the scenario tool
 - Snapshot updated: yes

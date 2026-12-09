@@ -153,6 +153,9 @@ def test_the_link_carries_nothing_about_the_pipeline(client, session):
         "status", "accepted", "can_accept", "expired", "package_label", "tire_count", "brand",
         "condition", "tire_size", "price_all_in_cents", "price_display", "appointment_at",
         "expires_at", "expires_in_seconds", "accepted_at", "shop", "city",
+        # The shop's pictures of the set the driver is accepting. Public by design, and the only
+        # addition since this allow-list was written.
+        "photos",
     }
 
 

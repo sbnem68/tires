@@ -12,7 +12,7 @@ from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text,
+    Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text,
     UniqueConstraint, Uuid, func, text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -21,6 +21,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 LAUNCH_STATUSES = ("planned", "onboarding", "live", "paused")
 SHOP_STATUSES = ("onboarding", "active", "paused", "inactive")
 OFFER_STATUSES = ("draft", "active", "inactive")
+PHOTO_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
 PACKAGE_TYPES = ("pair", "set_of_4")
 TIRE_TYPES = ("winter", "all_season", "summer", "performance", "unknown")
 TIRE_CONDITIONS = ("new", "used")
@@ -266,6 +267,51 @@ class ShopOffer(Base, Timestamps):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     shop: Mapped[Shop] = relationship(back_populates="offers")
+    photos: Mapped[list["OfferPhoto"]] = relationship(
+        back_populates="offer", order_by="OfferPhoto.position", cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+
+class OfferPhoto(Base, Timestamps):
+    """A photograph the shop sent with an offer: what the driver is actually choosing between.
+
+    The bytes live in the row, not on disk: the app has no durable volume anywhere it is deployed, so a
+    file path would be a broken image the first time the container restarted. That is a deliberate
+    trade - the row is bounded (below), served with an immutable cache header and an ETag, and the whole
+    thing can move to object storage later without changing what the driver or the operator sees.
+
+    A shop sends 3 to 11 pictures; 3 is the floor for an offer to look credible, 11 the ceiling because
+    past that the strip stops being something a person scrolls. Fewer than 3 is allowed and flagged in
+    the admin list rather than blocked, because a real shop's first upload is often partial and the
+    operator should see that rather than a refusal that loses the pictures.
+    """
+    __tablename__ = "offer_photos"
+    __table_args__ = (
+        CheckConstraint("position >= 1 AND position <= 11", name="ck_offer_photos_position"),
+        CheckConstraint("byte_size > 0 AND byte_size <= 2000000", name="ck_offer_photos_size"),
+        CheckConstraint(_in("content_type", PHOTO_CONTENT_TYPES), name="ck_offer_photos_content_type"),
+        CheckConstraint("width > 0 AND height > 0", name="ck_offer_photos_dimensions"),
+        # Deferred so a delete or a reorder can shuffle positions inside one transaction without
+        # tripping over a half-applied order.
+        UniqueConstraint("offer_id", "position", name="uq_offer_photos_position",
+                         deferrable=True, initially="DEFERRED"),
+        UniqueConstraint("offer_id", "sha256", name="uq_offer_photos_digest"),
+        Index("ix_offer_photos_offer", "offer_id", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    offer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shop_offers.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)  # 1 is the picture the driver sees first
+    content_type: Mapped[str] = mapped_column(String(30))
+    byte_size: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    caption: Mapped[Optional[str]] = mapped_column(String(120))
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+
+    offer: Mapped[ShopOffer] = relationship(back_populates="photos")
 
 
 class Prospect(Base, Timestamps):
