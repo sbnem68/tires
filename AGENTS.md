@@ -45,6 +45,10 @@ below in order. Do not skip step 1 and do not skip step 6.
 
 ## Non-negotiables
 
+- The product model in `ROADMAP.md` section 1a is binding: the driver finds the tires first, the request
+  is the gate, and availability is confirmed with the shop after the ask. Never write copy or build a
+  screen that implies locked stock, a booking or a shop checkout before someone has checked.
+
 - No analytics, tracking, cookies or session recording, in any form, in any environment.
 - Drivers never sign in. No customer contact details are collected before Checkpoint 7 is approved.
 - The public API is read-only except the approved admin routes; keep it that way.

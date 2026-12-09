@@ -40,7 +40,19 @@ test("buy_4_tires renders a set card with includes and no request button", async
   expect(c.querySelector('[data-testid="offer-request"]')).toBeNull();
 });
 
-test("shows an honest empty state when no confirmed offer exists", async () => {
+test("offers read as available, and availability is confirmed after the ask", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("set_of_4"), { ...setForm("set_of_4"), id: "2", price_all_in_cents: 61000 }]);
+  const c = await render({ need: "buy_4_tires" });
+  expect(c.querySelector('[data-testid="results-count"]').textContent).toContain("2 available offers");
+  const note = c.querySelector('[data-testid="results-availability"]').textContent;
+  expect(note).toContain("posted offers, not locked stock");
+  expect(note).toContain("confirm availability with the shop when you ask");
+  expect(note).toContain("closest alternatives");
+  // Nothing in the card claims the stock or the price are locked.
+  expect(c.querySelector('[data-testid="results-list"]').textContent).not.toMatch(/confirmed offer|reserved|in stock/i);
+});
+
+test("shows an honest empty state when no available offer exists", async () => {
   fetchPublicOffers.mockResolvedValue([]);
   const c = await render({ need: "buy_2_tires" });
   const empty = c.querySelector('[data-testid="results-empty"]').textContent;

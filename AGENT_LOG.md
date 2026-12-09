@@ -72,18 +72,20 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0008
-- Branch / HEAD: `main`, based on `7dd8938`, this entry's commit on top
+- Updated (UTC): 2026-12-08 by AG-0009
+- Branch / HEAD: `main`, based on `ba44dc5`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
-  CP8 approved 2026-12-08, first slice (prospect intake) built
-- Test state (local, last full run): frontend 81 of 81 (8 suites); backend 146 pass / 14 by-design
+  CP8 approved 2026-12-08, first slice (prospect intake) built; CP8 is now governed by the binding
+  product model in `ROADMAP.md` section 1a
+- Test state (local, last full run): frontend 82 of 82 (8 suites); backend 146 pass / 14 by-design
   failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
   architecture endpoint test); production build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: continue CP8 - routing, shop alerts and lead status. Separately, fix the
-  preview database
+- Approved next action: continue CP8 under section 1a - agree and import offers for at least one
+  signed shop, then the operator availability conversation on a lead (asked, availability checked,
+  confirmed or alternative offered, booked). Separately, fix the preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
@@ -420,4 +422,40 @@ write `none` rather than leaving a field blank.
   offers, so the next slice should agree and import offers for a signed shop before routing leads
 - Next action: CP8 core - operator assignment of a lead to a signed shop with agreed offers, then the
   shop alert and confirmation recording
+- Snapshot updated: yes
+
+### AG-0009 — 2026-12-08 — Product model recorded as binding, and the driver copy stops claiming confirmed stock
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0008
+- Branch / base / HEAD: `main` from `ba44dc5`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoints 7 and 8. Sam's message on 2026-12-08 defines the product
+  model in his own words and authorises the flow to follow it; no new checkpoint was opened and no
+  deployment or migration was performed
+- Scope claimed: record the model as a binding document and align the driver-facing copy and the
+  confirmation message with it. Deliberately left alone: routing, shop alerts, quotes, booking, lead
+  status transitions, and any change to the gate itself
+- Files changed: `ROADMAP.md` (new section 1a, CP8 status, change-log entry, removed a stray duplicate
+  status line), `AGENTS.md` (non-negotiable pointing at section 1a),
+  `frontend/src/components/site/OffersResults.jsx`,
+  `frontend/src/components/site/OffersResults.test.js` (1 new test, 1 retitled),
+  `backend/notifications.py`, this file
+- Commands run: `CI=true yarn test --watchAll=false` (82 passed, 8 suites),
+  `python3 -m pytest -q` (146 passed, 14 by design), `CI=true yarn build`,
+  `python3 scripts/agent_log_check.py`, `git commit` and `git push origin main`
+- Tests: frontend 82 of 82 across 8 suites; the new test asserts the results list carries the
+  availability note and that no card contains "confirmed offer", "reserved" or "in stock". Backend 146
+  passed with the same 14 by-design failures, unchanged by the confirmation copy edit
+- Decisions / approvals: the model is binding, not advisory, because Sam described both the driver
+  experience and where the revenue comes from; "confirmed" was the wrong word in front of a driver,
+  since nothing is confirmed until a shop says so, so the offer list now says available and states
+  plainly that these are posted offers we confirm when asked; the card action is "Ask about" because
+  the request is a conversation, not a purchase; the alternatives sentence moved into the driver
+  confirmation so the promise is made once, in the message that sets expectations
+- Blockers / risks: the gate is honest now but thin - a driver can ask, and the operator can record a
+  call, yet there is no operator conversation attached to a lead and no agreed offers behind a signed
+  shop, so the "we'll text you" promise still depends on manual work. Nothing routes until at least one
+  shop has agreed offers
+- Next action: agree and import offers for one signed shop, then build the operator availability
+  conversation on a lead - asked, shop alert, availability confirmed or alternative offered, booking
+  recorded only after confirmation
 - Snapshot updated: yes

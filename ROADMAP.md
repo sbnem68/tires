@@ -7,6 +7,36 @@ Repository: https://github.com/sbnem68/tires
 
 Tires4Today matches drivers who need tires with local partner shops and presents one all-in installed price. The intended flow runs from city-aware discovery and tire intake through real offers, lead handling, shop-confirmed quotes and bookings, completed installs, and referral reconciliation.
 
+## 1a. Product model — binding, decided by Sam 2026-12-08
+
+This governs every copy, screen and backend action from here on. Read it before changing the driver
+flow.
+
+1. **The driver finds the tires first.** Two or four, with descriptions, sizes, brands, condition and
+   one all-in installed price. Discovery is the product. The shop is not the thing being sold; an
+   available offer is.
+2. **It should feel like a marketplace post, not a shop checkout.** The driver has found an available
+   offer and can take it if they act. They must never feel they are buying from a shop, or filling in a
+   shop's form.
+3. **The request is the gate.** Nothing is promised at the point of display: no inventory, no booking,
+   no appointment. Asking for more information is what opens the conversation, and it is where the
+   backend begins working.
+4. **Availability is confirmed after the ask, not before.** A shop may already be out of that set, or
+   that size, by the time the driver asks. So the honest sequence is: driver asks, we check with the
+   shop, and the driver gets either that offer confirmed or the closest alternatives. Copy must never
+   imply the price and stock are locked until someone has checked.
+5. **The backend exists to turn questions into visits.** The conversation is not support: it is
+   operator work that ends in a confirmed visit and an install. Every lead has to be able to move from
+   asked, to availability checked, to confirmed, to booked, to installed, with the shop recorded for
+   the referral that pays us.
+6. **Revenue comes from the shop, so shop onboarding is the supply side of the same flow.** A city with
+   drivers waiting and no signed shops is the top of the call list; a signed shop with no agreed offers
+   cannot receive a lead.
+
+Practical consequences already applied: offers read as "available", not "confirmed", until someone has
+checked; the driver confirmation says we are checking options and will come back with confirmed all-in
+options.
+
 ## 2. How Every Agent Must Use This File
 
 Before coding, every agent must:
@@ -427,9 +457,12 @@ browser: file picker, preview report, confirm, the onboarding order (drivers wai
 first), and the call list with dialable phone numbers. A call is recorded from the list itself (not called,
 called, interested, declined) and a shop that says yes is marked signed, which creates the partner
 record as `onboarding` - never active, never public, no driver contacted. Routing, shop alerts, quotes, booking and lead status
-transitions are not built yet.
-
-**Current status:** Not started.
+transitions are not built yet. The product model in section 1a is now recorded as binding and the
+driver copy follows it: offers read as "available offers", the results step says they are posted
+offers rather than locked stock that we confirm with the shop when asked, the card action is "Ask
+about this offer" with a line saying the ask lets us check it and reply with it or the closest
+alternatives, and the driver confirmation message adds the alternatives sentence. Routing, shop
+alerts, quotes, booking and lead status transitions are still not built.
 
 ### Checkpoint 9 — Quote Card and Booking
 
@@ -892,6 +925,35 @@ Use this template for future entries:
 - Reason: The preview seed intentionally holds only Ottawa, Toronto and Hamilton, so 13 Checkpoint 0/1 tests that assert the full directory fail by design. The seed and tests must not be changed merely to make them pass, and the three-city preview is not production-ready.
 - Impact: README section "Location seeds and what the tests expect". Before public launch: restore the full location seed, or split the suites into full-directory integrity tests and three-city preview tests.
 - Status: Documented; the launch-time action is open.
+
+### 2026-12-08 — Product model recorded as binding
+
+- Checkpoint: 7 and 8 (copy only, no new checkpoint)
+- Type: Product model, copy correction
+- Requested by: Sam, in his own words: drivers find the tires first, then where to get them, which is
+  where the revenue is; the flow must be gated; a driver asks to set up more information and the
+  backend then connects, because availability at a location may take time to check and may be gone;
+  it should feel like a marketplace post, not buying from a shop
+- Action: Added `ROADMAP.md` section 1a, six binding rules covering discovery first, the marketplace
+  feel, the request as the gate, availability confirmed after the ask, the backend's job of turning
+  questions into visits, and shop onboarding as the supply side
+- Action: Driver copy no longer says "confirmed". Results read "available offers", the count is
+  "available", loading and empty states use "available", and a new line under the count says these are
+  posted offers, not locked stock, that we confirm with the shop when asked and follow with the
+  closest alternatives
+- Action: The offer card action is "Ask about this offer"/"Ask about these options", with a line
+  explaining that asking lets us check the set with the shop and reply with it or the alternatives
+- Action: `driver_confirmation_text` adds "If the one you picked has just gone, we'll send the closest
+  alternatives."
+- Action: `AGENTS.md` non-negotiables now point at section 1a, so a future agent cannot claim the
+  copy rules as a preference
+- Verified: frontend 82 of 82 across 8 suites, including a new test that the offer list carries the
+  availability note and nothing in a card claims locked stock; backend 146 passed with the same 14
+  by-design failures; production build compiles
+- Impact: No behaviour change to the gate itself - the request action already creates a lead and the
+  operator already confirms. What changed is that nothing told the driver the stock was real before
+  anyone checked.
+- Status: On `main`; nothing deployed.
 
 ### 2026-12-08 — Main rebaseline and roadmap correction
 

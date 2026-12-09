@@ -75,7 +75,8 @@ def driver_confirmation_text(lead, city_name: str) -> str:
     return (
         f"Thanks, {lead.first_name}. Your Tire Match request has been received.\n\n"
         f"We're checking available options for: {detail}.\n\n"
-        f"We'll text you shortly with available all-in installed options."
+        f"We'll text you shortly with the all-in installed options we can confirm."
+        f"\n\nIf the one you picked has just gone, we'll send the closest alternatives."
     )
 
 

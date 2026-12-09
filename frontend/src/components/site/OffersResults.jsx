@@ -59,9 +59,15 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
           className="t4t-btn-primary t4t-focus mt-4 w-full"
           data-testid="offer-request"
         >
-          Request this offer
+          Ask about this offer
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
+      )}
+      {onRequest && (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="offer-ask-note">
+          Asking sends your details so we can check this set with the shop and reply with it, or with the
+          closest alternatives.
+        </p>
       )}
     </article>
   );
@@ -131,10 +137,10 @@ export default function OffersResults({
 
       {!package_ && (
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground" data-testid="results-review-needed">
-          We don’t have confirmed offers to show for this option yet. Nothing has been sent.
+          We don’t have an available offer for this option yet. Nothing has been sent.
         </p>
       )}
-      {package_ && result.status === "loading" && <p className="mt-4 text-sm" role="status">Checking confirmed offers…</p>}
+      {package_ && result.status === "loading" && <p className="mt-4 text-sm" role="status">Checking available offers…</p>}
       {package_ && result.status === "error" && (
         <p className="mt-4 text-sm font-medium text-destructive" role="alert" data-testid="results-error">
           We couldn’t load offers. Please go back and try again.
@@ -171,7 +177,7 @@ export default function OffersResults({
               className="t4t-btn-primary t4t-focus mt-3 w-full sm:w-auto"
               data-testid="results-request-options"
             >
-              Request these options
+              Ask about these options
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
@@ -182,9 +188,13 @@ export default function OffersResults({
         <div className="mt-5 grid gap-4" data-testid="results-list">
           <p className="text-sm text-muted-foreground" data-testid="results-count">
             {offers.length === 1
-              ? "1 confirmed offer in your city."
-              : `${offers.length} confirmed offers, lowest all-in price first.`}
+              ? "1 available offer in your city."
+              : `${offers.length} available offers, lowest all-in price first.`}
             {showOverBudget && " Your budget cap is lifted."}
+          </p>
+          <p className="-mt-3 text-xs text-muted-foreground" data-testid="results-availability">
+            These are posted offers, not locked stock. We confirm availability with the shop when you
+            ask, and if it has just gone we send the closest alternatives.
           </p>
           {offers.map((offer, index) => (
             <OfferCard
@@ -201,7 +211,7 @@ export default function OffersResults({
               className="t4t-btn-primary t4t-focus w-full sm:w-auto"
               data-testid="results-request-options"
             >
-              Request these options
+              Ask about these options
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
