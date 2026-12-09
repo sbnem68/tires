@@ -3,7 +3,12 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 18:40 EST (AG-0089 - Slice A of `RELAY_AUTOMATION_PLAN.md`. The recheck now has
+Updated: 2026-12-09, 19:30 EST (AG-0090 - the relay walked end to end in one test, and the mailbox made a
+screen: `email_settings`, migration `0018` (local only), three owner-only routes and `/admin/settings`.
+Hosted project re-measured read-only at `0017`, and **none of its four shops has an email address**, so
+no ask can be emailed there yet. Not merged, not deployed)
+
+Updated (previous): 2026-12-09, 18:40 EST (AG-0089 - Slice A of `RELAY_AUTOMATION_PLAN.md`. The recheck now has
 its own row at the top of Today and a "gone" answer now carries real alternatives; no migration, no route
 added, nothing deployed. On `build/slice-a`, awaiting review)
 
@@ -12,6 +17,35 @@ portal is **deployed**: the host reports `migration_revision: "0017"`, `/access`
 `/api/access/state` answers `can_email: false, transport: console, accounts: 0, desk_open: false`. One
 sentence corrected so an unissued token is told apart from a spent one. The portal cannot actually email
 until SMTP is set, and there are still no owner accounts - `ADMIN_TOKEN` is the only key)
+
+## Latest state (2026-12-09, AG-0090) - the relay has one test, and the mailbox has a screen
+
+Two things were true before this slice and are not now.
+
+- **The relay was tested in parts, never in one piece.** Every hop had a suite of its own, so "the wiring
+  is sound" was an inference. `backend/tests/test_relay_end_to_end.py` now walks a request from the public
+  route through the desk, the ask, the shop's own reply token, the automatic quote, the driver's
+  acceptance, the booking taken from the shop's window, the visit recorded as `came`, and reads the
+  install and the referral fee back off the shop's receipt. Three scenarios, no stubs in the middle.
+- **The mailbox could only be changed by editing a host variable.** `email_settings` (migration `0018`,
+  one row) plus `email_settings.py` resolve a saved value first and the environment second, and
+  `notifications` reads through it for the transport, From, Reply-To, desk address and public app URL.
+  `GET/PUT /api/admin/settings/email` and `POST /api/admin/settings/email/test` are owner-only, the
+  password is write-only, and the test-send goes through `emails.send` as the `settings_test` kind so it
+  is recorded beside the real messages. `/admin/settings` is the screen, owner-only, with each field
+  showing where its value came from.
+
+**Measured.** Backend `556 passed, 14 deselected` with the exact CI deselect list; frontend `288 passed
+across 28 suites`; `yarn build` compiles. Hosted project read directly the same day: `0017`, 4 shops,
+40 offers, 1 lead, 0 quotes, 0 emails, 0 admin accounts, 0 installs.
+
+**The one live blocker this exposed.** All four hosted shops have no email address, so
+`routing.send_alert` refuses every ask with a clear sentence and a phone-call alternative. The settings
+screen counts the gap out loud ("0 of 4 shops have an address"); filling it in is a `PATCH
+/api/admin/shops/{id}` edit, not a code change.
+
+**Not done, on purpose.** `0018` is not on the host and the branch is not merged - merging applies the
+migration through Railway's start command. `RELAY_WIRING_AUDIT.md` is the hop-by-hop record.
 
 ## Latest state (2026-12-09, AG-0089) - the warmest signal has a row, and "gone" has an answer
 

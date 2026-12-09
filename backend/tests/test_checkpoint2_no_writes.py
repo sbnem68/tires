@@ -141,6 +141,11 @@ def test_every_api_route_is_read_only():
                             # and hands back a token once; revoking one writes a timestamp. Neither
                             # touches a lead, a price or a driver, and both are owner-only.
                             "/api/admin/accounts", "/api/admin/accounts/{account_id}",
+                            # The mailbox (AG-0090): the one place the transport, the From address
+                            # and the desk address are changed without a redeploy. Owner-only,
+                            # it writes one settings row and never a secret in a response; the
+                            # test route sends one message and records it, like any other send.
+                            "/api/admin/settings/email", "/api/admin/settings/email/test",
                             # The way in (AG-0086): three routes with no token in front of them, on
                             # purpose - a person who cannot get in cannot present one. Asking for a link
                             # writes one row that expires in twenty minutes and emails it; spending it

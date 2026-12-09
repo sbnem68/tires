@@ -1155,6 +1155,30 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
   production build compiles.
 - Status: Implemented locally. Not deployed; Supabase remains at `0004`.
 
+### 2026-12-09 — The relay is walked end to end, and the mailbox becomes a screen (AG-0090)
+
+- Checkpoint: 7 onward. Read-only against the hosted project; nothing deployed, nothing migrated there
+- Type: Verification plus one feature (email settings)
+- Proposed by: Sam, in the working thread: "work through use of the admin from login all the way to test
+  all features that allow for the use case medium relay to the shop and back to user... for any email
+  setups create the setup / settings input"
+- Approved by: Sam, same thread. The slice stops short of merging, because merging applies `0018` to the
+  hosted database through Railway's start command
+- Reason: every hop of the relay was tested somewhere, and no test walked all of them in one go, so "the
+  wiring is sound" was an inference from parts. And the mailbox that all of it depends on could only be
+  changed by editing a host variable - a desk that could say "the ask did not send" and do nothing about it
+- Impact: `backend/tests/test_relay_end_to_end.py` (new, three scenarios walking request → desk → ask →
+  shop answer → auto quote → driver accept → booking → visit → install → receipt); `email_settings` model,
+  migration `0018`, `backend/email_settings.py`, `notifications.py` reading through it, three owner-only
+  routes (`GET/PUT /api/admin/settings/email`, `POST /api/admin/settings/email/test`), the `settings_test`
+  email kind, and `/admin/settings` on the frontend behind the owner gate. `RELAY_WIRING_AUDIT.md` records
+  the audit hop by hop. No public route changed shape
+- Measured: backend 556 passed / 14 by-design deselected; frontend 288 across 28 suites; build compiles.
+  Hosted project read directly: `0017`, 4 shops (all demo, **none with an email address**), 40 offers,
+  1 lead, 0 quotes, 0 emails, 0 admin accounts, 0 installs
+- Status: Implemented locally, unmerged, undeployed. The single blocking item for a live ask is a shop
+  email address; the desk's own mailbox is now editable in the product
+
 ### 2026-12-09 — The admin section becomes an operator's day, not a set of tables
 
 - Checkpoint: 9 (shop side), the admin surface Sam asked to round out
@@ -1535,6 +1559,12 @@ project behind it measures the same day: migration `0016`, 14 market groups, **4
 `not_contacted`, across 44 cities), 4 shops and 40 offers all `is_demo`, 120 demo photographs, one real
 lead (never actioned), and **zero** admin accounts, emails, quotes, installs and nudges.
 
+Re-measured later the same day by AG-0090, after the access portal merged: the host reports `0017`, and
+the project behind it measures `0017`, 4 shops and 40 offers (all demo), 1 lead, and zero quotes, emails,
+installs and admin accounts. One further fact that measurement had not stated: **none of the four shops has
+an email address**, so `routing.send_alert` refuses every ask with "add an email address before asking" -
+the relay cannot reach a shop on the hosted data at all today.
+
 Two consequences follow, and they are the reason this section exists. Anything that says `0012`, `0010`,
 "28 cities", "nothing is deployed" or "the host returns a 404" is stale and must be re-measured rather
 than repeated. And with no admin account in the hosted database, the bootstrap `ADMIN_TOKEN` is the only
@@ -1549,7 +1579,7 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | # | Shortcoming | Evidence | What "available" means | Effort |
 |---|---|---|---|---|
 | D1 | Every offer is demo data. There is no signed shop, so the five results a Hamilton driver sees are invented. | live `/api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16` returns `Demo Hamilton Tire South/North`; `seed.py` `is_demo` | one real partner with three published prices, `is_demo = false`, and a receipt cycle it has agreed to | L, commercial more than technical |
-| D2 | The quote link reaches the driver only by email. If SMTP is unset, production records the message as skipped and the driver has no way back to the price. | `notifications.py:35-41` (`console` in staging, `none` in production), `public_api.py` `/quotes/{token}` | SMTP configured and a delivery confirmed end to end, plus a visible "we emailed it to you" with a resend | S |
+| D2 | The quote link reaches the driver only by email. If SMTP is unset, production records the message as skipped and the driver has no way back to the price. **PARTLY DONE AG-0090**: the transport, From, Reply-To, desk address and public app URL are now editable at `/admin/settings` by an owner, with a test-send that goes through the real wire, so configuring a mailbox no longer needs a redeploy. Still absent: an actual configured mailbox on the host, and a visible "we emailed it to you" with a resend on the quote page. | `email_settings.py`, `notifications.py`, `public_api.py` `/quotes/{token}` | SMTP configured and a delivery confirmed end to end, plus a resend | S |
 | D3 | No text message, on a product used at the roadside by people who are not watching email. | `SMS_*` commented out in `backend/.env.example`; Twilio A2P registration not started | Canadian A2P registration, Twilio credentials, a `sms` transport beside `smtp` | L, external |
 | D4 | ~~Public write routes have no abuse control.~~ **DONE AG-0063**: both public POSTs now share `throttle.public_writes`, 20 submissions per connection per 10 minutes, counted per form so one cannot block the other, answered as 429 with `Retry-After`. A bot check (Turnstile or similar) is still absent and is the remaining half. | `throttle.py`, `public_api.py` | remaining: a cheap bot check on the two forms | S |
 | D5 | A driver cannot correct or withdraw a request (wrong phone, changed mind); there is no route and no UI for it. | no `DELETE`/`PATCH` on a lead in `admin_api.py`; quote page offers accept and recheck only | a "change or cancel this request" action on the quote page, token-scoped, recorded as an event | M |
@@ -1564,6 +1594,7 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | S1 | A shop can add, confirm and pause one price at a time, and nothing else; a shop with thirty sizes re-types thirty forms every week. | `shop_api.py` has exactly four routes: `GET /{token}`, `POST /{token}/offers`, `.../confirm`, `.../pause` | a paste-a-list or CSV intake behind the same token, validated by the same rules | M |
 | S2 | The link is the only credential, so there is no history: a shop cannot see its last receipt, its asking rate, or how many drivers it actually won. | receipt is emailed only (`receipt.py`); no shop-facing read of history | a token-scoped "your last four weeks" block on the same page | M |
 | S3 | A rotated link silently kills the one in the shop's inbox, with no way for the shop to tell why its page stopped working. | `admin_api.py` `/shops/{id}/intake-link` rotates | rotation shows the new link and says the old one stops working, which the operator already sees | S |
+| S4 | A shop with no email address cannot be asked anything, and every shop on the hosted project is in that state. The refusal is clear and a phone call still works, but nothing prompts the operator to fill the address in. | `routing.send_alert` 409; hosted `shops` all have `email = null`; `email_settings.serialize` counts them | the address collected during onboarding, and the missing ones listed where the ask is made | S |
 
 ### 12c. The admin (operator and owner)
 

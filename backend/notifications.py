@@ -33,10 +33,18 @@ CONSENT_TEXT = "I agree to be contacted about my tire request."
 
 
 def transport_name() -> str:
-    explicit = os.environ.get("NOTIFY_TRANSPORT", "").strip().lower()
+    """How a message leaves: the desk's saved choice first, then the environment.
+
+    `email_settings` is imported here rather than at module load because it reads the database and
+    `notifications` is imported by almost everything, including tests that never touch a session. An
+    unsaved or unreadable row answers `auto`, which lands on exactly the old rule below.
+    """
+    import email_settings
+
+    explicit = str(email_settings.value("transport") or "").strip().lower()
     if explicit in ("smtp", "console", "none"):
         return explicit
-    if os.environ.get("SMTP_HOST", "").strip():
+    if email_settings.value("smtp_host"):
         return "smtp"
     return "console" if not settings.is_production() else "none"
 
@@ -52,11 +60,21 @@ def _phone_display(value: str) -> str:
 
 
 def operator_email() -> str:
-    return os.environ.get("OPERATOR_ALERT_EMAIL", "").strip() or os.environ.get("ADMIN_EMAIL", "").strip()
+    """The desk's own address: the one saved on /admin/settings, then the environment, then ADMIN_EMAIL.
+
+    Kept as a function rather than a constant because the answer changes when an owner saves the form,
+    and every caller wants the current one.
+    """
+    import email_settings
+
+    return (str(email_settings.value("desk_email") or "").strip()
+            or os.environ.get("ADMIN_EMAIL", "").strip())
 
 
 def email_from() -> str:
-    return os.environ.get("EMAIL_FROM", "").strip() or "Tires4Today <no-reply@tires4today.ca>"
+    import email_settings
+
+    return str(email_settings.value("email_from") or "").strip() or "Tires4Today <no-reply@tires4today.ca>"
 
 
 def email_reply_to() -> str:
@@ -66,11 +84,15 @@ def email_reply_to() -> str:
     reply, so without this header a shop that answers is writing to nobody. One setting, one header, on
     every outbound message.
     """
-    return os.environ.get("EMAIL_REPLY_TO", "").strip()
+    import email_settings
+
+    return str(email_settings.value("email_reply_to") or "").strip()
 
 
 def public_app_url() -> str:
-    return os.environ.get("PUBLIC_APP_URL", "").strip().rstrip("/")
+    import email_settings
+
+    return str(email_settings.value("public_app_url") or "").strip().rstrip("/")
 
 
 def dashboard_link(lead_id) -> str:
@@ -284,15 +306,17 @@ def _send(to_address: str, subject: str, body: str) -> dict:
         message["Reply-To"] = reply_to
     message.set_content(body)
     try:
-        host = os.environ.get("SMTP_HOST", "")
-        port = int(os.environ.get("SMTP_PORT", "587"))
-        use_tls = os.environ.get("SMTP_USE_TLS", "true").lower() != "false"
+        import email_settings
+
+        host = str(email_settings.value("smtp_host") or "")
+        port = email_settings.port()
+        use_tls = email_settings.use_tls()
         with smtplib.SMTP(host, port, timeout=15) as smtp:
             if use_tls:
                 smtp.starttls()
-            user = os.environ.get("SMTP_USER", "")
+            user = str(email_settings.value("smtp_user") or "")
             if user:
-                smtp.login(user, os.environ.get("SMTP_PASSWORD", ""))
+                smtp.login(user, str(email_settings.value("smtp_password") or ""))
             smtp.send_message(message)
         result["ok"] = True
     except Exception as exc:  # delivery problems never break lead capture

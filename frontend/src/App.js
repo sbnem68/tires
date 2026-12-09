@@ -10,6 +10,7 @@ import AdminDeskPage from "@/pages/AdminDeskPage";
 import AdminOffersPage from "@/pages/AdminOffersPage";
 import AdminProspectsPage from "@/pages/AdminProspectsPage";
 import AdminShopsPage from "@/pages/AdminShopsPage";
+import AdminSettingsPage from "@/pages/AdminSettingsPage";
 import ArchitectureReviewPage from "@/pages/ArchitectureReviewPage";
 import CityPage from "@/pages/CityPage";
 import HomePage from "@/pages/HomePage";
@@ -40,6 +41,7 @@ function App() {
           <Route path="/admin/prospects" element={<AdminGate><AdminProspectsPage /></AdminGate>} />
           <Route path="/admin/shops" element={<AdminGate><AdminShopsPage /></AdminGate>} />
           <Route path="/admin/accounts" element={<AdminGate role="owner"><AdminAccountsPage /></AdminGate>} />
+          <Route path="/admin/settings" element={<AdminGate role="owner"><AdminSettingsPage /></AdminGate>} />
           {/* One page that both asks for a way in and spends the link that arrives. Declared before
               /:citySlug for the same reason as everything else here: "access" is not a city. */}
           <Route path="/access" element={<AccessPage />} />

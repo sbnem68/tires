@@ -11,6 +11,7 @@ const LINKS = [
   { to: "/admin/shops", label: "Shops" },
   { to: "/admin/prospects", label: "Shops to call" },
   { to: "/admin/accounts", label: "Accounts", ownerOnly: true },
+  { to: "/admin/settings", label: "Email", ownerOnly: true },
 ];
 
 export default function AdminNav() {
