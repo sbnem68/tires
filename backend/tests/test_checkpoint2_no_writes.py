@@ -53,7 +53,22 @@ def test_every_api_route_is_read_only():
     routes = api_routes()
     assert routes, "expected the API to expose at least the health and public routes"
     for route in routes:
+        if route.path.startswith("/api/admin/offers"):
+            continue  # Checkpoint 5 token-gated offer admin; covered by the test below
         assert set(route.methods) <= READ_ONLY_METHODS, f"{route.path} accepts {sorted(route.methods)}"
+
+
+def test_only_token_gated_offer_admin_routes_accept_writes(client):
+    """Recovery amendment (Checkpoint 5 scope): the only write routes are /api/admin/offers/*, and each
+    refuses requests without the admin bearer token. No public or wizard route can write."""
+    writers = [r for r in api_routes() if set(r.methods) - READ_ONLY_METHODS]
+    assert writers and all(r.path.startswith("/api/admin/offers") for r in writers)
+    before = record_counts()
+    for route in writers:
+        path = route.path.replace("{offer_id}", "00000000-0000-0000-0000-000000000000")
+        response = client.post(path, content="x")
+        assert response.status_code in (401, 403, 404, 503), f"POST {path} returned {response.status_code}"
+    assert record_counts() == before
 
 
 def test_no_lead_or_wizard_endpoint_exists():
