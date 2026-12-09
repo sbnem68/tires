@@ -73,12 +73,12 @@ python3 scripts/agent_log_check.py
 Updated by the most recent entry. Keep to one screen.
 
 - Updated (UTC): 2026-12-09 17:40 by AG-0087 (PR **#16** opened for AG-0086; CI green on `e001c4d` for
-  backend, frontend and log. Awaiting Sam's word to merge, because merging applies `0017` to the hosted
-  database. AG-0086 before it built the access portal: an emailed,
+  backend, frontend and log, and green again on `dd568d2`; PR is `MERGEABLE` / `CLEAN`. Awaiting Sam's word
+  to merge, because merging applies `0017` to the hosted database. AG-0086 before it built the access portal: an emailed,
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
-- Branch / HEAD: `build/access-portal`, cut from `a6f639a` (AG-0085), which sits on `1fa4ad7` (the PR #15
+- Branch / HEAD: `build/access-portal` at `ab9f74f`, cut from `a6f639a` (AG-0085), which sits on `1fa4ad7` (the PR #15
   merge, carrying `64cd583` AG-0082 and `df3da85` AG-0083) and `d8844ca` (AG-0084). `main` is unchanged at
   `a6f639a` and the hosted database remains at `0016`. Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
   `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs). The reconciliation branch is deleted
