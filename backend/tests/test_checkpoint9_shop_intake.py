@@ -145,9 +145,11 @@ def test_a_stale_price_leaves_the_site_and_comes_back_when_confirmed(client, ses
 
 
 def test_a_price_change_outside_the_band_holds_for_publishing(client, session):
-    # Since AG-0073 a change inside +/-30% publishes immediately (the band is the reason the reminder
-    # email's link is worth tapping). A change outside it still waits for a person - that is what this
-    # test now pins: $520 to $300 is a 42% cut, which is the shape of a decimal point in the wrong place.
+    # Since AG-0073 a change inside the self-publish band publishes immediately (the band is the reason
+    # the reminder email's link is worth tapping). The band is a percentage with a floor and a ceiling
+    # since AG-0096 (20%, at least $25, at most $300). A change outside it still waits for a person -
+    # that is what this test pins: $520 to $300 is a 42% cut, the shape of a decimal point in the wrong
+    # place.
     shop = make_shop(session, slug="intake-reprice")
     offer = make_offer(session, shop)
     session.flush()

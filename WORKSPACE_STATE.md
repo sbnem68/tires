@@ -3,7 +3,13 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 14:05 EST (AG-0095 - PR #20 **merged** as `4054c34` on Sam's "Yes, merge #20" and
+Updated: 2026-12-09, 14:50 EST (AG-0096 - Sam: "if the 30 % doesn't make sense set logical parameters".
+It did not: one percentage polices a $99 pair by a rounding and lets a $1,200 set promise $360 unread. The
+self-publish band is now 20% with a $25 floor and a $300 ceiling (`intake.inside_publish_band`), with the
+sentences that describe it aligned. Backend 561 passed / 14 by-design, frontend 293 across 28 suites,
+build compiles. On `build/price-band`, PR #21, no migration; **awaiting Sam's word to merge**)
+
+Updated (previous): 2026-12-09, 14:05 EST (AG-0095 - PR #20 **merged** as `4054c34` on Sam's "Yes, merge #20" and
 deployed: the host serves `main.17c60a78.js`, which carries the honest copy, and `/api/health` reports
 `0018`. Main is at this commit. AG-0094 before it walked the onboarded shop's prices page - confirm, small
 change, big jump, pause, add a size - and fixed the two sentences it found. Still blocking a hosted

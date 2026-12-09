@@ -133,8 +133,9 @@ Verified in the code, not assumed:
    price moved. Decided (section 10): a change inside a ±30% band of the price the shop last confirmed
    publishes immediately, stamped `confirmed_via="intake"`, because the shop is standing behind its own
    number and a normal repricing is not a market event. Anything outside the band holds for review, and
-   the shop is told so in the page, in one sentence, not a spinner. The band is one constant
-   (`PRICE_SELF_PUBLISH_BAND = 0.30`), visible in the code, and the operator keeps unpublish.
+   the shop is told so in the page, in one sentence, not a spinner. The band is a percentage with a floor
+   and a ceiling - `PRICE_SELF_PUBLISH_BAND = 0.20`, `PRICE_SELF_PUBLISH_FLOOR_CENTS = 2500`,
+   `PRICE_SELF_PUBLISH_CEILING_CENTS = 30000` - visible in the code, and the operator keeps unpublish.
 2. **Activation.** A shop stays `onboarding` after conversion, and `onboarding` cannot show prices to
    anyone. So even a perfect four-price shop is invisible. Decided (section 10): the shop flips to `active` when
    it has at least one fresh confirmed price, `install_capacity_per_day > 0`, and an address — the three

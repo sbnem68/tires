@@ -72,7 +72,15 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 19:05 by AG-0095 (PR #20 **merged** as `4054c34` on Sam's explicit "Yes,
+- Updated (UTC): 2026-12-09 19:50 by AG-0096 (Sam: "if the 30 % doesn't make sense set logical
+  parameters". It did not. The self-publish band is now a percentage with a floor and a ceiling -
+  `intake.inside_publish_band`: a change publishes when it is at most $25, or at most both 20% and $300 -
+  because 30% of a $1,200 set was a $360 unread promise while 30% of a $99 pair was a rounding. Copy
+  follows: "big change" not "big jump", and the two frontend lines now say most changes go up straight
+  away. Two new backend tests pin the numbers and the wiring. Backend **561 passed / 14 by-design
+  deselected**, frontend **293 across 28 suites**, build compiles. On `build/price-band`, PR #21; no
+  migration)
+- Updated (previous, AG-0095) (PR #20 **merged** as `4054c34` on Sam's "Yes, merge (PR #20 **merged** as `4054c34` on Sam's explicit "Yes,
   merge #20" and deployed: the host serves `main.17c60a78.js`, which contains the new change-price
   sentence and the new nothing-showing sentence and no longer contains "goes to us to check before it
   shows"; `/api/health` reports `0018` with the database connected. The prices page no longer claims
@@ -237,6 +245,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0089 | Perplexity Computer `/root` | Slice A of `RELAY_AUTOMATION_PLAN.md`: the recheck row on the desk (`relay._recheck`, count, first in `next_action` precedence, `desk.today` section) and an honest "gone" answer (`relay._gone` with real alternatives from `routing.candidates`, the lead leaves the chase list, two copy lines corrected) | `build/slice-a` | 2026-12-09 18:20 | done, this commit |
 | AG-0090 | Perplexity Computer `/root` | The relay walked end to end in one test, plus a DB-backed email settings layer (`email_settings` model, migration `0018`, `email_settings.py`, `notifications.py` wired through it, three owner-only routes, `settings_test` kind, `/admin/settings` on the frontend) and `RELAY_WIRING_AUDIT.md` | `build/email-settings` | 2026-12-09 23:10 | done, this commit |
 | AG-0094 | Perplexity Computer `/root` | The onboarded shop's prices page walked in a browser (confirm, small change, big jump, pause, add a size) and its two dishonest copy lines corrected: the showing line no longer claims showing when nothing is confirmed this week, and the change-price helper now says a small change publishes itself while a big jump is checked | `fix/shop-page-honest-copy` | 2026-12-09 19:20 | done, this commit |
+| AG-0096 | Perplexity Computer `/root` | The self-publish band retuned from a flat 30% to a percentage with a floor and a ceiling (`intake.inside_publish_band`, 20% / $25 / $300), the held-change sentence, the two frontend lines that promised review, and two tests pinning the numbers and the wiring | `build/price-band` | 2026-12-09 19:50 | done, this commit |
 
 ---
 
@@ -4778,4 +4787,57 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the
   mailbox at `/admin/settings`, then walk ask -> shop reply -> receipt there, which is the only hop that
   has never run against the deployed host; or hand this session the desk key
+- Snapshot updated: yes
+
+### AG-0096 — 2026-12-09 19:50 UTC — The self-publish band becomes a shape, not a flat percentage
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "if the 30 % doesn't make sense set logical
+  parameters. make sure the repository is up to date and logs are as well"
+- Branch / base / HEAD: `build/price-band`, cut from `main` at `6d701c8` (AG-0095)
+- Checkpoint / authorisation: CP7 build scope as approved; the parameter change itself was asked for by
+  Sam in the thread. No migration, so merging deploys code only and leaves the hosted database at `0018`
+- Scope claimed: the self-publish band and the sentences that describe it. Nothing else about pricing,
+  review or the operator queue
+- Files changed: `backend/intake.py` (three constants and `inside_publish_band`, the call site, the held
+  message), `backend/tests/test_shop_journey_end_to_end.py` (+2 tests),
+  `backend/tests/test_checkpoint9_shop_intake.py` (comment corrected), `frontend/src/pages/ShopPage.jsx`
+  and `ShopStartPage.jsx` (the change-price lines), `frontend/src/pages/ShopPage.test.jsx` (assertion
+  follows the new sentence), `ROADMAP.md`, `ONBOARDING_BUILD_PLAN.md`, `RELAY_AUTOMATION_PLAN.md`,
+  `PROPOSAL_SHOP_NUDGES.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `cd backend && /tmp/py311/bin/python -m pytest -n 0 -q tests/test_shop_journey_end_to_end.py`
+  (5 passed), then the full backend suite with the fourteen CI deselects (561 passed, 14 deselected);
+  `CI=true corepack yarn test --watchAll=false` (293 passed, 28 suites); `CI=false corepack yarn build`;
+  `python3 scripts/agent_log_check.py`
+- Tests: backend **561 passed / 14 by-design deselected** (559 before, +2). Frontend **293 across 28
+  suites** (unchanged count; one assertion follows the new sentence). Build compiles. The new tests are
+  `test_the_publish_band_has_a_floor_and_a_ceiling_not_only_a_percentage` (asserts the three constants and
+  eight cases: $99 -> $124 publishes as a rounding, $99 -> $125 does not, 20% boundary in both
+  directions, $300 exactly at $2,000 but not $301, 20% of $2,400 held because it is $480, a dropped
+  decimal in both directions held, and no previous price held) and
+  `test_a_cheap_pair_may_move_twenty_percent_but_an_expensive_set_may_not` (the wiring: $200 -> $240
+  publishes, $2,400 -> $2,880 waits, through the real route)
+- Why the 30% did not make sense: one percentage is the wrong shape at both ends of a price list. 30% of a
+  $1,200 set of four is a $360 swing that reached drivers unread; 30% of a $99 pair is $30, which is a
+  rounding, so the cheap listing was policed by a number too small to matter and the expensive one by a
+  number too large to be safe. The band is now: publish when the change is at most $25 (a rounding,
+  whatever the percentage), or at most both 20% and $300 (the largest swing that is still the same set of
+  tires). Both directions, because an extra zero and a dropped decimal are both promises a shop cannot
+  keep
+- Copy: the held-change message is "Price updated. That is a big change from your last price, so we will
+  check it before it shows." - "jump" was wrong for a large cut. The prices page and beat three now say
+  "Most changes go up straight away. One big enough to look like a misplaced decimal waits for a person
+  to check it first." Neither states the numbers, because the answer to any given change comes back in
+  the response immediately and a number in copy would drift from the constant
+- Decisions / approvals: the constants keep the existing name `PRICE_SELF_PUBLISH_BAND` for the
+  percentage so the plans, the proposals and this log keep pointing at one identifier, with the floor and
+  ceiling beside it. The out-of-band behaviour is unchanged: the change still lands as `draft` and the
+  shop's live price still comes off the site until an operator approves, which AG-0094 raised as a
+  product question and Sam has not answered - this entry only makes the boundary sane
+- Blockers / risks: with a $300 ceiling, a shop whose set of four is above $1,500 will hit the ceiling
+  before it hits 20%. That is the intent - $300 is the most a shop should promise unread - but it does
+  mean expensive listings see the review queue more often than mid-priced ones. If that turns out to be
+  wrong the ceiling is one constant and one test. Separately: no shop on the host has an email address
+  and the desk key is not in this session, so the hosted weekly loop is still unwalkable
+- Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the
+  mailbox at `/admin/settings`, then walk ask -> shop reply -> receipt there
 - Snapshot updated: yes

@@ -63,7 +63,7 @@ a text rather than an email, or tell us the install happened (D5, D3 in `ROADMAP
 |---|---|---|
 | The page | `GET /api/shop/{token}` | the whole page in one read: live/needs-a-tap counts, a visibility reason, capacity, `week` (its own two numbers), offers |
 | Weekly ritual | `POST .../offers/{id}/confirm`, `.../confirm-all`, `.../pause` | `confirmed_via`, `confirmed_at`, pause reason |
-| Change or add | `POST .../offers`, `.../offers/{id}` | draft inside the self-publish band, `PRICE_SELF_PUBLISH_BAND = 0.30`, else held for review (`intake.py:47`, `:559-580`) |
+| Change or add | `POST .../offers`, `.../offers/{id}` | publishes inside the self-publish band - 20%, at least $25, at most $300 (`intake.inside_publish_band`) - else held for review (`intake.py`) |
 | The ask | `/r/:token` | `confirmed` / `alternative` / `unavailable`, a note, and one of four windows (today/tomorrow, morning/afternoon) |
 | First ten minutes | `/shop/{token}/start`, `POST .../profile`, `.../numbers`, `.../step`, `.../quiet` | the four beats, the details the desk wrote down, the reminder switch |
 | Monday receipt | email, `receipt.py` | requests sent, answered, rate, outcomes, quotes, bookings, installs, fee owed |

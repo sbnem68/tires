@@ -522,9 +522,9 @@ export default function ShopStartPage() {
                 </button>
                 <p className="text-sm text-muted-foreground">
                   If a price does stop being right, you can change it on your{" "}
-                  <Link to={`/shop/${token}`} className="t4t-focus underline">prices page</Link>. A small
-                  change goes up straight away; a big jump we check first, because a misplaced decimal is
-                  a promise.
+                  <Link to={`/shop/${token}`} className="t4t-focus underline">prices page</Link>. Most
+                  changes go up straight away; one big enough to look like a misplaced decimal waits for
+                  a person to check it first.
                 </p>
                 <button type="button" className="t4t-focus rounded-lg px-4 py-3 text-sm underline" onClick={() => goTo(4)} data-testid="shop-start-next">
                   Next

@@ -1155,6 +1155,30 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
   production build compiles.
 - Status: Implemented locally. Not deployed; Supabase remains at `0004`.
 
+### 2026-12-09 — The self-publish band becomes a shape, not a percentage (AG-0096)
+
+- Checkpoint: 7 onward. Sam's instruction: "if the 30 % doesn't make sense set logical parameters"
+- Type: Correction to a parameter and its copy
+- Proposed by: Sam, after AG-0094 reported that a change outside the band takes a shop's live price off
+  the site while it is reviewed
+- Reason: one percentage is the wrong shape at both ends of a price list. 30% of a $1,200 set is a $360
+  swing that published itself unread, while 30% of a $99 pair is $30 - the cheap listing was policed by a
+  number small enough to be a rounding, and the expensive one by a number large enough to be a mistake
+- Impact: `intake.inside_publish_band(previous, new_cents)` with three constants -
+  `PRICE_SELF_PUBLISH_BAND = 0.20`, `PRICE_SELF_PUBLISH_FLOOR_CENTS = 2500`,
+  `PRICE_SELF_PUBLISH_CEILING_CENTS = 30000`. A change publishes when it is at most $25 (a rounding,
+  whatever the percentage) or at most both 20% and $300 (the largest swing that is still the same set of
+  tires). Both directions are covered, because a dropped decimal and an extra zero are both promises a
+  shop cannot keep. The held-change sentence now says "big change" rather than "big jump", since a large
+  cut is not a jump; the two frontend lines that promised review were aligned to "Most changes go up
+  straight away. One big enough to look like a misplaced decimal waits for a person to check it first."
+  No migration, no route changed shape
+- Measured: backend 561 passed / 14 by-design deselected (two new tests: the band's numbers and shape,
+  and a cheap pair moving 20% publishing while a $2,400 set moving the same 20% waits); frontend 293
+  across 28 suites; build compiles
+- Status: Implemented on `build/price-band`; **awaiting Sam's word to merge.** Merging deploys
+  front-end and back-end code but no migration
+
 ### 2026-12-09 — The shop's journey is walked end to end, and three silences closed (AG-0092)
 
 - Checkpoint: 7 onward. Read-only against the hosted project; nothing deployed, nothing migrated there

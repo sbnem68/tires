@@ -41,10 +41,35 @@ from models import City, Shop, ShopOffer
 
 TOKEN_BYTES = 24  # 32 url-safe characters
 MAX_OFFERS_PER_RESPONSE = 60
-# How far a shop may move its own price and still publish without an operator. A normal repricing,
-# a supplier increase or a seasonal markdown fits inside 30%; a typo or a decimal point in the wrong
-# place does not. One constant so the page, the operator screen and the tests cannot disagree.
-PRICE_SELF_PUBLISH_BAND = 0.30
+# How far a shop may move its own price and still publish without an operator. A percentage alone is
+# the wrong shape at both ends of a price list, so the rule is a percentage with a floor and a ceiling:
+#
+#   * 20% is a real repricing - a supplier increase, a seasonal markdown, matching the shop across the
+#     road. Beyond a fifth, the number is usually not the same product any more.
+#   * $25 is a rounding, not a repricing. A pair at $149 moving to $165 is 11% and would publish anyway,
+#     but at $99 the same $16 is 16% and would otherwise be held - the floor keeps cheap listings from
+#     being policed harder than expensive ones.
+#   * $300 is the largest swing that is still "the same set of tires". Without a ceiling, 20% of a $2,400
+#     set of four is a $480 move that publishes itself, which is more than most shops want to discover
+#     they promised.
+#
+# A shop that moves further than this is not being punished: its change waits for one person to look at
+# it, which is the difference between a decimal point and a decision.
+PRICE_SELF_PUBLISH_BAND = 0.20
+PRICE_SELF_PUBLISH_FLOOR_CENTS = 2500
+PRICE_SELF_PUBLISH_CEILING_CENTS = 30000
+
+
+def inside_publish_band(previous_cents: int, new_cents: int) -> bool:
+    """Whether a shop's own price change may reach drivers without a person reading it first."""
+    if previous_cents <= 0:
+        return False
+    delta = abs(new_cents - previous_cents)
+    if delta <= PRICE_SELF_PUBLISH_FLOOR_CENTS:
+        return True
+    return (delta <= PRICE_SELF_PUBLISH_CEILING_CENTS
+            and delta <= int(previous_cents * PRICE_SELF_PUBLISH_BAND))
+
 
 # What a shop is allowed to send. Everything else about an offer is decided by the product, not typed by
 # a shop on a phone: the package implies the tire count, the city comes from the shop, "all-in" is
@@ -567,10 +592,7 @@ def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] =
             if values["package_type"] != offer.package_type:
                 _check_capacity(session, shop, values["package_type"], ignore=offer)
             _apply(offer, values)
-            inside_band = (
-                was_active and previous > 0
-                and abs(new_cents - previous) <= int(previous * PRICE_SELF_PUBLISH_BAND)
-            )
+            inside_band = was_active and inside_publish_band(previous, new_cents)
             if inside_band:
                 offer.status = "active"
                 offer_rules.confirm(session, offer, via="intake")
@@ -585,7 +607,7 @@ def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] =
             session.flush()
             return {"offer": serialize_offer(offer),
                     "went_live": False,
-                    "message": "Price updated. That is a big jump from your last price, so we will "
+                    "message": "Price updated. That is a big change from your last price, so we will "
                                "check it before it shows."}
     offer_rules.confirm(session, offer, via="intake")
     if offer.status != "active":
