@@ -1739,7 +1739,8 @@ appears (D3, no call tracking), a repeat customer looks like a new one (no custo
 
 ### 12e. Where the build actually is now, and the next three slices (2026-12-09, AG-0099)
 
-Everything below was measured, not remembered. `main` is at `939da50`; the last deploy is `2f18a5d`
+Everything below was measured, not remembered. `main` was at `939da50` when this was written, and the
+AG-0099 commit is the next one; the last deploy is `2f18a5d`
 (PR #21); the host is at `0018`; backend **561 passed / 14 by-design deselected**; frontend **293 across
 28 suites**; no branch is open on the remote and no PR is open (PR #4 was closed in AG-0099 as
 superseded - see its comment for why it could not have merged).

@@ -72,7 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 20:35 by AG-0099 (Sam: "merge only those pr that are in scope of the project
+- Updated (UTC): 2026-12-09 20:45 by AG-0100 (one sentence of AG-0099 corrected: `ROADMAP.md` §12e said
+  "`main` is at `939da50`", which stopped being true the moment it was pushed. It now says which commit
+  the text was written against. No code, nothing deployed; AG-0099's triage and §12e stand)
+- Updated (previous, AG-0099) (Sam: "merge only those pr that are in scope of the project (Sam: "merge only those pr that are in scope of the project
   and effectively moves us forward". One PR was open and it was closed, not merged: #4 is 135 commits
   behind, carries the old `{"shop": {...}}` offers shape, and its premise is already false on `main`, so
   merging it would move backwards. **No PR is open, no branch but `main` is on the remote.** `ROADMAP.md`
@@ -4985,4 +4988,25 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: set one shop's email on the host and configure the mailbox at `/admin/settings`, then walk
   ask -> shop reply -> receipt on `t4.up.railway.app`. If credentials cannot be supplied now, build the
   quote-page resend (`ROADMAP.md` §12e item 2) instead
+- Snapshot updated: yes
+
+### AG-0100 — 2026-12-09 20:45 UTC — One line in §12e that would have aged badly
+
+- Agent / session: Perplexity Computer `/root`, correcting its own AG-0099 text before stopping
+- Branch / base / HEAD: `main` at `f5555d6` (AG-0099)
+- Files changed: `ROADMAP.md` §12e first sentence, `AGENT_LOG.md`
+- Checkpoint / authorisation: documentation correction inside CP7 build scope as approved. No code
+- Scope claimed: one sentence in `ROADMAP.md` §12e. Nothing else
+- Commands run: `python3 scripts/agent_log_check.py`, `git commit`, `git push origin main`
+- Why: it said "`main` is at `939da50`", which was true of the commit the text was written against and
+  false the moment the text was pushed - a next agent reading it would find `f5555d6`. It now says "`main`
+  was at `939da50` when this was written, and the AG-0099 commit is the next one"
+- Tests: none run and none implied; no code changed. Counts remain AG-0097's (backend 561 / 14 by-design,
+  frontend 293 / 28)
+- Decisions / approvals: corrected in place rather than left as a dated true-at-the-time statement,
+  because a stale hash in the section that tells the next agent where to start is exactly the kind of
+  drift AG-0098 went looking for
+- Blockers / risks: none new
+- Next action: unchanged - make one hosted shop reachable (set an email, configure the mailbox, walk ask
+  -> reply -> receipt), or the quote-page resend if that walk stays blocked
 - Snapshot updated: yes
