@@ -22,6 +22,8 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+import emails as email_rules
+import offers as offer_rules
 import notifications
 import visits as visit_rules
 from models import Install, Lead, LeadEvent, Quote, Shop
@@ -351,7 +353,9 @@ def run_receipts(session: Session, city_slug: Optional[str] = None, confirm: boo
         if shop is None:  # deleted between the plan and the send; nothing to do
             continue
         message = receipt_text(session, shop, DEFAULT_DAYS, now)
-        result = notifications._send(shop.email, message["subject"], message["text"])
+        result = email_rules.send(session, "shop_receipt", shop=shop,
+                                  subject=message["subject"], body=message["text"],
+                                  dedupe_key=f"receipt:{shop.id}:{offer_rules.week_start(now).isoformat()}", now=now)
         if result["ok"]:
             shop.receipt_sent_at = now
             sent.append({**item, "subject": message["subject"], "transport": result["transport"]})

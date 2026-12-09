@@ -377,6 +377,13 @@ def maybe_activate(session: Session, shop: Shop, now: Optional[datetime] = None)
     shop.status = "active"
     shop.went_live_at = now or datetime.now(timezone.utc)
     session.flush()
+    # The one email a shop receives without asking for it, and the only side effect in this module.
+    # It is here rather than at the four call sites because this is the single place that knows the
+    # flip happened; a caller that forgot would leave the shop live and silent, which is exactly the
+    # state this whole slice exists to end. The send is deduped per shop, so a later repricing that
+    # happens to call this again cannot re-announce a listing that is a month old.
+    import emails as email_rules
+    email_rules.shop_went_live(session, shop, now=shop.went_live_at)
     return True
 
 

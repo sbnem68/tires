@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+import emails
 import notifications
 import offers as offer_rules
 from models import BUDGETS, CONTACT_METHODS, City, Lead, LeadEvent, PRIORITIES, ShopOffer, URGENCIES
@@ -357,7 +358,7 @@ def notify(session: Session, lead: Lead, city_name: str) -> dict:
     """Send both messages and record the outcome. Never raises for a delivery problem."""
     need_label = NEED_LABELS.get(lead.need_type, lead.need_type)
     driver = notifications.send_driver_confirmation(lead, city_name)
-    operator = notifications.send_operator_alert(lead, city_name, need_label)
+    operator = emails.admin_request(session, lead, city_name, need_label)
 
     for event_type, result in (("driver_confirmation", driver), ("operator_alert", operator)):
         if result is None:

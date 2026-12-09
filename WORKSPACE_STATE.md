@@ -7,22 +7,25 @@ Updated: 2026-12-09, 09:10 EST (AG-0068 - the interface pass: one design system 
 wizard and the offer deck, merged as PR #8 and deployed; see `AGENT_LOG.md` AG-0068 for the entry and its
 Status Snapshot for the one-screen version of this file)
 
-## Latest slice (2026-12-09, AG-0074) - the first ten minutes
-Slice 2 of `ONBOARDING_BUILD_PLAN.md` is built on `build/shop-start`. Migration `0014` adds
-`shops.avg_set_cents`, `shops.wanted_sets_week` and `shops.onboarding_step` (0..5, monotonic).
-`GET /api/shop/{token}/start` answers the whole page in one read - the shop's own two numbers, the
-arithmetic computed only from them, the desk card from `offers.serialize_public_offer` (the driver's own
-serializer, flagged `is_preview`), capacity, and the same `visibility` block the operator reads.
-`POST /{token}/numbers` and `POST /{token}/step` are the only writes. A shop's first price now goes live on
-the spot (confirmed `confirmed_via="intake"`, then `maybe_activate`); every later add still lands as a draft
-for the operator. `ShopStartPage.jsx` at `/shop/:token/start` is the four beats, and `ShopPage` carries one
-link to it while `onboarding_step < 5`. Backend 462 passed / 14 by-design, frontend 259 of 259 across 25
-suites, build compiles. **Not merged and not deployed.** Migration `0013` (from PR #10) and `0014` are local
-only; running them against Supabase remains Sam's step.
+## Latest slice (2026-12-09, AG-0075) - the email wire
+Every email the product writes to a shop or to the desk is now composed in one module (`emails.py`), given a
+fixed kind out of five, and recorded in `email_messages` (migration `0015`) with the exact words and what the
+transport did with them. `notifications` stays the only place a socket is opened, and its four modes are
+unchanged; what is new is that a message composed with no SMTP is `held` in full rather than dropped, and a
+message with a `dedupe_key` cannot be written twice. The shop's request email, the weekly receipt, the
+hand-sent receipt and the new-request desk alert all go through the wire now. Two messages are new: the
+went-live email a shop receives unasked the moment `offers.maybe_activate` flips it (with its link, its
+prices and the one-tap promise), and one daily digest for whoever works the desk - requests left unanswered
+past a day, drafts waiting to publish, live shops that have gone stale, shops that started showing this
+week. `GET /api/admin/emails` and `POST /api/admin/emails/digest` (`dry_run` supported) are the only new
+routes; the desk shows the record as a panel with the exact words, and says plainly when the deployment has
+no mailbox. Backend 480 passed / 14 by-design, frontend 265 of 265 across 26 suites, build compiles.
+**Not merged and not deployed.** Migrations `0013`-`0015` are local only; running them against Supabase
+remains Sam's step. Sending needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `build/shop-start` (unmerged; `main` is at `af256b4`, the PR #10 merge)
+- Current branch: `build/email-wire`, stacked on `build/shop-start` (both unmerged; `main` is at `af256b4`, the PR #10 merge)
 - Current main HEAD: `af256b4` (the PR #10 merge, deployed). The build branch is `build/shop-start`, AG-0074. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
@@ -223,7 +226,8 @@ only; running them against Supabase remains Sam's step.
   south demo shop has listed a used set since AG-0026. `scripts/agent_log_check.py` reports one
   pre-existing problem, AG-0022 missing its `Files changed` field; it is left uncorrected because the
   log is append-only.
-- Latest migration head: `0014_shop_first_ten_minutes` locally (AG-0074; adds the three shop
+- Latest migration head: `0015_email_messages` locally (AG-0075; one row per message, partial
+  unique dedupe index, working downgrade). Before it `0014_shop_first_ten_minutes` (AG-0074; adds the three shop
   columns the first ten minutes remember, with a working downgrade). Before it `0013_shop_goes_live`,
   and before that `0012_rls_public_tables` locally - row level security on the 17 application
   tables in `public`, no policies, so the anon key sees nothing; `alembic_version` is left out on

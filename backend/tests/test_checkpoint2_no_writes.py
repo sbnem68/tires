@@ -112,6 +112,9 @@ def test_every_api_route_is_read_only():
                             # has reached. Neither touches a price, a lead or another shop.
                             "/api/shop/{token}/numbers",
                             "/api/shop/{token}/step",
+                            # The wire (AG-0075): one operator action that sends one digest. It writes
+                            # an email record and nothing else - no lead, no offer, no shop.
+                            "/api/admin/emails/digest",
                             "/api/admin/shops/{shop_id}/intake-link",
                             "/api/admin/offers/{offer_id}/confirm",
                             # The listing a shop may hold: four prices free, more when it buys more.

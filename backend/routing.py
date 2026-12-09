@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+import emails as email_rules
 import notifications
 import offers as offer_rules
 from models import City, Lead, LeadEvent, Shop, ShopOffer
@@ -448,7 +449,9 @@ def send_alert(session: Session, lead: Lead) -> dict:
     links = shop_reply.links(lead, token, _notifications.public_app_url())
     body = shop_alert_text(lead, shop, city.name if city else "", offer, reply_links=links)
     subject = f"Can you still do this set? {lead.tire_size or NEED_LABELS.get(lead.need_type, '')}".strip()
-    result = notifications._send(shop.email, subject, body)
+    # Through the wire, not straight at the transport: the message is recorded against the shop, so
+    # "we asked them on Tuesday" is answerable and a second desk run cannot double-ask.
+    result = email_rules.send(session, "shop_request", shop=shop, subject=subject, body=body)
 
     if result["ok"]:
         lead.shop_alert_sent_at = _now()
