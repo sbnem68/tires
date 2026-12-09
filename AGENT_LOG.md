@@ -72,8 +72,8 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 14:10 by AG-0068 (the interface pass Sam asked for, merged as PR #8 and
-  deployed; this snapshot also carries the deploy facts a next agent would otherwise have to re-derive)
+- Updated (UTC): 2026-12-09 14:55 by AG-0069 (a proposal, not a build: the shop nudge scheduler and the
+  slot upsell, judged against what already exists)
 - Branch / HEAD: `main` at `68073a6` (the PR #8 merge), verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
@@ -106,6 +106,9 @@ Updated by the most recent entry. Keep to one screen.
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each
 - Where the build stands: the item-by-item list Sam set on 2026-12-09 lives in `WORKSPACE_STATE.md` and in
   AG-0046 onward. AG-0068 moved none of those items; it made the surfaces those items describe legible
+- Open item recorded, deliberately not built (AG-0069): "the deck offer page" is still ambiguous. There is
+  no `/deck` route in this repository, so AG-0068 rebuilt the offer deck inside the wizard. If Sam meant a
+  separate page, it is unstarted work, not a shipped one
 - Known open item from this slice: the Wheel-Size.com widget still paints its own "not authorized for
   this domain" panel wherever the host is not registered with the vendor. The failure path around it is
   graceful, but the panel itself can only be removed in the vendor account
@@ -136,6 +139,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0066 | Perplexity Computer `/root` | Uptime probe retries three times, fifteen seconds apart, so a redeploy's brief 502 does not read as an outage; verified against a live dispatch | `main` | 2026-12-09 16:40 | done, this commit |
 | AG-0067 | Perplexity Computer `/root` | Documentation audit after Sam asked whether the logs and repository are current: `WORKSPACE_STATE.md` brought to AG-0066, `AGENT_PROGRESS.md` given the AG-0064-to-0066 narrative | `main` | 2026-12-09 16:55 | done, this commit |
 | AG-0068 | Perplexity Computer `/root` | Interface pass on the public driver surfaces: design tokens and primitives in `index.css`, home, city hero, shell, sections, wizard layout and summary rail, vehicle and preferences steps, offer deck, request step, size-widget states; merged to `main` and deployed | `main` | 2026-12-09 13:05 | done, PR #8, this commit |
+| AG-0069 | Perplexity Computer `/root` | Proposal only: the shop nudge scheduler and the slot/pair upsell - `PROPOSAL_SHOP_NUDGES.md`; also records the deck-offer-page item as outstanding | `docs/agent-log-ag-0068` | 2026-12-09 14:55 | done, this commit |
 
 ---
 
@@ -3269,4 +3273,59 @@ seconds; a real outage outlives twenty.
 - Next action: read `frontend/UI_SYSTEM.md` before the next interface change; if "the deck offer page"
   meant a page other than the offers deck (there is no `/deck` route in this repository), get Sam to
   name it first
+- Snapshot updated: yes
+
+### AG-0069 — 2026-12-09 14:55 UTC — The shop nudge scheduler, planned against what already exists
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "lets work on email notification
+  scheduler that each location can be emailed when onboarded which allows for quick update of the 4
+  slots... be sure to also take conversion to upsells for more items than the 2 pairs / 2 sets in this...
+  lets plan and make this top intuitive. lets see also if any work related to this is currently
+  upgradable or if it is even a good edge to have", and "note the deck offer page work to be done in logs
+  later"
+- Branch / base / HEAD: `docs/agent-log-ag-0068` from `68073a6`, on top of AG-0068's documentation commit
+- Checkpoint / authorisation: proposal only. No code, no route, no migration, no email sent, nothing
+  deployed. Implementation needs Sam's answers to the five decisions in section 9 of the proposal, and
+  CP7-onward rules apply
+- Scope claimed: one new document, `PROPOSAL_SHOP_NUDGES.md`, plus this entry, the claim row and the
+  snapshot. Application code deliberately untouched
+- Files changed: `PROPOSAL_SHOP_NUDGES.md` (new), `AGENT_LOG.md`
+
+**What the investigation found**
+
+- **Nothing emails a shop when it is onboarded.** `prospects.convert` creates the shop as `onboarding` and
+  nothing else; the link only appears on the operator screen. A shop can be signed, invisible and
+  unbothered indefinitely
+- **The weekly receipt already tells the shop to open its link and never includes it.** `receipt_text`
+  (`receipt.py:247`) prints "open your own link"; the URL is built in `admin_api._intake_url` and never
+  reaches the email. One-line fix, larger effect than any new email
+- **Most of the machinery is upgradeable rather than new**: `intake.slot_capacity` already accounts 2
+  pairs + 2 sets and already carries an upsell sentence; `offers.FRESHNESS_WINDOW_DAYS` already defines
+  what a stale price is; `receipt.receipts_due`/`run_receipts` already implement due/skip-with-reason and
+  idempotent sending; `monday-receipts.yml` is already a clock; `scheduler` already exists in
+  `SCHEDULER_PATHS`. The proposal reuses all five rather than building a second scheduler
+- **The blocker is D2, not design.** With SMTP unset, `notifications.transport_name()` is `none` in
+  production and every message is recorded as skipped, so no nudge system sends anything until that is
+  armed
+- **The real demand data already exists**: `lead.tire_size_normalized` is indexed, so "the sizes drivers
+  in this city asked for that you do not list" needs no tracking and no new analytics
+- **Verdict recorded in the document**: the nudge is the edge because supply freshness is the whole
+  product claim and nothing currently protects it; the paid slot upsell is weak until there is traffic,
+  and the 4-slot limit is a product constraint before it is a revenue lever
+
+- Commands run: `grep`/`sed` over `backend/` (`notifications.py`, `intake.py`, `receipt.py`,
+  `shop_api.py`, `shop_reply.py`, `routing.py`, `models.py`, `admin_api.py`, `prospects.py`,
+  `offers.py`), `.github/workflows/monday-receipts.yml`, `ROADMAP.md` section 12, and `ShopPage.jsx`;
+  `python3 scripts/agent_log_check.py`
+- Tests: none run - no executable file changed. The last suite state stands at AG-0068 (frontend 243 of
+  243; backend untouched by that slice, last run at AG-0063)
+- Decisions / approvals: none taken. Five decisions are put to Sam in the document: concierge versus paid
+  extra slots, Monday-only versus adding a Wednesday reminder, the sender name, STOP handling, and
+  confirming demo shops are excluded
+- Blockers / risks: SMTP (D2) gates the whole idea; email without a working link is worse than no email;
+  every extra listing slot raises the chance of a stale price, which is the failure the nudge exists to
+  prevent; and a rotated shop link silently kills links already sitting in inboxes (`ROADMAP.md` S3)
+- Next action: Sam answers section 9, then P0 (SMTP proven, the link added to the receipt) lands before P1
+  is started. Separately, the deck-offer-page ambiguity is now recorded in the snapshot as outstanding
+  work rather than as something shipped
 - Snapshot updated: yes
