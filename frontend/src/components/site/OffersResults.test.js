@@ -138,8 +138,11 @@ test("the price is the headline and the cheapest offer is badged", async () => {
   const c = await render({ need: "buy_4_tires" });
   // The list is sorted by price, so the $390 set is the headline and carries the badge.
   expect(c.querySelector('[data-testid="offer-price"]').textContent).toBe("$390");
-  expect(c.textContent).toContain("$97.50 per tire");
-  expect(c.textContent).toContain("$142.50 per tire");
+  // Per tire is a guide for comparing, folded away rather than printed beside the real price as if it
+  // were a second charge.
+  expect(c.textContent).toContain("About $97.50 a tire");
+  expect(c.textContent).toContain("About $142.50 a tire");
+  expect(c.textContent).not.toMatch(/\$97\.50 per tire/);
   expect(c.querySelectorAll('[data-testid="offer-badge-lowest"]')).toHaveLength(1);
   expect(c.querySelectorAll('[data-testid="offer-card"]')[0].querySelector('[data-testid="offer-badge-lowest"]')).not.toBeNull();
 });
@@ -233,4 +236,31 @@ test("a card with no request button makes no promise about a reply", async () =>
   fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
   const c = await render({ need: "buy_4_tires" });
   expect(c.querySelector('[data-testid="offer-desk-promise"]')).toBeNull();
+});
+
+test("every card says how many tires the price is for", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("pair"), { ...setForm("set_of_4"), id: "2" }]);
+  const c = await render({ need: "buy_2_tires" });
+  const chips = [...c.querySelectorAll('[data-testid="offer-tire-count"]')].map((el) => el.textContent);
+  expect(chips).toEqual(["2 tires", "4 tires"]);
+  // The price line itself names the count, so nobody reads a whole-job figure as a per-tire one.
+  expect(c.querySelector('[data-testid="offer-card"]').textContent).toContain("all-in for 2 tires");
+});
+
+test("the per-tire figure opens as a guide, and says it is not a separate charge", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("pair")]);
+  const c = await render({ need: "buy_2_tires" });
+  const details = c.querySelector('[data-testid="offer-per-tire"]');
+  expect(details.tagName).toBe("DETAILS");
+  expect(details.open).toBe(false);
+  const summary = details.querySelector("summary").textContent;
+  expect(summary).toContain("$285.00 a tire");
+  expect(details.textContent).toContain("the whole job for 2 tires");
+  expect(details.textContent).toContain("not a separate charge");
+});
+
+test("the heading names the tire count, not just the shop word", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("pair")]);
+  const c = await render({ need: "buy_2_tires" });
+  expect(c.querySelector("#wizard-results-heading").textContent).toBe("2 tires for 205/55R16");
 });

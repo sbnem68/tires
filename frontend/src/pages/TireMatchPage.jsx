@@ -464,6 +464,7 @@ export default function TireMatchPage() {
                 request={state.request}
                 city={state.citySlug}
                 cityName={city?.name || ""}
+                need={state.need}
                 needLabel={NEED_OPTIONS.find((option) => option.value === state.need)?.label}
                 tireSize={state.vehicle.tireSize}
                 preferences={state.preferences}

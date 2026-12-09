@@ -148,6 +148,19 @@ def test_the_driver_confirmation_carries_the_same_sentence(client, session):
     assert message.index("We'll email you") < message.index("a day's notice")
 
 
+def test_the_confirmation_states_how_many_tires_were_asked_for(client, session):
+    """The driver's copy of the request names the count in the same words the shop is given."""
+    four = notifications.driver_confirmation_text(make_lead(session), "Hamilton")
+    assert "a set of four (4 tires)" in four
+    two = make_lead(session)
+    two.need_type = "buy_2"
+    assert "a pair (2 tires)" in notifications.driver_confirmation_text(two, "Hamilton")
+    # A need the count does not apply to invents no number.
+    repair = make_lead(session)
+    repair.need_type = "repair"
+    assert "tires)" not in notifications.driver_confirmation_text(repair, "Hamilton")
+
+
 def test_the_quote_prints_it_when_the_shop_named_no_time(client, session):
     shop, lead = asked_lead(session)
     routing.record_answer(session, lead, {"outcome": "confirmed", "price_all_in_cents": 52000})

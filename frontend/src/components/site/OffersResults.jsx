@@ -3,7 +3,10 @@ import { ArrowLeft, ArrowRight, Check, ShieldCheck, Tag, Wrench } from "lucide-r
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { fetchPublicOffers } from "@/lib/offersApi";
 import { DESK_PROMISE } from "@/lib/desk";
-import { apiNeedFor, offerTitle, formatPrice, freshnessLine, packageForNeed } from "@/lib/offers";
+import {
+  apiNeedFor, offerTitle, formatPrice, freshnessLine, packageForNeed,
+  packageWord, tireCountFor, tireCountLabel,
+} from "@/lib/offers";
 
 // Per-tire figures are exact division results, so they keep cents: $142.50, never $142.5.
 const formatPerTire = (cents, count) => `$${(cents / count / 100).toFixed(2)}`;
@@ -11,7 +14,10 @@ const formatPerTire = (cents, count) => `$${(cents / count / 100).toFixed(2)}`;
 const CARD_BADGE = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1 text-xs font-semibold text-[hsl(var(--t4t-cta))]";
 
 function OfferCard({ offer, showLowestBadge, onRequest }) {
-  const perTire = offer.package_type === "pair" ? 2 : offer.package_type === "set_of_4" ? 4 : null;
+  // "Pair" and "set of 4" are shop words. The count is what a driver and a shop actually agree on, so
+  // it is on the card in plain numbers, and the per-tire figure is a guide rather than a price tag.
+  const tireCount = tireCountFor(offer.package_type);
+  const word = packageWord(offer.package_type);
   // The whole difference between this and a classified ad: a person at the shop stood behind this price
   // inside the last week. It says who checked and when, and still promises nothing about stock.
   const freshness = freshnessLine(offer);
@@ -29,9 +35,14 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
             {offer.brand_tier === "well_known" ? "Well-known brand" : "Value brand"}
           </p>
         </div>
-        {showLowestBadge && (
-          <span className={CARD_BADGE} data-testid="offer-badge-lowest">Lowest price</span>
-        )}
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          {tireCount && (
+            <span className={CARD_BADGE} data-testid="offer-tire-count">{tireCountLabel(offer.package_type)}</span>
+          )}
+          {showLowestBadge && (
+            <span className={CARD_BADGE} data-testid="offer-badge-lowest">Lowest price</span>
+          )}
+        </div>
       </div>
 
       <OfferPhotos
@@ -44,9 +55,25 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
         <p className="text-3xl font-bold tracking-tight tabular-nums" data-testid="offer-price">
           {formatPrice(offer.price_all_in_cents)}
         </p>
-        <p className="pb-1 text-sm font-medium text-muted-foreground">all-in{perTire ? `, ${formatPerTire(offer.price_all_in_cents, perTire)} per tire` : ""}</p>
+        <p className="pb-1 text-sm font-medium text-muted-foreground">
+          all-in for {tireCount ? `${tireCount} tires` : "the job"}
+        </p>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">Taxes, mounting, balancing and disposal included. Nothing added at the counter.</p>
+      {/* Per-tire is how people compare, so it stays - but folded away and labelled as a guide, because
+          a second big number beside the real price reads like a second charge. */}
+      {tireCount && (
+        <details className="mt-2 rounded-lg bg-secondary/60 px-3 py-2" data-testid="offer-per-tire">
+          <summary className="t4t-focus cursor-pointer text-sm font-medium text-muted-foreground">
+            About {formatPerTire(offer.price_all_in_cents, tireCount)} a tire
+          </summary>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+            {formatPrice(offer.price_all_in_cents)} is the whole job for {tireCount} tires, so that is{" "}
+            {formatPerTire(offer.price_all_in_cents, tireCount)} each. It is a guide for comparing offers,
+            not a separate charge - and you are not paying {tireCount} times anything at the counter.
+          </p>
+        </details>
+      )}
 
       <p className="mt-4 text-sm font-semibold">Included</p>
       <ul className="mt-2 grid grid-cols-2 gap-1.5 text-sm" data-testid="offer-includes">
@@ -83,9 +110,9 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
       {onRequest && (
         <>
         <p className="mt-2 text-xs text-muted-foreground" data-testid="offer-ask-note">
-          Asking sends your details to us, not to the shop. A person rings this{" "}
-          {offer.package_type === "pair" ? "pair" : "set"} in and replies with a yes, or with the
-          closest alternatives.
+          Asking sends your details to us, not to the shop. A person rings {offer.shop_name} and
+          checks these {tireCount ? `${tireCount} tires (${word})` : "tires"} in with them, then replies
+          with a yes, or with the closest alternatives.
         </p>
         {/* The other half of the decision: who answers, and how long they wait. Said here because
             this is the moment "ask" competes with phoning the shop directly. */}
@@ -171,7 +198,9 @@ export default function OffersResults({
     <section aria-labelledby="wizard-results-heading" data-testid="wizard-results">
       <p className="text-sm font-semibold text-muted-foreground">Your matches</p>
       <h2 id="wizard-results-heading" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-        {package_ ? `${package_ === "pair" ? "Pair" : "Set of 4"} offers for ${tireSize}` : "We can help you find the right option"}
+        {package_
+          ? `${tireCountLabel(package_)} for ${tireSize}`
+          : "We can help you find the right option"}
       </h2>
       {package_ && (
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground" data-testid="results-summary">
@@ -258,7 +287,7 @@ export default function OffersResults({
           </p>
           <p className="-mt-3 text-xs text-muted-foreground" data-testid="results-availability">
             These are posted offers, not locked stock. We confirm availability with the shop when you
-            ask - a person checks the set in - and reply with a yes, or with the closest alternatives.
+            ask - a person checks the tires in - and reply with a yes, or with the closest alternatives.
             Every price here is one the shop stood behind this week.
           </p>
           {offers.map((offer, index) => (

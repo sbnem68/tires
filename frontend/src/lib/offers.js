@@ -30,3 +30,20 @@ export const freshnessLine = (offer) => {
   if (days < 7) return `Confirmed by the shop ${days} days ago`;
   return "Confirmed by the shop this week";
 };
+
+// How many tires a package is, and the words for it. The backend carries the same map; this copy is
+// the one a driver reads, and "a pair" or "a set" on its own is where a driver and a shop end up
+// counting differently at the counter. Every surface that names a package also names the count.
+export const PACKAGE_TIRES = { pair: 2, set_of_4: 4 };
+export const PACKAGE_WORD = { pair: "a pair", set_of_4: "a set of four" };
+
+export const tireCountFor = (packageType) => PACKAGE_TIRES[packageType] || null;
+
+/** "2 tires" / "4 tires", for chips, receipts and headings. */
+export const tireCountLabel = (packageType) => {
+  const count = tireCountFor(packageType);
+  return count ? `${count} tires` : null;
+};
+
+/** "a pair" / "a set of four" — the word, for sentences that already carry the number. */
+export const packageWord = (packageType) => PACKAGE_WORD[packageType] || null;

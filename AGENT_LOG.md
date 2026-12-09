@@ -100,7 +100,7 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0056): frontend 235 of 235 across 22 suites; backend 422 pass /
+- Test state (local, last full run, AG-0057): frontend 239 of 239 across 22 suites; backend 422 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -178,6 +178,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0054 | Perplexity Computer `/root` | One admin sign-in: `GET /api/admin/me`, `AdminGate`, `adminSession`, six pages lose their own token boxes, owner-only Accounts | `main` | 2026-12-09 10:10 | done, pushed as `5da911a` |
 | AG-0055 | Perplexity Computer `/root` | Sign-in hardening and account management: failed-attempt throttle, role change, creating a `scheduler` account from the screen | `main` | 2026-12-09 10:10 | done, this commit |
 | AG-0056 | Perplexity Computer `/root` | RLS migration `0012` for the 17 application tables in `public`, default deny, documented rollback, proved locally; applying it to Supabase is Sam's step | `main` | 2026-12-09 10:10 | done, this commit |
+| AG-0057 | Perplexity Computer `/root` | Listing clarity: the tire count in plain words on every card, the request summary, the receipt and both shop/ driver messages; per-tire figure moved into a labelled disclosure | `main` | 2026-12-09 11:40 | done, this commit |
 
 ---
 
@@ -2660,7 +2661,7 @@ read the "Half-written" block before you touch code.
 ### AG-0056 — 2026-12-09 11:40 UTC — The anon key can no longer read a driver's phone number
 
 - Agent / session: Perplexity Computer `/root`, this thread, closing the item AG-0052 measured and left
-- Branch / base / HEAD: `main` from `ba35f6e` (AG-0055), ended at this entry's commit
+- Branch / base / HEAD: `main` from `05088ce` (AG-0056), ended at this entry's commit
 - Checkpoint / authorisation: none opened. Sam's standing instruction authorises changes towards
   ready-to-go, and this is the security item that was already claimed as AG-0056. Explicitly not done:
   nothing applied to Supabase (`yhvnhzkwbvbfpozofjnw`), no Railway change, no policy design beyond
@@ -2701,4 +2702,57 @@ read the "Half-written" block before you touch code.
 - Progress against Sam's build order: item 4 is written and proved, and applying it is a one-line step
   for whoever holds the project's credentials. Item 5 (SMS) remains blocked outside code
 - Next action: AG-0057, the listing-clarity slice Sam asked for in this thread
+- Snapshot updated: yes
+
+### AG-0057 — 2026-12-09 11:55 UTC — Two tires or four, said once and said everywhere
+
+- Agent / session: Perplexity Computer `/root`, this thread, continuing the gap-closing Sam approved
+- Branch / base / HEAD: `main` from `05088ce` (AG-0056), ended at this entry's commit
+- Checkpoint / authorisation: none opened. Sam's instruction of this thread authorises changes towards
+  ready-to-go, and this is the listing-clarity request he made directly: count in words, per-tire as a
+  rough guide not a second price, the shop told precisely, a confirmation along the relay
+- Scope claimed: the mismatch Sam named. A driver picks "Buy 2 tires", the card says "Pair", and the
+  per-tire figure sat in the same line as the real price with nothing saying which was the charge. Same
+  words, three readers - driver, shop, desk - each free to assume a different number. Deliberately left
+  alone: the offer data model, `package_type` values, prices, matching rules, and the desk screens that
+  already carry `need_label`
+- Files changed: `backend/offers.py` (`PACKAGE_PLAIN`: "a pair (2 tires)", "a set of four (4 tires)"),
+  `backend/routing.py` (`shop_alert_text`: the count in the opening line and in the item line, `Set:`
+  relabelled `Tires:`), `backend/notifications.py` (`driver_confirmation_text` leads with the count),
+  `backend/tests/test_checkpoint8_availability.py` (+1 test, 1 assertion updated),
+  `backend/tests/test_checkpoint10_notice.py` (+1 test), `frontend/src/lib/offers.js` (`PACKAGE_TIRES`,
+  `PACKAGE_WORD`, `tireCountFor`, `tireCountLabel`, `packageWord`),
+  `frontend/src/components/site/OffersResults.jsx` (count chip, "all-in for 2/4 tires", per-tire in a
+  `<details>`, heading, ask note, availability line), `frontend/src/components/site/ContactStep.jsx`
+  (`need` prop, summary line, receipt row), `frontend/src/pages/TireMatchPage.jsx` (passes `need`),
+  `frontend/src/components/site/OffersResults.test.js` (1 assertion updated, +3 tests),
+  `frontend/src/pages/TireMatchPage.test.jsx` (+1 test), `AGENT_LOG.md`
+- Commands run: backend `pytest -n 0 -q` -> 422 passed, 14 by-design failures (same set, unchanged);
+  frontend `CI=true npx craco test --watchAll=false` -> 239 of 239 across 22 suites; production build
+  compiles
+- Tests: 2 new backend, 4 new frontend (and 2 existing assertions tightened to the new wording), green
+- Decisions / approvals: (a) The count is the fact; "pair" and "set of 4" are shop words that stay only
+  where the offer is named. Every surface now says the number as well: card chip, price line
+  ("all-in for 4 tires"), heading ("4 tires for 205/55R16"), request summary, receipt, the driver's
+  confirmation, and the shop's message. (b) Per-tire did not disappear, it moved behind a disclosure
+  that says what it is: "About $97.50 a tire" opens to "$390 is the whole job for 2/4 tires, so that is
+  $97.50 each. It is a guide for comparing offers, not a separate charge". Deleting it would have cost
+  drivers the one comparison everyone makes; keeping it beside the price implied a second charge.
+  (c) The shop's message now opens "asking about a set of four (4 tires) we have listed with you" and
+  the item line reads "Tires: a set of four (4 tires) - Goodyear 205/55R16, $240.00 all-in". The line
+  was labelled `Set:` and now says `Tires:`, because a shop scanning it should not have to decide what
+  a set is. (d) A request with no offer behind it says "4 tires (no price agreed yet)" - the count is
+  still known, the price is still not invented. (e) The receipt row falls back to "The shop confirms at
+  the counter" for a need with no fixed count (changeover, repair), rather than printing a number that
+  would be wrong. (f) Copy stays warm where it can: "a person rings the shop and checks these 4 tires
+  (a set of four) in with them" rather than a status line. No new screen, no new step, nothing else to
+  learn
+- Blockers / risks: (i) `AG-0056` (RLS on the 18 Supabase tables) is still the open item; it needs a
+  written migration and a review before anything is applied, and applying it needs credentials this
+  sandbox does not hold. (ii) The count now appears in shop email bodies, so a shop with a cached
+  template sees the new wording next time only - nothing stores the old text
+- Progress against Sam's build order: the listing-clarity request is done and pushed, and item 4 (RLS)
+  landed in the commit before this one. Item 5 (SMS) remains blocked outside code
+- Next action: applying migration `0012` to Supabase `yhvnhzkwbvbfpozofjnw` from `0010` to `0012`, which
+  needs the project's database URL and is Sam's call
 - Snapshot updated: yes

@@ -807,6 +807,33 @@ test("23. Requesting one offer opens the request step with that offer frozen in"
   expect(JSON.stringify(window.localStorage)).not.toMatch(/first_name|contact|selectedOffer/i);
 });
 
+test("23b. The tire count is on the request summary and again on the confirmation", async () => {
+  const post = jest.spyOn(axios, "post").mockResolvedValue({
+    data: {
+      lead: { reference: "AB12CD34", status: "new" },
+      duplicate: false,
+      confirmation: {
+        first_name: "Dana", city: "Ottawa", contact_method: "email", reference: "AB12CD34",
+        message: "Thanks, Dana.",
+      },
+    },
+  });
+  await goToResults();
+  await click('[data-testid="offer-request"]');
+
+  // Before sending: the count is in words the driver can check against what they meant to buy.
+  const summary = container.querySelector('[data-testid="request-summary-tires"]').textContent;
+  expect(summary).toContain("Tires: 4, a set of four");
+  expect(summary).toContain("covers all 4");
+
+  await fillContact({ name: "Dana" });
+  await click('[data-testid="submit-request"]');
+
+  // After sending: the same number comes back on the receipt, so the answer and the ask agree.
+  expect(container.querySelector('[data-testid="receipt-tires"]').textContent).toBe("4, a set of four");
+  post.mockRestore();
+});
+
 test("24. The request step asks for nothing until requested and refuses an incomplete form", async () => {
   await goToResults();
   await click('[data-testid="results-request-options"]');

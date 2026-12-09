@@ -9,7 +9,7 @@ import {
   contactProblems,
   effectiveContactMethod,
 } from "@/lib/contact";
-import { formatPrice } from "@/lib/offers";
+import { formatPrice, packageForNeed, packageWord, tireCountFor } from "@/lib/offers";
 import { DESK_PROMISE } from "@/lib/desk";
 
 const FieldError = ({ message }) =>
@@ -35,6 +35,7 @@ export default function ContactStep({
   request,
   city,
   cityName,
+  need,
   needLabel,
   tireSize,
   preferences,
@@ -47,6 +48,11 @@ export default function ContactStep({
   // hidden until the field has been touched. Server problems always show, because those came back
   // from a real attempt.
   const [touched, setTouched] = useState({});
+  // The count is carried onto the confirmation as well as the card: the driver knows what they asked
+  // for, and a shop reading the same request must land on the same number without inferring it.
+  const packageType = packageForNeed(need) || selectedOffer?.package_type || null;
+  const tireCount = tireCountFor(packageType);
+  const tireWord = packageWord(packageType);
 
   if (request.status === "sent" && request.confirmation) {
     const { message, reference } = request.confirmation;
@@ -79,6 +85,12 @@ export default function ContactStep({
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Tire size</dt>
             <dd className="font-semibold">{tireSize || "Not provided"}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">Tires</dt>
+            <dd className="font-semibold" data-testid="receipt-tires">
+              {tireCount ? `${tireCount}, ${tireWord}` : "The shop confirms at the counter"}
+            </dd>
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">We will contact you by</dt>
@@ -149,6 +161,11 @@ export default function ContactStep({
         <p className="font-semibold">Your request</p>
         <ul className="mt-2 grid gap-1 text-muted-foreground">
           {needLabel && <li>{needLabel}</li>}
+          {tireCount && (
+            <li data-testid="request-summary-tires">
+              Tires: {tireCount}, {tireWord} - the all-in price covers all {tireCount}
+            </li>
+          )}
           {tireSize && <li>Exact size {tireSize}</li>}
           {preferences?.urgency && <li>Timing: {preferences.urgency.replace(/_/g, " ")}</li>}
         </ul>

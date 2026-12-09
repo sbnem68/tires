@@ -20,6 +20,10 @@ from models import City, Shop, ShopOffer
 
 NEED_TO_PACKAGE = {"buy_2_tires": "pair", "buy_4_tires": "set_of_4"}
 PACKAGE_LABELS = {"pair": "Pair", "set_of_4": "Set of 4"}
+# The same two packages said the way a person would say them out loud. A shop reading "set" alone has to
+# guess whether it means a pair or four; these never leave that guess open, and they are what the shop's
+# message and the driver's confirmation both use.
+PACKAGE_PLAIN = {"pair": "a pair (2 tires)", "set_of_4": "a set of four (4 tires)"}
 PACKAGE_TIRE_COUNT = {"pair": 2, "set_of_4": 4}
 BRAND_TIERS = ("semi_known", "well_known")
 # A shop that has signed may agree prices before it launches. Agreeing an offer and being visible to

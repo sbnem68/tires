@@ -82,8 +82,14 @@ def driver_confirmation_text(lead, city_name: str) -> str:
     Only the parts the driver actually gave are named, so a driver who skipped the optional vehicle
     step never reads "Vehicle not provided" back at themselves.
     """
+    import offers as offer_rules
+
     named = [part for part in (vehicle_summary(lead), lead.tire_size) if part]
-    detail = ", ".join(named + [city_name])
+    # The count leads, in the same words the shop is given: the confirmation is the driver's copy of
+    # what was asked for, and "a set of four (4 tires)" is the version nobody has to interpret later.
+    count = {"buy_2": offer_rules.PACKAGE_PLAIN["pair"],
+             "buy_4": offer_rules.PACKAGE_PLAIN["set_of_4"]}.get(lead.need_type)
+    detail = ", ".join(([count] if count else []) + named + [city_name])
     greeting = f"Thanks, {lead.first_name}." if lead.first_name else "Thanks for your request."
     channel = {
         "email": "We'll email you shortly with the all-in installed options we can confirm.",

@@ -307,7 +307,8 @@ def test_asking_sends_the_shop_one_message_with_no_driver_details_in_it(client, 
     sent = notifications.OUTBOX[0]
     assert sent["to"] == "shop@example.com"
     text = sent["body"]
-    assert "Set of 4 - Toyo 225/45R17, $520.00 all-in" in text
+    assert "a set of four (4 tires)" in text
+    assert "a set of four (4 tires) - Toyo 225/45R17, $520.00 all-in" in text
     assert "Tire size: 225/45R17" in text
     assert "3. Your best appointment time in the next few days." in text
     assert text.rstrip().endswith("Tires4Today") and "\nSam\n" in text
@@ -506,6 +507,24 @@ def test_an_unknown_lead_is_a_clean_404(client):
 
 
 # ------------------------------------------------------------------------------- the message itself
+
+
+def test_the_shop_is_told_the_tire_count_in_words_it_cannot_misread():
+    """A shop reading "set" alone has to guess. Every message names the count."""
+    shop = Shop(name="Bytown Commercial Tires", slug="bytown")
+    pair = ShopOffer(brand="Goodyear", package_type="pair", tire_count=2,
+                     tire_sizes=["205/55R16"], price_all_in_cents=24000, condition="new")
+    pair_lead = Lead(need_type="buy_2", tire_size="205/55R16", tire_type="all_season",
+                     budget="200_400", urgency="this_week")
+    text = routing.shop_alert_text(pair_lead, shop, "Hamilton", pair)
+    assert "asking about a pair (2 tires) we have listed with you" in text
+    assert "- Tires: a pair (2 tires) - Goodyear 205/55R16, $240.00 all-in" in text
+
+    four_lead = Lead(need_type="buy_4", tire_size="205/55R16", tire_type="all_season",
+                     budget="400_600", urgency="this_week")
+    text = routing.shop_alert_text(four_lead, shop, "Hamilton", None)
+    assert "4 tires (no price agreed yet)" in text
+    assert "Timing: this week" in text
 
 
 def test_the_shop_message_names_the_set_the_budget_and_the_timing():

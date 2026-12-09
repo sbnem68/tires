@@ -34,6 +34,7 @@ PARTNER_STATUSES = ("onboarding", "active")
 
 PACKAGE_FOR_NEED = {"buy_2": "pair", "buy_4": "set_of_4"}
 PACKAGE_LABELS = offer_rules.PACKAGE_LABELS
+PACKAGE_PLAIN = offer_rules.PACKAGE_PLAIN
 NEED_LABELS = {"buy_2": "2 tires", "buy_4": "4 tires", "changeover": "changeover",
                "repair": "repair", "not_sure": "not sure yet"}
 
@@ -360,10 +361,17 @@ def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[Shop
     With `reply_links`, the three answers are a tap each. Without a public URL there are no links and
     the message still works: reply, or call. A link that cannot be built is never printed.
     """
+    asking_about = (PACKAGE_PLAIN.get(offer.package_type) if offer is not None
+                    else NEED_LABELS.get(lead.need_type, "a set"))
+    if asking_about in ("2 tires", "4 tires"):
+        asking_about = asking_about + " (no price agreed yet)"
     if offer is not None:
-        set_line = (f"{PACKAGE_LABELS.get(offer.package_type, offer.package_type)} - {offer.brand} "
-                    f"{', '.join(offer.tire_sizes or [])}, ${offer.price_all_in_cents / 100:,.2f} all-in "
-                    f"({offer.condition})")
+        # The count is in the line, not inferred: a shop reading "set" has to guess whether that means a
+        # pair or four, and a guess at the counter is exactly the miscommunication this message exists to
+        # prevent. `a pair (2 tires)` cannot be misread.
+        set_line = (f"{PACKAGE_PLAIN.get(offer.package_type, PACKAGE_LABELS.get(offer.package_type, offer.package_type))}"
+                    f" - {offer.brand} {', '.join(offer.tire_sizes or [])}, "
+                    f"${offer.price_all_in_cents / 100:,.2f} all-in ({offer.condition})")
         tier_line = f"Brand tier: {str(offer.brand_tier or 'not stated').replace('_', ' ')}"
     else:
         set_line = "No agreed offer on file - please price this request"
@@ -372,9 +380,9 @@ def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[Shop
     lines = [
         f"Hi {shop.name},",
         "",
-        f"A driver near {city_name} is asking about a set we have listed with you:",
+        f"A driver near {city_name} is asking about {asking_about} we have listed with you:",
         "",
-        f"- Set: {set_line}",
+        f"- Tires: {set_line}",
         f"- {tier_line}",
     ]
     if inclusion_line:
