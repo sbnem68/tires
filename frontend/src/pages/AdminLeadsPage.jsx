@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
 import { adminListInterest } from "@/lib/interestApi";
+import LeadAvailabilityPanel from "@/components/admin/LeadAvailabilityPanel";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -277,6 +278,8 @@ export default function AdminLeadsPage() {
               “{detail.contact.consent_text}” · {when(detail.contact.consent_at)}
             </p>
           </div>
+
+          <LeadAvailabilityPanel token={token} leadId={detail.id} onChanged={() => load(detail.id)} />
 
           <div className="mt-4 grid gap-3 rounded-lg border bg-secondary p-3 text-sm sm:grid-cols-2" data-testid="admin-lead-attribution">
             {["city", "source", "campaign", "shop", "package", "price", "utm_source", "utm_medium", "utm_campaign", "referrer_url", "landing_url"].map((key) => (

@@ -474,6 +474,14 @@ that has signed may agree offers before it launches, because agreeing a price an
 drivers are two separate gates. Quotes, booking and lead status transitions beyond `matched` are still
 not built.
 
+Third slice (the operator screen) is built: opening a lead at `/admin/leads?lead=<id>` shows the
+availability panel - the offers that can answer it (exact matches first, near misses with the
+difference written out, and whether the shop has an email), a button per shop to choose it, "Send
+request to shop" or "Mark asked by phone", and four answer buttons with price, appointment and note
+fields. The header never says booked: it either says availability confirmed with the time, or states
+what is blocking the booking. Recording is disabled until the shop has been asked, and the panel lists
+the conversation so the operator can see what already happened.
+
 **Two gates, not one.** Checkpoint 8 made the difference explicit: `offers.evaluate_offer` asks
 whether a signed partner may hold an agreed price, while `for_public=True` - used by the public
 results and by `why_not_public` - asks whether a driver may see it. An `onboarding` shop with agreed
@@ -941,6 +949,26 @@ Use this template for future entries:
 - Reason: The preview seed intentionally holds only Ottawa, Toronto and Hamilton, so 13 Checkpoint 0/1 tests that assert the full directory fail by design. The seed and tests must not be changed merely to make them pass, and the three-city preview is not production-ready.
 - Impact: README section "Location seeds and what the tests expect". Before public launch: restore the full location seed, or split the suites into full-directory integrity tests and three-city preview tests.
 - Status: Documented; the launch-time action is open.
+
+### 2026-12-08 — Checkpoint 8 third slice: the operator screen
+
+- Checkpoint: 8
+- Type: Feature build, frontend
+- Authorized by: Sam, continuing the slice named as next action in AG-0010
+- Action: New `LeadAvailabilityPanel` inside the lead detail on `/admin/leads`, backed by four new
+  client calls for the availability routes
+- Action: The panel states the product rule on screen - nothing is promised until a shop answers - and
+  shows either "Booking blocked: <reason>" or "Availability confirmed <time>". It never offers to book
+- Action: Offers are listed cheapest first with exact matches labelled and near misses carrying the
+  exact difference, so an operator who hears "gone" already has the alternative on screen
+- Action: Recording is disabled until the shop has been asked (email or phone), because an answer
+  without an ask would be invented
+- Verified: frontend 92 of 92 across 9 suites (10 new panel tests, plus the leads page wired to the new
+  calls); production build compiles; backend unchanged at 181 pass / 14 by design
+- Known gaps: no booking yet - the gate is open after a confirmation, but there is nothing behind it
+  until the quotes and booking slice. Real shops still have no agreed offers locally, so the first
+  real conversation needs one signed shop's prices imported
+- Status: On `main`; nothing deployed.
 
 ### 2026-12-08 — Checkpoint 8 second slice: the availability conversation
 

@@ -2,12 +2,23 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
-import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
+import {
+  adminAskShop,
+  adminAssignLead,
+  adminGetAvailability,
+  adminGetLead,
+  adminListLeads,
+  adminRecordAnswer,
+} from "@/lib/leadsApi";
 import { adminListInterest } from "@/lib/interestApi";
 
 jest.mock("@/lib/leadsApi", () => ({
   adminListLeads: jest.fn(),
   adminGetLead: jest.fn(),
+  adminGetAvailability: jest.fn(),
+  adminAssignLead: jest.fn(),
+  adminAskShop: jest.fn(),
+  adminRecordAnswer: jest.fn(),
 }));
 
 jest.mock("@/lib/interestApi", () => ({
@@ -73,9 +84,25 @@ const click = async (selector) => {
   await act(async () => element.click());
 };
 
+const AVAILABILITY = {
+  lead_id: "11111111-2222-3333-4444-555555555555",
+  lead_status: "new",
+  assigned_shop: null,
+  routing_reason: null,
+  routing_reason_label: null,
+  asked_at: null,
+  confirmation: null,
+  confirmed_at: null,
+  booking_blocked: "No shop has been asked yet.",
+  can_book: false,
+  candidates: { matches: [], near_misses: [], count: 0, reason: "No shop can answer this yet." },
+  events: [],
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   adminListInterest.mockResolvedValue({ registrations: [], count: 0, demand_by_city: [] });
+  adminGetAvailability.mockResolvedValue(AVAILABILITY);
 });
 
 afterEach(async () => {

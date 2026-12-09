@@ -26,3 +26,17 @@ export const adminListLeads = (token, { status = "", city = "", limit = 50 } = {
 
 export const adminGetLead = (token, id) =>
   axios.get(`${API}/admin/leads/${id}`, admin(token)).then((r) => r.data);
+
+// The availability conversation (Checkpoint 8). Asking a shop is not promising a driver anything:
+// these four calls record who was asked, that the ask went out, and what the shop said back.
+export const adminGetAvailability = (token, id) =>
+  axios.get(`${API}/admin/leads/${id}/availability`, admin(token)).then((r) => r.data);
+
+export const adminAssignLead = (token, id, body = {}) =>
+  axios.post(`${API}/admin/leads/${id}/assign`, body, admin(token)).then((r) => r.data);
+
+export const adminAskShop = (token, id, body = {}) =>
+  axios.post(`${API}/admin/leads/${id}/ask`, body, admin(token)).then((r) => r.data);
+
+export const adminRecordAnswer = (token, id, body = {}) =>
+  axios.post(`${API}/admin/leads/${id}/availability`, body, admin(token)).then((r) => r.data);

@@ -1,0 +1,280 @@
+import { useCallback, useEffect, useState } from "react";
+import { adminAssignLead, adminAskShop, adminGetAvailability, adminRecordAnswer } from "@/lib/leadsApi";
+
+const msg = (error) => {
+  const d = error?.response?.data?.detail;
+  if (error?.response?.status === 401) return "Admin token rejected.";
+  return Array.isArray(d) ? d.join(" ") : typeof d === "string" ? d : "Request failed.";
+};
+
+const money = (cents) => (cents ? `$${(cents / 100).toFixed(2)} all-in` : "price not recorded");
+
+const OUTCOMES = [
+  { value: "confirmed", label: "Still available", hint: "Needs the all-in price." },
+  { value: "alternative", label: "Different set", hint: "Say what the shop offered instead." },
+  { value: "unavailable", label: "Gone", hint: "Nothing confirmed; offer the near misses." },
+  { value: "no_answer", label: "No answer yet", hint: "Records the attempt only." },
+];
+
+const EVENT_LABELS = {
+  shop_assigned: "Shop chosen",
+  shop_alert_sent: "Request sent to shop",
+  shop_alert_failed: "Request did not send",
+  shop_asked_by_operator: "Asked by phone",
+  shop_availability_confirmed: "Still available",
+  shop_alternative_offered: "Different set offered",
+  shop_availability_gone: "Gone",
+  shop_did_not_answer: "No answer yet",
+};
+
+const when = (iso) => {
+  if (!iso) return "";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+};
+
+function Candidate({ offer, onAsk, busy }) {
+  const label = offer.matches ? "Matches the request" : offer.differences.join(" ");
+  return (
+    <li className="rounded-lg border p-3" data-testid="admin-availability-candidate">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="font-semibold">{offer.shop_name}</span>
+        <span className="text-sm">{money(offer.price_all_in_cents)}</span>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {offer.package_label} · {offer.brand} · {(offer.tire_sizes || []).join(", ")} · {offer.condition}
+        {offer.shop_status !== "active" ? ` · ${offer.shop_status}` : ""}
+      </p>
+      <p className={`mt-1 text-xs ${offer.matches ? "text-muted-foreground" : "font-medium text-destructive"}`}>
+        {label}
+        {offer.shop_email ? "" : " · no email on file, so call the shop"}
+      </p>
+      <button
+        type="button"
+        className="t4t-btn-secondary t4t-focus mt-2"
+        onClick={() => onAsk(offer)}
+        disabled={busy}
+        data-testid="admin-availability-ask-this"
+      >
+        Ask this shop
+      </button>
+    </li>
+  );
+}
+
+/**
+ * The availability conversation for one lead (Checkpoint 8).
+ *
+ * The product rule is visible on the screen: nothing here promises a driver anything. The operator
+ * picks the shop, asks, and records the answer. Until an answer of "still available" is recorded the
+ * panel says what is blocking, and never offers a booking.
+ */
+export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
+  const [state, setState] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState("confirmed");
+  const [price, setPrice] = useState("");
+  const [appointment, setAppointment] = useState("");
+  const [note, setNote] = useState("");
+
+  const load = useCallback(async () => {
+    if (!token || !leadId) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const data = await adminGetAvailability(token, leadId);
+      setState(data);
+      const suggested = data?.candidates?.matches?.[0]?.price_all_in_cents;
+      setPrice(suggested ? (suggested / 100).toFixed(2) : "");
+    } catch (error) {
+      setNotice(msg(error));
+      setState(null);
+    } finally {
+      setBusy(false);
+    }
+  }, [token, leadId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const run = async (fn) => {
+    setBusy(true);
+    setNotice("");
+    try {
+      await fn();
+      await load();
+      onChanged?.();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const record = () => run(async () => {
+    const body = { outcome, note: note.trim() };
+    if (price.trim()) body.price_all_in_cents = Math.round(Number(price) * 100);
+    if (appointment) body.appointment_at = appointment;
+    await adminRecordAnswer(token, leadId, body);
+    setNote("");
+    setAppointment("");
+  });
+
+  if (!token) return null;
+  const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+  const candidates = state?.candidates || {};
+  const options = [...(candidates.matches || []), ...(candidates.near_misses || [])];
+
+  return (
+    <section className="mt-5 rounded-xl border p-4" data-testid="admin-availability">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-base font-bold">Ask a shop</h3>
+        {state?.can_book ? (
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold" data-testid="admin-availability-confirmed">
+            Availability confirmed {when(state.confirmed_at)}
+          </span>
+        ) : (
+          <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="admin-availability-blocked">
+            Booking blocked: {state?.booking_blocked || "checking"}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Nothing is promised to the driver until a shop says the set is still there. Ask one shop at a
+        time; record what it says. The driver is only contacted once an answer is in.
+      </p>
+
+      {notice && (
+        <p className="mt-2 text-sm font-medium text-destructive" role="alert" data-testid="admin-availability-error">
+          {notice}
+        </p>
+      )}
+
+      {state?.assigned_shop && (
+        <div className="mt-3 rounded-lg border bg-secondary p-3 text-sm" data-testid="admin-availability-shop">
+          <p className="font-semibold">Asking {state.assigned_shop.name}</p>
+          <p className="mt-0.5 text-muted-foreground">
+            {state.routing_reason_label || "chosen by the operator"}
+            {state.asked_at ? ` · asked ${when(state.asked_at)}` : " · not asked yet"}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="t4t-btn-primary t4t-focus"
+              onClick={() => run(() => adminAskShop(token, leadId, {}))}
+              disabled={busy || Boolean(state.asked_at)}
+              data-testid="admin-availability-ask"
+            >
+              {state.asked_at ? "Request sent" : "Send request to shop"}
+            </button>
+            <button
+              type="button"
+              className="t4t-btn-secondary t4t-focus"
+              onClick={() => run(() => adminAskShop(token, leadId, { how: "phone" }))}
+              disabled={busy || Boolean(state.asked_at)}
+              data-testid="admin-availability-phone"
+            >
+              Mark asked by phone
+            </button>
+          </div>
+        </div>
+      )}
+
+      {options.length > 0 ? (
+        <ul className="mt-3 grid gap-2" data-testid="admin-availability-options">
+          {options.map((offer) => (
+            <Candidate
+              key={offer.offer_id}
+              offer={offer}
+              busy={busy}
+              onAsk={(picked) => run(() => adminAssignLead(token, leadId, { shop_id: picked.shop_id, offer_id: picked.offer_id }))}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm" data-testid="admin-availability-none">
+          {candidates.reason || "No shop has an agreed offer that can answer this request yet."}
+        </p>
+      )}
+
+      {state?.assigned_shop && !state?.confirmed_at && (
+        <div className="mt-4 rounded-lg border p-3" data-testid="admin-availability-answer">
+          <p className="text-sm font-semibold">What did the shop say?</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label className="block text-sm">
+              Answer
+              <select
+                className={input}
+                value={outcome}
+                onChange={(e) => setOutcome(e.target.value)}
+                data-testid="admin-availability-outcome"
+              >
+                {OUTCOMES.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {OUTCOMES.find((o) => o.value === outcome)?.hint}
+              </span>
+            </label>
+            <label className="block text-sm">
+              All-in installed price ($)
+              <input
+                className={input}
+                inputMode="decimal"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                data-testid="admin-availability-price"
+              />
+            </label>
+            <label className="block text-sm">
+              Best appointment time
+              <input
+                type="datetime-local"
+                className={input}
+                value={appointment}
+                onChange={(e) => setAppointment(e.target.value)}
+                data-testid="admin-availability-appointment"
+              />
+            </label>
+            <label className="block text-sm">
+              Note
+              <input
+                className={input}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Sold the last set this morning"
+                data-testid="admin-availability-note"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            className="t4t-btn-primary t4t-focus mt-2"
+            onClick={record}
+            disabled={busy || !state.asked_at}
+            data-testid="admin-availability-record"
+          >
+            Record the answer
+          </button>
+          {!state.asked_at && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Ask the shop first: send the request or mark that you called.
+            </p>
+          )}
+        </div>
+      )}
+
+      {(state?.events || []).length > 0 && (
+        <ol className="mt-4 grid gap-1 text-sm" data-testid="admin-availability-events">
+          {state.events.map((event, index) => (
+            <li key={`${event.type}-${index}`} className="flex flex-wrap justify-between gap-2 border-b pb-1 last:border-0">
+              <span data-testid="admin-availability-event">{EVENT_LABELS[event.type] || event.type}</span>
+              <span className="text-muted-foreground">{when(event.at)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

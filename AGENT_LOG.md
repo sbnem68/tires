@@ -72,20 +72,19 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0010
-- Branch / HEAD: `main`, based on `1a24584`, this entry's commit on top
+- Updated (UTC): 2026-12-08 by AG-0011
+- Branch / HEAD: `main`, based on `d05c884`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
   CP8 approved 2026-12-08, first slice (prospect intake) built; CP8 is now governed by the binding
   product model in `ROADMAP.md` section 1a
-- Test state (local, last full run): frontend 82 of 82 (8 suites); backend 181 pass / 14 by-design
+- Test state (local, last full run): frontend 92 of 92 (9 suites); backend 181 pass / 14 by-design
   failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
   architecture endpoint test); production build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: continue CP8 under section 1a - the operator screen for the availability
-  conversation (backend routes are built and tested), then quotes and booking on top of a recorded
-  confirmation. Separately, fix the preview database
+- Approved next action: continue CP8 under section 1a - quotes and booking on top of a recorded
+  confirmation, which the availability gate now allows. Separately, fix the preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
@@ -508,4 +507,42 @@ write `none` rather than leaving a field blank.
 - Next action: the operator screen on `/admin/leads` - the offer list to ask about, the ask action
   (email or phone), and the answer buttons with price and appointment fields, all against the routes
   built here
+- Snapshot updated: yes
+
+### AG-0011 — 2026-12-08 — Checkpoint 8, third slice: the operator can run the conversation
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0010
+- Branch / base / HEAD: `main` from `d05c884`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08, continuing the slice named as the
+  next action in AG-0010
+- Scope claimed: the operator screen for the availability conversation, plus the client calls it
+  needs. Deliberately left alone: quotes, booking, lead status transitions past `matched`, and any
+  change to the backend routes built in AG-0010
+- Files changed: `frontend/src/components/admin/LeadAvailabilityPanel.jsx` (new),
+  `frontend/src/components/admin/LeadAvailabilityPanel.test.jsx` (new, 10 tests),
+  `frontend/src/lib/leadsApi.js` (4 calls), `frontend/src/pages/AdminLeadsPage.jsx` (panel mounted in
+  the lead detail), `frontend/src/pages/AdminLeadsPage.test.jsx` (mocks for the new calls),
+  `ROADMAP.md`, this file
+- Commands run: `CI=true yarn test --watchAll=false` (92 passed, 9 suites), `CI=true yarn build`,
+  backend suite unchanged (`python3 -m pytest -q` -> 181 passed, 14 by design), 
+  `python3 scripts/agent_log_check.py`, `git commit`, `git push origin main`
+- Tests: 10 new panel tests. They cover: the booking gate stated with its reason and no confirmed
+  badge; exact matches listed apart from near misses with the difference spelled out; choosing a shop
+  calling assign with both ids and reloading; the empty case explaining itself instead of a dead
+  button; asking by email and by phone; recording disabled until asked; a confirmation sending the
+  price in cents and the appointment; a confirmed lead showing the confirmation and no answer form;
+  a rejected action surfaced without losing the panel; and no token meaning no panel at all.
+  Frontend 92 of 92 across 9 suites, build compiles
+- Decisions / approvals: the panel is where the product model becomes visible to the operator, so it
+  states the rule in one sentence rather than assuming it; the answer form is hidden once a
+  confirmation is recorded instead of showing disabled buttons, because a second answer would be a
+  different decision; a shop without an email is labelled "call the shop" inside its own row rather
+  than only failing when clicked; the price pre-fills from the chosen offer so a confirmation is one
+  number away, but the field stays editable because a shop rarely quotes the listed price exactly;
+  no booking control was added, because a booking button without a quote behind it would be the
+  "confirmed offer" mistake again
+- Blockers / risks: booking and quotes remain unbuilt, so a confirmed lead currently ends at "can
+  book" with nothing to click. Real shops hold no agreed offers in the local database
+- Next action: quotes and booking - create a quote from a recorded confirmation with its 72-hour
+  expiry, then a booking that the backend refuses without a confirmation
 - Snapshot updated: yes
