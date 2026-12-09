@@ -3,41 +3,33 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 11:25 EST (AG-0076 - after the call: the shop checks the details the desk wrote
-down, and its link is emailed to it while the person who said yes is still on the phone; the whole flow is
-written down in `SHOP_AFTER_THE_CALL.md`. See `AGENT_LOG.md` AG-0076 for the entry and its Status Snapshot
-for the one-screen version of this file)
+Updated: 2026-12-09, 11:40 EST (AG-0077 - the three slices merged onto `main`: the first ten minutes, the
+email wire, and the after-the-call profile check. Both suites and the build re-run on the merged branch;
+the live host measured, not assumed. See `AGENT_LOG.md` AG-0077 for the entry and its Status Snapshot for
+the one-screen version of this file)
 
-## Latest slice (2026-12-09, AG-0076) - after the call: the details, checked by the shop
+## Latest state (2026-12-09, AG-0077) - `main` carries the whole shop loop
 
-Everything the desk captures on the call is now something the shop can see and correct in one screen. Beat 1
-of `/shop/{token}/start` shows the email the weekly message goes to, who to ask for, and — behind one "also
-on file" disclosure — address, phone, capacity and the used-tire answer, all pre-filled. Only what the shop
-changes is sent (`POST /api/shop/{token}/profile`, `intake.save_profile`), so agreeing with us costs one tap
-and no retyping. No migration: the columns already existed. Filling in a missing detail runs the same
-activation gate every other path uses, so the commonest reason a published price never reached a driver — a
-missing capacity or address — fixes itself instead of waiting for the desk to notice.
+Three slices merged in stack order on Sam's instruction: #11 (`1e5ea79`, the first ten minutes - migration
+`0014`, four beats, the first price publishing itself), #12 (`b710a94`, the email wire - `emails.py`, one
+record per message in `email_messages`, migration `0015`, the desk digest, the went-live email) and #13
+(`b03a08e`, after the call - the shop checks the details the desk wrote down, and the link is emailed while
+it is still on the phone). `main` is `b03a08e`; `SHOP_AFTER_THE_CALL.md` describes the flow from the dial to
+a shop that has gone quiet, and names the two emails still missing.
 
-The delivery step the flow was missing is built too: `emails.shop_welcome` plus
-`POST /api/admin/shops/{id}/welcome` and an **Email it** button on `/admin/shops`. The link goes out with the
-shop's name in the subject, the contact's name in the greeting, the five-minute estimate and the risk
-reversal (no listing fee; charged only when a driver turns up). Sending never rotates the link — replacing a
-page the shop already has open is how a shop ends up on a dead URL — and a shop with no address gets a
-sentence telling the desk what to add rather than a message going nowhere. A second send is deduped, so it
-reads as a reminder.
-
-`SHOP_AFTER_THE_CALL.md` writes the whole flow down once: before the dial, the four questions and one small
-ask, the ten seconds after yes, the four beats, the first request, install day and the only moment money is
-mentioned, the weekly rituals, the shop that goes quiet, switching off, the six things the flow never does,
-and where every step lives in code — including the two emails still missing. Backend 491 passed / 14
-by-design, frontend 269 of 269 across 26 suites, build compiles. **Not merged and not deployed.** Migrations
-`0013`-`0015` are local only; running them against Supabase remains Sam's step. Sending needs SMTP (D2) and
-an `EMAIL_REPLY_TO` mailbox.
+Measured on merged `main`, not assumed: backend 491 passed / 14 by-design failures, frontend 269 of 269
+across 26 suites, production build compiles. `GET https://t4.up.railway.app/api/health` returns `ok`, the
+database connected and `migration_revision: "0015"`; the two new admin routes answer `401` rather than
+`404`, so the host carries the merged code. **Railway builds `main`; no deployment was triggered by hand,
+and no migration was run by this session - the hosted database reporting `0015` supersedes the older
+`0010`/`0013` notes in this file.** That someone applied `0014` and `0015` to the host is worth confirming.
+Sending still needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox; until then production-shaped deployments
+record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `build/shop-profile`, stacked on `build/email-wire` → `build/shop-start` (all unmerged; `main` is at `af256b4`, the PR #10 merge)
-- Current main HEAD: `af256b4` (the PR #10 merge, deployed). The build branch is `build/shop-start`, AG-0074. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
+- Current branch: `main` at `b03a08e`, carrying AG-0073 to AG-0077. The three build branches remain on the remote for history, and no work is stacked on an unmerged base any more
+- Current main HEAD: `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
   AG-0054's one sign-in for the six admin screens, AG-0049's documentation sync, AG-0048's named admin
@@ -246,9 +238,9 @@ an `EMAIL_REPLY_TO` mailbox.
   all 17 off again). Applying it to a hosted database is a command with that database's credentials.
   Before it, `0011_scheduler_role` locally (widens the `admin_users` role check so a
   `scheduler` account can exist; applied to the local test database only; never run against a hosted
-  database). Before it, `0010_admin_users`. **Supabase is at `0010`** - measured directly on 2026-12-09
-  (AG-0052), not inferred: `select version_num from alembic_version` returns `0010`, so `0005`-`0010` are
-  applied there. Earlier notes in this file and the log that said `0004` were stale. The migration does not carry a token from the
+  database). Before it, `0010_admin_users`. The hosted database is at `0015` as of
+  2026-12-09 16:40 UTC, measured through `GET /api/health` (`migration_revision`), which supersedes the
+  earlier `0010` reading in AG-0052 - `0005`-`0015` are applied there. Earlier notes in this file and the log that said `0004` were stale. The migration does not carry a token from the
   old world into the new one - the shared `ADMIN_TOKEN` keeps working until the first owner account
   exists, so the first owner is created with it and the env var can then be removed. Before it,
   `0009_lead_recheck_requested` and `0008_lead_ask_reply_token` locally (one nullable, unique column on `leads`;

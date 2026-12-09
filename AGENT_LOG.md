@@ -72,37 +72,38 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 16:25 by AG-0076 (the shop checks the details the desk wrote down, and the
-  link is emailed to it while the person who said yes is still on the phone; the whole post-call flow
-  written down in `SHOP_AFTER_THE_CALL.md`)
-- Branch / HEAD: `build/shop-profile`, stacked on `build/email-wire` (AG-0075) → `build/shop-start`
-  (AG-0074) → `main` at `af256b4` (the PR #10 merge). PR #11 carries slice 2; #12 carries the email wire
-  on top of it; this branch's PR is based on `build/email-wire` and retargets down the stack as those merge
+- Updated (UTC): 2026-12-09 16:40 by AG-0077 (the three slices merged onto `main` - the first ten minutes,
+  the email wire, and the after-the-call profile check - with both suites and the build re-run on the merged
+  branch, and the live host measured rather than assumed)
+- Branch / HEAD: `main` at `b03a08e` (PR #13). `1e5ea79` is PR #11 and `b710a94` is PR #12. The three build
+  branches remain on the remote, unmerged-into-anything, for history. The only other open PR is #4
+  (`hamilton-demo-offers`, test data), untouched
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
-  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0076 is build
-  work inside that approved scope: `ONBOARDING_BUILD_PLAN.md` §4 slice 2's last unbuilt beat, plus the
-  delivery step the post-call flow was missing
-- Merge authority: PR #10 was merged and deployed on Sam's explicit answer. PRs #11, #12 and this one are
-  Sam's to merge; none merges itself
-- Public API: two new writes, `POST /api/shop/{token}/profile` and
-  `POST /api/admin/shops/{shop_id}/welcome`, both added to the named write allow-lists in
-  `test_checkpoint2_no_writes.py`. No existing route changed shape, no public route added, nothing new
-  readable without a shop token or the admin token
-- CI: `.github/workflows/tests.yml` will run this branch. Not yet observed green on the branch
-- Test state (local, re-run in this slice): backend 491 passed / 14 by-design failures (baseline 480; 11
-  new: 7 in `test_shop_start.py`, 4 in `test_emails.py`); frontend 269 of 269 across 26 suites (was 265; 3
-  new in `ShopStartPage.test.jsx`, 1 in `AdminShopsPage.test.jsx`); the production build compiles with
-  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
-- Migration head: `0015_email_messages` (local, unchanged by this slice - the profile beat uses columns
-  that already existed). Not applied to Supabase - that is Sam's step; the hosted database's version is not
-  re-measured in this slice
-- Deployment: PR #10 merged and deployed from `main`; `build/shop-start`, `build/email-wire` and
-  `build/shop-profile` are not deployed
-- Data state (Supabase preview): unchanged - 28 cities, hamilton and toronto `live`, ottawa `onboarding`,
-  four demo shops with ten active offers each. `0014` and `0015` land there only when Sam runs them
-- Outstanding: the prospect form does not prompt for a counter contact or capacity during the call; the
-  two emails `SHOP_AFTER_THE_CALL.md` names (a 24-hour welcome reminder, a shop-facing "your prices stopped
-  showing") are not built and belong on the `shop_nudges` ladder in migration `0016`
+  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 to
+  AG-0077 are all build work inside that scope
+- Merge authority: PR #10, then #11/#12/#13 were merged on Sam's explicit instruction. Nothing merges
+  itself; the next slice needs its own answer
+- Public API on `main`: `POST /api/shop/{token}/profile`, `POST /api/shop/{token}/numbers`,
+  `POST /api/shop/{token}/step`, `POST /api/shop/{token}/offers/confirm-all`,
+  `POST /api/shop/{token}/quiet`, `POST /api/admin/emails/digest`, `POST /api/admin/shops/{id}/welcome` are
+  the named writes, all on the allow-lists in `test_checkpoint2_no_writes.py`. Reads: `/api/shop/{token}/start`,
+  `/api/admin/emails`. No public route was added and no existing route changed shape
+- CI: `.github/workflows/tests.yml` runs on `main` now. Not yet observed green on this merge
+- Test state (merged `main`, re-run in this entry): backend 491 passed / 14 by-design failures; frontend
+  269 of 269 across 26 suites; production build compiles with `DISABLE_ESLINT_PLUGIN=true CI=false npx
+  craco build`
+- Migration head: `0015_email_messages`, both locally and on the live host - `GET /api/health` reports
+  `migration_revision: "0015"`, measured this entry. This supersedes the older `0010` and `0013` notes in
+  this file and in `WORKSPACE_STATE.md`
+- Deployment: Railway builds `main`. `https://t4.up.railway.app/api/health` is `ok`, database connected,
+  and both new admin routes answer `401` rather than `404`, so the host carries the merged code. No
+  deployment was triggered by hand
+- Data state (hosted): 28 cities, hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten
+  active offers each - unchanged by this merge, no seed was run against the host
+- Outstanding: the two emails `SHOP_AFTER_THE_CALL.md` §11 names (a 24-hour welcome reminder, a
+  shop-facing "your prices stopped showing") need `shop_nudges` (migration `0016`); the prospect form still
+  does not prompt for a counter contact or capacity during the call; sending needs SMTP (D2) and an
+  `EMAIL_REPLY_TO` mailbox
 
 ## Active Claims
 
@@ -134,6 +135,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
 | AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
 | AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
+| AG-0077 | Perplexity Computer `/root` | Merge PRs #11, #12, #13 onto `main`, retargeting as each landed; both suites and the build re-run on merged `main`; host health and route presence measured; log, state and plan refreshed | `main` | 2026-12-09 16:35 | done, this commit |
 | AG-0076 | Perplexity Computer `/root` | After-the-call flow: the shop checks the details the desk wrote down (`intake.save_profile`, `POST /{token}/profile`, beat 1 of `ShopStartPage`), the link emailed during the call (`emails.shop_welcome`, `POST /shops/{id}/welcome`, **Email it**), and `SHOP_AFTER_THE_CALL.md` | `build/shop-profile` | 2026-12-09 16:00 | done with its entry |
 | AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
@@ -3786,5 +3788,66 @@ prices stopped showing" message). Both are the same email in two shapes and belo
 - Next action: Sam merges PR #11 then #12 then this branch's PR. After that the remaining planned work is
   slice 3's `shop_nudges` ladder (migration `0016`) carrying the two emails `SHOP_AFTER_THE_CALL.md` names,
   and the pair-to-set line on the driver's deck
+- Snapshot updated: yes
+
+### AG-0077 — 2026-12-09 16:40 UTC — The stack merged, measured, and the logs brought to main
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "merge and update" after AG-0076
+  reported the three PRs waiting on Sam
+- Branch / base / HEAD: `main` at `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and
+  `1e5ea79` (PR #11), all three merged on Sam's instruction
+- Checkpoint / authorisation: merge authorised explicitly ("merge and update"). What was authorised was
+  merging the three open PRs and updating the repository and its logs. No credential used, no Railway
+  setting touched, no migration run by this session
+- Scope claimed: merge PRs #11, #12, #13 in stack order, retargeting each onto `main` after the one below
+  it landed; re-run both suites and the build on merged `main`; refresh `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`, `ONBOARDING_BUILD_PLAN.md`
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `ONBOARDING_BUILD_PLAN.md`. No product code in this
+  entry - the three merges brought `backend/intake.py`, `backend/emails.py`, `backend/shop_api.py`,
+  `backend/admin_api.py`, migrations `0014` and `0015`, `ShopStartPage.jsx`, `AdminShopsPage.jsx`,
+  `EmailPanel.jsx`, `SHOP_AFTER_THE_CALL.md` and their tests onto `main`
+
+**The merges.** #11 (`build/shop-start`, AG-0074) squashed nothing and merged as a merge commit
+`1e5ea79`; #12 (`build/email-wire`, AG-0075) was retargeted from `build/shop-start` to `main` first, then
+merged as `b710a94`; #13 (`build/shop-profile`, AG-0076) likewise retargeted and merged as `b03a08e`. All
+three reported `MERGEABLE` / `CLEAN` before each merge, and none conflicted. The PR #4 branch
+(`hamilton-demo-offers`) is untouched and still open - it is test data, not a slice, and merging it is a
+separate decision.
+
+**Measured on merged `main`, not assumed.** Backend `491 passed / 14 by-design failures` - the named
+checkpoint0/1 set, unchanged, no test or seed touched. Frontend `269 of 269` across 26 suites. Production
+build compiles. `scripts/agent_log_check.py` clean at 76 entries before this entry.
+
+**What the live host says.** `GET https://t4.up.railway.app/api/health` returns
+`{"status":"ok","database":"connected","migration_revision":"0015","environment":"staging"}`, so the hosted
+database is at `0015` - this is measured now, and it supersedes the older notes in this file and in
+`WORKSPACE_STATE.md` that said `0010` or `0013`. `POST /api/admin/emails/digest` and
+`POST /api/admin/shops/{id}/welcome` both answer `401` (route present, auth required) rather than `404`, so
+the running host already carries the code from #12 and #13. `POST /api/shop/{token}/profile` with an unknown
+token answers `404`, which is the "unknown token reveals nothing" path rather than a missing route.
+
+**What this session did not do.** No migration was run against any hosted database - none needed running,
+the host reports `0015` already. No deployment was triggered by hand; the host reflecting the merged code
+is Railway building `main`, and that is reported here as an observation, not as an action. No tag, no
+force-push, no setting changed.
+
+- Commands run: `gh pr merge 11 --merge`, `gh pr edit 12 --base main`, `gh pr merge 12 --merge`,
+  `gh pr edit 13 --base main`, `gh pr merge 13 --merge`, `git checkout main && git pull --ff-only`,
+  `python -m pytest -n 0 -q` (merged main), `CI=true yarn test --watchAll=false`,
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`, `curl` against `/api/health` and four routes,
+  `python3 scripts/agent_log_check.py`
+- Tests: backend 491 passed / 14 by-design failures on `main`; frontend 269 of 269 across 26 suites; build
+  compiles
+- Decisions / approvals: merge authority used exactly as given - the three PRs and nothing else. Branches
+  `build/shop-start`, `build/email-wire` and `build/shop-profile` are left in place rather than deleted, so
+  the history each PR described stays readable
+- Blockers / risks: sending still needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox; until Sam sets them,
+  production-shaped deployments record messages as `held` rather than sending. The hosted database at
+  `0015` means `0014` and `0015` have been applied there by someone other than this session - worth
+  confirming that was intended. The two emails named in `SHOP_AFTER_THE_CALL.md` §11 are still unbuilt and
+  depend on `shop_nudges` (migration `0016`)
+- Next action: slice 3 - `backend/nudges.py`, `shop_nudges` (migration `0016`), the two emails
+  `SHOP_AFTER_THE_CALL.md` names, and the suppression rules as tests. Then slice 4's operator half and
+  slice 5's pair-to-set line
 - Snapshot updated: yes
 
