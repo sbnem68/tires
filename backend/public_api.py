@@ -74,12 +74,14 @@ def public_offers(
     size: str,
     condition: Optional[str] = Query(None, pattern="^(new|used)$"),
     max_price: Optional[int] = Query(None, ge=1, description="Budget in whole dollars"),
+    tire_type: Optional[str] = Query(None, pattern="^(winter|all_season|summer|performance|unknown)$"),
     shop: Optional[str] = Query(None, max_length=160, description="Shop slug from a shop-specific link: listed first"),
     limit: int = Query(offers.MAX_PUBLIC_OFFERS, ge=1, le=offers.MAX_PUBLIC_OFFERS),
     session: Session = Depends(get_session),
 ):
     """Confirmed offers for a driver. Read-only, database-backed. Only buy_2_tires and buy_4_tires can match."""
-    q = offers.public_offers_query(city, need, size, condition, max_price * 100 if max_price else None, shop, limit)
+    q = offers.public_offers_query(city, need, size, condition, max_price * 100 if max_price else None, shop, limit,
+                                   tire_type=tire_type)
     if q is None:
         return {"offers": []}
     return {"offers": [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]}

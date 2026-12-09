@@ -248,7 +248,7 @@ MAX_PUBLIC_OFFERS = 10
 
 def public_offers_query(city_slug: str, need: str, size: str, condition: Optional[str] = None,
                         max_price_cents: Optional[int] = None, shop_slug: Optional[str] = None,
-                        limit: int = MAX_PUBLIC_OFFERS):
+                        limit: int = MAX_PUBLIC_OFFERS, tire_type: Optional[str] = None):
     """The single public visibility rule. Returns a select of ShopOffer, or None when nothing can match."""
     package = NEED_TO_PACKAGE.get(need)
     size = normalize_size(size)
@@ -283,6 +283,10 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
     )
     if condition in ("new", "used"):
         q = q.where(ShopOffer.condition == condition)
+    # A driver who names a tire type only sees that type. "unknown" (driver unsure) and an
+    # unstated type apply no filter; an offer whose own type is unknown still needs an exact match.
+    if tire_type in ("winter", "all_season", "summer", "performance"):
+        q = q.where(ShopOffer.tire_type == tire_type)
     if max_price_cents:
         q = q.where(ShopOffer.price_all_in_cents <= max_price_cents)
     if settings.is_production():

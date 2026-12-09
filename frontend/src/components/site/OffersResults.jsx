@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { fetchPublicOffers } from "@/lib/offersApi";
-import { offerTitle, formatPrice, packageForNeed } from "@/lib/offers";
+import { apiNeedFor, offerTitle, formatPrice, packageForNeed } from "@/lib/offers";
 
 function OfferCard({ offer }) {
   return (
     <article className="rounded-xl border bg-card p-5 shadow-sm" data-testid="offer-card" data-package={offer.package_type}>
       <h3 className="text-lg font-bold" data-testid="offer-title">{offerTitle(offer)}</h3>
       <p className="mt-1 text-sm text-muted-foreground">
-        {offer.condition === "used" ? "Used tires" : "New tires"} &middot; {offer.brand_tier === "well_known" ? "Well-known brand" : "Semi-known brand"}
+        {offer.condition === "used" ? "Used tires" : "New tires"} &middot; {offer.brand_tier === "well_known" ? "Well-known brand" : "Value brand"}
       </p>
       <p className="mt-3 text-sm font-semibold">Includes:</p>
       <ul className="mt-1 grid gap-1 text-sm" data-testid="offer-includes">
@@ -27,9 +27,9 @@ function OfferCard({ offer }) {
   );
 }
 
-// Display-only offer results (Checkpoint 6 component). Not wired into the wizard yet: Step 4 is reserved for
-// Checkpoint 4. Read-only: no lead, no server write, no appointment or inventory promise.
-export default function OffersResults({ city, need, tireSize, shop, onBack }) {
+// Offer results (Checkpoint 6). Reached from Step 4. Read-only: no lead, no server write, no appointment
+// or inventory promise. The "Request This Offer" action arrives with Checkpoint 7 lead capture.
+export default function OffersResults({ city, need, needLabel, tireSize, condition, maxPriceCents, tireType, shop, onBack }) {
   const [state, setState] = useState({ status: "loading", offers: [] });
   const package_ = packageForNeed(need);
 
@@ -37,11 +37,11 @@ export default function OffersResults({ city, need, tireSize, shop, onBack }) {
     if (!package_) return undefined;
     let cancelled = false;
     setState({ status: "loading", offers: [] });
-    fetchPublicOffers({ city, need, size: tireSize, shop })
+    fetchPublicOffers({ city, need: apiNeedFor(need), size: tireSize, condition, maxPriceCents, tireType, shop })
       .then((offers) => !cancelled && setState({ status: "done", offers }))
       .catch(() => !cancelled && setState({ status: "error", offers: [] }));
     return () => { cancelled = true; };
-  }, [city, need, tireSize, shop, package_]);
+  }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_]);
 
   return (
     <section aria-labelledby="wizard-results-heading" data-testid="wizard-results">
@@ -49,6 +49,11 @@ export default function OffersResults({ city, need, tireSize, shop, onBack }) {
       <h2 id="wizard-results-heading" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
         {package_ ? `${package_ === "pair" ? "Pair" : "Set of 4"} offers for ${tireSize}` : "We can help you find the right option"}
       </h2>
+      {package_ && (
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground" data-testid="results-summary">
+          {[needLabel, `exact size ${tireSize}`].filter(Boolean).join(" · ")}
+        </p>
+      )}
 
       {!package_ && (
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground" data-testid="results-review-needed">
@@ -62,10 +67,11 @@ export default function OffersResults({ city, need, tireSize, shop, onBack }) {
         </p>
       )}
       {package_ && state.status === "done" && state.offers.length === 0 && (
-        <p className="mt-4 rounded-xl border bg-secondary p-4 text-sm" data-testid="results-empty">
-          <span className="block font-semibold">No exact match for {tireSize} right now.</span>
-          <span className="mt-2 block">Nothing has been sent. Offers are confirmed by shops and may change.</span>
-        </p>
+        <div className="mt-4 rounded-xl border bg-secondary p-4 text-sm" data-testid="results-empty">
+          <p className="block font-semibold">No exact match for {tireSize} right now.</p>
+          <p className="mt-2">We can still check nearby sizes and partner-shop inventory. Requesting options opens soon.</p>
+          <p className="mt-2 text-muted-foreground">Nothing has been sent. Offers are confirmed by shops and may change.</p>
+        </div>
       )}
       {package_ && state.status === "done" && state.offers.length > 0 && (
         <div className="mt-5 grid gap-4" data-testid="results-list">
@@ -77,9 +83,9 @@ export default function OffersResults({ city, need, tireSize, shop, onBack }) {
       )}
 
       <div className="mt-7">
-        {onBack && <button type="button" onClick={onBack} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-to-step-three">
+        {onBack && <button type="button" onClick={onBack} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-to-preferences">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Change tire size
+          Change my preferences
         </button>}
       </div>
     </section>

@@ -6,9 +6,11 @@ import { useSite } from "@/context/SiteContext";
 import TireMatchPage from "@/pages/TireMatchPage";
 import {
   canContinueNeed,
+  canContinuePreferences,
   createInitialWizardState,
   getNeedOutcome,
   INITIAL_WIZARD_STATE,
+  maxPriceCentsFor,
   normalizeTireSize,
   outcomeCopy,
   readWizardProgress,
@@ -601,4 +603,112 @@ test("changing to repair does not allow saved tire details to bypass its approve
   expect(container.querySelector('[data-testid="next-step-notice"]').dataset.outcome).toBe("repair_inspection");
   expect(container.querySelector('[data-testid="vehicle-step"]')).toBeNull();
   expect(readWizardProgress().vehicle.tireSize).toBe("225/65R17");
+});
+
+// ---- Checkpoint 4: preferences step, and its handoff to Checkpoint 6 results ----
+
+const goToVehicleStep = async () => {
+  await renderPage();
+  await goToNeedStep();
+  await click('[data-testid="need-option-buy_4"] input');
+  await click('[data-testid="continue-need"]');
+};
+
+const goToPreferencesStep = async () => {
+  await goToVehicleStep();
+  await setValue("#wizard-tire-size", "205/55R16");
+  await click('[data-testid="vehicle-step"] button[type="submit"]');
+  await click('[data-testid="continue-vehicle"]');
+};
+
+test("19. Saved tire size hands off to the preferences step, and all three answers are required", async () => {
+  await goToPreferencesStep();
+  expect(container.querySelector('[data-testid="preferences-step"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 4 of 6");
+
+  const next = container.querySelector('[data-testid="continue-preferences"]');
+  expect(next.disabled).toBe(true);
+
+  await click('[data-testid="priority-lowest_price"] input');
+  expect(next.disabled).toBe(true);
+  await click('[data-testid="budget-600_800"] input');
+  expect(next.disabled).toBe(true);
+  await click('[data-testid="urgency-this_week"] input');
+  expect(next.disabled).toBe(false);
+});
+
+test("20. Preferences survive a refresh and back navigation keeps every answer", async () => {
+  await goToPreferencesStep();
+  await click('[data-testid="priority-best_value"] input');
+  await click('[data-testid="budget-under_400"] input');
+  await click('[data-testid="urgency-flexible"] input');
+
+  expect(readWizardProgress().preferences).toEqual({
+    priority: "best_value", budget: "under_400", urgency: "flexible",
+  });
+
+  await click('[data-testid="wizard-back"]');
+  expect(container.querySelector('[data-testid="vehicle-step"]')).not.toBeNull();
+  await click('[data-testid="continue-vehicle"]');
+  expect(container.querySelector('[data-testid="priority-best_value"] input').checked).toBe(true);
+});
+
+test("21. Step 5 asks the matcher with the driver's size, need, budget cap and tire type", async () => {
+  const get = jest.spyOn(axios, "get").mockResolvedValue({
+    data: {
+      offers: [{
+        id: "o1", package_type: "set_of_4", package_label: "Set of 4", brand: "Goodyear",
+        brand_tier: "well_known", condition: "new", tire_size: "205/55R16", price_all_in_cents: 57000,
+        currency: "CAD", includes: ["4 tires", "Mounting", "Balancing", "Disposal", "Taxes"],
+        shop_name: "ABC Auto", city_name: "Ottawa", availability_note: "Same-day", valid_until: "2027-04-08",
+      }],
+    },
+  });
+  await goToPreferencesStep();
+  await click('[data-testid="priority-lowest_price"] input');
+  await click('[data-testid="budget-600_800"] input');
+  await click('[data-testid="urgency-today"] input');
+  await click('[data-testid="continue-preferences"]');
+
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 5 of 6");
+  expect(get).toHaveBeenCalledWith("/api/public/offers", expect.objectContaining({
+    params: { city: "ottawa", need: "buy_4_tires", size: "205/55R16", max_price: 800 },
+  }));
+  expect(container.querySelector('[data-testid="offer-card"]').textContent).toContain("$570");
+  expect(container.querySelector('[data-testid="offer-card"]').textContent).toContain("ABC Auto");
+  // Display only until Checkpoint 7: no request action, no lead.
+  expect(container.querySelector('[data-testid="offer-card"] button')).toBeNull();
+  get.mockRestore();
+});
+
+test("22. A driver who does not know the tire type sends no tire_type filter, and no match shows the no-match state", async () => {
+  const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [] } });
+  await goToPreferencesStep();
+  await click('[data-testid="priority-lowest_price"] input');
+  await click('[data-testid="budget-not_sure"] input');
+  await click('[data-testid="urgency-flexible"] input');
+  await click('[data-testid="continue-preferences"]');
+
+  const params = get.mock.calls[0][1].params;
+  expect(params).not.toHaveProperty("tire_type");
+  expect(params).not.toHaveProperty("max_price"); // "Not sure" sends no cap
+  expect(container.querySelector('[data-testid="results-empty"]').textContent).toContain("No exact match for 205/55R16");
+  get.mockRestore();
+});
+
+test("23. Preferences cannot be reached without a saved tire size, and the step-5 back action returns to step 4", () => {
+  const state = { ...INITIAL_WIZARD_STATE, step: 3, citySlug: "ottawa", need: "buy_4", outcome: "vehicle_tire_size" };
+  expect(wizardReducer(state, { type: "continue-vehicle" }).step).toBe(3);
+
+  const saved = wizardReducer({ ...state, vehicle: { ...state.vehicle, tireSize: "205/55R16", saved: true } },
+    { type: "continue-vehicle" });
+  expect(saved.step).toBe(4);
+
+  const complete = { ...saved, preferences: { priority: "lowest_price", budget: "under_400", urgency: "today" } };
+  expect(wizardReducer(complete, { type: "continue-preferences" }).step).toBe(5);
+  expect(wizardReducer({ ...complete, step: 5 }, { type: "back" }).step).toBe(4);
+  expect(maxPriceCentsFor("under_400")).toBe(40000);
+  expect(maxPriceCentsFor("over_1000")).toBeNull();
+  expect(canContinuePreferences(complete)).toBe(true);
+  expect(canContinuePreferences({ ...complete, preferences: { priority: "lowest_price", budget: "", urgency: "today" } })).toBe(false);
 });

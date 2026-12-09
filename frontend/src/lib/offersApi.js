@@ -4,8 +4,18 @@ import axios from "axios";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL?.replace(/\/+$/, "");
 const API = BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
 
-export const fetchPublicOffers = ({ city, need, size, shop }) =>
-  axios.get(`${API}/public/offers`, { params: { city, need, size, ...(shop ? { shop } : {}) } }).then((r) => r.data.offers);
+export const fetchPublicOffers = ({ city, need, size, condition, maxPriceCents, tireType, shop }) =>
+  axios.get(`${API}/public/offers`, {
+    params: {
+      city,
+      need,
+      size,
+      ...(condition ? { condition } : {}),
+      ...(maxPriceCents ? { max_price: Math.floor(maxPriceCents / 100) } : {}),
+      ...(tireType && tireType !== "Unknown" ? { tire_type: tireType.toLowerCase().replace(/-/g, "_") } : {}),
+      ...(shop ? { shop } : {}),
+    },
+  }).then((r) => r.data.offers);
 
 // Admin intake (bearer token, kept in memory only). The database stays the source of truth.
 const admin = (token) => ({ headers: { Authorization: `Bearer ${token}` } });

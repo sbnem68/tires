@@ -50,6 +50,12 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
             className="t4t-focus mt-2 min-h-11 rounded-lg px-2 text-sm font-semibold underline underline-offset-4">
             Edit tire details
           </button>
+          <div className="mt-4">
+            <button type="button" onClick={() => dispatch({ type: "continue-vehicle" })}
+              className="t4t-btn-primary w-full sm:w-auto" data-testid="continue-vehicle">
+              Continue to preferences
+            </button>
+          </div>
         </div>
       ) : (
         <form className="mt-5 space-y-5" onSubmit={submit} noValidate>

@@ -4,12 +4,15 @@ import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
 import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Seo } from "@/components/site/Seo";
 import VehicleTireStep from "@/components/site/VehicleTireStep";
+import PreferencesStep from "@/components/site/PreferencesStep";
+import OffersResults from "@/components/site/OffersResults";
 import { useSite } from "@/context/SiteContext";
 import {
   canContinueLocation,
   canContinueNeed,
   createInitialWizardState,
   markUrlCityApplied,
+  maxPriceCentsFor,
   NEED_OPTIONS,
   outcomeCopy,
   RADIUS_OPTIONS,
@@ -365,6 +368,23 @@ export default function TireMatchPage() {
 
             {!loading && !error && initialized && state.step === 3 && (
               <VehicleTireStep vehicle={state.vehicle} guidanceNeeded={state.outcome === "guidance_needed"} dispatch={dispatch} />
+            )}
+
+            {!loading && !error && initialized && state.step === 4 && (
+              <PreferencesStep preferences={state.preferences} dispatch={dispatch} />
+            )}
+
+            {!loading && !error && initialized && state.step === 5 && (
+              <OffersResults
+                city={state.citySlug}
+                need={state.need}
+                needLabel={NEED_OPTIONS.find((option) => option.value === state.need)?.label}
+                tireSize={state.vehicle.tireSize}
+                tireType={state.vehicle.tireType}
+                maxPriceCents={maxPriceCentsFor(state.preferences.budget)}
+                shop={new URLSearchParams(search).get("shop") || ""}
+                onBack={() => dispatch({ type: "back" })}
+              />
             )}
 
             <div className="mt-6 border-t pt-4 text-xs leading-relaxed text-muted-foreground" data-testid="privacy-note">

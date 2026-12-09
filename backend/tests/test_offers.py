@@ -185,7 +185,26 @@ def test_city_size_condition_and_budget_filters(client, session):
     assert public(client, size="225/45R17") == []
     assert public(client, size="205 55 16") != []  # size is normalised
     assert len(public(client, max_price=200)) == 1 and public(client, max_price=100) == []
-    assert client.get("/api/public/offers", params={"city": "ottawa", "need": "buy_2_tires", "size": "205/55R16"}).json()["offers"] == []
+    # A listed city with no active offers returns an empty list. (Ottawa now holds the staging demo
+    # partner from Checkpoint 5, so this uses a city that intentionally has no shops.)
+    assert client.get("/api/public/offers", params={"city": "toronto", "need": "buy_2_tires", "size": "205/55R16"}).json()["offers"] == []
+
+
+def test_tire_type_narrows_results_only_when_the_driver_names_one(client, session):
+    winter_shop = make_shop(session)
+    unknown_shop = make_shop(session)
+    winter = active_offer(session, winter_shop, package="set_of_4", price=57000)
+    winter.tire_type = "winter"
+    session.flush()
+    active_offer(session, unknown_shop, package="set_of_4", price=39000)  # tire_type defaults to "unknown"
+
+    assert len(public(client, "buy_4_tires")) == 2
+    assert [o["brand"] for o in public(client, "buy_4_tires", tire_type="winter")] == ["Toyo"]
+    assert public(client, "buy_4_tires", tire_type="all_season") == []
+    # "unknown" is the driver saying they do not know, so it must not narrow anything.
+    assert len(public(client, "buy_4_tires", tire_type="unknown")) == 2
+    assert client.get("/api/public/offers", params={
+        "city": "hamilton", "need": "buy_4_tires", "size": "205/55R16", "tire_type": "mud"}).status_code == 422
 
 
 @pytest.mark.parametrize("shop_kw,offer_kw", [

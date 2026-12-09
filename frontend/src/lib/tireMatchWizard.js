@@ -27,7 +27,33 @@ export const INITIAL_WIZARD_STATE = {
   issueDescription: "",
   outcome: null,
   vehicle: { make: "", model: "", year: "", trim: "", tireSize: "", tireType: "Unknown", condition: "", saved: false },
+  preferences: { priority: "", budget: "", urgency: "" },
 };
+
+export const PRIORITY_OPTIONS = [
+  { value: "lowest_price", label: "Lowest price" },
+  { value: "known_brand", label: "Known brand" },
+  { value: "quality_used", label: "Quality used option" },
+  { value: "fastest_appointment", label: "Fastest appointment" },
+  { value: "best_value", label: "Best value" },
+];
+
+export const BUDGET_OPTIONS = [
+  { value: "under_400", label: "Under $400", maxPriceCents: 40000 },
+  { value: "400_600", label: "$400–$600", maxPriceCents: 60000 },
+  { value: "600_800", label: "$600–$800", maxPriceCents: 80000 },
+  { value: "800_1000", label: "$800–$1,000", maxPriceCents: 100000 },
+  { value: "over_1000", label: "Over $1,000", maxPriceCents: null },
+  { value: "not_sure", label: "Not sure", maxPriceCents: null },
+];
+
+export const URGENCY_OPTIONS = [
+  { value: "today", label: "Today" },
+  { value: "tomorrow", label: "Tomorrow" },
+  { value: "this_week", label: "This week" },
+  { value: "next_week", label: "Next week" },
+  { value: "flexible", label: "Flexible" },
+];
 
 export const TIRE_TYPES = ["Winter", "All-season", "Summer", "Performance", "Unknown"];
 export const TIRE_CONDITIONS = ["New", "Good", "Worn", "Damaged", "Unknown"];
@@ -68,7 +94,13 @@ const safeStorage = (providedStorage) => {
   }
 };
 
-const validStep = (step) => (step === 2 || step === 3 ? step : 1);
+const validStep = (step) => (step >= 2 && step <= 5 ? step : 1);
+
+const readPreferences = (value) => ({
+  priority: PRIORITY_OPTIONS.some((o) => o.value === value?.priority) ? value.priority : "",
+  budget: BUDGET_OPTIONS.some((o) => o.value === value?.budget) ? value.budget : "",
+  urgency: URGENCY_OPTIONS.some((o) => o.value === value?.urgency) ? value.urgency : "",
+});
 
 export const readWizardProgress = (providedStorage) => {
   const storage = safeStorage(providedStorage);
@@ -89,6 +121,7 @@ export const readWizardProgress = (providedStorage) => {
       issueDescription: typeof stored.issueDescription === "string" ? stored.issueDescription.slice(0, 300) : "",
       outcome: typeof stored.outcome === "string" ? stored.outcome : null,
       vehicle: readVehicle(stored.vehicle),
+      preferences: readPreferences(stored.preferences),
     };
   } catch (error) {
     return null;
@@ -111,6 +144,7 @@ export const saveWizardProgress = (state, providedStorage) => {
       issueDescription: (state.issueDescription || "").slice(0, 300),
       outcome: state.outcome || null,
       vehicle: readVehicle(state.vehicle),
+      preferences: readPreferences(state.preferences),
     },
   };
 
@@ -218,6 +252,16 @@ export const getNeedOutcome = (state) => {
   return null;
 };
 
+/** Every preference is required: the matcher uses priority, budget and urgency together. */
+export const canContinuePreferences = (state) => {
+  const p = state.preferences || {};
+  return Boolean(p.priority && p.budget && p.urgency);
+};
+
+/** Budget bucket -> the cap sent to the public matcher. "Over $1,000" and "Not sure" send no cap. */
+export const maxPriceCentsFor = (budget) =>
+  BUDGET_OPTIONS.find((option) => option.value === budget)?.maxPriceCents ?? null;
+
 export const canContinueNeed = (state) => {
   if (!state.need) return false;
   if (state.need === "changeover") return typeof state.winterNeedsNewTires === "boolean";
@@ -265,19 +309,27 @@ export const wizardReducer = (state, action) => {
         : state;
     }
     case "edit-vehicle":
-      return state.step === 3 ? { ...state, vehicle: { ...state.vehicle, saved: false } } : state;
+      return state.step === 3 || state.step === 4
+        ? { ...state, step: 3, vehicle: { ...state.vehicle, saved: false } }
+        : state;
+    case "continue-vehicle":
+      return state.step === 3 && state.vehicle.saved ? { ...state, step: 4 } : state;
+    case "set-preference":
+      return { ...state, preferences: { ...state.preferences, [action.field]: action.value } };
+    case "continue-preferences":
+      return state.step === 4 && canContinuePreferences(state) ? { ...state, step: 5 } : state;
     case "back":
-      return { ...state, step: state.step === 3 ? 2 : 1, outcome: null };
+      return { ...state, step: Math.max(1, state.step - 1), outcome: null };
     case "edit-need":
       return { ...state, step: 2, outcome: null };
     case "hydrate-city": {
       if (action.returnToLocation || !action.value) {
         return { ...state, citySlug: action.value, step: 1, outcome: null };
       }
-      if (state.step === 3) {
+      if (state.step === 3 || state.step === 4) {
         const outcome = getNeedOutcome(state);
         return canContinueNeed(state) && entersVehicleStep(outcome)
-          ? { ...state, citySlug: action.value, outcome }
+          ? { ...state, citySlug: action.value, outcome, step: state.step === 4 ? 4 : state.step }
           : { ...state, citySlug: action.value, step: 2, outcome: null };
       }
       return { ...state, citySlug: action.value };
