@@ -100,13 +100,17 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0055): frontend 235 of 235 across 22 suites; backend 420 pass /
+- Test state (local, last full run, AG-0056): frontend 235 of 235 across 22 suites; backend 422 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
   empty database in this session: `alembic upgrade head`, `seed.py --review-cities-only
   --with-demo-offers`, which reproduces the documented 357/14 baseline at the parent commit
-- Migration head: `0011_scheduler_role` locally (single head, applied to the local test database only).
+- Migration head: `0012_rls_public_tables` locally (RLS on the 17 application tables in `public`,
+  default deny; `alembic_version` deliberately left out). Supabase is at `0010` and still reports every
+  public table as `rowsecurity = false` - the migration exists and is proved, and applying it there is
+  one command with the project's own credentials, which this sandbox does not hold.
+- Migration head (before AG-0056): `0011_scheduler_role` locally (single head, applied to the local test database only).
   Supabase was reported as `0004`; AG-0052 measured it directly and it is at `0010`, so `0005`-`0010` are
   applied there. AG-0041 to AG-0043 added no
   migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
@@ -173,7 +177,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0052 | Perplexity Computer `/root` | Supabase state corrections: migration head, RLS table count, absent remediation SQL | `main` | 2026-12-09 09:00 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0054 | Perplexity Computer `/root` | One admin sign-in: `GET /api/admin/me`, `AdminGate`, `adminSession`, six pages lose their own token boxes, owner-only Accounts | `main` | 2026-12-09 10:10 | done, pushed as `5da911a` |
 | AG-0055 | Perplexity Computer `/root` | Sign-in hardening and account management: failed-attempt throttle, role change, creating a `scheduler` account from the screen | `main` | 2026-12-09 10:10 | done, this commit |
-| AG-0056 | Perplexity Computer `/root` | RLS migration for the 18 public Supabase tables, with a documented rollback, applied only after review | `main` | 2026-12-09 10:10 | claimed, not started |
+| AG-0056 | Perplexity Computer `/root` | RLS migration `0012` for the 17 application tables in `public`, default deny, documented rollback, proved locally; applying it to Supabase is Sam's step | `main` | 2026-12-09 10:10 | done, this commit |
 
 ---
 
@@ -2651,4 +2655,50 @@ read the "Half-written" block before you touch code.
   blocked outside code. The listing-clarity slice is still not started
 - Next action: AG-0056 - write the RLS migration with a documented rollback, review it, then apply it to
   Supabase `yhvnhzkwbvbfpozofjnw` when Sam is satisfied with the policies
+- Snapshot updated: yes
+
+### AG-0056 — 2026-12-09 11:40 UTC — The anon key can no longer read a driver's phone number
+
+- Agent / session: Perplexity Computer `/root`, this thread, closing the item AG-0052 measured and left
+- Branch / base / HEAD: `main` from `ba35f6e` (AG-0055), ended at this entry's commit
+- Checkpoint / authorisation: none opened. Sam's standing instruction authorises changes towards
+  ready-to-go, and this is the security item that was already claimed as AG-0056. Explicitly not done:
+  nothing applied to Supabase (`yhvnhzkwbvbfpozofjnw`), no Railway change, no policy design beyond
+  default deny
+- Scope claimed: one migration, `alembic/versions/0012_rls_public_tables.py`. RLS on, no policies, for
+  the 17 tables the models own; `alembic_version` excluded on purpose. Deliberately left alone: the
+  schema, the data, and every route
+- Files changed: `backend/alembic/versions/0012_rls_public_tables.py` (new), `AGENT_LOG.md`
+- Commands run: `alembic upgrade head` on the local database -> `Running upgrade 0011 -> 0012`;
+  `select count(*) filter (where rowsecurity) from pg_tables where schemaname='public'` -> 17 of 18,
+  the one false being `alembic_version`; a probe role granted `select, insert` on every public table and
+  switched to with `set role` -> `cities` returned 3 rows as the owner and 0 as the stranger, and
+  `leads` 0 for both only because the rollback-only test database holds no leads; `alembic downgrade
+  0011` -> 0 tables with RLS, `alembic upgrade head` again -> 17; full backend suite with RLS on ->
+  422 passed, 14 by-design failures, unchanged
+- Tests: no new test file. The proof is the probe above, because the thing under test is Postgres, not
+  this codebase, and a pytest that grants itself a role would not survive the shared test database.
+  Recorded in the entry so it can be repeated in one paste
+- Decisions / approvals: (a) Default deny with no policies, rather than permissive policies to keep a
+  hypothetical front end working. Nothing in this repository talks to Supabase with the anon key, so
+  closed loses nobody anything, and `using (true)` would leave the vulnerability in place with a check
+  mark beside it. (b) The table list is written out rather than discovered at run time: a migration that
+  enumerates `pg_tables` would skip a table somebody adds later, silently, which is the failure mode
+  that matters here. (c) Each `alter table` is guarded by an existence check, so the same file runs on a
+  database that has not yet seen every table - Supabase at `0010` and the local database at `0011` are
+  not identical. (d) `alembic_version` stays open: it is the tool's bookkeeping and a future migration
+  run by a non-owner role must not be able to lock itself out. (e) The docstring tells the next person
+  what to do when the app is wired up - `service_role` server-side, or named policies with a
+  cross-tenant test - because the wrong fix here is a single permissive policy
+- Blockers / risks: (i) Applying it to Supabase needs credentials this sandbox does not have;
+  `connector_discovery` for Supabase returned nothing and no `SUPABASE_*` or `DATABASE_URL` secret is
+  present. Sam runs `alembic upgrade head` with the project's database URL, or pastes the SQL from the
+  docstring. (ii) Supabase sits at `0010`, so `0011` (the scheduler role's check constraint) must be
+  applied first or the upgrade stops at `0011` - that is the correct behaviour, but it means one command
+  takes the project from `0010` to `0012` in one go. (iii) A table owner bypasses RLS, so this migration
+  protects the anon/authenticated keys and not the owner credential; that credential must never reach a
+  browser
+- Progress against Sam's build order: item 4 is written and proved, and applying it is a one-line step
+  for whoever holds the project's credentials. Item 5 (SMS) remains blocked outside code
+- Next action: AG-0057, the listing-clarity slice Sam asked for in this thread
 - Snapshot updated: yes
