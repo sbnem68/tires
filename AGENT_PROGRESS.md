@@ -178,6 +178,8 @@ manual flow or start Checkpoint 4.
 
 Times marked ~ are approximate (taken before the first commit of this session); the rest match commit times.
 
+| 2026-12-09 ~06:45 | AG-0034: the weekly receipt run. Full backend suite on the three-city seed plus demo offers, the receipts suite alone, full frontend suite | `cd backend && DATABASE_URL="postgresql://postgres@/tires?host=/tmp/pgdata" APP_ENV=staging NOTIFY_TRANSPORT=console python -m pytest -n 0 -q`; `... tests/test_checkpoint9_receipt.py`; `cd frontend && CI=true npx craco test --watchAll=false` | Backend 312 passed, 14 failed (the same by-design 9 in `test_checkpoint0` and 5 in `test_checkpoint1`); receipts 20 of 20; frontend 175 of 175 across 15 suites. Local migration `0007` applied; nothing deployed |
+
 | 2026-12-09 ~06:20 | AG-0033 slice: the shop's receipt and the driver's freshness line. Full backend suite on the three-city seed plus demo offers; the receipt suite alone; full frontend suite; production build | `cd backend && DATABASE_URL="postgresql://postgres@/tires?host=/tmp/pgdata" APP_ENV=staging NOTIFY_TRANSPORT=console python -m pytest -n 0 -q`; `... -q tests/test_checkpoint9_receipt.py`; `cd frontend && CI=true npx craco test --watchAll=false`; `CI=true npx craco build` | Backend 303 passed, 14 failed (the same by-design 9 in `test_checkpoint0` and 5 in `test_checkpoint1`); receipt suite 11 of 11; frontend 175 of 175 across 15 suites; build compiles. No hosted migration, nothing deployed |
 
 | When (UTC) | What was tested | Command | Result |
@@ -394,3 +396,26 @@ closing line states the listing the shop actually bought rather than the default
 Still open: the demand signal on the shop page ("11 drivers wanted this size and you had no price"), a
 one-tap reply in the ask email (Yes / Change / Gone), and the 70% answer-rate line in the receipt's ask
 is a judgement rather than data.
+
+## 2026-12-09 06:50 UTC — The receipt becomes a Monday routine
+
+The receipt was honest and reachable one shop at a time. That makes it a favour. What was missing was
+the thing that turns it into a rhythm at three hundred shops: knowing who is owed one.
+
+`receipts_due` returns two lists and nothing else - the shops owed a receipt this week with their two
+numbers and the sentence they would receive, and the shops that are not getting one with the reason
+(no email address, paused, demo row, already sent this week). A skip always has a reason an operator can
+act on, because a silent skip is how a shop stops hearing from you and you never find out.
+
+`run_receipts` is a dry run unless it is confirmed, and on confirmation it sends each due shop once and
+stamps `shops.receipt_sent_at` - migration `0007`, one nullable column, because the receipt itself is
+counted from events and needs no storage. The stamp is written only after a send succeeds, so a failed
+delivery leaves the shop due and the next run picks it up. Demo shops and any shop that is not `active`
+are never emailed, which means the run is safe to hand to a scheduler later without a second opinion.
+
+Routes: `GET /api/admin/receipts/due` (read-only) and `POST /api/admin/receipts/run` (named in the
+no-writes allow-list). Nine new tests, including the one that matters most: two runs in the same week
+produce one email. The runbook section is in `OPERATOR_DESK.md`.
+
+Test log: backend 312 pass with the same 14 by-design failures; receipts suite 20 of 20; frontend
+unchanged at 175 across 15 suites; build compiles. Nothing deployed.

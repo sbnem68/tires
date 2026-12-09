@@ -97,7 +97,10 @@ def test_every_api_route_is_read_only():
                             "/api/admin/shops/{shop_id}/listing",
                             # The shop's own receipt: it emails numbers already counted from events,
                             # names no driver, and changes no row.
-                            "/api/admin/shops/{shop_id}/receipt/send"}
+                            "/api/admin/shops/{shop_id}/receipt/send",
+                            # The Monday run: it emails each due shop once, stamps the shop so the
+                            # same week cannot be sent twice, and touches no lead, price or driver.
+                            "/api/admin/receipts/run"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes

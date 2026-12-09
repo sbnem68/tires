@@ -213,6 +213,9 @@ class Shop(Base, Timestamps):
     notes: Mapped[Optional[str]] = mapped_column(Text)
     # The shop's own link. No account, no password: whoever holds the token is the shop, exactly like a
     # driver's quote link. Issued by the operator, rotatable, and stored only as a random string.
+    # When this shop last received its receipt. Only the send stamps it, and only on success, so a
+    # failed delivery leaves the shop due for the next run rather than silently skipped.
+    receipt_sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     intake_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
     intake_issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     intake_last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

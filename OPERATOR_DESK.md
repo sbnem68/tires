@@ -106,6 +106,25 @@ the window is clamped at 90, so nothing takes an expensive historical query. The
 in the ask is a judgement, not data - if shops answer slower than that in practice, change the number,
 not the shop.
 
+### The Monday run
+
+`GET /api/admin/receipts/due` is the call to make first, on a Monday, before anything is sent. It
+returns two lists: the shops owed a receipt this week, each with its two numbers and the sentence it
+would receive; and the shops that are not getting one, each with the reason. A shop is skipped for a
+reason you can act on - no email address, paused, a demo row, or already sent this week - never
+silently.
+
+`POST /api/admin/receipts/run` with no confirmation is a dry run: it returns the same plan and mails
+nobody, which is the safe way to check the wording before it goes to a counter. With `?confirm=true`
+it sends every due receipt through the normal transport, in one pass, and stamps each shop so the same
+week can never go out twice. A delivery that fails leaves that shop due, so the next run picks it up -
+which is the behaviour you want when a mail server hiccups, and the reason the stamp is written only
+after the send succeeds.
+
+The run sends nothing to a demo shop and nothing to a shop that is not `active`. Between those two
+rules, and the one-per-week stamp, the run is safe to leave on a schedule later without a second
+opinion.
+
 ## What a full city looks like
 
 Three active shops in Hamilton, all with agreed offers, is enough for the request to be worth
@@ -130,6 +149,8 @@ shop's own link rather than a phone call.
 | `PATCH /api/admin/shops/{id}/listing` | operator | Raise a shop's listing |
 | `GET /api/admin/shops/{id}/receipt` | operator | What the listing produced, counted |
 | `POST /api/admin/shops/{id}/receipt/send` | operator | Email that receipt to the shop |
+| `GET /api/admin/receipts/due` | operator | Who is owed a receipt, and why anyone is skipped |
+| `POST /api/admin/receipts/run` | operator | Dry run by default; `?confirm=true` sends them all once |
 | `GET /api/shop/{token}` | shop | The shop's whole page in one request, including its own week |
 
 The queue is read-only. Asking a shop is still the existing assign / ask pair, so the lead's audit

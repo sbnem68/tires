@@ -72,40 +72,40 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 06:25 by AG-0033 (sandbox clock; the earlier entries were stamped from the
+- Updated (UTC): 2026-12-09 06:55 by AG-0034 (sandbox clock; the earlier entries were stamped from the
   user's machine, which reads about 45 minutes ahead of it)
-- Branch / HEAD: `main` at AG-0033's commit (its parent is `a5b63b9`, AG-0032's handoff)
+- Branch / HEAD: `main` at AG-0034's commit (its parent is `438d04b`)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
   offer photographs end to end. CP8 is governed by the binding product model in `ROADMAP.md` section 1a.
-  CP9 is not opened as a checkpoint; AG-0029, AG-0030 and AG-0033 built the shop-side foundation and the
-  two conversion pieces Sam asked for in this thread
+  CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033 and AG-0034 built the shop side and the
+  receipt routine Sam asked for in this thread
 - Public API: read-only except the approved admin routes, three named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`) and
-  the new shop routes under `/api/shop/{token}`, which can only touch that one shop's own offers. All
-  are asserted by name in `tests/test_checkpoint2_no_writes.py`, including the new admin receipt send
-- Test state (local, last full run, AG-0033): frontend 175 of 175 across 15 suites; backend 303 pass /
+  the shop routes under `/api/shop/{token}`, which can only touch that one shop's own offers. All are
+  asserted by name in `tests/test_checkpoint2_no_writes.py`, including the new admin receipt send and
+  the weekly run
+- Test state (local, last full run, AG-0034): frontend 175 of 175 across 15 suites; backend 312 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles (`main.dd2be77f.js`)
-- Migration head: `0006_shop_listing_slots` locally (single head). Supabase is still at `0004` and has
-  not been migrated
+- Migration head: `0007_shop_receipt_sent_at` locally (single head, applied to the local test database
+  only). Supabase is still at `0004` and has not been migrated
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0033 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0034 was
   deployed
 - Data state (Supabase preview, project `yhvnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: Sam to read one receipt as a shop owner would (it is `GET
-  /api/admin/shops/{id}/receipt` or `OPERATOR_DESK.md`'s section) and say whether the numbers and the
-  single ask are the ones a counter cares about. Then the one-tap reply in the ask email, which is the
-  change most likely to move the answer rate, then the demand signal on the shop page
+- Approved next action: the desk page, because the queue, the receipts and the freshness report are
+  routes with no screen and the operator still needs curl to work the day. After it, the one-tap reply
+  in the ask email, which is the change most likely to move the answer rate
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
-  sandbox; SMTP being unset here, so the receipt and every shop email go to the console transport and
-  nothing reaches a real address; this sandbox's `yarn` absence (the frontend suite runs through
-  `npx craco` after `npm install --legacy-peer-deps`, and `ajv@8` must be installed locally for the
-  build)
+  sandbox; SMTP being unset here, so every shop email goes to the console transport and nothing reaches
+  a real address; no scheduler exists, so the Monday run is a call an operator makes; this sandbox's
+  `yarn` absence (the frontend suite runs through `npx craco` after `npm install --legacy-peer-deps`,
+  and `ajv@8` must be installed locally for the build)
 - Working rule: push every completed, tested change immediately
 
 ## Active Claims
@@ -117,6 +117,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 |---|---|---|---|---|---|
 
 ---
+
+| AG-0034 | Perplexity Computer (`/root`) | The weekly receipt run: `backend/receipt.py`, migration `0007`, `backend/models.py`, `backend/admin_api.py`, `backend/tests/test_checkpoint9_receipt.py`, the no-writes allow-list, the four documents. Not touching: relay ranking, the receipt's existing numbers, quotes, payments, prices, the public API | `main` | 2026-12-09 06:55 | Building - row written after the code; entry and code are pushed in the same commit as this row |
 
 ## Entries
 
@@ -1531,4 +1533,44 @@ read the "Half-written" block before you touch code.
   all that runs. Nothing was deployed and Supabase is still at `0004`
 - Next action: put the one-tap reply into the ask email, which is the change most likely to move the
   answer rate, then the demand signal ("11 drivers wanted this size and you had no price")
+- Snapshot updated: yes
+
+### AG-0034 — 2026-12-09 06:55 UTC — The receipt becomes a Monday routine, not a favour
+
+- Agent / session: Perplexity Computer (`/root`), continuing this thread in the cloud sandbox
+- Branch / base / HEAD: `main` from `438d04b`, ended at this entry's commit
+- Checkpoint / authorisation: none closed. Sam asked in this thread what the best next logical step was
+  in the admin backend; this is that step. Local build, migration and tests only: the migration was
+  applied to the local test database and to nothing else
+- Scope claimed: the weekly receipt run - `backend/receipt.py`, migration `0007`, `backend/models.py`,
+  `backend/admin_api.py`, `backend/tests/test_checkpoint9_receipt.py`, the no-writes allow-list, and
+  the four documents plus this log. Not touching: the relay queue's ranking, the receipt's existing
+  numbers and wording, quotes, payments, prices, the public API
+- Files changed: `backend/alembic/versions/0007_shop_receipt_sent_at.py` (new, one nullable column),
+  `backend/models.py` (`shops.receipt_sent_at`), `backend/receipt.py` (`ReceiptError`, `_runnable`,
+  `receipts_due`, `run_receipts`, `DUE_AFTER_DAYS = 6`), `backend/admin_api.py` (`GET
+  /api/admin/receipts/due`, `POST /api/admin/receipts/run`), `backend/tests/test_checkpoint9_receipt.py`
+  (9 new tests, 20 in the file), `backend/tests/test_checkpoint2_no_writes.py` (the run route named),
+  `OPERATOR_DESK.md` (the Monday run section and two routes), `ROADMAP.md` (change log),
+  `WORKSPACE_STATE.md`, `AGENT_PROGRESS.md`, and this entry
+- Commands run: `python -m alembic upgrade head` -> `0006 -> 0007`, `alembic current` -> `0007 (head)`;
+  `python -m pytest -n 0 -q tests/test_checkpoint9_receipt.py` -> 20 passed; full backend
+  `python -m pytest -n 0 -q` -> 312 passed, 14 failed (the same by-design set); `cd frontend && CI=true
+  npx craco test --watchAll=false` -> 175 passed across 15 suites (unchanged, no frontend code touched);
+  `CI=true npx craco build` -> compiles (`main.dd2be77f.js`)
+- Tests: backend 312 pass / 14 by-design failures; receipts suite 20 of 20; frontend 175 of 175;
+  build compiles. The one test that took a correction was the failed-send case: `monkeypatch.undo()`
+  also removed the fixture's `ADMIN_TOKEN`, so the follow-up request got a 401 and the test patched the
+  transport back by hand instead
+- Decisions / approvals: a skip always carries a reason an operator can act on (no email, paused, demo,
+  already sent) because a silent skip is how a shop stops hearing from you; the due window is six days,
+  so a Monday slip is not a lost week; the stamp is written only after a successful send, so a failed
+  delivery leaves the shop due; demo shops and any shop that is not `active` are never emailed; the run
+  is a dry run unless confirmed, which is what makes it safe to check the wording before it reaches a
+  counter
+- Blockers / risks: no scheduler exists, so the run is still a call an operator makes rather than a
+  Monday automation; SMTP is unset here so every send goes to the console transport; the six-day window
+  is a judgement. Nothing deployed, Supabase still at `0004`
+- Next action: the desk page that consumes `GET /api/admin/relay/queue`, `GET /api/admin/receipts/due`
+  and the receipt, because the operator still needs curl to work the day
 - Snapshot updated: yes

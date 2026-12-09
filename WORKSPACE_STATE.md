@@ -3,16 +3,17 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 01:50 EST (AG-0033 - the shop's receipt and the driver's freshness line: the
-listing now shows what it produced, and the card says when a shop last stood behind the price; see
-`AGENT_LOG.md` AG-0033 for the newest entry and its Status Snapshot for the one-screen version of this
+Updated: 2026-12-09, 02:05 EST (AG-0034 - the weekly receipt run: who is owed a receipt, who is
+skipped and why, and one confirmed call that sends each shop once and never twice in a week; see
+`AGENT_LOG.md` AG-0034 for the newest entry and its Status Snapshot for the one-screen version of this
 file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0033 commit (the shop's receipt, the driver's freshness line; before it
-  AG-0032's handoff and `848fc12`, the four-price listing and the operator queue). Earlier: the AG-0019
+- Current main HEAD: the AG-0034 commit (the weekly receipt run; before it AG-0033, the shop's receipt
+  and the driver's freshness line, then AG-0032's handoff and `848fc12`, the four-price listing and the
+  operator queue). Earlier: the AG-0019
   commit (the driver's picture strip on the offer cards and the quote page,
   the operator's uploader, and demo galleries in the scenario). Earlier still: `56a3f67` (the photograph
   backend), `2df3721` (the staging scenario city, the offers-not-shops results copy and two quote-page
@@ -55,8 +56,8 @@ file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0033): frontend 175 of 175 across 15 suites; backend
-  303 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0034): frontend 175 of 175 across 15 suites; backend
+  312 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
@@ -66,8 +67,9 @@ file)
   south demo shop has listed a used set since AG-0026. `scripts/agent_log_check.py` reports one
   pre-existing problem, AG-0022 missing its `Files changed` field; it is left uncorrected because the
   log is append-only.
-- Latest migration head: `0006_shop_listing_slots` locally (single head; Supabase is still at `0004`
-  and has not been migrated). AG-0030 adds `shops.offer_slot_limit` (default 4, even and at least 2)
+- Latest migration head: `0007_shop_receipt_sent_at` locally (single head, applied to the local test
+  database; Supabase is still at `0004` and has not been migrated). AG-0034 adds one nullable timestamp
+  so the weekly receipt run is idempotent without a job table. AG-0030 adds `shops.offer_slot_limit` (default 4, even and at least 2)
   so a shop's listing is a commercial term rather than a constant in code. AG-0029 makes a lead reachable by email alone, gives each
   shop a rotatable intake token, and stamps every offer with `confirmed_at`, `price_week_start` and
   `confirmed_via` so a price that nobody confirmed this week stops being shown. Before it, `0004_offer_photos` (single head, applied locally to the `tires` test database and
@@ -98,12 +100,21 @@ file)
   the section; 11 backend tests. The driver side of the same slice: `freshnessLine` puts "Confirmed by
   the shop today / yesterday / N days ago" on every card, above ask copy that says a person rings the
   set in and that details go to us, not the shop. 3 frontend tests.
+- The Monday run (AG-0034, local only): `GET /api/admin/receipts/due` lists the shops owed a receipt
+  with their two numbers and the sentence they would receive, plus every skip with its reason (no email,
+  paused, demo, already sent); `POST /api/admin/receipts/run` is a dry run unless `?confirm=true`, and
+  then sends each due shop once and stamps `shops.receipt_sent_at` only on success, so a failed send
+  leaves the shop due. Demo shops and non-`active` shops are never emailed. 9 new backend tests; the
+  runbook section is in `OPERATOR_DESK.md`.
 - Operator desk (AG-0030, local only): `OPERATOR_DESK.md` is the runbook. `GET /api/admin/relay/queue`
   returns the chase list, the waiting requests with their three best shops and a turn count, and the
   shops to nudge, in one read-only response; the shop's page shows how much of its listing is used and
   offers more slots instead of a dead add button. Nothing was deployed and the Supabase project was not
   migrated.
-- Approved next action: the two conversion items still unbuilt are the demand signal on the shop page
+- Approved next action: work the admin backend's operational gap - the queue, the receipts and the
+  freshness report are routes with no screen, so the operator still needs curl. The desk page that
+  consumes `GET /api/admin/relay/queue`, `GET /api/admin/receipts/due` and the receipt is the next
+  slice. The two conversion items still unbuilt are the demand signal on the shop page
   ("11 drivers in Hamilton wanted 205/55R16 and you had no price") and a one-tap reply in the ask email
   (Yes / Change / Gone), which is the highest-leverage change to the answer rate. Beyond those: either
   put one real phone photograph of a real set through the operator screen

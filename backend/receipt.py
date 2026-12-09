@@ -22,6 +22,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+import notifications
 from models import Install, Lead, LeadEvent, Quote, Shop
 
 # The receipt covers the price week plus the days since, because a shop thinks in weeks and asks on a
@@ -222,3 +223,106 @@ def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
     subject = f"Your week on Tires4Today: {receipt['asked']} request{'s' if receipt['asked'] != 1 else ''}"
     return {"shop_id": str(shop.id), "shop_name": shop.name, "shop_email": shop.email,
             "subject": subject, "text": "\n".join(lines), "receipt": receipt}
+
+
+# --------------------------------------------------------------------------- the weekly run
+#
+# A receipt that only exists because somebody remembered to send it is a favour. The run is what makes
+# it a rhythm: one call lists the shops that are due, a second call with confirmation sends them, and
+# nothing is sent twice because the send stamps the shop.
+
+DUE_AFTER_DAYS = 6  # a weekly rhythm, with a day of slack so a Monday slip is not a lost week
+RUNNABLE_STATUSES = ("active",)
+
+
+class ReceiptError(Exception):
+    """A refusal the operator should read as a sentence, not a stack trace."""
+
+    def __init__(self, message: str, status_code: int = 422):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def _runnable(shop: Shop, now: datetime) -> Optional[str]:
+    """Why this shop is not getting a receipt, or None when it is."""
+    if shop.is_demo:
+        return "demo shop"
+    if shop.status not in RUNNABLE_STATUSES:
+        return f"status is {shop.status}"
+    if not shop.email:
+        return "no email address"
+    if shop.receipt_sent_at is not None and (now - shop.receipt_sent_at) < timedelta(days=DUE_AFTER_DAYS):
+        return "already sent this week"
+    return None
+
+
+def _city(session: Session, city_slug: Optional[str]):
+    if not city_slug:
+        return None
+    from models import City
+    city = session.scalar(select(City).where(City.slug == city_slug.strip().lower()))
+    if city is None:
+        raise ReceiptError("That city is not in the directory.", 404)
+    return city
+
+
+def receipts_due(session: Session, city_slug: Optional[str] = None,
+                 now: Optional[datetime] = None) -> dict:
+    """Who is owed a receipt this week, and who is not - with the reason, so nothing is quietly skipped."""
+    now = now or _now()
+    city = _city(session, city_slug)
+    query = select(Shop).order_by(Shop.name)
+    if city is not None:
+        query = query.where(Shop.city_id == city.id)
+    due, skipped = [], []
+    for shop in session.scalars(query).all():
+        reason = _runnable(shop, now)
+        if reason is not None:
+            skipped.append({"shop_id": str(shop.id), "shop_name": shop.name,
+                            "city": shop.city.slug if shop.city else None, "reason": reason})
+            continue
+        week = week_numbers(session, shop, DEFAULT_DAYS, now)
+        due.append({
+            "shop_id": str(shop.id), "shop_name": shop.name,
+            "city": shop.city.slug if shop.city else None,
+            "shop_email": shop.email,
+            "last_sent_at": shop.receipt_sent_at.isoformat() if shop.receipt_sent_at else None,
+            "week": week,
+            "summary": summary_line(shop_receipt(session, shop, DEFAULT_DAYS, now)),
+        })
+    return {
+        "city": city.slug if city else None,
+        "period_days": DEFAULT_DAYS,
+        "run_after_days": DUE_AFTER_DAYS,
+        "due_count": len(due),
+        "due": due,
+        "skipped": skipped,
+    }
+
+
+def run_receipts(session: Session, city_slug: Optional[str] = None, confirm: bool = False,
+                 now: Optional[datetime] = None) -> dict:
+    """Send every due receipt, or - without confirmation - show exactly what would be sent."""
+    now = now or _now()
+    plan = receipts_due(session, city_slug, now)
+    if not confirm:
+        return {**plan, "confirmed": False, "sent": [], "failed": []}
+
+    sent, failed = [], []
+    for item in plan["due"]:
+        shop = session.get(Shop, item["shop_id"])
+        if shop is None:  # deleted between the plan and the send; nothing to do
+            continue
+        message = receipt_text(session, shop, DEFAULT_DAYS, now)
+        result = notifications._send(shop.email, message["subject"], message["text"])
+        if result["ok"]:
+            shop.receipt_sent_at = now
+            sent.append({**item, "subject": message["subject"], "transport": result["transport"]})
+        else:
+            failed.append({**item, "subject": message["subject"],
+                           "transport": result["transport"], "error": result.get("error")})
+    session.flush()
+    return {**plan, "confirmed": True, "due_count": len(plan["due"]),
+            "sent": sent, "failed": failed,
+            "sent_count": len(sent), "failed_count": len(failed)}

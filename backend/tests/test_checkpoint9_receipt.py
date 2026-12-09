@@ -266,3 +266,123 @@ def test_the_receipt_states_the_listing_the_shop_actually_bought(session):
     wider = receipt.receipt_text(session, shop)["text"]
     assert "Your listing holds 4 pair prices and 4 sets of 4." in wider
     assert "more slots" in wider
+
+
+# --------------------------------------------------------------------------- the Monday run
+#
+# The receipt is only half a product if remembering to send it is somebody's job. The run is what makes
+# it a rhythm, and these tests hold the two things that make a rhythm trustworthy: it never sends the
+# same shop twice in a week, and a failed delivery leaves the shop due rather than quietly cancelled.
+
+def _due_ids(body):
+    return [item["shop_id"] for item in body["due"]]
+
+
+def _skip_reason(body, shop):
+    return next((s["reason"] for s in body["skipped"] if s["shop_id"] == str(shop.id)), None)
+
+
+def test_a_new_active_shop_is_due_and_the_plan_sends_nothing(client, session):
+    shop = make_shop(session, slug="run-due")
+    make_offer(session, shop)
+    notifications.OUTBOX.clear()
+
+    body = client.get("/api/admin/receipts/due", headers=ADMIN).json()
+    assert str(shop.id) in _due_ids(body)
+    mine = next(item for item in body["due"] if item["shop_id"] == str(shop.id))
+    assert mine["shop_email"] == "shop@example.com"
+    assert mine["last_sent_at"] is None
+    assert mine["summary"].startswith("No driver requests")
+    assert notifications.OUTBOX == []            # reading the plan never mails anyone
+    assert shop.receipt_sent_at is None
+
+
+def test_the_run_sends_once_and_the_second_run_leaves_the_shop_alone(client, session):
+    shop = make_shop(session, slug="run-once")
+    make_offer(session, shop)
+    lead = make_lead(session)
+    event(session, lead, shop, "shop_alert_sent")
+    event(session, lead, shop, "shop_availability_confirmed")
+    notifications.OUTBOX.clear()
+
+    first = client.post("/api/admin/receipts/run?confirm=true", headers=ADMIN).json()
+    mine = [item for item in first["sent"] if item["shop_id"] == str(shop.id)]
+    assert len(mine) == 1
+    assert notifications.OUTBOX[-1]["to"] == "shop@example.com"
+    assert "1 request" in notifications.OUTBOX[-1]["subject"]
+    session.refresh(shop)
+    assert shop.receipt_sent_at is not None
+
+    sent_before = len(notifications.OUTBOX)
+    second = client.post("/api/admin/receipts/run?confirm=true", headers=ADMIN).json()
+    assert str(shop.id) not in _due_ids(second)
+    assert _skip_reason(second, shop) == "already sent this week"
+    assert len(notifications.OUTBOX) == sent_before
+
+
+def test_a_dry_run_reports_the_plan_without_mailing(client, session):
+    shop = make_shop(session, slug="run-dry")
+    make_offer(session, shop)
+    notifications.OUTBOX.clear()
+    body = client.post("/api/admin/receipts/run", headers=ADMIN).json()
+    assert body["confirmed"] is False
+    assert str(shop.id) in _due_ids(body)
+    assert notifications.OUTBOX == []
+
+
+def test_a_shop_without_an_email_is_skipped_with_a_reason_rather_than_silently(client, session):
+    shop = make_shop(session, slug="run-no-email", email=None)
+    make_offer(session, shop)
+    body = client.get("/api/admin/receipts/due", headers=ADMIN).json()
+    assert str(shop.id) not in _due_ids(body)
+    assert _skip_reason(body, shop) == "no email address"
+
+
+def test_a_demo_shop_is_never_sent_a_receipt(client, session):
+    shop = make_shop(session, slug="run-demo")
+    shop.is_demo = True
+    session.flush()
+    body = client.get("/api/admin/receipts/due", headers=ADMIN).json()
+    assert str(shop.id) not in _due_ids(body)
+    assert _skip_reason(body, shop) == "demo shop"
+
+
+def test_a_paused_shop_is_not_due(client, session):
+    shop = make_shop(session, slug="run-paused")
+    shop.status = "paused"
+    session.flush()
+    body = client.get("/api/admin/receipts/due", headers=ADMIN).json()
+    assert _skip_reason(body, shop) == "status is paused"
+
+
+def test_a_failed_send_leaves_the_shop_due(client, session, monkeypatch):
+    shop = make_shop(session, slug="run-fail")
+    make_offer(session, shop)
+
+    def refuse(to_address, subject, body):
+        return {"to": to_address, "subject": subject, "transport": "console", "ok": False,
+                "error": "mailbox unavailable"}
+
+    real_send = notifications._send
+    monkeypatch.setattr(notifications, "_send", refuse)
+    body = client.post("/api/admin/receipts/run?confirm=true", headers=ADMIN).json()
+    failed = [item for item in body["failed"] if item["shop_id"] == str(shop.id)]
+    assert len(failed) == 1 and failed[0]["error"] == "mailbox unavailable"
+    session.refresh(shop)
+    assert shop.receipt_sent_at is None
+
+    # Put the transport back by hand: monkeypatch.undo() would also undo the fixture's ADMIN_TOKEN.
+    monkeypatch.setattr(notifications, "_send", real_send)
+    again = client.get("/api/admin/receipts/due", headers=ADMIN).json()
+    assert str(shop.id) in _due_ids(again)      # still owed, so the next run picks it up
+
+
+def test_the_run_routes_need_the_admin_token(client, session):
+    assert client.get("/api/admin/receipts/due").status_code == 401
+    assert client.post("/api/admin/receipts/run").status_code == 401
+
+
+def test_an_unknown_city_is_a_readable_404(client, session):
+    response = client.get("/api/admin/receipts/due?city=atlantis", headers=ADMIN)
+    assert response.status_code == 404
+    assert "not in the directory" in response.json()["detail"]

@@ -925,6 +925,27 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
   build compiles.
 - Status: Implemented locally. Not deployed; Supabase remains at `0004`.
 
+### 2026-12-09 — The receipt becomes a Monday routine rather than a favour
+
+- Checkpoint: 9 (shop side), the first admin-backend piece after the receipt itself
+- Type: Scope addition
+- Proposed by: Sam, in the working thread: "what would be best next logical to work on. the admin
+  backend", after AG-0033 built the receipt and left sending it as a manual, single-shop action
+- Approved by: Sam (asked directly in the thread; nothing deployed)
+- Approved at: 2026-12-09 (thread request, sandbox clock 06:45 UTC)
+- Reason: a receipt that exists only when someone remembers is a favour, and the shop has no way to
+  tell the difference. The run is what makes the weekly promise a rhythm: it names who is owed one,
+  says why anyone is not, sends them in one pass, and cannot send the same week twice. It is also the
+  precondition for ever putting the run on a scheduler, which is the only way 300 shops stay honest.
+- Impact: migration `0007` adds `shops.receipt_sent_at` (stamped only after a successful send, so a
+  failed delivery leaves the shop due); `backend/receipt.py` grows `receipts_due` and `run_receipts`
+  with a dry run by default; `GET /api/admin/receipts/due` and `POST /api/admin/receipts/run` (named
+  in `tests/test_checkpoint2_no_writes.py`). Demo shops and any shop that is not `active` are never
+  sent. No driver detail is added and no price, lead or quote is touched.
+- Verified: backend 312 pass / 14 by-design failures; receipts suite 20 of 20; frontend 175 pass;
+  production build compiles.
+- Status: Implemented locally. Not deployed; Supabase remains at `0004`.
+
 ### 2026-11-24 — Checkpoint 3 development authorized
 
 - Checkpoint: 3, Vehicle and tire size.

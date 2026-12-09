@@ -601,6 +601,35 @@ async def set_shop_listing(shop_id: UUID, request: Request, session: Session = D
             "capacity": intake.slot_capacity(session, shop)}
 
 
+@router.get("/receipts/due")
+def list_receipts_due(city: str = Query("", max_length=120), session: Session = Depends(get_session)):
+    """Who is owed a receipt this week, and who is not - with the reason for each skip.
+
+    Read-only, and it sends nothing. This is the call the operator makes on a Monday morning before
+    deciding whether the run should go out at all.
+    """
+    try:
+        return receipt_rules.receipts_due(session, city or None)
+    except receipt_rules.ReceiptError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+@router.post("/receipts/run")
+async def run_receipts(city: str = Query("", max_length=120), confirm: bool = Query(False),
+                       session: Session = Depends(get_session)):
+    """Email every due receipt. Without `confirm=true` it is a dry run that lists the same plan.
+
+    Sending stamps each shop, so running it twice in one week sends nothing the second time. A failed
+    delivery leaves that shop due, which is the behaviour you want when the mail server hiccups.
+    """
+    try:
+        result = receipt_rules.run_receipts(session, city or None, confirm)
+    except receipt_rules.ReceiptError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+    return result
+
+
 @router.get("/shops/{shop_id}/receipt")
 def shop_receipt(shop_id: UUID, days: int = Query(7, ge=1, le=90),
                  session: Session = Depends(get_session)):
