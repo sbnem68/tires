@@ -40,11 +40,11 @@ Before coding, every agent must:
 |---|---|---|
 | 0 | Project setup and architecture | Approved with conditions; deployment remains on hold |
 | 1 | City-aware landing pages | Approved |
-| 2 | Tire Match Wizard — Steps 1 and 2 | Approved for development only; no launch or deployment authorization |
-| 3 | Wheel-Size widget and manual tire-size entry | In progress; manual path implemented, Wheel-Size permission and review setup pending |
-| 4 | Preferences and lead intent | Not started |
-| 5 | Shop and offer database | Not started |
-| 6 | Offer matching and display | Not started |
+| 2 | Tire Match Wizard — Steps 1 and 2 | Approved for development only; merged to main by the recovery merge; still no launch or deployment authorization |
+| 3 | Wheel-Size widget and manual tire-size entry | Implemented and merged to main; live widget blocked on Wheel-Size domain authorization; awaiting Sam's approval |
+| 4 | Preferences and lead intent | Built on main (Step 4); awaiting Sam's approval |
+| 5 | Shop and offer database | Backend, admin pipeline and the ABC Auto demo partner are on main; awaiting Sam's approval |
+| 6 | Offer matching and display | Built on main (Step 5); offer cards display only until Checkpoint 7; awaiting Sam's approval |
 | 7 | Lead capture and operator alert | Not started |
 | 8 | Lead routing and shop workflow | Not started |
 | 9 | Quote card and booking | Not started |
@@ -54,7 +54,7 @@ Before coding, every agent must:
 | 13 | WordPress embed and deployment | Not started |
 | 14 | Final end-to-end test | Not started |
 
-**Current checkpoint:** Checkpoint 3, authorized by Sam on the separate `checkpoint-3-vehicle-tire-size` branch from `c05f0c7`. Do not start Checkpoint 4 without explicit approval of Checkpoint 3.
+**Current checkpoint:** Checkpoints 4, 5 and 6 are built on `main` and awaiting Sam's approval. Checkpoints 2 and 3 are merged and await approval tags. Checkpoint 7 must not start until Sam approves. No deployment is authorized.
 
 ## 5. Global Build Rules
 
@@ -178,7 +178,7 @@ Ottawa live-state copy:
 
 **Approval gate:** Sam approves Steps 1 and 2.
 
-**Current status:** Approved for development only. Closeout code was tested at `b721fe4`; evidence and documented development limitations are at `c05f0c7`. Sam authorized Checkpoint 3 using the approved handoff on 2026-11-24. No tag, merge, deployment or public launch was authorized.
+**Current status:** Approved for development only, then carried into `main` by the 2026-12-08 recovery merge (`db315c0`). Closeout code was tested at `b721fe4`; evidence and documented development limitations are at `c05f0c7`. No approval tag, deployment or public launch exists.
 
 **Strict city precedence (required fix, see Change Log):** (1) valid listed URL city, (2) saved wizard progress, (3) nothing selected. The city chosen elsewhere on the site or on an earlier visit is never used. A URL city is applied once per browser session. A URL city that replaces a different saved city returns the driver to Step 1 and keeps all other answers. The original attribution record is never overwritten.
 
@@ -230,7 +230,7 @@ Tire types: Winter, All-season, Summer, Performance, Unknown. Conditions: New, G
 
 **Approval gate:** Sam approves the Wheel-Size widget integration and manual entry.
 
-**Current status:** Manual entry and Step 2 handoff are implemented on the Checkpoint 3 branch. The live embed and app-side selection capture are still blocked; the [vendor terms](https://services.wheel-size.com/terms-of-usage/) list the event system as Professional, limit free use to public sites, and restrict storage and copying of vendor data. Confirm the approved widget's entitlement, review environment and permission to persist a confirmed selection before integrating. An alternate lookup/manual-entry flow requires Sam's agreement and is not counted as a pass.
+**Current status:** Merged to `main` and verified locally (2026-12-09): manual entry, the exact embed, validation, and the handoff to Step 4. The live widget and app-side selection capture remain blocked; the [vendor terms](https://services.wheel-size.com/terms-of-usage/) list the event system as Professional, limit free use to public sites, and restrict storage and copying of vendor data. Confirm the approved widget's entitlement, review environment and permission to persist a confirmed selection before integrating. An alternate lookup/manual-entry flow requires Sam's agreement and is not counted as a pass.
 
 ### Checkpoint 4 — Preferences and Lead Intent
 
@@ -258,7 +258,7 @@ Tire types: Winter, All-season, Summer, Performance, Unknown. Conditions: New, G
 
 **Approval gate:** Sam approves the preferences step.
 
-**Current status:** Not started.
+**Current status:** Built on `main` (2026-12-09) and awaiting approval. Step 4 captures priority, budget and urgency, requires all three, persists them in browser storage only, and hands off to Step 5.
 
 ### Checkpoint 5 — Shop and Offer Database
 
@@ -292,7 +292,7 @@ Tire types: Winter, All-season, Summer, Performance, Unknown. Conditions: New, G
 
 **Approval gate:** Sam approves the shop and offer database.
 
-**Current status:** Not started.
+**Current status:** Built on `main` and awaiting approval. The offer pipeline, publish and pause rules, admin API (bearer token, fail closed) and admin page exist; `python seed.py --with-demo-offers` adds ABC Auto and its four offers as `is_demo`, staging only. Real admin sign-in is still pending, so the admin page is token-gated rather than account-based.
 
 ### Checkpoint 6 — Offer Matching and Display
 
@@ -336,7 +336,7 @@ Same-day or next-day appointment available
 
 **Approval gate:** Sam approves offer matching and public offer display.
 
-**Current status:** Not started.
+**Current status:** Built on `main` and awaiting approval. Step 5 shows cards from the public matcher with exact size, package, city, tire type, condition and budget cap; no-match state included. The Request This Offer action is deliberately absent until Checkpoint 7 can create a lead.
 
 ### Checkpoint 7 — Lead Capture and Operator Alert
 
@@ -887,6 +887,22 @@ Use this template for future entries:
 - Current checkpoint: 2 recovery, then 3 completion.
 - Status: Awaiting Sam's approval before implementation.
 
+### 2026-12-09 — Checkpoints 4, 5 and 6 completed on main
+
+- Checkpoint: 4, 5, 6
+- Type: Feature completion and documentation correction
+- Requested by: Sam ("logically complete everything")
+- Authorization: Local build, test and documentation only. No deployment, no Railway changes, no database migrations against any hosted environment, no approval tags.
+- Action: Step 3 now offers a working manual-entry and embed handoff instead of a dead end.
+- Action: Added Step 4 (priority, budget cap, urgency) with a required, validated, browser-only draft, then a handoff to Step 5.
+- Action: Wired the existing offer components into Step 5 with the public matcher, exact-size matching, package, city, condition, tire type and a hard budget cap.
+- Action: Added `seed.py --with-demo-offers` creating the clearly labelled ABC Auto demo partner and four offers. Demo rows are hidden whenever `APP_ENV=production` and the seed refuses to run outside staging or development.
+- Action: Added a `tire_type` filter to the public and admin offer queries so a winter request cannot match an all-season offer.
+- Verified: backend 72 passed with 13 documented by-design failures on the three-city seed; frontend 50/50; production build compiles; Checkpoint 2 suite 54/54; Checkpoint 3 manual checks pass; Checkpoint 4 browser run passes at mobile and desktop.
+- Known gaps: no live Wheel-Size widget (domain not authorised, selection capture undefined); admin page is token-gated rather than account-based; demo partner data only; the Request This Offer action stays absent until Checkpoint 7.
+- Impact: Every wizard step from vehicle to offer now works end to end against the local stack. Nothing is deployed and nothing is tagged.
+- Status: Awaiting Sam's approval.
+
 ## 9. Agent Session Protocol
 
 **At the start of every session**
@@ -927,8 +943,8 @@ A checkpoint is complete only when:
 
 No agent may begin the next checkpoint without Sam's explicit approval of the current checkpoint.
 
-**Current gate:** Checkpoint 2 must be completed, verified, and approved before Checkpoint 3 begins.
+**Current gate:** Sam approves Checkpoints 2, 3, 4, 5 and 6 as built on `main`. Checkpoint 7 (lead capture and operator alert) does not begin before that approval, and no deployment is authorized.
 
 ## Recovery implementation note (2026-12-09)
 
-Recovery branch `recovery/rebaseline-main-from-checkpoint-2` implements RECOVERY_PLAN.md. Checkpoint 3 status: manual entry and the Wheel-Size embed are in; the widget shows "Domain Not Authorized" until the preview and production domains are authorised with Wheel-Size; automatic capture of the widget selection is not built (event names undocumented). Checkpoint 5/6 components are ported but not wired into the wizard (Step 4 stays reserved for Checkpoint 4). Not approved: Checkpoints 2 and 3 need Sam's sign-off on this branch.
+The 2026-12-08 recovery plan is implemented and merged to `main`. Checkpoint 3: manual entry, the exact Wheel-Size embed and the handoff to Step 4 are in; the widget shows "Domain Not Authorized" until the preview and production domains are authorised with Wheel-Size, and automatic capture of the widget selection is not built (event names undocumented). Checkpoints 4, 5 and 6 were completed on `main` on 2026-12-09 and are wired end to end; see the change-log entry above. Not approved: Checkpoints 2, 3, 4, 5 and 6 all need Sam's sign-off. No deployment is authorised, and `t4t.up.railway.app` currently returns a Railway "Application not found" page.

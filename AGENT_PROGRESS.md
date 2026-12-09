@@ -237,3 +237,44 @@ Checkpoint 3 status: the exact Wheel-Size embed is implemented; the widget loads
   merge, deployment, launch or Checkpoint 4.
 - Optional: switch off the development overlay in dev previews; self-host fonts; fix the template meta description.
 - Launch-time: restore the full location seed or split the backend suites (see README).
+
+## 2026-12-09 — Checkpoints 4, 5 and 6 completed and wired end to end
+
+Session request: "logically complete everything". Authorization covered local build, test and
+documentation only. No deployment, no Railway settings, no migrations against any hosted database,
+no approval tags.
+
+### What changed
+
+| Area | Change |
+|---|---|
+| Step 3 dead end | Added `continue-vehicle`, so manual entry and the embed both hand off to Step 4 |
+| Step 4 (CP4) | `frontend/src/lib/tireMatchWizard.js` holds priority, budget cap and urgency with a browser-only draft; `PreferencesStep.jsx` renders it and requires all three |
+| Step 5 (CP6) | `TireMatchPage.jsx` renders `OffersResults` from the public matcher with exact size, package (pair or set of 4), city, condition, tire type and a hard budget cap; no-match copy included |
+| Need mapping | `WIZARD_NEED_TO_API` maps wizard needs to API need values so winter requests filter correctly |
+| Tire type (CP6) | `tire_type` filter added to `backend/offers.py` and `backend/public_api.py` and passed from `offersApi.js` |
+| Demo partner (CP5) | `seed.py --with-demo-offers` creates ABC Auto (Ottawa, `is_demo`, capacity 6) with four 205/55R16 offers: Toyo pair $260, Bridgestone pair $340, Sumitomo set of 4 $390, Goodyear set of 4 winter $570, all-in, valid today +120 days |
+| Production guard (CP5) | Demo rows hidden by the public matcher whenever `APP_ENV=production`; the demo seed refuses to run outside staging or development |
+| Copy | "Semi-known brand" changed to "Value brand" on offer cards |
+
+### Test log
+
+| Check | Result |
+|---|---|
+| Backend, three-city seed + demo offers | 72 pass, 13 fail. **Expected by design:** the 13 tests assert the full 28-city directory |
+| Frontend unit (`CI=true yarn test --watchAll=false`) | 50 of 50 pass (5 suites) |
+| Production build (`CI=true yarn build`) | compiles |
+| Checkpoint 2 browser suite | 54 of 54 |
+| Checkpoint 3 manual checks | pass |
+| Checkpoint 4 browser run (`tests/e2e/checkpoint4_browser.py`) | pass at 390x844 and 1440x900 |
+| Migrations | single head `0003_active_offer_unique_index` |
+| Seed rerun | `--with-demo-offers` twice: 4 demo offers both times, no duplicates |
+
+### Known gaps carried forward
+
+- Wheel-Size widget still shows "Domain Not Authorized" for localhost; the domains must be authorised by Sam. Widget selection capture is not built.
+- The admin page at `/admin/offers` is reachable but the API behind it requires a bearer token; real admin sign-in is Checkpoint 5/11 work that was not in scope here.
+- Demo partner data only. No real shop has supplied offers.
+- The Request This Offer action is deliberately absent from the offer card until Checkpoint 7 can create a lead.
+- No Railway access: `t4t.up.railway.app` returns a Railway "Application not found" page, the credential request was declined and the Railway dashboard is logged out. Nothing is deployed.
+- No GitHub authentication in this environment, so the commits below are local only and could not be pushed.

@@ -18,7 +18,11 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | 0 | Project setup and architecture | Approved (with conditions) |
 | 1 | City-aware landing page | Approved |
 | 2 | Tire Match wizard: city and need steps | Built and verified — awaiting approval |
-| 3–14 | Tire-size entry, offers, leads, routing, quotes, installs, admin, multi-city, deployment | Not started |
+| 3 | Tire-size entry (manual and Wheel-Size embed) | Built and verified — awaiting approval; live widget blocked on Wheel-Size domain authorization |
+| 4 | Preferences (priority, budget cap, urgency) | Built and verified — awaiting approval |
+| 5 | Shop and offer database, admin API and page | Built and verified — awaiting approval; demo data only, admin page is token-gated |
+| 6 | Offer matching and display | Built and verified — awaiting approval; display only, no lead action yet |
+| 7–14 | Leads, routing, quotes, installs, admin polish, multi-city, deployment | Not started |
 
 ## Stack
 
@@ -297,7 +301,14 @@ full-directory integrity tests and three-city preview tests.
 
 ## Deployment notes
 
-Not deployed to Railway or Vercel yet (on hold by instruction).
+Not deployed to Railway or Vercel yet (on hold by instruction). The preview address `t4t.up.railway.app`
+currently returns a Railway "Application not found" page, so there is no hosted preview to review. All
+checkpoint evidence was produced against a local stack (FastAPI on `127.0.0.1:8001`, Postgres on
+`127.0.0.1:5432`, dev frontend on `127.0.0.1:3000`).
+
+Demo offers are loaded with `python seed.py --review-cities-only --with-demo-offers`. That command
+creates the `is_demo` partner ABC Auto and four offers, refuses to run when `APP_ENV` is not `staging` or
+`development`, and the public matcher hides `is_demo` rows whenever `APP_ENV=production`.
 
 1. **Railway**: add a PostgreSQL service and a service from this repo with root directory `backend`.
    Set `DATABASE_URL`, `APP_ENV`, `SITE_INDEXING_ENABLED`, `CORS_ORIGINS`. `railway.json` runs

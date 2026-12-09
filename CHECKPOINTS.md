@@ -9,10 +9,10 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 0 | Project setup and architecture | Approved with conditions | 2026-11-24 |
 | 1 | City-aware landing page | Approved | 2026-11-24 |
 | 2 | Tire Match wizard: city and need steps | Approved for development only | 2026-11-24 |
-| 3 | Wheel-Size widget and manual tire-size entry | In progress; live widget blocked pending entitlement and permission | — |
-| 4 | Preferences and lead intent | Not started | — |
-| 5 | Shop and offer database, admin | Not started | — |
-| 6 | Offer matching and display | Not started | — |
+| 3 | Wheel-Size widget and manual tire-size entry | Built and verified; live widget blocked pending entitlement and permission | — |
+| 4 | Preferences and lead intent | Built and verified — awaiting approval | — |
+| 5 | Shop and offer database, admin | Built and verified — awaiting approval; demo data only | — |
+| 6 | Offer matching and display | Built and verified — awaiting approval | — |
 | 7 | Lead capture and operator alert | Not started | — |
 | 8 | Lead routing and shop workflow | Not started | — |
 | 9 | Quote card and booking | Not started | — |
