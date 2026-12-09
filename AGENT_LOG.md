@@ -113,6 +113,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0037 | Perplexity Computer (`/root`), cloud sandbox | The one-tap shop reply in the ask email (Yes / Change / Gone): `backend/shop_reply.py` (new), `backend/routing.py` (token + links in the ask, actor on the answer), `backend/public_api.py` (two read/answer routes), `backend/models.py` + migration `0008`, `frontend/src/pages/ShopReplyPage.jsx` + route + `frontend/src/lib/shopReplyApi.js`, tests. No deployment, no migration against Supabase, no change to the ranking, quotes or receipts | `main` | 2026-12-09 06:23 | in progress |
 
 ---
 
