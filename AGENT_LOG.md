@@ -72,7 +72,13 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 19:50 by AG-0096 (Sam: "if the 30 % doesn't make sense set logical
+- Updated (UTC): 2026-12-09 19:40 by AG-0097 (PR #21 **merged** as `2f18a5d` on Sam's "Yes, merge #21"
+  and deployed: the host serves `main.71a56baf.js`, which carries "Most changes go up straight away" and
+  none of the old change-price lines; `/api/health` reports `0018` with the database connected. The
+  self-publish band on the host is 20% with a $25 floor and a $300 ceiling. Main is at this commit. Still
+  blocking a hosted shop walkthrough: no shop on the host has an email address, and the desk key is not in
+  this session)
+- Updated (previous, AG-0096) (Sam: "if the 30 % doesn't make sense set logical (Sam: "if the 30 % doesn't make sense set logical
   parameters". It did not. The self-publish band is now a percentage with a floor and a ceiling -
   `intake.inside_publish_band`: a change publishes when it is at most $25, or at most both 20% and $300 -
   because 30% of a $1,200 set was a $360 unread promise while 30% of a $99 pair was a rounding. Copy
@@ -246,6 +252,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0090 | Perplexity Computer `/root` | The relay walked end to end in one test, plus a DB-backed email settings layer (`email_settings` model, migration `0018`, `email_settings.py`, `notifications.py` wired through it, three owner-only routes, `settings_test` kind, `/admin/settings` on the frontend) and `RELAY_WIRING_AUDIT.md` | `build/email-settings` | 2026-12-09 23:10 | done, this commit |
 | AG-0094 | Perplexity Computer `/root` | The onboarded shop's prices page walked in a browser (confirm, small change, big jump, pause, add a size) and its two dishonest copy lines corrected: the showing line no longer claims showing when nothing is confirmed this week, and the change-price helper now says a small change publishes itself while a big jump is checked | `fix/shop-page-honest-copy` | 2026-12-09 19:20 | done, this commit |
 | AG-0096 | Perplexity Computer `/root` | The self-publish band retuned from a flat 30% to a percentage with a floor and a ceiling (`intake.inside_publish_band`, 20% / $25 / $300), the held-change sentence, the two frontend lines that promised review, and two tests pinning the numbers and the wiring | `build/price-band` | 2026-12-09 19:50 | done, this commit |
+| AG-0097 | Perplexity Computer `/root` | PR #21 merged and the deploy verified: the served bundle carries the new change-price copy and none of the old, health `0018` | `main` | 2026-12-09 19:40 | done, this commit |
 
 ---
 
@@ -4838,6 +4845,38 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   mean expensive listings see the review queue more often than mid-priced ones. If that turns out to be
   wrong the ceiling is one constant and one test. Separately: no shop on the host has an email address
   and the desk key is not in this session, so the hosted weekly loop is still unwalkable
+- Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the
+  mailbox at `/admin/settings`, then walk ask -> shop reply -> receipt there
+- Snapshot updated: yes
+
+### AG-0097 — 2026-12-09 19:40 UTC — PR #21 merged and deployed; the band on the host is 20% / $25 / $300
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "Yes, merge #21"
+- Branch / base / HEAD: `main` at `2f18a5d` (the PR #21 merge of `0d1f016`), level with `origin/main`
+- Checkpoint / authorisation: explicit merge approval from Sam in the thread. No migration in the branch,
+  so the merge deployed code only; the hosted database stays at `0018`
+- Scope claimed: merge PR #21, verify the deploy carries the new rule and the new copy, record the state
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `gh pr merge 21 --merge --delete-branch`, `git checkout main && git pull --ff-only`,
+  twelve `curl` rounds against the host twenty seconds apart, `grep` for three sentences in the served
+  bundle, and two read-only hosted requests
+- Tests: no code changed here. The branch was green in CI before the merge (backend, frontend and log all
+  `SUCCESS`) and both suites ran locally on it: backend **561 passed / 14 by-design deselected**,
+  frontend **293 passed across 28 suites**
+- Verification on the host: the served bundle moved from `main.17c60a78.js` to `main.71a56baf.js`; it
+  contains "Most changes go up straight away" and neither "A small change goes up straight away" nor
+  "and a big jump we check first" (0 each), so the deploy is this code and not a cached build.
+  `/api/health` reported `0018` with `database: connected` on every round after one 502 mid-redeploy.
+  `/shop/not-a-real-token` serves 200, `GET /api/shop/not-a-real-token` answers its own 404 sentence, and
+  `GET /api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16` still returns results
+- Decisions / approvals: merge strategy `--merge`, matching PRs #10-#21. Branch `build/price-band` is
+  deleted after the merge. The server-side rule cannot be exercised from outside without a shop token, so
+  the deployed behaviour is verified by the code path and its tests rather than by a live request; that is
+  stated rather than implied
+- Blockers / risks: unchanged - no shop on the host has an email address and the desk key is not in this
+  session, so the hosted weekly loop is still unwalkable. The out-of-band change still lands as `draft`
+  and still takes the shop's live price off the site until an operator approves; that remains the one
+  open product question from AG-0094
 - Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the
   mailbox at `/admin/settings`, then walk ask -> shop reply -> receipt there
 - Snapshot updated: yes
