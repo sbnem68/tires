@@ -4,6 +4,7 @@ import { SiteProvider } from "@/context/SiteContext";
 import { captureAttribution } from "@/lib/attribution";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import AdminOffersPage from "@/pages/AdminOffersPage";
+import AdminProspectsPage from "@/pages/AdminProspectsPage";
 import ArchitectureReviewPage from "@/pages/ArchitectureReviewPage";
 import CityPage from "@/pages/CityPage";
 import HomePage from "@/pages/HomePage";
@@ -24,6 +25,7 @@ function App() {
           <Route path="/internal/architecture" element={<ArchitectureReviewPage />} />
           <Route path="/admin/offers" element={<AdminOffersPage />} />
           <Route path="/admin/leads" element={<AdminLeadsPage />} />
+          <Route path="/admin/prospects" element={<AdminProspectsPage />} />
           <Route path="/:citySlug" element={<CityPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

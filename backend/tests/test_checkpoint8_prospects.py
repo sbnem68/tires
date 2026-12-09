@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -35,6 +35,10 @@ def session():
     conn = engine.connect()
     trans = conn.begin()
     s = Session(bind=conn, join_transaction_mode="create_savepoint")
+    # Start from an empty pipeline whatever the developer's local database holds; the rollback restores it.
+    s.execute(delete(Prospect))
+    s.execute(delete(InterestRegistration))
+    s.flush()
     try:
         yield s
     finally:
@@ -103,7 +107,7 @@ def test_rating_reviews_and_the_used_tire_flag_land_in_notes(client, session):
     row = session.scalar(select(Prospect).where(Prospect.business_name == "Noor tires"))
     assert "Rating 5 (2 reviews)" in row.notes
     assert "Sells used tires" in row.notes
-    assert "Listed stage: 1 Not called" in row.notes
+    assert "Listed stage" not in row.notes  # contact_status carries the stage, so notes do not repeat it
 
 
 def test_importing_the_same_list_twice_creates_no_duplicates(client, session):

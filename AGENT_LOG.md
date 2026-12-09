@@ -62,18 +62,17 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0005
+- Updated (UTC): 2026-12-08 by AG-0006
 - Branch / HEAD: `main`, based on `7dd8938`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
   CP8 approved 2026-12-08, first slice (prospect intake) built
-- Test state (local, last full run): frontend 70 of 70 (7 suites); backend 136 pass / 14 by-design
+- Test state (local, last full run): frontend 78 of 78 (8 suites); backend 136 pass / 14 by-design
   failures on the three-city seed plus demo offers (13 full-28-city directory tests, 1 staging
   architecture endpoint test); production build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: continue CP8 (routing and shop workflow). Next slice is an admin prospects page
-  so Sam can import the master list and read the onboarding order in the browser. Separately, fix the
+- Approved next action: continue CP8 - routing, shop alerts and lead status. Separately, fix the
   preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
@@ -316,4 +315,35 @@ write `none` rather than leaving a field blank.
   database. The preview `DATABASE_URL` is still the only thing between the Railway build and a driver
 - Next action: an admin prospects page (file picker, preview table, confirm, and the per-city
   onboarding order) so Sam can run the import in the browser, then the routing slice of CP8
+- Snapshot updated: yes
+
+### AG-0006 — 2026-12-08 — Admin shop-onboarding page, and the real list imported locally
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0005
+- Branch / base / HEAD: `main` from `1fa8217`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved by Sam on 2026-12-08. Sam added "make sure changes
+  are pushed to the repository as they are completed and deemed to be best logical", so each slice is
+  pushed on its own once green
+- Scope claimed: the browser side of the prospect intake, plus one behaviour fix it exposed. Deliberately
+  left alone: routing, shop alerts, quotes, booking, lead status transitions
+- Files changed: added `frontend/src/lib/prospectsApi.js`,
+  `frontend/src/pages/AdminProspectsPage.jsx`, `frontend/src/pages/AdminProspectsPage.test.jsx`;
+  modified `frontend/src/App.js`, `backend/prospects.py`, `backend/tests/test_checkpoint8_prospects.py`,
+  `README.md`, `ROADMAP.md`, `plan.md`, this file
+- Commands run: `CI=true yarn test --watchAll=false`; `CI=true yarn build`; full `python3 -m pytest -q`;
+  a real import of Sam's CSV into the local database through the running API
+  (`POST /api/admin/prospects/import?confirm=true`, 86 created, 4 duplicates, 258 rejected as unknown
+  city); `python3 scripts/agent_log_check.py`; `git commit` and `git push origin main`
+- Tests: frontend 78 of 78 across 8 suites (8 new for the page); backend 136 passed with the same 14
+  by-design failures, 23 prospect tests unchanged in count. Production build compiles
+- Decisions / approvals: the page shows only cities with prospects or waiting drivers by default, with a
+  checkbox for the rest, because 28 empty rows hide the four that matter. A rejected row shows the
+  server's own reason, and duplicates read "Already on the list". "Listed stage: 1 Not called" was
+  dropped from the notes once the page showed it beside the status, because it repeated the status and
+  added noise to every row. The prospect tests now clear the pipeline inside their savepoint so a
+  developer's local data - including a real import - can never change a test result
+- Blockers / risks: the local three-city seed is why 258 rows of the master list are rejected as unknown
+  city; that is the seed, not the list. A full-directory seed or the hosted database imports all 348
+- Next action: routing and shop alerts (CP8 core), starting with operator assignment of a lead to a
+  converted shop
 - Snapshot updated: yes

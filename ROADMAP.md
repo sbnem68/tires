@@ -422,7 +422,9 @@ previews and imports a real shop list into `prospects` with per-row reasons, dup
 business name or phone per city, and call-stage mapping, then reports the onboarding order -
 prospects beside the drivers waiting in each city, so a city with demand and no shops sorts first.
 `POST /api/admin/prospects/import` previews by default and saves only with `confirm=true`;
-`GET /api/admin/prospects` is read-only. Routing, shop alerts, quotes, booking and lead status
+`GET /api/admin/prospects` is read-only. The `/admin/prospects` page runs the same import in the
+browser: file picker, preview report, confirm, the onboarding order (drivers waiting with no shops
+first), and the call list with dialable phone numbers. Routing, shop alerts, quotes, booking and lead status
 transitions are not built yet.
 
 **Current status:** Not started.

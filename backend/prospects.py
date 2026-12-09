@@ -91,8 +91,7 @@ def _notes_for(values: dict) -> str:
         parts.append(f"Rating {values['rating']}" + (f" ({reviews} reviews)" if reviews else ""))
     if _key(values.get("sells_used_tires", "")) in {"yes", "y", "true"}:
         parts.append("Sells used tires")
-    if values.get("stage"):
-        parts.append(f"Listed stage: {values['stage']}")
+    # The listed call stage is not repeated here: contact_status already carries it.
     return ". ".join(parts)
 
 

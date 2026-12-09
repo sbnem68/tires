@@ -64,7 +64,7 @@ backend/
 frontend/
   src/App.js             Routes
   src/pages/             HomePage, CityPage, TireMatchPage, NotFoundPage, ArchitectureReviewPage,
-                         AdminOffersPage, AdminLeadsPage
+                         AdminOffersPage, AdminLeadsPage, AdminProspectsPage
   src/components/site/   PageShell (header/footer), CityHero, CitySelector, Sections, Seo, ReviewBar,
                          InterestDialog (coming-soon interest form)
   src/components/ui/     shadcn/ui primitives
