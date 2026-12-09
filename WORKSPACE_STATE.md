@@ -268,10 +268,21 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `main` at `1fa4ad7` (the PR #15 merge, carrying AG-0082 and AG-0083), level with
+- Current branch (2026-12-09, AG-0097): `main` at `2aa23e1`, level with `origin/main`, clean. PRs #19, #20
+  and #21 are merged and their branches are deleted, so `main` is the only branch on the remote. The only
+  open PR is #4, which AG-0081 assessed as superseded (108 commits behind, four conflicts, an older public
+  offers route shape) and did not merge - closing or rebuilding it is one word from Sam
+- Test state now: backend **561 passed / 14 by-design deselected** (the fourteen CI deselects from
+  `.github/workflows/tests.yml` lines 74-88), frontend **293 passed across 28 suites**, `CI=false yarn
+  build` compiles. Delete any local `walk-%` shop before the backend run or 17 unrelated tests fail
+- Deploy state now: the host serves `main.71a56baf.js`, `GET /api/health` reports `0018` with the database
+  connected, and the deployed code carries the 20% / $25 / $300 self-publish band (AG-0096, AG-0097)
+- Still the one live blocker: **no shop on the host has an email address**, so `routing.send_alert`
+  refuses every ask, and the desk key is not in this session, so the hosted shop loop cannot be walked
+- Current branch (previous): `main` at `1fa4ad7` (the PR #15 merge, carrying AG-0082 and AG-0083), level with
   `origin/main` and clean, carrying AG-0073 to AG-0084. The `reconcile/state-20261209` branch is deleted; PR
   #4 remains the only open one, still a draft and still superseded. The only open PR is #4, which AG-0081 assessed as superseded (108 commits behind, four conflicts, an older public offers route shape) and did not merge. The four build branches remain on the remote for history, and no work is stacked on an unmerged base.
-- Current main HEAD: `028e53b` (AG-0081) on `62a2d92` (the AG-0080 correction commit), on `fc965d5` (the PR #14 merge), on `8927dd0` (AG-0077 docs) and `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
+- Current main HEAD (previous, superseded by the line above): `028e53b` (AG-0081) on `62a2d92` (the AG-0080 correction commit), on `fc965d5` (the PR #14 merge), on `8927dd0` (AG-0077 docs) and `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
   AG-0054's one sign-in for the six admin screens, AG-0049's documentation sync, AG-0048's named admin
@@ -602,11 +613,19 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
 
 ## Handoff
 - What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, then this
-  file's current baseline. Run `git fetch origin` and `git log --oneline -10`; HEAD at handoff is the
-  AG-0033 commit and the tree is clean. Then read `ROADMAP.md` section 1a, which now binds every driver-facing
-  screen, and continue with the next action named in the newest `AGENT_LOG.md` entry.
+  file's current baseline. Run `git fetch origin` and `git log --oneline -10`; HEAD at handoff
+  (2026-12-09, AG-0097) is `2aa23e1` and the tree is clean. Then read `ROADMAP.md` section 1a, which now
+  binds every driver-facing screen, and continue with the next action named in the newest `AGENT_LOG.md`
+  entry, which at handoff is: put one shop's email on the host (`PATCH /api/admin/shops/{id}`), configure
+  the mailbox at `/admin/settings`, and walk ask -> shop reply -> receipt there
+- What the next agent should know before touching prices: the self-publish band is 20% with a $25 floor
+  and a $300 ceiling (`intake.inside_publish_band`, AG-0096). A change outside it still lands as `draft`,
+  so the shop's live price comes off the site until an operator approves - that trade-off is a recorded
+  open product question (AG-0094), not a defect, and changing it needs a schema change and Sam's word
 - What the next agent must not do: deploy, run migrations on Railway, change Railway settings, touch `asb1.up.railway.app`, start Checkpoint 8, tag anything approved, put a secret in chat or in the repository.
-- Supabase (connected 2026-12-09, and confirmed by Sam as the database the live host reads): project
+- Supabase (connected 2026-12-09, and confirmed by Sam as the database the live host reads; the numbers
+  below are the AG-0064 measurement and have not been re-measured since - AG-0090 read the hosted project
+  at `0017`, and the Railway host now reports `0018`): project
   `sbnem68's Project` (`yhvnhzkwbvbfpozofjnw`, us-east-1, ACTIVE_HEALTHY). Measured read-only on
   2026-12-09 (AG-0064): `alembic_version` = `0012`, 18 public tables, `rowsecurity` on for 17
   (`alembic_version` off by design), `pg_policies` = 0, all tables owned by `postgres`

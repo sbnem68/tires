@@ -72,7 +72,14 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 19:40 by AG-0097 (PR #21 **merged** as `2f18a5d` on Sam's "Yes, merge #21"
+- Updated (UTC): 2026-12-09 20:05 by AG-0098 (Sam: "is everything logged for the following agent in the
+  repo". Mostly yes, and the parts that were not are fixed: the Status Snapshot's static Branch/HEAD, Test
+  state and Migration head bullets still pointed at `build/email-settings` and `0017`, and
+  `WORKSPACE_STATE.md`'s current baseline still said `main` at `1fa4ad7` with four build branches on the
+  remote and the handoff still said HEAD was the AG-0033 commit. All refreshed to `2aa23e1`, 561 / 293,
+  `0018` on the host, one branch on the remote, and the AG-0097 next action. No code, no tests re-run -
+  the counts are AG-0097's)
+- Updated (previous, AG-0097) (PR #21 **merged** as `2f18a5d` on Sam's "Yes, merge #21" (PR #21 **merged** as `2f18a5d` on Sam's "Yes, merge #21"
   and deployed: the host serves `main.71a56baf.js`, which carries "Most changes go up straight away" and
   none of the old change-price lines; `/api/health` reports `0018` with the database connected. The
   self-publish band on the host is 20% with a $25 floor and a $300 ceiling. Main is at this commit. Still
@@ -138,7 +145,10 @@ Updated by the most recent entry. Keep to one screen.
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
-- Branch / HEAD: `build/email-settings`, cut from `main` at `b130905` (the PR #17 merge of AG-0089)
+- Branch / HEAD: `main` at `2aa23e1` (AG-0097), level with `origin/main`. PRs #19, #20 and #21 are merged;
+  their branches are deleted and no other branch exists on the remote except #4's stale
+  `hamilton-demo-offers` state in the PR itself
+- Branch / HEAD (previous): `build/email-settings`, cut from `main` at `b130905` (the PR #17 merge of AG-0089)
 - Branch / HEAD (previous): `build/slice-a` at this commit, cut from `191ecdc` on `main` (AG-0088's snapshot commit,
   on top of `d0e5804` and `ca1e8c9`, the PR #16 merge). `main` is unchanged by this slice
 - Branch / HEAD (previous): `main` at AG-0088's commit, on top of `ca1e8c9` (PR #16 merge) and `a6f639a` (AG-0085), which
@@ -169,7 +179,12 @@ Updated by the most recent entry. Keep to one screen.
 - CI: green on `fc965d5`, `028e53b` and `1fa4ad7` (backend, frontend and log jobs). PR #15 was red on its first
   push - a renamed test lost its deselect entry (AG-0083) - and green after the fix.
   `.github/workflows/shop-nudges.yml` is daily at 13:00 UTC, dry unless dispatched to send
-- Test state (`build/email-settings`, AG-0090): backend **556 passed / 14 by-design deselected** (539
+- Test state (`main` at `2aa23e1`, AG-0097): backend **561 passed / 14 by-design deselected** (559 at
+  AG-0092; +2 in `tests/test_shop_journey_end_to_end.py`, which is now five tests) with the fourteen CI
+  deselects applied; frontend **293 passed across 28 suites** (291 at AG-0092; +2 in
+  `ShopPage.test.jsx`); production build compiles. To reproduce the backend run, delete any local
+  `walk-%` shop first - leftover walkthrough data broke 17 unrelated tests once (AG-0094)
+- Test state (previous, `build/email-settings`, AG-0090): backend **556 passed / 14 by-design deselected** (539
   before; +14 in `tests/test_settings_email.py`, +3 in `tests/test_relay_end_to_end.py`) against PostgreSQL
   16.16 with the fourteen CI deselects applied; frontend **288 passed across 28 suites** (282 before, +6);
   production build compiles. `tests/test_checkpoint2_no_writes.py` gained the two new write routes on its
@@ -182,8 +197,8 @@ Updated by the most recent entry. Keep to one screen.
   checkpoint0/1 set, untouched) run locally against PostgreSQL 18.7 with the CI deselect list; frontend
   **279 of 279 across 27 suites**; production build compiles. CI: green on `e001c4d`, `dd568d2` and
   `6ee003d` before the merge, and **green on `main` at `d0e5804`** after it (backend, frontend and log)
-- Migration head: `0018_email_settings` locally; the **live host is at `0017`** and stays there until Sam
-  says merge, because Railway's start command runs `alembic upgrade head`
+- Migration head: `0018_email_settings`, locally **and on the live host** (`GET /api/health` reports
+  `0018`) since PR #18 merged. No branch since has carried a migration, so nothing is pending
 - Migration head (previous): `0017_access_links`, locally **and on the live host** (`GET /api/health` reports `0017`
   after the Railway deploy of `ca1e8c9`)
 - Deployment: none by hand. Railway builds `main` and runs its own start command
@@ -253,6 +268,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0094 | Perplexity Computer `/root` | The onboarded shop's prices page walked in a browser (confirm, small change, big jump, pause, add a size) and its two dishonest copy lines corrected: the showing line no longer claims showing when nothing is confirmed this week, and the change-price helper now says a small change publishes itself while a big jump is checked | `fix/shop-page-honest-copy` | 2026-12-09 19:20 | done, this commit |
 | AG-0096 | Perplexity Computer `/root` | The self-publish band retuned from a flat 30% to a percentage with a floor and a ceiling (`intake.inside_publish_band`, 20% / $25 / $300), the held-change sentence, the two frontend lines that promised review, and two tests pinning the numbers and the wiring | `build/price-band` | 2026-12-09 19:50 | done, this commit |
 | AG-0097 | Perplexity Computer `/root` | PR #21 merged and the deploy verified: the served bundle carries the new change-price copy and none of the old, health `0018` | `main` | 2026-12-09 19:40 | done, this commit |
+| AG-0098 | Perplexity Computer `/root` | Documentation sync so the next agent reads truth: the snapshot's Branch/HEAD, Test state and Migration head bullets refreshed to AG-0097, and `WORKSPACE_STATE.md`'s current baseline and handoff head rewritten. No code, no tests re-run | `main` | 2026-12-09 20:05 | done, this commit |
 
 ---
 
@@ -4879,4 +4895,44 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   open product question from AG-0094
 - Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the
   mailbox at `/admin/settings`, then walk ask -> shop reply -> receipt there
+- Snapshot updated: yes
+
+### AG-0098 — 2026-12-09 20:05 UTC — Documentation sync: the snapshot and the baseline tell the next agent the truth
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "is everything logged for the following agent in
+  the repo"
+- Branch / base / HEAD: `main` at `2aa23e1` (AG-0097), level with `origin/main`
+- Checkpoint / authorisation: documentation only, CP7 build scope as approved. No code, no deploy
+- Scope claimed: read the repo the way a new agent would and correct every block that described an older
+  state. Nothing else
+- Files changed: `AGENT_LOG.md` (Status Snapshot's static bullets and this entry), `WORKSPACE_STATE.md`
+  (current baseline and handoff)
+- Commands run: `git fetch --prune`, `git status -sb`, `git log --oneline -4`, `git branch -vv`,
+  `git branch -r`, `gh pr list --state open`, `python3 scripts/agent_log_check.py`, and `grep` for stale
+  counts across the markdown
+- Tests: none run in this entry, and none should be inferred from it. The counts quoted are AG-0097's:
+  backend **561 passed / 14 by-design deselected**, frontend **293 across 28 suites**, both green in CI on
+  `2f18a5d` and `2aa23e1`
+- What was actually stale, and is now correct:
+  1. The Status Snapshot's `Branch / HEAD` bullet named `build/email-settings`; it now names `main` at
+     `2aa23e1` with PRs #19, #20 and #21 merged and no other branch on the remote.
+  2. The first `Test state` bullet still read 556 / 288 from AG-0090; it now reads 561 / 293, and carries
+     the reproducible detail that leftover local `walk-%` shops must be deleted first (AG-0094).
+  3. `Migration head` said the live host was at `0017` and waiting for Sam; the host has reported `0018`
+     since PR #18 merged and every branch since has carried no migration.
+  4. `WORKSPACE_STATE.md`'s current baseline said `main` was at `1fa4ad7` with four build branches on the
+     remote. It now leads with `2aa23e1`, one branch on the remote, the open PR that matters (#4, still
+     superseded), the current test and deploy state, and the one live blocker.
+  5. The same file's handoff said HEAD was the AG-0033 commit; it now names `2aa23e1` and the AG-0097 next
+     action, plus the note that the out-of-band price behaviour is a recorded open question rather than a
+     defect, so a new agent does not "fix" it by accident.
+  6. The Supabase bullet's AG-0064 measurement is kept but now says plainly that it has not been
+     re-measured since, and what the two later reads were
+- Decisions / approvals: the dated "Latest state" sections for AG-0084 to AG-0090 are left as written -
+  they are the record of those sessions, and rewriting them would be editing history. Only the blocks
+  that claim to describe the present were touched, which is what the rules allow
+- Blockers / risks: none new. The hosted weekly loop is still unwalkable: no shop on the host has an email
+  address, and the desk key is not in this session
+- Next action: put one shop's email on the host (`PATCH /api/admin/shops/{id}`), configure the mailbox at
+  `/admin/settings`, then walk ask -> shop reply -> receipt there; or hand this session the desk key
 - Snapshot updated: yes
