@@ -239,6 +239,104 @@ def set_reminders(session: Session, shop: Shop, opt_in: bool) -> dict:
                        else "Reminders are off. Your weekly numbers still arrive."}
 
 
+ONBOARDING_LAST_STEP = 5
+
+
+def save_numbers(session: Session, shop: Shop, avg_set=None, wanted_sets_week=None) -> dict:
+    """Beat 1: the shop's own two numbers, asked before we tell it anything.
+
+    Both are optional and skipping costs the shop nothing - the arithmetic in beat 4 simply does not
+    appear. Nothing here is a projection we make; it is the shop's own figure, stored so the next
+    screen can hand it back.
+    """
+    if avg_set not in (None, ""):
+        cents = _cents(avg_set)
+        if cents <= 0:
+            raise IntakeError("That price does not look like a number.", 422)
+        shop.avg_set_cents = cents
+    if wanted_sets_week not in (None, ""):
+        try:
+            wanted = int(wanted_sets_week)
+        except (TypeError, ValueError):
+            raise IntakeError("Sets in a normal week must be a whole number.", 422)
+        if wanted < 0 or wanted > 200:
+            raise IntakeError("Sets in a normal week must be between 0 and 200.", 422)
+        shop.wanted_sets_week = wanted
+    if shop.onboarding_step < 2:
+        shop.onboarding_step = 2
+    session.flush()
+    return {"avg_set_cents": shop.avg_set_cents, "wanted_sets_week": shop.wanted_sets_week,
+            "onboarding_step": shop.onboarding_step}
+
+
+def set_step(session: Session, shop: Shop, step) -> dict:
+    """Resume where they stopped. Monotonic: reopening the link never sends a shop backwards."""
+    try:
+        wanted = int(step)
+    except (TypeError, ValueError):
+        raise IntakeError("Step must be a whole number.", 422)
+    if wanted < 0 or wanted > ONBOARDING_LAST_STEP:
+        raise IntakeError("Step must be between 0 and 5.", 422)
+    if wanted > shop.onboarding_step:
+        shop.onboarding_step = wanted
+        session.flush()
+    return {"onboarding_step": shop.onboarding_step}
+
+
+def _arithmetic(shop: Shop) -> Optional[dict]:
+    """The shop's own numbers, multiplied — never a projection about what we will send."""
+    if not shop.avg_set_cents or shop.wanted_sets_week is None:
+        return None
+    monthly = shop.wanted_sets_week * 4
+    return {
+        "avg_set_cents": shop.avg_set_cents,
+        "sets_per_week": shop.wanted_sets_week,
+        "sets_per_month": monthly,
+        "monthly_work_cents": shop.avg_set_cents * monthly,
+        "fee_per_set_cents": shop.referral_fee_set_cents,
+        "fee_if_all_came_cents": shop.referral_fee_set_cents * monthly,
+        # Said in words by the page, from these numbers, so the sentence and the arithmetic cannot drift.
+        "note": "Only charged when a driver actually turns up and gets tires put on.",
+    }
+
+
+def start_view(session: Session, shop: Shop) -> dict:
+    """Everything the four beats need, in one read, so the phone makes one request per beat at most.
+
+    The desk card is `offers.serialize_public_offer` of the shop's own offer - the same serializer the
+    driver's deck uses - so a preview cannot drift from the real card the first time a shop compares
+    them. `is_preview` is set so no screen mistakes it for a live driver response.
+    """
+    city = session.get(City, shop.city_id)
+    rows = shop_offers(session, shop)
+    shown = next((o for o in rows if o.status == "active"), None) or (rows[0] if rows else None)
+    preview = None
+    if shown is not None and shown.tire_sizes:
+        preview = offer_rules.serialize_public_offer(shown, shown.tire_sizes[0])
+        preview["is_preview"] = True
+    return {
+        "shop": {
+            "name": shop.name,
+            "city": city.name if city else None,
+            "status": shop.status,
+            "nudge_opt_in": bool(shop.nudge_opt_in),
+            "went_live_at": shop.went_live_at.isoformat() if shop.went_live_at else None,
+        },
+        "onboarding_step": shop.onboarding_step,
+        "last_step": ONBOARDING_LAST_STEP,
+        "numbers": {"avg_set_cents": shop.avg_set_cents,
+                    "wanted_sets_week": shop.wanted_sets_week},
+        "arithmetic": _arithmetic(shop),
+        "preview": preview,
+        "capacity": slot_capacity(session, shop),
+        "visibility": {
+            "showing": offer_rules.shop_visibility_reason(shop) is None,
+            "reason": offer_rules.shop_visibility_reason(shop),
+        },
+        "can_add": EDITABLE_FIELDS,
+    }
+
+
 def shop_view(session: Session, shop: Shop) -> dict:
     """Everything the shop's page needs in one response, so the phone makes one request, not five."""
     now = datetime.now(timezone.utc)
@@ -258,6 +356,9 @@ def shop_view(session: Session, shop: Shop) -> dict:
             "sells_used_tires": shop.sells_used_tires,
             "nudge_opt_in": bool(shop.nudge_opt_in),
             "went_live_at": shop.went_live_at.isoformat() if shop.went_live_at else None,
+            # 5 means the first ten minutes are done. Below that the page carries one link to them,
+            # because a shop that has not finished setting up should not have to remember the URL.
+            "onboarding_step": shop.onboarding_step,
         },
         # The one fact the page was missing: a shop could read "4 live" while every driver saw
         # nothing, because its own freshness and the public gates are different questions. Same
@@ -452,24 +553,42 @@ def pause_offer(session: Session, shop: Shop, offer_id, reason: Optional[str] = 
 
 
 def add_offer(session: Session, shop: Shop, body: dict) -> dict:
-    """A new size or set. Lands as a draft: the operator's publish gate is unchanged."""
+    """A shop's first price goes live; every later one still waits for the operator.
+
+    The distinction is the one the onboarding plan makes: opening a listing is the shop standing behind
+    its first number, and a shop that enters it on the phone has to see it appear or the promise of
+    "live in a minute" is false. A second price is an addition to a live listing, where a person
+    checking it costs the shop nothing and catches the decimal point. Both paths run the same
+    `_validate`, so nothing can be saved that the operator would have had to fix.
+    """
     values = values_from_body(body)
     _validate(session, shop, values)
     _check_capacity(session, shop, values["package_type"])
+    opening = not any(o.status in SLOT_HOLDING_STATUSES for o in shop_offers(session, shop))
     offer = ShopOffer(
         shop_id=shop.id, package_type=values["package_type"],
         tire_count=offer_rules.PACKAGE_TIRE_COUNT[values["package_type"]],
         brand=values["brand"], brand_tier=values["brand_tier"], tire_type=values["tire_type"],
         condition=values["condition"], tire_sizes=[values["tire_size"]],
         price_all_in_cents=values["price_all_in_cents"], availability_note=values["availability_note"],
-        status="draft", valid_from=offer_rules.start_of_day(values["valid_from_date"]),
+        status="active" if opening else "draft",
+        valid_from=offer_rules.start_of_day(values["valid_from_date"]),
         valid_until=offer_rules.end_of_day(values["valid_until_date"]),
         **{f: True for f in offer_rules.INCLUDE_FIELDS},
     )
     session.add(offer)
     session.flush()
-    return {"offer": serialize_offer(offer),
-            "message": "Added. We'll check it and put it on the site."}
+    if not opening:
+        return {"offer": serialize_offer(offer), "went_live": False,
+                "message": "Added. We'll check it and put it on the site."}
+    offer_rules.confirm(session, offer, via="intake")
+    went_live = offer_rules.maybe_activate(session, shop)
+    if shop.onboarding_step < 3:
+        shop.onboarding_step = 3
+    session.flush()
+    return {"offer": serialize_offer(offer), "went_live": went_live,
+            "message": "That is your first price, and it is showing to drivers now."
+                       if went_live else "That is your first price, and it is saved."}
 
 
 def _own_offer(session: Session, shop: Shop, offer_id) -> ShopOffer:

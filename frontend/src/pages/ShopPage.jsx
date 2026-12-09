@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Loader2, Lock, Plus } from "lucide-react";
+import { ArrowRight, CheckCircle2, Loader2, Lock, Plus } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import { formatPrice } from "@/lib/offers";
 import { addOffer, confirmAllOffers, confirmOffer, getShop, pauseOffer, setQuiet, shopProblem } from "@/lib/shopApi";
@@ -373,6 +373,20 @@ export default function ShopPage() {
             <p className="mt-1 text-sm text-muted-foreground" data-testid="shop-city">
               {shop.city} · prices checked {summary.window_days}-day window
             </p>
+
+            {shop.onboarding_step !== undefined && shop.onboarding_step < 5 && (
+              <Link
+                to={`/shop/${token}/start`}
+                className="t4t-focus mt-4 flex items-center justify-between rounded-2xl border border-dashed p-4 text-sm"
+                data-testid="shop-start-banner"
+              >
+                <span>
+                  You haven’t finished setting up. Four short steps — your numbers, your first price, the
+                  week, and what lands in your inbox.
+                </span>
+                <ArrowRight className="ml-3 h-4 w-4 shrink-0" />
+              </Link>
+            )}
 
             <section className="mt-4 rounded-2xl border bg-card p-4" data-testid="shop-summary">
               <p className="text-sm">

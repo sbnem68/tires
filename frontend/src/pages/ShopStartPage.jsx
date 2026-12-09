@@ -1,0 +1,424 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import { Seo } from "@/components/site/Seo";
+import { formatPrice } from "@/lib/offers";
+import {
+  addOffer,
+  confirmAllOffers,
+  getShopStart,
+  saveNumbers,
+  setQuiet,
+  setStep,
+  shopProblem,
+} from "@/lib/shopApi";
+
+/**
+ * The first ten minutes, in four beats, on the phone the shop actually answers.
+ *
+ * The four things a shop needs to see before signing was worth it were already in the product, spread
+ * across four screens nobody opened. This page puts them in the order a shop cares about: what a set
+ * goes for here, that number appearing for drivers, the one tap a week, and what arrives by email.
+ *
+ * Two rules hold the page together. Nothing is invented: the arithmetic multiplies what the shop
+ * typed and stops, and the card is the same serializer a driver's deck uses, so a shop comparing the
+ * two never finds a difference. And nothing is a booking, an order or a payment.
+ */
+
+const BEATS = [
+  { step: 1, kicker: "One", title: "What does a set go for here?" },
+  { step: 2, kicker: "Two", title: "Put your first price up" },
+  { step: 3, kicker: "Three", title: "One tap a week keeps it true" },
+  { step: 4, kicker: "Four", title: "What lands in your inbox" },
+];
+
+const PACKAGE_OPTIONS = [
+  { value: "pair", label: "Pair (2 tires)" },
+  { value: "set_of_4", label: "Set of 4" },
+];
+
+const TIER_OPTIONS = [
+  { value: "well_known", label: "Well-known brand" },
+  { value: "semi_known", label: "Lesser-known brand" },
+];
+
+const firstBeat = (view) => Math.min(Math.max(view?.onboarding_step || 1, 1), 4);
+
+export default function ShopStartPage() {
+  const { token } = useParams();
+  const [view, setView] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [beat, setBeat] = useState(1);
+
+  const [avgSet, setAvgSet] = useState("");
+  const [wantedSets, setWantedSets] = useState("");
+  const [form, setForm] = useState({
+    package_type: "set_of_4",
+    tire_size: "",
+    brand: "",
+    brand_tier: "well_known",
+    price_all_in: "",
+  });
+
+  const load = useCallback(() => {
+    let live = true;
+    setLoading(true);
+    setProblem("");
+    getShopStart(token)
+      .then((data) => {
+        if (!live) return;
+        setView(data);
+        setBeat(firstBeat(data));
+        setAvgSet(data.numbers?.avg_set_cents ? String(data.numbers.avg_set_cents / 100) : "");
+        setWantedSets(
+          data.numbers?.wanted_sets_week === null || data.numbers?.wanted_sets_week === undefined
+            ? ""
+            : String(data.numbers.wanted_sets_week)
+        );
+      })
+      .catch((error) => { if (live) setProblem(shopProblem(error)); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [token]);
+
+  useEffect(() => load(), [load]);
+
+  const goTo = async (next) => {
+    setBeat(next);
+    setNotice("");
+    try {
+      const result = await setStep(token, next);
+      setView((current) => (current ? { ...current, onboarding_step: result.onboarding_step } : current));
+    } catch {
+      // The step is a convenience for the next phone that opens this link. Losing it costs the shop
+      // nothing, so a failed save never interrupts the beat the shop is reading.
+    }
+  };
+
+  const submitNumbers = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await saveNumbers(token, {
+        avg_set: avgSet.trim() || null,
+        wanted_sets_week: wantedSets.trim() === "" ? null : Number(wantedSets),
+      });
+      setView((current) => (current ? {
+        ...current,
+        numbers: {
+          avg_set_cents: result.avg_set_cents,
+          wanted_sets_week: result.wanted_sets_week,
+        },
+        onboarding_step: result.onboarding_step,
+      } : current));
+      await goTo(2);
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitOffer = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await addOffer(token, {
+        ...form,
+        condition: "new",
+        price_all_in: form.price_all_in.trim(),
+      });
+      const refreshed = await getShopStart(token);
+      setView(refreshed);
+      setNotice(result.message || "");
+      await goTo(3);
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmAll = async () => {
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await confirmAllOffers(token);
+      setNotice(result.message || "");
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleReminders = async () => {
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await setQuiet(token, !(view?.shop?.nudge_opt_in ?? true));
+      setView((current) => (current ? {
+        ...current,
+        shop: { ...current.shop, nudge_opt_in: result.nudge_opt_in },
+      } : current));
+      setNotice(result.message || "");
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const arithmetic = view?.arithmetic;
+  const current = BEATS.find((b) => b.step === beat) || BEATS[0];
+
+  return (
+    <div className="min-h-screen bg-background" data-testid="shop-start-page">
+      <Seo title="Get started" indexable={false} />
+      <header className="border-b bg-background">
+        <div className="t4t-container flex h-16 items-center justify-between">
+          <Link to="/" className="t4t-focus rounded-md font-heading text-xl font-bold tracking-tight">
+            Tires<span className="text-[hsl(var(--t4t-cta))]">4</span>Today
+          </Link>
+          <Link
+            to={`/shop/${token}`}
+            className="t4t-focus rounded-md text-sm text-muted-foreground underline"
+          >
+            Your prices
+          </Link>
+        </div>
+      </header>
+
+      <main className="t4t-container max-w-2xl py-10">
+        {loading && <div className="h-40 animate-pulse rounded-2xl border bg-muted" data-testid="shop-start-loading" />}
+
+        {!loading && problem && (
+          <div className="rounded-2xl border bg-card p-6" data-testid="shop-start-problem">
+            <h1 className="font-heading text-2xl font-bold tracking-tight">We can’t open this link</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{problem}</p>
+          </div>
+        )}
+
+        {!loading && !problem && view && (
+          <>
+            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              {current.kicker} of four · {view.shop?.name}
+              {view.shop?.city ? `, ${view.shop.city}` : ""}
+            </p>
+            <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight">{current.title}</h1>
+
+            {notice && (
+              <p className="mt-4 rounded-xl border bg-[hsl(var(--t4t-wash-1))] p-3 text-sm" data-testid="shop-start-notice">
+                {notice}
+              </p>
+            )}
+
+            {beat === 1 && (
+              <form className="mt-6 space-y-4" onSubmit={submitNumbers} data-testid="shop-start-beat-1">
+                <p className="text-sm text-muted-foreground">
+                  Two questions, both optional. We ask because the rest of this page can do the sums with
+                  your numbers instead of ours.
+                </p>
+                <label className="block text-sm font-medium">
+                  What does a set of four usually run, all in?
+                  <input
+                    className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                    inputMode="decimal"
+                    value={avgSet}
+                    onChange={(event) => setAvgSet(event.target.value)}
+                    placeholder="640"
+                    data-testid="shop-start-avg-set"
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  In a normal week, how many sets do you put on?
+                  <input
+                    className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                    inputMode="numeric"
+                    value={wantedSets}
+                    onChange={(event) => setWantedSets(event.target.value)}
+                    placeholder="10"
+                    data-testid="shop-start-wanted-sets"
+                  />
+                </label>
+                <div className="flex flex-wrap gap-3">
+                  <button type="submit" className="t4t-btn-primary t4t-focus" disabled={busy} data-testid="shop-start-numbers-submit">
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                    Continue
+                  </button>
+                  <button type="button" className="t4t-focus rounded-lg px-4 py-3 text-sm underline" onClick={() => goTo(2)} data-testid="shop-start-skip">
+                    Skip this
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {beat === 2 && (
+              <div className="mt-6 space-y-6" data-testid="shop-start-beat-2">
+                <p className="text-sm text-muted-foreground">
+                  One price, all in — tires, mounting, balancing, disposal and tax. Your first one goes
+                  up as soon as you send it, because you are the one standing behind it.
+                </p>
+                <form className="space-y-3" onSubmit={submitOffer} data-testid="shop-start-offer-form">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">
+                      Pair or set
+                      <select
+                        className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                        value={form.package_type}
+                        onChange={(event) => setForm({ ...form, package_type: event.target.value })}
+                        data-testid="shop-start-package"
+                      >
+                        {PACKAGE_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-sm font-medium">
+                      Size
+                      <input
+                        className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                        value={form.tire_size}
+                        onChange={(event) => setForm({ ...form, tire_size: event.target.value })}
+                        placeholder="205/55R16"
+                        data-testid="shop-start-size"
+                      />
+                    </label>
+                    <label className="block text-sm font-medium">
+                      Brand
+                      <input
+                        className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                        value={form.brand}
+                        onChange={(event) => setForm({ ...form, brand: event.target.value })}
+                        placeholder="Michelin"
+                        data-testid="shop-start-brand"
+                      />
+                    </label>
+                    <label className="block text-sm font-medium">
+                      Brand tier
+                      <select
+                        className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                        value={form.brand_tier}
+                        onChange={(event) => setForm({ ...form, brand_tier: event.target.value })}
+                        data-testid="shop-start-tier"
+                      >
+                        {TIER_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <label className="block text-sm font-medium">
+                    All-in price for that {form.package_type === "pair" ? "pair" : "set"}
+                    <input
+                      className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                      inputMode="decimal"
+                      value={form.price_all_in}
+                      onChange={(event) => setForm({ ...form, price_all_in: event.target.value })}
+                      placeholder={form.package_type === "pair" ? "320" : "640"}
+                      data-testid="shop-start-price"
+                    />
+                  </label>
+                  <button type="submit" className="t4t-btn-primary t4t-focus" disabled={busy} data-testid="shop-start-offer-submit">
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                    Put it up
+                  </button>
+                </form>
+
+                {view.preview && (
+                  <div className="rounded-2xl border bg-card p-5" data-testid="shop-start-preview">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                      {view.preview.is_preview ? "The card a driver sees" : "On the site"}
+                    </p>
+                    <p className="mt-2 font-heading text-lg font-semibold">
+                      {view.preview.package_label} — {view.preview.brand} {view.preview.tire_size}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold">{formatPrice(view.preview.price_all_in_cents)} <span className="text-sm font-normal text-muted-foreground">all-in</span></p>
+                    <p className="mt-1 text-sm text-muted-foreground">{view.preview.includes.join(" · ")}</p>
+                    <p className="mt-3 text-sm" data-testid="shop-start-showing">
+                      {view.visibility.showing
+                        ? "That is showing to drivers in your city now."
+                        : view.visibility.reason}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {beat === 3 && (
+              <div className="mt-6 space-y-4" data-testid="shop-start-beat-3">
+                <p className="text-sm text-muted-foreground">
+                  Once a week we ask one question: is this still your price? One tap answers it for every
+                  price you have. Nothing else is required of you, and nothing here is a booking.
+                </p>
+                <button type="button" className="t4t-btn-primary t4t-focus" disabled={busy} onClick={confirmAll} data-testid="shop-start-confirm-all">
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                  These are still right — confirm all
+                </button>
+                <p className="text-sm text-muted-foreground">
+                  If a price does stop being right, you can change it on your{" "}
+                  <Link to={`/shop/${token}`} className="t4t-focus underline">prices page</Link>. A small
+                  change goes up straight away; a big jump we check first, because a misplaced decimal is
+                  a promise.
+                </p>
+                <button type="button" className="t4t-focus rounded-lg px-4 py-3 text-sm underline" onClick={() => goTo(4)} data-testid="shop-start-next">
+                  Next
+                </button>
+              </div>
+            )}
+
+            {beat === 4 && (
+              <div className="mt-6 space-y-5" data-testid="shop-start-beat-4">
+                {arithmetic ? (
+                  <div className="rounded-2xl border bg-card p-5" data-testid="shop-start-arithmetic">
+                    <p className="text-sm text-muted-foreground">
+                      Your numbers, at {formatPrice(arithmetic.avg_set_cents)} a set and{" "}
+                      {arithmetic.sets_per_week} sets a week — {arithmetic.sets_per_month} sets a month:
+                    </p>
+                    <p className="mt-2 font-heading text-2xl font-bold">
+                      {formatPrice(arithmetic.monthly_work_cents)} of work a month
+                    </p>
+                    <p className="mt-2 text-sm" data-testid="shop-start-fee-note">
+                      Our fee is {formatPrice(arithmetic.fee_per_set_cents)} a set —{" "}
+                      {formatPrice(arithmetic.fee_if_all_came_cents)} if every one of those came through us.
+                      {" "}{arithmetic.note}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground" data-testid="shop-start-no-arithmetic">
+                    You skipped the two questions, so there is no sum to show. Nothing else changes.
+                  </p>
+                )}
+                <div className="rounded-2xl border bg-card p-5">
+                  <p className="text-sm text-muted-foreground">
+                    Every Monday you get one email: how many drivers asked, and the one tap that keeps your
+                    prices true. Nothing is charged until a driver actually turns up and gets tires put on.
+                  </p>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={view.shop?.nudge_opt_in ?? true}
+                    className="t4t-focus mt-4 rounded-lg border px-4 py-3 text-sm"
+                    disabled={busy}
+                    onClick={toggleReminders}
+                    data-testid="shop-start-reminders"
+                  >
+                    Reminder emails are {view.shop?.nudge_opt_in ?? true ? "on" : "off"} — turn them {view.shop?.nudge_opt_in ?? true ? "off" : "on"}
+                  </button>
+                </div>
+                <Link to={`/shop/${token}`} className="t4t-btn-primary t4t-focus inline-flex" data-testid="shop-start-finish">
+                  Go to your prices
+                </Link>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

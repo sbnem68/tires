@@ -16,6 +16,17 @@ export const confirmOffer = (token, offerId, price) =>
     .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/confirm`, price ? { price_all_in: price } : {})
     .then((response) => response.data);
 
+/** The first ten minutes: the four beats, the shop's own numbers, and where it stopped. */
+export const getShopStart = (token) => axios.get(`${base(token)}/start`).then((response) => response.data);
+
+/** Beat 1. Both numbers are optional; the arithmetic only appears if the shop gives them. */
+export const saveNumbers = (token, numbers) =>
+  axios.post(`${base(token)}/numbers`, numbers).then((response) => response.data);
+
+/** Where the shop stopped. Forward only, so reopening the link never sends it backwards. */
+export const setStep = (token, step) =>
+  axios.post(`${base(token)}/step`, { step }).then((response) => response.data);
+
 /** The weekly ritual in one tap: every price that needs a tap, confirmed at once. */
 export const confirmAllOffers = (token) =>
   axios.post(`${base(token)}/offers/confirm-all`).then((response) => response.data);

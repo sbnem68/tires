@@ -193,17 +193,33 @@ def test_marking_a_set_gone_takes_it_off_the_site_at_once(client, session):
 
 # --------------------------------------------------------------------------- adding
 
-def test_adding_an_offer_lands_as_a_draft_and_is_never_public_until_published(client, session):
+def test_the_first_price_publishes_and_every_later_one_lands_as_a_draft(client, session):
+    """A shop opening its listing is standing behind its first number, so it goes live at once.
+
+    The reason is the phone call this product actually runs on: a shop reading its first price out to
+    us and then hearing "we'll check it" cannot tell the difference between being live and being
+    ignored. A second price is an addition to a listing that already exists, where a person catching a
+    misplaced decimal costs the shop nothing - so that one still waits.
+    """
     shop = make_shop(session, slug="intake-add")
     token = intake.issue_token(session, shop)
     session.flush()
-    response = client.post(f"/api/shop/{token}/offers", json={
+
+    first = client.post(f"/api/shop/{token}/offers", json={
         "package_type": "pair", "tire_size": "225/45R17", "brand": "Toyo",
         "brand_tier": "semi_known", "condition": "new", "price_all_in": "260",
     })
-    assert response.status_code == 201, response.text
-    assert response.json()["offer"]["state"] == "draft"
-    assert str(response.json()["offer"]["id"]) not in public_ids(client)
+    assert first.status_code == 201, first.text
+    assert first.json()["offer"]["state"] == "live"
+
+    second = client.post(f"/api/shop/{token}/offers", json={
+        "package_type": "set_of_4", "tire_size": "225/45R17", "brand": "Toyo",
+        "brand_tier": "semi_known", "condition": "new", "price_all_in": "520",
+    })
+    assert second.status_code == 201, second.text
+    assert second.json()["offer"]["state"] == "draft"
+    assert str(second.json()["offer"]["id"]) not in public_ids(client)
+    assert shop.onboarding_step == 3
 
 
 def test_an_added_offer_still_has_to_be_all_in_and_priced(client, session):

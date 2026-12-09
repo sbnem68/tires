@@ -295,3 +295,15 @@ test("a live shop sees that it is live", async () => {
   expect(container.querySelector('[data-testid="shop-visibility"]').textContent).toContain("showing to drivers");
   expect(container.querySelector('[data-testid="shop-summary-live"]').textContent.trim()).toBe("1");
 });
+
+test("a shop that has not finished setting up is pointed at the four steps, and a finished one is not", async () => {
+  axios.get.mockResolvedValueOnce({ data: view({ shop: { ...view().shop, onboarding_step: 2 } }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-start-banner"]').getAttribute("href")).toBe(`/shop/${token}/start`);
+});
+
+test("a shop that finished the first ten minutes is not nagged", async () => {
+  axios.get.mockResolvedValueOnce({ data: view({ shop: { ...view().shop, onboarding_step: 5 } }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-start-banner"]')).toBeNull();
+});

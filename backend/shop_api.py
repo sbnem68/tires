@@ -41,6 +41,38 @@ def shop_home(token: str, session: Session = Depends(get_session)):
     return view
 
 
+@router.get("/{token}/start")
+def start(token: str, session: Session = Depends(get_session)):
+    """The four beats: the shop's numbers, its first price, the weekly ritual, and what arrives."""
+    shop = _shop(token, session)
+    view = _wrap(intake.start_view, session, shop)
+    session.commit()
+    return view
+
+
+@router.post("/{token}/numbers")
+def numbers(token: str, body: Optional[dict] = Body(default=None),
+            session: Session = Depends(get_session)):
+    """Beat 1: their own two numbers. Both optional; skipping costs nothing."""
+    shop = _shop(token, session)
+    body = body if isinstance(body, dict) else {}
+    result = _wrap(intake.save_numbers, session, shop, body.get("avg_set"),
+                   body.get("wanted_sets_week"))
+    session.commit()
+    return result
+
+
+@router.post("/{token}/step")
+def step(token: str, body: Optional[dict] = Body(default=None),
+         session: Session = Depends(get_session)):
+    """Resume where they stopped. Monotonic, so a reopened link never goes backwards."""
+    shop = _shop(token, session)
+    body = body if isinstance(body, dict) else {}
+    result = _wrap(intake.set_step, session, shop, body.get("step", 0))
+    session.commit()
+    return result
+
+
 @router.post("/{token}/offers", status_code=201)
 def add_offer(token: str, body: dict = Body(...), session: Session = Depends(get_session)):
     shop = _shop(token, session)
