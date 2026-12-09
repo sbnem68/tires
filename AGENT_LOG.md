@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 22:10 by AG-0082 (repository, hosted database and plan reconciled: the seed now
+- Updated (UTC): 2026-12-09 22:40 by AG-0083 (CI caught one renamed test; see AG-0083 for AG-0082's slice) (repository, hosted database and plan reconciled: the seed now
   carries all 45 directory cities, and the checkpoint, migration and deployment statements in `README.md`,
   `ROADMAP.md` and `CHECKPOINTS.md` were corrected to what was measured)
 - Branch / HEAD: `main` at `88d3fb8` plus the AG-0082 commit on `reconcile/state-20261209`, merged to `main`.
@@ -4078,4 +4078,23 @@ still holds that `main` does not is the twelve-shop Hamilton demo dataset with i
 - Decisions / approvals: adopting the 17 markets into the seed rather than deleting them from production, because they are where 1,500 real prospects live and deleting them would orphan the supply-side list; keeping 348 as the brief's planning figure rather than restating it as 1,500, because they measure different things; marking 9, 10 and 11 unapproved rather than promoting them on the strength of merged code; recording the absent admin account as a decision instead of creating a credential unprompted
 - Blockers / risks: the seed change makes a merge to `main` rewrite `sort_order` on existing cities (the upsert does not touch `launch_status` or `public_listing_enabled`, which `test_04b_rerunning_seed_preserves_launch_state` pins). If CI is red on the assertion set, the fix belongs in the assertion or the seed, never in weakening the test. The bigger risk is unchanged: no real shop, no SMTP, no admin account, so the product still cannot serve a driver end to end
 - Next action: merge once CI is green; then the three moves that convert this from demo to business, in order - create the first owner account in the hosted database, set SMTP and `EMAIL_REPLY_TO`, and get one signed shop's three prices in as `is_demo = false`
+- Snapshot updated: yes
+
+### AG-0083 — 2026-12-09 22:40 UTC — CI caught the rename, and the deselect list was the thing that was stale
+
+- Agent / session: Perplexity Computer `/root`, this thread, following AG-0082's pull request
+- Branch / base / HEAD: `reconcile/state-20261209`, on top of `64cd583` (AG-0082)
+- Checkpoint / authorisation: same slice as AG-0082, same authorisation; no product behaviour changed
+- Scope claimed: PR #15 CI repair only - the test name and the workflow's deselect list
+- Files changed: `backend/tests/test_checkpoint0.py`, `.github/workflows/tests.yml`, `AGENT_LOG.md`
+
+**What CI proved.** The backend job ran `1 failed, 511 passed, 13 deselected`: everything that existed before this slice passed, and the only failure was `test_01` asserting `3 == 14` against the three-city preview seed. The cause is not the seed. `.github/workflows/tests.yml` deselects the fourteen by-design failures **by node id**, and AG-0082 renamed `test_01_seed_has_exactly_14_groups_and_28_cities`, so the renamed test stopped matching its own deselection and ran against a database that has three market groups on purpose.
+
+**The fix, and why the name changed again.** The node id was updated in the workflow, and the test was renamed to `test_01_seed_has_exactly_14_groups_and_the_full_directory`, dropping the city count from its name. A name that embeds a number has to be edited every time the directory grows, and each edit silently breaks a deselect list that lives in another file - which is exactly how this failed. The assertion still pins the integer (45); only the name stopped carrying it.
+
+- Commands run: `gh pr checks 15`, `gh run view --log-failed`, `grep` over `.github/workflows/tests.yml`, `python3 -m py_compile`, `python3 scripts/agent_log_check.py`
+- Tests: backend CI re-run after the fix - see the PR's checks. The full-directory assertions still are not exercised by this workflow, because it seeds the three-city preview; that limitation is unchanged and recorded in AG-0082
+- Decisions / approvals: no new authorisation. The alternative - renaming the test back to its old 28-city id - would have made the name false, so the deselect list was moved instead
+- Blockers / risks: a rename is a cross-file change in this repository. Any future rename of a checkpoint0/1 test must move its node id in `tests.yml` in the same commit
+- Next action: merge PR #15 once green, then the three moves that turn this from demo to business - first owner account, SMTP with `EMAIL_REPLY_TO`, one signed shop's three real prices
 - Snapshot updated: yes

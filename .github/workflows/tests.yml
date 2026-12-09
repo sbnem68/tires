@@ -71,7 +71,7 @@ jobs:
       - name: Backend suite
         run: |
           known=(
-            "tests/test_checkpoint0.py::test_01_seed_has_exactly_14_groups_and_28_cities"
+            "tests/test_checkpoint0.py::test_01_seed_has_exactly_14_groups_and_the_full_directory"
             "tests/test_checkpoint0.py::test_02_toronto_has_exactly_the_three_supplied_subareas"
             "tests/test_checkpoint0.py::test_03_planning_counts_total_348_without_duplication"
             "tests/test_checkpoint0.py::test_04_rerunning_seed_creates_no_duplicates"

@@ -100,7 +100,7 @@ def test_offers_and_shops_have_no_free_text_city():
 
 # ------------------------------------------------------------------ seed (Addendum J)
 
-def test_01_seed_has_exactly_14_groups_and_45_cities(session):
+def test_01_seed_has_exactly_14_groups_and_the_full_directory(session):
     # 45: the brief's 28 plus the 17 markets the Overture shop import placed prospects in.
     assert count(session, MarketGroup) == 14
     assert count(session, City) == 45
