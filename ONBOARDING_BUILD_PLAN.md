@@ -110,7 +110,7 @@ Each slice is one branch, one push, one `AGENT_LOG.md` entry, green before the n
 backend suite at 14 by-design failures no worse than baseline, the frontend suite at 243 of 243 plus the
 new tests, and the production build compiling.
 
-### Slice 1 — the loop closes without a person (this session)
+### Slice 1 — the loop closes without a person (built in AG-0073, merged as PR #10)
 
 Backend: `PRICE_SELF_PUBLISH_BAND`, `intake.confirm_all`, `offers.maybe_activate`, `shops.went_live_at`
 and `shops.nudge_opt_in` (migration `0013`), `POST /api/shop/{token}/offers/confirm-all`,
@@ -124,7 +124,7 @@ Tests: `backend/tests/test_shop_onboarding_loop.py` (band publishes inside, hold
 paused, activation fires once and never on demo, confirm-all counts and skips drafts, quiet toggles,
 receipt carries the current token, shop view tells the truth) and `ShopPage.test.jsx` additions.
 
-### Slice 2 — the first ten minutes
+### Slice 2 — the first ten minutes (built in AG-0074)
 
 `Shop.avg_set_cents`, `wanted_sets_week`, `onboarding_step` (migration `0014`); the four beats as one
 route `GET /shop/{token}/start` plus small writes; the desk-card preview from `serialize_public_offer`;

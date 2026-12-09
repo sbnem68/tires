@@ -72,32 +72,35 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 18:05 by AG-0073 (first build slice of the shop onboarding plan: the loop now
-  closes without an operator - a shop that confirms one honest price goes live, a normal repricing
-  publishes itself, and the weekly ritual is one tap)
-- Branch / HEAD: `build/shop-loop`, forked from `main` at `19ffa47` (the PR #9 merge). Not merged: a push
-  to `main` redeploys the Railway services, and deployment is still unapproved. PR opened, Sam's merge
+- Updated (UTC): 2026-12-09 19:20 by AG-0074 (build slice 2 of the shop onboarding plan: the four beats
+  of the first ten minutes as one page - their own two numbers, their first price going live on the spot,
+  the one tap a week, and the fee arithmetic from the shop's own figures)
+- Branch / HEAD: `build/shop-start`, forked from `main` at `af256b4` (the PR #10 merge). PR #10 is merged
+  and the Railway services redeployed from `main`; this slice is not merged, pending Sam
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
-  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 is
-  build work inside that approved scope: `ONBOARDING_BUILD_PLAN.md` is the reconciled plan, and Sam asked
-  for the build to start ("lets start the build"). No new checkpoint is opened
-- Merge authority: Sam approved PR #8 on 2026-12-09 13:27 UTC and PR #9 was merged before this slice. The
-  AG-0073 merge is Sam's; this branch does not merge itself
-- Public API: three new shop-token routes (`/{token}/offers/confirm-all`, `/{token}/quiet`) are added to
-  the named write allow-list in `test_checkpoint2_no_writes.py`. No admin route changed shape
+  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0074 is build
+  work inside that approved scope, continuing `ONBOARDING_BUILD_PLAN.md` §4 slice 2 under the standing
+  instruction "as long as the build is within scope of the project with best useful in nature to the shops
+  employees or owners"
+- Merge authority: PR #10 was merged and deployed on Sam's explicit answer ("Merge and deploy now"). The
+  AG-0074 merge is Sam's; this branch does not merge itself, and it is not deployed
+- Public API: three new shop-token routes (`/{token}/start`, `/{token}/numbers`, `/{token}/step`) join the
+  named write allow-list in `test_checkpoint2_no_writes.py` (the read route is not a write). No admin route
+  changed shape, and the driver's public routes are untouched
 - CI: `.github/workflows/tests.yml` will run this branch. Not yet observed green on the branch
-- Test state (local, re-run in this slice): backend 452 passed / 14 by-design failures (baseline 436
-  passed before the 16 new tests); frontend 251 of 251 across 24 suites (was 243/23); the production
-  build compiles with `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
-- Migration head: `0013_shop_goes_live` (local). Adds `shops.went_live_at` and `shops.nudge_opt_in`,
-  both nullable/defaulted, with a working downgrade. Not applied to Supabase - that is Sam's step, and
-  the host is still at `0012` until this merges and deploys
-- Deployment: not deployed. `build/shop-loop` is a branch; `main` still serves bundle `main.fa8982fa.js`
+- Test state (local, re-run in this slice): backend 462 passed / 14 by-design failures (baseline 452
+  passed; the 10 new tests are `test_shop_start.py`); frontend 259 of 259 across 25 suites (was 251/24;
+  8 new tests in `ShopStartPage.test.jsx` and `ShopPage.test.jsx`); the production build compiles with
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
+- Migration head: `0014_shop_first_ten_minutes` (local). Adds `shops.avg_set_cents`,
+  `shops.wanted_sets_week`, `shops.onboarding_step` (0..5, check-constrained), with a working downgrade.
+  Not applied to Supabase - that is Sam's step; the host is at `0013` once PR #10's deploy finished
+- Deployment: PR #10 merged and deploying from `main`; `build/shop-start` is not deployed
 - Data state (Supabase preview): unchanged - 28 cities, hamilton and toronto `live`, ottawa `onboarding`,
-  four demo shops with ten active offers each. `nudge_opt_in` will default true when `0013` lands there
-- Where the build stands: slice 1 of `ONBOARDING_BUILD_PLAN.md` is done (items 4-7 of its §1 table).
-  Slices 2-5 remain: the first-ten-minutes wizard, `nudges.py` and its table, the operator's went-live
-  and self-published lines, and the driver's pair-to-set line. Nudges still need SMTP (D2) to send
+  four demo shops with ten active offers each. `0013` and `0014` land there only when Sam runs them
+- Where the build stands: slices 1 and 2 of `ONBOARDING_BUILD_PLAN.md` are built. Slices 3-5 remain:
+  `nudges.py` and its table, the operator's went-live and self-published lines, and the driver's
+  pair-to-set line. Nudges still need SMTP (D2) to send
 - Known open item: the Wheel-Size.com widget still paints "not authorized for this domain" wherever the
   host is not registered with the vendor; only the vendor account can remove the panel
 
@@ -131,6 +134,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
 | AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
 | AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
+| AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 
 ---
@@ -3535,4 +3539,75 @@ still asserts that nothing else may join the list silently.
 - Next action: merge this PR (or ask for the wizard first), then slice 2 - `avg_set_cents`,
   `wanted_sets_week`, `onboarding_step` (migration `0014`) and the four beats, with the desk-card preview
   rendered by `serialize_public_offer`
+- Snapshot updated: yes
+
+### AG-0074 — 2026-12-09 19:20 UTC — The first ten minutes, in four beats
+
+- Agent / session: Perplexity Computer `/root`, this thread, continuing the same instruction ("as long as
+  the build is within scope of the project with best useful in nature to the shops employees or owners")
+- Branch / base / HEAD: `build/shop-start`, forked from `main` at `af256b4` (the PR #10 merge)
+- Checkpoint / authorisation: build work inside approved CP7/CP8 scope, `ONBOARDING_BUILD_PLAN.md` §4
+  slice 2. No deploy, no Supabase migration, no Railway change
+- Scope claimed: `ONBOARDING_BUILD_PLAN.md` slice 2 - migration `0014`, `models.py` (three shop columns),
+  `intake.py` (the four-beat read and two writes, plus first-price publishing), `shop_api.py` (three
+  routes), `ShopStartPage.jsx`, `shopApi.js`, `App.js`, the banner on `ShopPage.jsx`, tests, and the
+  coordination documents
+- Files changed: backend: `models.py`, `intake.py`, `shop_api.py`,
+  `alembic/versions/0014_shop_first_ten_minutes.py` (new), `tests/test_shop_start.py` (new),
+  `tests/test_checkpoint2_no_writes.py`, `tests/test_checkpoint9_shop_intake.py`; frontend:
+  `src/pages/ShopStartPage.jsx` (new), `src/pages/ShopStartPage.test.jsx` (new), `src/pages/ShopPage.jsx`,
+  `src/pages/ShopPage.test.jsx`, `src/lib/shopApi.js`, `src/App.js`; `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`, `ONBOARDING_BUILD_PLAN.md`
+
+**What was built (slice 2).**
+
+- **The two numbers** - `shops.avg_set_cents` and `shops.wanted_sets_week` (migration `0014`), written by
+  `intake.save_numbers`. Both are optional and a refusal stores nothing: the plan's rule is that nothing on
+  the page may be a figure the shop did not give us. Bad input is a 422 with a sentence, not a guess.
+- **The arithmetic** - `intake._arithmetic` multiplies the shop's own two numbers and the shop's own
+  `referral_fee_set_cents`; when either number is missing it returns `None` and the page says there is no
+  sum. No projection, no "shops like you", no range, no invented stat.
+- **The desk card** - `start_view.preview` is `offers.serialize_public_offer` of the shop's own offer - the
+  same serializer the driver's deck uses - plus `is_preview: True`, and `None` when the shop has no price.
+  A test asserts the preview is byte-identical to the public serializer apart from that flag.
+- **The first price publishes itself** - `intake.add_offer` now treats a shop's first price differently
+  from its second: with no offer in a holding status the new offer is `active`, confirmed
+  `confirmed_via="intake"`, run through `maybe_activate`, and the shop's step moves to 3. Every later add
+  still lands as a draft for the operator. The reason is the phone call this product runs on: a shop that
+  reads out its first price and hears "we'll check it" cannot tell live from ignored.
+- **Where they stopped** - `shops.onboarding_step` (0..5, monotonic via `intake.set_step`), so a link
+  reopened on a different phone resumes at the beat instead of the start. `max(current, new)` means a
+  reopened link never sends a shop backwards.
+- **One read for one page** - `GET /api/shop/{token}/start` returns the shop, its numbers, the arithmetic,
+  the preview, the capacity and the same `visibility` block from `offers.shop_visibility_reason`, so a shop
+  standing behind a counter makes one request, not five. `POST /{token}/numbers` and `POST /{token}/step`
+  are the only two writes.
+- **The page** - `ShopStartPage.jsx` at `/shop/:token/start`: beat one the two questions (skippable), beat
+  two the first price with the desk card and the truth about whether it is showing, beat three the one tap
+  and a link to the prices page, beat four the arithmetic and the reminder switch. `ShopPage.jsx` carries
+  one dashed link to it while `onboarding_step < 5`, and nothing once it is done.
+
+**One existing test was corrected, deliberately.** `test_adding_an_offer_lands_as_a_draft_and_is_never_
+public_until_published` asserted that a shop's very first price waits for publishing. That shop has no
+offers, so under the rule above its first price is now live; the test is now
+`test_the_first_price_publishes_and_every_later_one_lands_as_a_draft`, which posts the first price (live,
+public) and a second one (draft, still absent from the public deck) and asserts the step moved to 3. The
+operator's publish gate is unchanged for every other case, which the rest of that file still pins.
+
+- Commands run: `alembic upgrade head` (0013 -> 0014) on a local Postgres 18; `python -m pytest -n 0 -q`
+  (full, twice); `CI=true yarn test --watchAll=false` (twice, once per file scope); `DISABLE_ESLINT_PLUGIN=true
+  CI=false npx craco build`; `python3 scripts/agent_log_check.py`
+- Tests: backend 462 passed / 14 by-design failures (the 14 are the named checkpoint0/1 set, unchanged;
+  baseline was 452); frontend 259 of 259 across 25 suites (baseline 251/24); build compiles. 10 new backend
+  tests in `test_shop_start.py`, 6 new in `ShopStartPage.test.jsx`, 2 new in `ShopPage.test.jsx`
+- Decisions / approvals: no new approval was taken. The first-price rule is the product decision the plan
+  already argued for ("live in a minute" must be true on the phone); it is written into the test's docstring
+  and into `add_offer`'s, and it only applies when the shop has no offer in a holding status
+- Blockers / risks: `0014` is local only, so the host does not have these columns until Sam runs it after
+  this merges. Nothing in slice 2 sends email, so it does not depend on SMTP (D2). The preview shows the
+  shop's own card, so a shop with no price sees no card rather than a sample one - deliberate, but it means
+  beat 2 has nothing to look at until the shop types a price
+- Next action: merge this PR, then slice 3 (`backend/nudges.py` and `shop_nudges`, migration `0015`) -
+  buildable on the console transport, but it cannot send until SMTP (D2) and an `EMAIL_REPLY_TO` mailbox
+  exist
 - Snapshot updated: yes

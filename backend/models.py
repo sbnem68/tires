@@ -227,6 +227,13 @@ class Shop(Base, Timestamps):
     # on by default because a shop that agreed to list four prices has agreed to be told when one lapses.
     # It never gates the weekly numbers email, only the reminders.
     nudge_opt_in: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    # The shop's own two numbers, asked in beat 1 before we say anything (ONBOARDING_SHOPS.md). They are
+    # used only to reflect the shop's arithmetic back to it - never as a projection and never shown to a
+    # driver. Null means the shop skipped the question, which costs it nothing.
+    avg_set_cents: Mapped[Optional[int]] = mapped_column(Integer)
+    wanted_sets_week: Mapped[Optional[int]] = mapped_column(Integer)
+    # 0 not started, 1-4 the beat they are on, 5 done. Monotonic, so reopening the link resumes.
+    onboarding_step: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
 
     city: Mapped[City] = relationship()
     offers: Mapped[list["ShopOffer"]] = relationship(back_populates="shop")
