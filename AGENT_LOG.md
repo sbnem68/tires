@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 05:30 by AG-0029 (sandbox clock; the earlier entries were stamped from
+- Updated (UTC): 2026-12-09 05:45 by AG-0030 (sandbox clock; the earlier entries were stamped from
   the user's machine, which reads about 45 minutes ahead of it)
-- Branch / HEAD: `main` at this entry's commit (`c1abef3` when the slice started)
+- Branch / HEAD: `main` at this entry's commit (`3cae39a` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -84,20 +84,21 @@ Updated by the most recent entry. Keep to one screen.
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`) and
   the new shop routes under `/api/shop/{token}`, which can only touch that one shop's own offers. All
   are asserted by name in `tests/test_checkpoint2_no_writes.py`
-- Test state (local, last full run, AG-0029): frontend 168 of 168 across 15 suites; backend 276 pass /
+- Test state (local, last full run, AG-0030): frontend 170 of 170 across 15 suites; backend 292 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles (`main.04d6750e.js`)
-- Migration head: `0005_email_first_and_offer_freshness` locally (single head). Supabase is still at
-  `0004` and has not been migrated
+- Migration head: `0006_shop_listing_slots` locally (single head). Supabase is still at `0004` and has
+  not been migrated
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
   every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 was deployed
 - Data state (Supabase preview, project `yhvnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: the relay wiring Sam asked for in this thread - assign a new lead by shop link,
-  then selected offer, then cheapest, and drive the nudge queue from each city's freshness dial. The
-  shop page and the email-first step still need Sam to walk them
+- Approved next action: Sam to walk the operator desk and the shop page (the queue, the four-price
+  listing and the "reply to this email for more slots" copy) and say whether the shop-side wording feels
+  right to a counter, not a marketing team. Then either a real photograph through the operator screen or
+  the remaining detail of Checkpoint 9's quote card
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; this sandbox's `yarn` absence (the frontend suite runs through `npx craco` after
   `npm install --legacy-peer-deps`, and `ajv@8` must be installed locally for the build)
@@ -110,6 +111,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0030 | Perplexity Computer (`/root`) | The shop listing cap and the operator's queue: `backend/relay.py`, `backend/intake.py`, `backend/alembic/versions/0006_shop_listing_slots.py`, three admin routes, `frontend/src/pages/ShopPage.jsx` and its test, `OPERATOR_DESK.md`. Not touching: `backend/routing.py`'s assign / ask / answer behaviour, quotes, photographs, payments | `main` | 2026-12-09 05:30 | Building |
 | AG-0019 | Perplexity Computer (`/root`) | The driver-facing picture strip (`frontend/src/components/site/OfferPhotos.jsx`, `OffersResults.jsx`, `QuotePage.jsx`), the operator uploader (`frontend/src/components/admin/OfferPhotoPanel.jsx`, `AdminOffersPage.jsx`, `frontend/src/lib/offersApi.js`), and demo photographs in `backend/scenario_open_city.py`. Not touching: `backend/photos.py`, the photo migration, the public photo route, object storage | `main` | 2026-12-09 06:40 | Building - claim row written after the code it covers (recorded honestly in AG-0019) |
 
 ---
@@ -1350,4 +1352,54 @@ write `none` rather than leaving a field blank.
 - Next action: the relay wiring Sam asked for - assign a new lead by shop link, then selected offer,
   then cheapest, and let a city's freshness dial drive the nudge queue, so an unconfirmed shop is
   chased before its prices drop off the site
+- Snapshot updated: yes
+
+### AG-0030 — 2026-12-09 05:45 UTC — A shop's listing is four prices, and the operator gets one queue
+
+- Agent / session: Perplexity Computer (`/root`), same Perplexity thread as AG-0020 to AG-0029; GitHub
+  CLI in a cloud sandbox with a local Postgres from the `embedded_postgres` wheel. Sandbox clock reads
+  05:45 UTC; the user's machine reads about 45 minutes ahead, so the earlier entries in this session
+  carry the later stamps
+- Branch / base / HEAD: `main` from `3cae39a`, ended at this entry's commit
+- Checkpoint / authorisation: none claimed as closed. Sam asked, in this thread: what backends a full
+  city needs (Hamilton, three shops as the worked example), what a shop should be able to update
+  ("4 maximum, 2 [pairs] / 4 [sets]", with upsells to list more), whether manual review-and-relay beats
+  self-service, and - if manual - how to order the queue so it is logical, worth paying for, and simple
+  enough for "shop guys, not flashy". This slice builds that: the listing cap as a commercial term, the
+  operator's one ordered queue, and the shop-side copy that goes with both. No deploy, no hosted
+  migration, no tag, no secret written anywhere
+- Scope claimed: the claim row above. `routing.py`'s assign / ask / record-answer behaviour, the quote
+  flow, photographs and payments were left exactly as they were; the queue reads through `routing`
+  rather than replacing it
+- Files changed: `backend/alembic/versions/0006_shop_listing_slots.py` (new), `backend/relay.py` (new),
+  `backend/tests/test_checkpoint9_relay.py` (new, 16 tests), `backend/models.py`, `backend/intake.py`,
+  `backend/admin_api.py`, `backend/tests/test_checkpoint2_no_writes.py` (one new route in the write
+  allow-list, one in the read-only lead-route list), `frontend/src/pages/ShopPage.jsx`,
+  `frontend/src/pages/ShopPage.test.jsx`, `OPERATOR_DESK.md` (new), plus this log,
+  `WORKSPACE_STATE.md` and `ROADMAP.md`
+- Commands run: `python3 -m alembic upgrade head` on the local `tires` database (0005 to 0006, single
+  head); `DATABASE_URL=... APP_ENV=staging NOTIFY_TRANSPORT=console python3 -m pytest -n 0 -q` ->
+  **292 passed, 14 failed**; `CI=true npx craco test --watchAll=false` -> **15 suites, 170 tests, all
+  pass**; `CI=true npx craco build` -> compiled
+- Tests: backend 292 pass, 14 fail, and the 14 are exactly the documented by-design set (9 full-28-city
+  directory tests in `test_checkpoint0` including `test_architecture_endpoint_is_hidden_in_production`,
+  5 in `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The 16 new relay tests
+  cover the two-pair / two-set split, the refusal message and its way forward, a paused price freeing a
+  slot, an operator-raised listing, refusing to shrink a listing below what is listed, the even-number
+  rule, the queue's ordering, the no-offer bucket, the fairness rotation (equalising, not alternating),
+  the 90-minute chase flag, an assigned-but-never-asked lead, the queue's read-only guarantee, the single
+  copy of the ask message, the unknown-city 404 and the admin token
+- Decisions / approvals: four prices is the listing and more is a paid addition, recorded in `ROADMAP.md`
+  section 8 and written for the shop in `OPERATOR_DESK.md`; manual relay stays the default for a city's
+  first shops because it is how we learn what shops actually say, and the queue exists to make that
+  manual work fast rather than to pretend it is automated; fairness is equalising rather than strict
+  alternation, so two shops at the same price trade turns until their counts match; the queue is
+  read-only and asking a shop stays on `POST /leads/{id}/assign` + `/ask`, so there is no second,
+  quieter way to write to a lead
+- Blockers / risks: the shop-side copy has not been read by a shop owner; the 90-minute chase threshold
+  is a guess that the first real city will correct; `routing.candidates` runs per waiting lead, which is
+  fine at a hundred rows and is the first thing to batch when a city has hundreds of open requests;
+  none of these routes has been exercised against Supabase, which is still at `0004`
+- Next action: Sam to walk `/api/admin/relay/queue?city=hamilton` and a shop link, and say whether the
+  four-price listing and the "reply to this email for more slots" line read right to a counter
 - Snapshot updated: yes

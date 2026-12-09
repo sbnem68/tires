@@ -43,6 +43,14 @@ MAX_OFFERS_PER_RESPONSE = 60
 # What a shop is allowed to send. Everything else about an offer is decided by the product, not typed by
 # a shop on a phone: the package implies the tire count, the city comes from the shop, "all-in" is
 # enforced, and the currency is CAD.
+# A listing is four prices: two pairs and two sets of four. The split is even because a shop that only
+# sells pairs is still a shop, and a cap of "four, however you like" would let one package starve the
+# other. Raising it for one shop is a row, not a deploy.
+SLOTS_PER_PACKAGE = 2
+
+# Statuses that hold a slot. A paused price does not: taking a set down is how a shop makes room.
+SLOT_HOLDING_STATUSES = ("active", "draft")
+
 EDITABLE_FIELDS = (
     "package_type", "tire_size", "brand", "brand_tier", "tire_type", "condition",
     "price_all_in", "availability_note",
@@ -143,6 +151,60 @@ def serialize_offer(offer: ShopOffer) -> dict:
     }
 
 
+def slot_capacity(session: Session, shop: Shop) -> dict:
+    """How much of the shop's listing is used, per package, and what the next step is.
+
+    This is the one number that makes the offer commercial rather than restrictive: four prices is
+    what a driver needs to see a real choice, and it is what a shop can keep true in a minute a week.
+    """
+    limit = int(shop.offer_slot_limit or 4)
+    per_package_cap = max(1, limit // 2)
+    counts = {"pair": 0, "set_of_4": 0}
+    for offer in shop.offers if shop.offers is not None else []:
+        if offer.status in SLOT_HOLDING_STATUSES and offer.package_type in counts:
+            counts[offer.package_type] += 1
+    used = sum(counts.values())
+    left = max(0, limit - used)
+    packages = {
+        package: {
+            "used": counts[package],
+            "cap": per_package_cap,
+            "left": max(0, per_package_cap - counts[package]),
+            "label": offer_rules.PACKAGE_LABELS.get(package, package),
+        }
+        for package in ("pair", "set_of_4")
+    }
+    return {
+        "limit": limit,
+        "used": used,
+        "left": left,
+        "per_package_cap": per_package_cap,
+        "packages": packages,
+        "full": left == 0,
+        "upsell": (None if left > 0 else
+                   f"Your listing covers {limit} prices ({per_package_cap} pairs and "
+                   f"{per_package_cap} sets of 4). Reply to this email and we will add more."),
+    }
+
+
+def _check_capacity(session: Session, shop: Shop, package_type: str, ignore: Optional[ShopOffer] = None) -> None:
+    """Refuse a write that would put the shop over its listing, and say what to do about it.
+
+    A paused offer holds no slot, so a shop can always free room by taking something down. The
+    operator can still import whatever a shop sends by raising `offer_slot_limit` first.
+    """
+    session.refresh(shop, ["offers"])
+    limit = int(shop.offer_slot_limit or 4)
+    per_package_cap = max(1, limit // 2)
+    holding = [o for o in shop.offers
+               if o.status in SLOT_HOLDING_STATUSES and o.id != getattr(ignore, "id", None)]
+    if len(holding) >= limit or sum(1 for o in holding if o.package_type == package_type) >= per_package_cap:
+        label = offer_rules.PACKAGE_LABELS.get(package_type, package_type)
+        raise IntakeError(
+            f"Your listing already has {per_package_cap} {label.lower()} prices. "
+            "Take one down, or reply to this email and we will add more slots.", 409)
+
+
 def shop_view(session: Session, shop: Shop) -> dict:
     """Everything the shop's page needs in one response, so the phone makes one request, not five."""
     now = datetime.now(timezone.utc)
@@ -170,6 +232,7 @@ def shop_view(session: Session, shop: Shop) -> dict:
             "window_days": offer_rules.FRESHNESS_WINDOW_DAYS,
         },
         "offers": rows,
+        "capacity": slot_capacity(session, shop),
         "can_add": EDITABLE_FIELDS,
     }
 
@@ -264,6 +327,8 @@ def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] =
             # publish gate, exactly like a new offer.
             values = values_from_body(body, offer)
             _validate(session, shop, values)
+            if values["package_type"] != offer.package_type:
+                _check_capacity(session, shop, values["package_type"], ignore=offer)
             _apply(offer, values)
             offer.status = "draft"
             offer.confirmed_at = None
@@ -292,6 +357,7 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
     """A new size or set. Lands as a draft: the operator's publish gate is unchanged."""
     values = values_from_body(body)
     _validate(session, shop, values)
+    _check_capacity(session, shop, values["package_type"])
     offer = ShopOffer(
         shop_id=shop.id, package_type=values["package_type"],
         tire_count=offer_rules.PACKAGE_TIRE_COUNT[values["package_type"]],

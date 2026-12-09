@@ -877,6 +877,27 @@ Any agent who discovers a necessary scope change, upgrade, or deviation must:
 
 Do not silently expand scope. Do not mark a change approved without Sam's confirmation.
 
+### 2026-12-09 — A shop's listing is four prices, and the operator gets one queue
+
+- Checkpoint: 9 (shop side), before the quote card is closed out
+- Type: Scope addition
+- Proposed by: Sam, in the working thread: "what should be available to them for updating offers
+  (4 maximum, 2 [pairs] / 4 [sets]) ... or is it better that a manual (me) review and relay. if so,
+  lets logically set up a route of in que"
+- Approved by: Sam (requested directly in the thread; nothing deployed)
+- Approved at: 2026-12-09 (thread request, sandbox clock 05:30 UTC)
+- Reason: at three shops in one city the operator can hold the week in his head; at three hundred he
+  cannot, and the thing that breaks first is not the site but the shop's reason to pay. Four prices
+  is small enough to keep current weekly and large enough for a driver to see a real choice, so it
+  becomes the listing, with more as a paid addition rather than a hidden limit.
+- Impact: `shops.offer_slot_limit` (migration `0006`, default 4, check: even and at least 2);
+  `backend/intake.py` grows `slot_capacity` and refuses a write over the cap with shop-facing copy;
+  `backend/relay.py` (new) builds the operator queue and the fairness rotation; three admin routes
+  (`GET /relay/queue`, `GET /leads/{id}/ask-message`, `PATCH /shops/{id}/listing`); the shop page
+  shows slots used and offers more instead of a dead add button. The public API and the product model
+  in section 1a are unchanged: nothing here implies stock, a booking or a checkout.
+- Status: Implemented (16 new backend tests, 2 new frontend tests; no deploy)
+
 ### 2026-11-24 — Checkpoint 3 development authorized
 
 - Checkpoint: 3, Vehicle and tire size.

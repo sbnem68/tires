@@ -90,7 +90,11 @@ def test_every_api_route_is_read_only():
                             "/api/shop/{token}/offers/{offer_id}/confirm",
                             "/api/shop/{token}/offers/{offer_id}/pause",
                             "/api/admin/shops/{shop_id}/intake-link",
-                            "/api/admin/offers/{offer_id}/confirm"}
+                            "/api/admin/offers/{offer_id}/confirm",
+                            # The listing a shop may hold: four prices free, more when it buys more.
+                            # It changes one number on one shop - never a price, never a lead - and it
+                            # is the only route that can lift a shop above its own cap.
+                            "/api/admin/shops/{shop_id}/listing"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes
@@ -150,7 +154,10 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
                       "/api/public/quotes/{token}", "/api/public/quotes/{token}/accept"], public
     assert admin == [
         "/api/admin/interest", "/api/admin/leads", "/api/admin/leads/{lead_id}",
-        "/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
+        "/api/admin/leads/{lead_id}/ask",
+        # The words to send a shop, offered read-only so the desk keeps one copy of them.
+        "/api/admin/leads/{lead_id}/ask-message",
+        "/api/admin/leads/{lead_id}/assign",
         "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/booking",
         "/api/admin/leads/{lead_id}/quote", "/api/admin/quotes/{quote_id}/accept",
         "/api/admin/quotes/{quote_id}/send",

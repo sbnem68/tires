@@ -48,6 +48,18 @@ const view = (overrides = {}) => ({
     checked_at: "2026-12-09T12:00:00+00:00",
     window_days: 7,
   },
+  capacity: {
+    limit: 4,
+    used: 2,
+    left: 2,
+    per_package_cap: 2,
+    packages: {
+      pair: { used: 0, cap: 2, left: 2, label: "Pair" },
+      set_of_4: { used: 2, cap: 2, left: 0, label: "Set of 4" },
+    },
+    full: false,
+    upsell: null,
+  },
   offers: [
     offer(),
     offer({
@@ -183,4 +195,32 @@ test("nothing on this page promises a booking, an order or a payment", async () 
   await render();
   expect(text()).not.toMatch(/reserved|is booked|has been charged|checkout|add to cart/i);
   expect(text()).toContain("all in");
+});
+
+test("the shop can see how much of its listing is used", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  expect(container.querySelector('[data-testid="shop-capacity"]').textContent).toContain(
+    "2 of 4 prices used",
+  );
+  expect(container.querySelector('[data-testid="shop-add-open"]')).not.toBeNull();
+});
+
+test("a full listing offers more slots instead of a dead add button", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      capacity: {
+        ...view().capacity,
+        used: 4,
+        left: 0,
+        full: true,
+        upsell: "Your listing covers 4 prices (2 pairs and 2 sets of 4). Reply to this email and we will add more.",
+      },
+    }),
+  });
+  await render();
+  expect(container.querySelector('[data-testid="shop-add-full"]').textContent).toContain(
+    "Reply to this email",
+  );
+  expect(container.querySelector('[data-testid="shop-add-open"]')).toBeNull();
 });

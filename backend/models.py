@@ -180,6 +180,7 @@ class Shop(Base, Timestamps):
     __table_args__ = (
         CheckConstraint(_in("status", SHOP_STATUSES), name="ck_shops_status"),
         CheckConstraint("install_capacity_per_day IS NULL OR install_capacity_per_day >= 0", name="ck_shops_capacity"),
+        CheckConstraint("offer_slot_limit >= 2 AND offer_slot_limit % 2 = 0", name="ck_shops_offer_slots"),
         Index("ix_shops_city_status", "city_id", "status"),
     )
 
@@ -202,6 +203,9 @@ class Shop(Base, Timestamps):
     sells_used_tires: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     install_capacity_per_day: Mapped[Optional[int]] = mapped_column(Integer)
     top_sizes: Mapped[list[str]] = mapped_column(ARRAY(String(20)), server_default=text("'{}'"))
+    # The listing a shop gets: four prices, which the capacity helper splits evenly between the two
+    # packages (two pairs, two sets of four). More is a paid addition, not a code change.
+    offer_slot_limit: Mapped[int] = mapped_column(Integer, default=4, server_default=text("4"))
     referral_fee_set_cents: Mapped[int] = mapped_column(Integer, default=4500, server_default=text("4500"))
     referral_fee_pair_cents: Mapped[int] = mapped_column(Integer, default=2250, server_default=text("2250"))
     approved_by: Mapped[Optional[str]] = mapped_column(String(120))

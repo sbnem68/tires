@@ -138,7 +138,7 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
   );
 }
 
-function AddOfferForm({ token, canAdd, onAdded }) {
+function AddOfferForm({ token, canAdd, capacity, onAdded }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     package_type: "set_of_4",
@@ -172,6 +172,15 @@ function AddOfferForm({ token, canAdd, onAdded }) {
       setBusy(false);
     }
   };
+
+  if (capacity?.full) {
+    // No form and no dead button: the shop is at its listing, and the next step is a reply, not a page.
+    return (
+      <p className="rounded-2xl border border-dashed bg-muted/40 p-4 text-sm" data-testid="shop-add-full">
+        {capacity.upsell}
+      </p>
+    );
+  }
 
   if (!open) {
     return (
@@ -300,6 +309,7 @@ export default function ShopPage() {
 
   const shop = view?.shop;
   const summary = view?.summary;
+  const capacity = view?.capacity;
   const offers = view?.offers || [];
   const needing = offers.filter((offer) => offer.needs_confirmation);
   const live = offers.filter((offer) => !offer.needs_confirmation && (offer.state === "live"));
@@ -352,6 +362,14 @@ export default function ShopPage() {
                 Prices stay up for {summary.window_days} days from the last confirmation. Confirming is
                 one tap, and it is the only thing that keeps a price on the site.
               </p>
+              {capacity && (
+                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-capacity">
+                  Your listing: {capacity.used} of {capacity.limit} prices used
+                  {" — "}
+                  {capacity.packages.pair.used} of {capacity.packages.pair.cap} pairs,{" "}
+                  {capacity.packages.set_of_4.used} of {capacity.packages.set_of_4.cap} sets of 4.
+                </p>
+              )}
             </section>
 
             {notice && (
@@ -416,7 +434,7 @@ export default function ShopPage() {
             )}
 
             <section className="mt-6">
-              <AddOfferForm token={token} canAdd={view.can_add || []} onAdded={load} />
+              <AddOfferForm token={token} canAdd={view.can_add || []} capacity={capacity} onAdded={load} />
             </section>
 
             <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">

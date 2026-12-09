@@ -23,6 +23,7 @@ import interest
 import leads
 import offers
 import notifications
+import relay
 import photos as photo_rules
 import prospects as prospect_rules
 import quotes as quote_rules
@@ -537,3 +538,63 @@ def confirm_offer(offer_id: UUID, session: Session = Depends(get_session)):
             "price_week_start": offer.price_week_start.isoformat(),
             "valid_until": offer.valid_until.date().isoformat() if offer.valid_until else None,
             "why_not_public": offers.why_not_public(session, offer)}
+
+
+# ---- The operator's desk: one ordered list per city, and what a shop's listing is worth ----
+
+@router.get("/relay/queue")
+def relay_queue(city: str = Query("", max_length=120), session: Session = Depends(get_session)):
+    """Everything that needs a person, in the order it should be done.
+
+    Read-only on purpose. Asking a shop is still POST /leads/{id}/ask, so the queue can never become a
+    second, quieter way to write to a lead and its audit trail stays the only record of what happened.
+    """
+    try:
+        return relay.queue(session, city or None)
+    except routing.RoutingError as exc:
+        _routing_error(exc)
+
+
+@router.get("/leads/{lead_id}/ask-message")
+def lead_ask_message(lead_id: UUID, shop_id: str = Query("", max_length=40),
+                     session: Session = Depends(get_session)):
+    """The exact words to send this shop, so an email, a text and a phone call say the same thing."""
+    lead = _lead_or_404(session, lead_id)
+    try:
+        return relay.shop_ask_text(session, lead, shop_id or None)
+    except routing.RoutingError as exc:
+        _routing_error(exc)
+
+
+@router.patch("/shops/{shop_id}/listing")
+async def set_shop_listing(shop_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """Raise a shop's listing: four prices free, more when a shop buys more.
+
+    Deliberately the only place the cap moves. A shop cannot buy slots from its own page, so a bigger
+    listing always comes with a conversation - which is the point.
+    """
+    shop = _shop_or_404(session, shop_id)
+    body = await _body(request)
+    try:
+        limit = int(body.get("offer_slot_limit"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="offer_slot_limit must be a whole number, like 6.")
+    if limit < 2 or limit % 2:
+        raise HTTPException(status_code=422,
+                            detail="A listing is pairs and sets of 4, so the number must be even and "
+                                   "at least 2.")
+    if limit > 40:
+        raise HTTPException(status_code=422, detail="That is more prices than a shop can keep current.")
+    session.refresh(shop, ["offers"])
+    capacity = intake.slot_capacity(session, shop)
+    if limit < capacity["used"]:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{shop.name} already lists {capacity['used']} prices. Take some down before "
+                   "reducing the listing.",)
+    shop.offer_slot_limit = limit
+    session.commit()
+    session.refresh(shop, ["offers"])
+    return {"shop_id": str(shop.id), "shop_name": shop.name,
+            "offer_slot_limit": shop.offer_slot_limit,
+            "capacity": intake.slot_capacity(session, shop)}

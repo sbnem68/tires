@@ -1,0 +1,100 @@
+# The operator's desk
+
+How one person runs a city of shops without the day turning into a search problem.
+
+This is the runbook for the two things that decide whether a shop renews: a price that is true this
+week, and an answer that arrives while the driver is still deciding.
+
+## What a shop is buying
+
+Four prices, and they are a listing, not a limit:
+
+| Slot | Package | What it answers |
+|---|---|---|
+| 2 | Pair (2 tires) | "two winters because one was wrecked" |
+| 2 | Set of 4 | "I need a set" |
+
+Four is enough for a driver to see a real choice and small enough that a shop can keep all four
+current in under a minute a week. That is the whole product promise: every price you see was
+confirmed this week. A listing of twenty prices would break it.
+
+More slots are a paid addition. The cap lives on the shop row (`shops.offer_slot_limit`), so a shop
+that buys more keeps its offers and nothing is rewritten. Only the operator can raise it:
+
+```
+PATCH /api/admin/shops/{shop_id}/listing   {"offer_slot_limit": 6}
+```
+
+A shop is told plainly when it is at its listing and what to do about it: *"Your listing covers 4
+prices (2 pairs and 2 sets of 4). Reply to this email and we will add more."* Taking a price down
+frees a slot immediately, so a shop is never stuck waiting for us.
+
+## What a shop can do on its own link
+
+One private link, no account, no password, one page, works on the phone behind the counter:
+
+- **Confirm** a price for the week. One tap, and it is the only thing that keeps a price on the site.
+- **Change** a price. It becomes a draft; the old price stays up until we publish the new one.
+- **Take down** a set. Gone from the site immediately.
+- **Add** a size. Also a draft, inside its listing.
+
+A shop can never publish itself. A typo in a price is a promise we would have to honour, so the one
+irreversible action stays with a person.
+
+## The daily loop, in order
+
+`GET /api/admin/relay/queue?city=hamilton` returns the whole desk:
+
+1. **Chase first.** A shop that was asked and has gone quiet for 90 minutes is a phone call, not a
+   second email. This is the top of the list because a waiting driver is the only thing here that
+   expires on its own.
+2. **Then work the waiting requests.** Oldest first, but a request an agreed offer can answer exactly
+   jumps ahead of an older one that cannot: those convert in one message.
+3. **Then the shops to nudge.** Whose prices are about to leave the site. Driven by the same
+   per-city freshness report, so the call list is never guessed.
+
+Each waiting request carries its three best shops with a price, a reason and a **turn count**.
+
+### Which shop gets asked
+
+The roadmap order stands: the shop the driver arrived from, then the shop whose offer the driver
+picked, then cheapest. One correction on top: among equally good shops, the one with the fewest
+ask-turns in the city in the last seven days goes first.
+
+That is the fairness rule, and it is deliberately equalising rather than alternating. Two shops at
+the same price simply trade turns until their counts match; a shop that never gets asked is a shop
+that stops answering its email.
+
+### Manual relay is still the right default
+
+For the first shops in a city, a person should send the request and record the answer. It is how we
+learn what shops actually say, what their prices really mean all-in, and which of them answer at all.
+The queue makes that manual work fast; it does not pretend to automate it. Automation is earned per
+shop, once that shop has shown it answers reliably through its own link.
+
+## What a full city looks like
+
+Three active shops in Hamilton, all with agreed offers, is enough for the request to be worth
+sending: two choices for the driver and a rotation that keeps every shop in play. The code does not
+treat three as special - it treats *any* shop with an exact, this-week price as askable - but three
+is the point where the queue is useful rather than a list of one.
+
+At three hundred shops the shape does not change. The queue is per city; the freshness dial is per
+city; the turn count is per city. Nothing in the operator's day grows with the number of shops
+except the number of rows to clear, and those clear faster because most of them are a tap in the
+shop's own link rather than a phone call.
+
+## Endpoints
+
+| Route | Who | What it does |
+|---|---|---|
+| `GET /api/admin/relay/queue?city=` | operator | Chase list, waiting requests, nudge list, next action |
+| `GET /api/admin/leads/{id}/ask-message?shop_id=` | operator | The exact words to send this shop |
+| `POST /api/admin/leads/{id}/assign` | operator | Choose the shop |
+| `POST /api/admin/leads/{id}/ask` | operator | Send the request, or record a phone call |
+| `POST /api/admin/leads/{id}/availability` | operator | Record what the shop said |
+| `PATCH /api/admin/shops/{id}/listing` | operator | Raise a shop's listing |
+| `GET /api/shop/{token}` | shop | The shop's whole page in one request |
+
+The queue is read-only. Asking a shop is still the existing assign / ask pair, so the lead's audit
+trail remains the only record of what happened and there is no quieter second way to write to a lead.

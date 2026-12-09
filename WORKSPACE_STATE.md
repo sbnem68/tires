@@ -3,9 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 00:30 EST (AG-0029 - email-first requests at step 6, and the shop's own private
-weekly link with a one-week price window; see `AGENT_LOG.md` AG-0029 for the newest entry and its Status
-Snapshot for the one-screen version of this file)
+Updated: 2026-12-09, 00:40 EST (AG-0030 - a shop's listing is four prices with more as a paid addition,
+and the operator's one ordered queue per city; see `AGENT_LOG.md` AG-0030 for the newest entry and its
+Status Snapshot for the one-screen version of this file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
@@ -52,8 +52,8 @@ Snapshot for the one-screen version of this file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0029): frontend 168 of 168 across 15 suites; backend
-  276 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0030): frontend 170 of 170 across 15 suites; backend
+  292 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
@@ -63,8 +63,9 @@ Snapshot for the one-screen version of this file)
   south demo shop has listed a used set since AG-0026. `scripts/agent_log_check.py` reports one
   pre-existing problem, AG-0022 missing its `Files changed` field; it is left uncorrected because the
   log is append-only.
-- Latest migration head: `0005_email_first_and_offer_freshness` locally (single head; Supabase is
-  still at `0004` and has not been migrated). AG-0029 makes a lead reachable by email alone, gives each
+- Latest migration head: `0006_shop_listing_slots` locally (single head; Supabase is still at `0004`
+  and has not been migrated). AG-0030 adds `shops.offer_slot_limit` (default 4, even and at least 2)
+  so a shop's listing is a commercial term rather than a constant in code. AG-0029 makes a lead reachable by email alone, gives each
   shop a rotatable intake token, and stamps every offer with `confirmed_at`, `price_week_start` and
   `confirmed_via` so a price that nobody confirmed this week stops being shown. Before it, `0004_offer_photos` (single head, applied locally to the `tires` test database and
   to the walkthrough's `hamilton` database). Never run it against a hosted database.
@@ -85,6 +86,11 @@ Snapshot for the one-screen version of this file)
   loads them on `/admin/offers`, and the driver sees them on every offer card and on `/q/{token}` with a
   full-screen view. The staging scenario draws three per demo offer so a walkthrough shows galleries.
   Nothing has been tested with a real photograph yet, which is the next honest check.
+- Operator desk (AG-0030, local only): `OPERATOR_DESK.md` is the runbook. `GET /api/admin/relay/queue`
+  returns the chase list, the waiting requests with their three best shops and a turn count, and the
+  shops to nudge, in one read-only response; the shop's page shows how much of its listing is used and
+  offers more slots instead of a dead add button. Nothing was deployed and the Supabase project was not
+  migrated.
 - Approved next action: either put one real phone photograph of a real set through the operator screen
   before trusting the strip with one, or the remaining detail of Checkpoint 9's quote card, at Sam's
   choice. The install/referral-fee part still needs Sam's approval to start; SMS needs a provider and its
