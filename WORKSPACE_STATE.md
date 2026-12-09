@@ -3,7 +3,13 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 14:20 EST (AG-0094 - the onboarded shop's prices page walked in a browser: confirm,
+Updated: 2026-12-09, 14:05 EST (AG-0095 - PR #20 **merged** as `4054c34` on Sam's "Yes, merge #20" and
+deployed: the host serves `main.17c60a78.js`, which carries the honest copy, and `/api/health` reports
+`0018`. Main is at this commit. AG-0094 before it walked the onboarded shop's prices page - confirm, small
+change, big jump, pause, add a size - and fixed the two sentences it found. Still blocking a hosted
+walkthrough: no shop on the host has an email address, and the desk key is not in this session)
+
+Updated (previous): 2026-12-09, 14:20 EST (AG-0094 - the onboarded shop's prices page walked in a browser: confirm,
 small change, big jump, pause, add a size, all behaving. Two false sentences fixed on that page - the
 "showing to drivers" line no longer claims showing when nothing is confirmed this week, and the
 change-price helper now says a small change publishes itself while a big jump is checked. Front-end copy

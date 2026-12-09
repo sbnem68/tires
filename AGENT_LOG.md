@@ -72,7 +72,13 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 19:20 by AG-0094 (the onboarded shop's prices page walked in a browser, hour
+- Updated (UTC): 2026-12-09 19:05 by AG-0095 (PR #20 **merged** as `4054c34` on Sam's explicit "Yes,
+  merge #20" and deployed: the host serves `main.17c60a78.js`, which contains the new change-price
+  sentence and the new nothing-showing sentence and no longer contains "goes to us to check before it
+  shows"; `/api/health` reports `0018` with the database connected. The prices page no longer claims
+  showing when nothing is. Main is at this commit. Still blocking a hosted shop walkthrough: no shop on
+  the host has an email address, and the desk key is not in this session)
+- Updated (previous, AG-0094) (the onboarded shop's prices page walked in a browser (the onboarded shop's prices page walked in a browser, hour
   by hour: confirm, small change, big jump, pause, add a size. Two copy defects found there and fixed -
   the page said "Your prices are showing to drivers" directly over cards marked "Hidden until you confirm
   this price for this week", and the change-price helper promised review for every change when a change
@@ -4737,4 +4743,39 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   mailbox at `/admin/settings`, then walk ask -> shop reply -> receipt there; or hand this session the
   desk key and it will walk the hosted shop loop itself. The prices page, the onboarding beats and the
   first price are now exercised end to end locally
+- Snapshot updated: yes
+
+### AG-0095 — 2026-12-09 19:05 UTC — PR #20 merged and deployed; the prices page stops overclaiming
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "Yes, merge #20" in the thread
+- Branch / base / HEAD: `main` at `4054c34` (the PR #20 merge of `721da0b`), level with `origin/main`
+- Checkpoint / authorisation: Sam gave explicit merge approval for PR #20 in the thread. The branch
+  carries no migration, so the merge deployed code only; the hosted database stays at `0018`
+- Scope claimed: merge PR #20, verify the deploy actually carries the new sentences, record the state. No
+  new code in this entry
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `gh pr merge 20 --merge --delete-branch`, `git checkout main && git pull --ff-only`,
+  `gh pr view 20 --json state,mergeable,statusCheckRollup`, twelve `curl` rounds against
+  `https://t4.up.railway.app/api/health` twenty seconds apart, and `grep` for five sentences in the served
+  bundle
+- Tests: no code changed in this entry. The branch was green in CI before the merge (three jobs:
+  backend, frontend, log) and both suites ran locally on it before the PR: frontend **293 passed across 28
+  suites**, backend **559 passed / 14 by-design deselected**
+- Verification on the host: the served bundle moved from `main.0258f31c.js` to `main.17c60a78.js`; it
+  contains "A small change goes up straight away", "because a misplaced decimal is a promise" and
+  "because no price has been confirmed this week", and no longer contains "goes to us to check before it
+  shows" (0 occurrences). "Your prices are showing to drivers" is still present once, which is correct -
+  it is the branch taken when something is live. `/api/health` reported `0018` with
+  `database: connected` throughout; one round answered 502 mid-redeploy and the next was healthy, the
+  usual single blip. `/shop/not-a-real-token` serves 200 and `GET /api/shop/not-a-real-token` answers
+  `404 {"detail": "That link is not valid. Ask us for a new one."}`
+- Decisions / approvals: merge strategy `--merge`, matching PRs #10-#20. Branch
+  `fix/shop-page-honest-copy` is deleted after the merge
+- Blockers / risks: unchanged. No shop on the host has an email address, so `routing.send_alert` refuses
+  every ask, and the desk key is not in this session, so no shop token can be issued or read here. The
+  big-jump trade-off named in AG-0094 (a change outside `PRICE_SELF_PUBLISH_BAND` takes a shop's live
+  price off the site until an operator approves) is still a product question for Sam, not a defect
+- Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the
+  mailbox at `/admin/settings`, then walk ask -> shop reply -> receipt there, which is the only hop that
+  has never run against the deployed host; or hand this session the desk key
 - Snapshot updated: yes
