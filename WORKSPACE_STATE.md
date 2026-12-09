@@ -1,6 +1,6 @@
 # Tires4Today Workspace State
 
-Updated: 2026-12-08 (after Sam approved Checkpoints 3-6 and the driver-facing polish)
+Updated: 2026-12-08 (after the six commits were pushed to origin/main)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
@@ -8,7 +8,8 @@ Updated: 2026-12-08 (after Sam approved Checkpoints 3-6 and the driver-facing po
 - Current main HEAD before this commit: `2fe9e8b` (WORKSPACE_STATE handoff). Recovery merge: `db315c0` (PR #7, squash).
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. No new tags were created: the commits exist locally only and a tag that cannot be pushed would be misleading.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
-- Latest build action (2026-12-08): driver-facing polish on Steps 3-5 - price-led offer cards, real price ordering, a budget cap that reveals above-budget offers instead of dead-ending, change-size recovery, two-column preference answers on phones, and a six-step progress track. Local commits only; nothing pushed (no GitHub authentication in this environment).
+- Latest push (2026-12-08 21:57 EST): `main` pushed to https://github.com/sbnem68/tires, `2fe9e8b..eb65f07`, fast-forward. Local `main` and `origin/main` are identical (0 ahead, 0 behind).
+- Latest build action (2026-12-08): driver-facing polish on Steps 3-5 - price-led offer cards, real price ordering, a budget cap that reveals above-budget offers instead of dead-ending, change-size recovery, two-column preference answers on phones, and a six-step progress track. Pushed to `origin/main` as `eb65f07`.
 - Latest test status (local): frontend 53 of 53 (5 suites); backend 72 pass and 13 fail on the three-city seed plus demo offers (by design: they assert the full 28-city directory); 72 pass and 9 fail on the full 28-city seed (by design: they assert the restricted three-city state); browser Checkpoint 2 54 of 54; Checkpoint 3 manual checks pass; Checkpoint 4 browser run passes at 390x844 and 1440x900; production build compiles.
 - Latest migration head: `0003_active_offer_unique_index` (single head). No new migration was needed for Checkpoints 4 to 6.
 - Seed mode in use: local `python seed.py --review-cities-only --with-demo-offers` (Ottawa, Toronto, Hamilton plus the `is_demo` partner ABC Auto and four offers).

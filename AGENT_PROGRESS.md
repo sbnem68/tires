@@ -315,3 +315,13 @@ capture, no deployment.
 - The funnel ends at the price list with no request action. That is Checkpoint 7 (lead capture and operator alert) and needs its own approval.
 - The lowest budget tier is "Under $400", so a driver with a $300 budget cannot say so. Tier prices deserve a product decision.
 - The city badge reads "Not open for requests yet" while demo prices are shown, because Ottawa is `onboarding` in the seed. Correct for staging, confusing in a demo.
+
+## 2026-12-08 21:57 — Push to GitHub
+
+`main` pushed to https://github.com/sbnem68/tires, `2fe9e8b..eb65f07`, fast-forward after the GitHub
+connector was authorized. The six commits (Checkpoints 4/6 wiring, Checkpoint 5 demo seed, docs
+reconciliation, the conversion pass, the offer-card tightening) are now on the remote, and local `main`
+matches `origin/main` with 0 commits ahead and 0 behind.
+
+No approval tags were created: Sam has tagged checkpoints himself (0 and 1) and Checkpoints 3-6 have no
+tag. Say the word if you want `checkpoint-3-approved` through `checkpoint-6-approved` created and pushed.
