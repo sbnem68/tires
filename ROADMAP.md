@@ -860,6 +860,25 @@ Use this template for future entries:
 - Impact: README section "Location seeds and what the tests expect". Before public launch: restore the full location seed, or split the suites into full-directory integrity tests and three-city preview tests.
 - Status: Documented; the launch-time action is open.
 
+### 2026-12-08 — Main rebaseline and roadmap correction
+
+- Type: Recovery and roadmap correction
+- Requested by: Sam
+- Authorization: Audit and recovery planning only
+- Finding: Main did not contain the approved Checkpoint 2 baseline.
+- Finding: Checkpoint 3 was partially implemented and merged early.
+- Finding: Checkpoint 4 was skipped.
+- Finding: Offers CSV and results work was implemented before Checkpoints 5 and 6 were approved.
+- Action: Create recovery/rebaseline-main-from-checkpoint-2 from the approved Checkpoint 2 branch.
+- Action: Preserve current main as a backup branch.
+- Action: Cherry-pick only valid Checkpoint 5 and 6 work.
+- Action: Resolve duplicate Alembic migration heads.
+- Action: Restore Checkpoint 2 privacy and city-precedence fixes.
+- Action: Complete Checkpoint 3 to the approved scope.
+- Impact: No deployment, public launch, or production release.
+- Current checkpoint: 2 recovery, then 3 completion.
+- Status: Awaiting Sam's approval before implementation.
+
 ## 9. Agent Session Protocol
 
 **At the start of every session**
