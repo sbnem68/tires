@@ -29,9 +29,9 @@ below in order. Do not skip step 1 and do not skip step 6.
 5. **Work.** Stay inside the claimed scope. If the scope must grow, update the claim and say so in the
    entry. Run the documented test commands in `README.md` and `WORKSPACE_STATE.md`. Record failures
    exactly, including the by-design ones. On the three-city seed plus demo offers, 14 failures are
-   expected: 9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` (one of
+   expected: 9 full-45-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` (one of
    which, `test_no_public_write_endpoints_exist`, predates the Checkpoint 7 public routes), and the
-   staging architecture-endpoint test. On the full 28-city seed, 9 failures are expected because those
+   staging architecture-endpoint test. On the full 45-city seed, 9 failures are expected because those
    tests assert the restricted three-city preview. Do not "fix" them by changing tests or seeds.
 6. **Log.** Append an entry to `AGENT_LOG.md` using the template in that file, refresh the Status
    Snapshot, and release your claim. Then run `python3 scripts/agent_log_check.py`.

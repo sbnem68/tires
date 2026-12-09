@@ -76,15 +76,15 @@ Before coding, every agent must:
 | 5 | Shop and offer database | Approved 2026-12-08; demo partner and demo offers only |
 | 6 | Offer matching and display | Approved 2026-12-08; display only until Checkpoint 7 |
 | 7 | Lead capture and operator alert | Approved 2026-12-08, conditional on driver conversion and shop onboarding framing |
-| 8 | Lead routing and shop workflow | Not started |
-| 9 | Quote card and booking | Not started |
-| 10 | Install and referral reconciliation | Not started |
-| 11 | Admin dashboard polish | Not started |
+| 8 | Lead routing and shop workflow | Built (all five deliverables, merged); awaiting Sam's review |
+| 9 | Quote card and booking | Built and merged: the quote card behind a token, 72-hour expiry, acceptance, booking and the visit outcome; awaiting Sam's review |
+| 10 | Install and referral reconciliation | Partly built: an install and the shop's referral term are recorded on "came", and the receipt reports owed and paid; the wider reconciliation is not built |
+| 11 | Admin dashboard polish | Partly built: the operator's Today, the funnel, accounts, the shop screen and the shop's first ten minutes are live on `main` |
 | 12 | Toronto multi-city test | Not started |
-| 13 | WordPress embed and deployment | Not started |
+| 13 | WordPress embed and deployment | Not started; a Railway staging host serves `main`, production traffic not approved |
 | 14 | Final end-to-end test | Not started |
 
-**Current checkpoint:** Checkpoints 3, 4, 5, 6 and 7 are approved on 2026-12-08. Checkpoint 7 was approved with a condition: "approved as long as it is logical and high converting to the user(driver) towards discovery of the data the project intuitively puts in front of the user. also keep into consideration onboarding of the shops is where the revenue and reason for the flow comes". Checkpoint 2 remains approved for development only. Checkpoint 8 has not started. No deployment is authorized.
+**Current checkpoint:** Checkpoints 3, 4, 5, 6 and 7 are approved on 2026-12-08, and Checkpoint 8 on the same day (its own table row above records the review). Checkpoint 7 was approved with a condition: "approved as long as it is logical and high converting to the user(driver) towards discovery of the data the project intuitively puts in front of the user. also keep into consideration onboarding of the shops is where the revenue and reason for the flow comes". Checkpoint 2 remains approved for development only. Checkpoints 9 and 10 are built and merged but not approved; Checkpoint 11 is half built. What is actually on `main` is measured in section 12 and in `AGENT_LOG.md`, which wins for "what is happening right now". No production launch is authorized.
 
 ## 5. Global Build Rules
 
@@ -741,22 +741,30 @@ Keep these concepts separate:
 
 | Tier | Priority | Market group | Cities / subareas | Province | Planning prospects |
 |---|---:|---|---|---|---:|
-| 1 | 1 | Ottawa | Ottawa | Ontario | 21 |
+| 1 | 1 | Ottawa | Ottawa, Cornwall | Ontario | 21 |
 | 1 | 2 | Gatineau | Gatineau | Quebec | 4 |
-| 2 | 3 | Burlington corridor | Burlington, Hamilton, Oakville, Milton | Ontario | 47 |
+| 2 | 3 | Burlington corridor | Burlington, Hamilton, Oakville, Milton, Halton Hills, Brantford, Caledon | Ontario | 47 |
 | 2 | 4 | Toronto | Toronto; subareas: North York, Scarborough, Etobicoke | Ontario | 57 |
 | 2 | 5 | Mississauga–Brampton | Mississauga, Brampton | Ontario | 30 |
-| 2 | 6 | York Region | Vaughan, Markham, Richmond Hill | Ontario | 34 |
+| 2 | 6 | York Region | Vaughan, Markham, Richmond Hill, Newmarket | Ontario | 34 |
 | 3 | 7 | Waterloo–Wellington | Kitchener, Waterloo, Cambridge, Guelph | Ontario | 42 |
-| 3 | 8 | London | London | Ontario | 13 |
+| 3 | 8 | London | London, Sarnia, St. Thomas, Woodstock | Ontario | 13 |
 | 3 | 9 | Niagara | St. Catharines, Niagara Falls, Welland | Ontario | 25 |
-| 3 | 10 | Windsor | Windsor | Ontario | 16 |
-| 4 | 11 | Barrie–Peterborough planning group | Barrie, Peterborough | Ontario | 18 |
-| 4 | 12 | Kingston | Kingston | Ontario | 4 |
-| 4 | 13 | Durham | Oshawa, Whitby, Pickering | Ontario | 32 |
-| 4 | 14 | Sudbury | Sudbury | Ontario | 5 |
+| 3 | 10 | Windsor | Windsor, Chatham, Simcoe | Ontario | 16 |
+| 4 | 11 | Barrie–Peterborough planning group | Barrie, Peterborough, Orillia, Lindsay | Ontario | 18 |
+| 4 | 12 | Kingston | Kingston, Belleville | Ontario | 4 |
+| 4 | 13 | Durham | Oshawa, Whitby, Pickering, Ajax | Ontario | 32 |
+| 4 | 14 | Sudbury | Sudbury, Thunder Bay, North Bay, Sault Ste. Marie | Ontario | 5 |
 
-Expected totals: **14 market groups, 28 cities, 3 Toronto subareas, and 348 planning prospects.**
+Expected totals: **14 market groups, 45 cities, 3 Toronto subareas, and 348 planning prospects.**
+
+The brief named 28 cities. The other 17 markets in the table above arrived with the Overture shop
+import of 2026-11-18, which placed 1,500 prospects in 44 of the 45 cities. They were created in the
+hosted database first and are now carried in `backend/seed_data.py`, so a fresh environment reproduces
+production. Every one of them is `planned` and unlisted: the driver-facing launch set is unchanged, and
+the only thing that moved is which group a prospect belongs to. Planning counts still total 348 because
+they describe the brief, not the import - `prospects` holds 1,500 rows and the two numbers are not
+supposed to agree.
 
 These are supplied planning counts, not verified business listings. Do not create 348 fictional shop or prospect records from them.
 
@@ -845,12 +853,12 @@ Keep planning counts visually distinct from actual counts.
 - **Checkpoint 1:** Demonstrate live, planned, onboarding, and paused states. Verify planned locations do not imply availability; stop for approval.
 - **Checkpoint 5:** Show prospects versus partners versus demo shops. Verify group counts are not duplicated across cities; stop for approval.
 - **Checkpoint 6:** Test city selection, Toronto subareas, and opt-in alternatives. Verify grouping alone does not qualify a shop as nearby; stop for approval.
-- **Checkpoint 12:** Demonstrate Ottawa and Toronto in staging. Verify all 28 cities and 3 subareas exist without fictional live partners or offers; stop for approval.
+- **Checkpoint 12:** Demonstrate Ottawa and Toronto in staging. Verify all 45 cities and 3 subareas exist without fictional live partners or offers; stop for approval.
 - **Final release:** Confirm production has only Sam-approved live locations, real approved partners, and publishable offers; stop for explicit release approval.
 
 ### J. Required Tests
 
-1. Seed contains exactly 14 market groups and 28 cities.
+1. Seed contains exactly 14 market groups and 45 cities.
 2. Toronto has exactly the three supplied subareas.
 3. Planning counts total 348 without duplication.
 4. Rerunning seeds creates no duplicate cities or groups.
@@ -1452,13 +1460,21 @@ No agent may begin the next checkpoint without Sam's explicit approval of the cu
 
 ## 12. Where the build actually stands, and what it still cannot do (2026-12-09)
 
-Measured, not remembered. `https://t4.up.railway.app` is live, reports `environment: staging`,
-`migration_revision: 0012` and `database: connected` on `/api/health`; `/api/public/config` returns
-`site_indexing_enabled: false`; `/api/public/locations` returns three cities; Hamilton returns five
-`buy_4_tires` offers at 205/55R16, all `Demo Hamilton Tire *`; `/api/admin/me` answers 401 without a
-token. So the earlier notes that said "nothing is deployed" and that the host returned a Railway 404 are
-wrong, and anything that still says Supabase is at `0010` needs to be checked against the database this
-host actually uses before it is repeated.
+Measured, not remembered, on 2026-12-09 at 16:50Z. `https://t4.up.railway.app` is live and reports
+`environment: staging`, `migration_revision: 0016` and `database: connected` on `/api/health`;
+`/api/public/config` returns `site_indexing_enabled: false`; `/api/public/locations` returns the three
+listed cities (Hamilton and Toronto `live`, Ottawa `onboarding`); Hamilton returns `buy_4_tires` offers at
+205/55R16, every one `Demo Hamilton Tire *`; `/api/admin/me` answers 401 without a token. The Supabase
+project behind it measures the same day: migration `0016`, 14 market groups, **45 cities** (2 `live`,
+1 `onboarding`, 42 `planned`, none indexable), **1,500 prospects** from the Overture import (all
+`not_contacted`, across 44 cities), 4 shops and 40 offers all `is_demo`, 120 demo photographs, one real
+lead (never actioned), and **zero** admin accounts, emails, quotes, installs and nudges.
+
+Two consequences follow, and they are the reason this section exists. Anything that says `0012`, `0010`,
+"28 cities", "nothing is deployed" or "the host returns a 404" is stale and must be re-measured rather
+than repeated. And with no admin account in the hosted database, the bootstrap `ADMIN_TOKEN` is the only
+key to `/api/admin/*`: the first owner has to be created deliberately, with the documented command, or
+the desk stays closed to named people.
 
 This section is the honest to-do list, split by who is blocked. Effort is S (a session), M (a day or
 two), L (a week or more). Nothing here is a contradiction of the product model in section 1a.
@@ -1539,4 +1555,4 @@ appears (D3, no call tracking), a repeat customer looks like a new one (no custo
 
 ## Recovery implementation note (2026-12-09)
 
-The 2026-12-08 recovery plan is implemented and merged to `main`. Checkpoint 3: manual entry, the exact Wheel-Size embed and the handoff to Step 4 are in; the widget shows "Domain Not Authorized" until the preview and production domains are authorised with Wheel-Size, and automatic capture of the widget selection is not built (event names undocumented). Checkpoints 4, 5 and 6 were completed on `main` on 2026-12-09 and are wired end to end; see the change-log entry above. Not approved: Checkpoints 2, 3, 4, 5 and 6 all need Sam's sign-off. No deployment is authorised, and `t4t.up.railway.app` currently returns a Railway "Application not found" page.
+The 2026-12-08 recovery plan is implemented and merged to `main`. Checkpoint 3: manual entry, the exact Wheel-Size embed and the handoff to Step 4 are in; the widget shows "Domain Not Authorized" until the preview and production domains are authorised with Wheel-Size, and automatic capture of the widget selection is not built (event names undocumented). Checkpoints 4, 5 and 6 were completed on `main` on 2026-12-09 and are wired end to end; see the change-log entry above. Not approved: Checkpoints 2, 3, 4, 5 and 6 all need Sam's sign-off. No production launch is authorised. A Railway staging host (`t4.up.railway.app`, not `t4t`) serves `main` and is measured at `0016`; it is staging, not a launch, and every offer on it is demo data.

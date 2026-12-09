@@ -61,14 +61,14 @@ def test_toronto_subareas_are_not_cities(client, session):
     assert sorted(s["name"] for s in toronto["subareas"]) == ["Etobicoke", "North York", "Scarborough"]
     for slug in ("north-york", "scarborough", "etobicoke"):
         assert client.get(f"/api/public/locations/{slug}").status_code == 404
-    assert session.scalar(select(func.count()).select_from(City)) == 28
+    assert session.scalar(select(func.count()).select_from(City)) == 45
 
 
 def test_no_city_is_live_and_ottawa_is_onboarding(session):
     statuses = dict(session.execute(select(City.slug, City.launch_status)).all())
     assert statuses.pop("ottawa") == "onboarding"
     assert set(statuses.values()) == {"planned"}
-    assert len(statuses) == 27
+    assert len(statuses) == 44
 
 
 def test_public_api_exposes_no_planning_counts_prices_or_shops(client):
