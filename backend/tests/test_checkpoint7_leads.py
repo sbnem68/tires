@@ -311,14 +311,18 @@ def test_admin_lead_detail_and_filters(client, session):
 
 
 RECORDING_ROUTES = {"/api/admin/leads/{lead_id}/assign", "/api/admin/leads/{lead_id}/ask",
-                    "/api/admin/leads/{lead_id}/availability"}
+                    "/api/admin/leads/{lead_id}/availability",
+                    # Checkpoint 8, fourth slice: the quote drawn from the answer, and the booking
+                    # that follows the driver accepting it.
+                    "/api/admin/leads/{lead_id}/quote", "/api/admin/leads/{lead_id}/booking"}
 
 
 def test_admin_lead_routes_are_read_only_except_the_availability_conversation():
-    """Reading a lead never changes it. Checkpoint 8 adds three recording routes and nothing else.
+    """Reading a lead never changes it. Checkpoint 8 adds five recording routes and nothing else.
 
-    Each one records what happened with a shop - who was asked, that the ask went out, and what the
-    shop said. None of them publishes an offer, messages a driver or books an appointment.
+    Each one records what happened with a shop - who was asked, that the ask went out, what the shop
+    said, the quote drawn from that answer, and the booking the driver accepted. None of them
+    publishes an offer or messages a driver, and the booking route refuses without a confirmation.
     """
     for route in server.app.routes:
         path = getattr(route, "path", "")

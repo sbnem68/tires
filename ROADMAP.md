@@ -950,6 +950,28 @@ Use this template for future entries:
 - Impact: README section "Location seeds and what the tests expect". Before public launch: restore the full location seed, or split the suites into full-directory integrity tests and three-city preview tests.
 - Status: Documented; the launch-time action is open.
 
+### 2026-12-09 — Checkpoint 8 fourth slice: the quote and the booking
+
+- Checkpoint: 8
+- Type: Feature build, backend and frontend
+- Authorized by: Sam, continuing the slice named as next action in AG-0011 to AG-0013
+- Action: New `backend/quotes.py`. A quote is drawn from a recorded confirmation, priced from the
+  shop's answer (an override is allowed and written to the event trail), carries a 72-hour expiry,
+  supersedes any earlier live quote, and refuses a request with no tire size or one that is not a
+  pair or a set
+- Action: `/api/admin/quotes/{id}/accept` records the driver's acceptance, and
+  `/api/admin/leads/{id}/booking` books the visit. The booking is refused without a confirmation,
+  without an accepted quote, on an expired quote, and for an appointment in the past. Lead status now
+  runs `new` -> `matched` -> `quoted` -> `booked`
+- Action: `LeadQuotePanel` under the availability panel shows the quote in play with its hours left,
+  the replacement form pre-filled from the confirmation, the acceptance, and the booking
+- Verified: backend 203 pass with the same 14 by-design failures; frontend 102 of 102 across 10 suites;
+  production build compiles
+- Known gaps: no driver-facing quote page and no driver-initiated acceptance - the acceptance is
+  recorded by the operator, and a public `/q/{public_token}` route needs Sam's approval; no driver
+  notification when a quote is sent; nothing after the booking (install, commission)
+- Status: On `main`; nothing deployed.
+
 ### 2026-12-08 — Checkpoint 8 third slice: the operator screen
 
 - Checkpoint: 8

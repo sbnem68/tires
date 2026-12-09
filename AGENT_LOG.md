@@ -72,22 +72,23 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0013
-- Branch / HEAD: `main` at `88e0093` when this snapshot was refreshed
+- Updated (UTC): 2026-12-09 by AG-0014
+- Branch / HEAD: `main` at this entry's commit (`f9d1d0c` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
-  CP8 approved 2026-12-08 and in progress: prospects, the availability conversation and its operator
-  panel are built; quotes, booking and lead status past `matched` remain. CP8 is governed by the
-  binding product model in `ROADMAP.md` section 1a
-- Test state (local, last full run): frontend 92 of 92 (9 suites); backend 181 pass / 14 by-design
-  failures, proved unchanged against a stashed baseline (9 full-28-city directory tests in
-  `test_checkpoint0`, 4 in `test_checkpoint1` including a `test_no_public_write_endpoints_exist` that
-  predates the Checkpoint 7 public routes, and the staging architecture-endpoint test); production
+  CP8 approved 2026-12-08 and four of its five deliverables built: prospects, the availability
+  conversation, its operator panel, and the quote (72-hour expiry) with the booking behind an accepted
+  quote. Lead status runs `new` -> `matched` -> `quoted` -> `booked`. CP8 is governed by the binding
+  product model in `ROADMAP.md` section 1a
+- Test state (local, last full run): frontend 102 of 102 (10 suites); backend 203 pass / 14 by-design
+  failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
+  `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production
   build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: continue CP8 under section 1a - quotes and booking on top of a recorded
-  confirmation, which the availability gate now allows. Separately, fix the preview database
+- Approved next action: Sam reviews the quote/booking slice. The next build - a driver-facing quote
+  page at `/q/{public_token}` with an explicit acceptance - adds a public route, so it needs Sam's
+  approval first. Separately, fix the preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
 
@@ -98,7 +99,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| — | — | No active claims | — | — | — |
+| — | — | No active claims (AG-0014 released its claim when it pushed) | — | — | — |
 
 ---
 
@@ -599,4 +600,69 @@ write `none` rather than leaving a field blank.
 - Blockers / risks: none. Documentation-only, so the tested state is unchanged at frontend 92 of 92 and
   backend 181 pass / 14 by design
 - Next action: quotes and booking on top of a recorded confirmation
+- Snapshot updated: yes
+
+### AG-0014 — 2026-12-09 — Checkpoint 8, fourth slice: the quote (72 hours) and the booking behind it
+
+- Agent / session: Perplexity Computer (`/root`), a new sandbox session. The repository was cloned
+  fresh to `/tmp/tires` for this slice: `~/work/tires` named in the previous snapshot does not exist
+  in this sandbox, so nothing local was reused and nothing local was lost
+- Branch / base / HEAD: `main` from `f9d1d0c`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08. This is the slice named as the next
+  action in AG-0011, AG-0012 and AG-0013. No deployment, no migration against a hosted database, no
+  tag, and no migration was needed: `quotes` and `installs` have existed since `0001`
+- Scope claimed: the quote, its 72-hour expiry, the acceptance, and the booking that follows, plus the
+  operator screen for them and the guard tests that name those routes. Deliberately left alone: any
+  driver-facing route, the public API (still read-only), the availability conversation built in
+  AG-0010, offer publishing, and the Railway environment. The claim was written with this entry rather
+  than as a separate claim commit, because the slice was built in one pass in a single session;
+  recorded here so the log itself is complete
+- Files changed: `backend/quotes.py` (new); `backend/admin_api.py` (four routes: get quote, create
+  quote, accept quote, book); `backend/tests/test_checkpoint8_quote_booking.py` (new, 22 tests);
+  `backend/tests/test_checkpoint2_no_writes.py` and `backend/tests/test_checkpoint7_leads.py` (the
+  three new write routes named in the guards); `backend/tests/test_checkpoint7_interest.py` (the
+  `ADMIN_TOKEN` restore described below); `frontend/src/components/admin/LeadQuotePanel.jsx` (new);
+  `frontend/src/components/admin/LeadQuotePanel.test.jsx` (new, 10 tests);
+  `frontend/src/lib/leadsApi.js` (4 calls); `frontend/src/pages/AdminLeadsPage.jsx` (panel mounted
+  under the availability panel) and its test; `ROADMAP.md`, `CHECKPOINTS.md`, `plan.md`,
+  `WORKSPACE_STATE.md`, this file
+- Commands run: `python -m pytest -n 0 -q` -> 203 passed, 14 by design; `CI=true yarn test
+  --watchAll=false` -> 102 passed across 10 suites; `CI=true yarn build` -> compiles;
+  `python3 scripts/agent_log_check.py`; `git commit`; `git push origin main`
+- Tests: 22 new backend tests. They cover: a quote refused before a confirmation, with the exact reason
+  given; the quote priced from the confirmation and expiring in exactly 72 hours; the lead moving to
+  `quoted` and appearing in the `?status=quoted` inbox; an operator price override recorded on the
+  event trail; a second quote superseding the first; impossible prices refused; a request with no tire
+  size refused rather than given the offer's size; a changeover refused because it has no package; a
+  booking refused with no quote and again with an unaccepted quote; an accepted quote unlocking the
+  booking; the booking carrying the appointment and price into the event trail; a booking with no
+  appointment and one with a past appointment both refused; a quote not acceptable twice; an expired
+  quote neither acceptable nor bookable; the expiry written down once; a closed lead not bookable;
+  every quote route 401 without the token; a clean 404 for an unknown lead or quote; and a quote from
+  another lead not reachable. Frontend 10 new panel tests: no token means no panel; the blocked state
+  says what is missing and offers no form; price, size and hours left shown; accepting sends the id;
+  booking sends the appointment; the booking button disabled while the API refuses; sending posts the
+  price in cents; a booked lead offers nothing further; a refusal shown in its own words; and an
+  earlier quote listed once replaced
+- Decisions / approvals: the quote is priced from the confirmation, and an override is allowed but
+  written to the event trail, because a shop does sometimes correct a number on the phone and that
+  correction should not live in chat; a new quote supersedes the old one instead of silently replacing
+  it, so a driver never sees two live prices; the quote takes the driver's own tire size and not the
+  offer's, because naming a size the driver never gave is the same mistake as promising stock; a
+  booking needs an accepted quote as well as a confirmation, since booking a price nobody agreed to is
+  not a booking; the acceptance is recorded by the operator because the public API stays read-only
+  until Sam approves a driver-facing route; `booking_blocked_reason` gained "This lead is booked." so a
+  booked lead cannot be booked twice; and `test_checkpoint7_interest` now restores `ADMIN_TOKEN`
+  instead of deleting it - the old code turned 32 later tests into 401s whenever the suite was started
+  with `ADMIN_TOKEN` set, which is how `AGENTS.md` documents it. That is test hygiene, not a by-design
+  failure being papered over: the 14 by-design failures are unchanged by name and by count
+- Blockers / risks: this sandbox needed rebuilding from scratch (PostgreSQL 18, a venv, Python 3.14
+  with SQLAlchemy 2.1, yarn 1.22). The requirements file cannot resolve on 3.14 because of a
+  `google-api-core` conflict, so the backend dependencies were installed by hand; `WORKSPACE_STATE.md`
+  records the working set. Real shops still hold no agreed offers locally, so the first live quote
+  needs one signed shop's prices imported. The Supabase project connected this session is at migration
+  `0002` with an empty `leads` table and is not wired to the app: no migration was run against it
+- Next action: Sam reviews this slice. Then the driver-facing side of the quote - a read-only
+  `/q/{public_token}` page and an explicit driver acceptance - which adds a public route and therefore
+  needs Sam's approval before it is built
 - Snapshot updated: yes

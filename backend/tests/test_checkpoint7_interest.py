@@ -153,6 +153,7 @@ def test_interest_routes_require_the_admin_token(client):
 
 
 def test_the_admin_view_shows_registrations_and_demand_per_city(client):
+    previous = os.environ.get("ADMIN_TOKEN")
     os.environ["ADMIN_TOKEN"] = "test-token"
     try:
         client.post("/api/public/interest", json=payload(city="hamilton"))
@@ -169,10 +170,16 @@ def test_the_admin_view_shows_registrations_and_demand_per_city(client):
         assert body["demand_by_city"][0]["city_slug"] == "hamilton"
         assert body["registrations"][0]["consent_text"]
     finally:
-        os.environ.pop("ADMIN_TOKEN", None)
+        # Put back whatever was there before: popping an ADMIN_TOKEN the suite was started with
+        # turns every later admin test in the same run into a 401 through no fault of its own.
+        if previous is None:
+            os.environ.pop("ADMIN_TOKEN", None)
+        else:
+            os.environ["ADMIN_TOKEN"] = previous
 
 
 def test_the_admin_view_filters_by_city(client):
+    previous = os.environ.get("ADMIN_TOKEN")
     os.environ["ADMIN_TOKEN"] = "test-token"
     try:
         client.post("/api/public/interest", json=payload(city="hamilton"))
@@ -186,7 +193,10 @@ def test_the_admin_view_filters_by_city(client):
         assert client.get("/api/admin/interest?city=atlantis",
                           headers={"Authorization": "Bearer test-token"}).status_code == 404
     finally:
-        os.environ.pop("ADMIN_TOKEN", None)
+        if previous is None:
+            os.environ.pop("ADMIN_TOKEN", None)
+        else:
+            os.environ["ADMIN_TOKEN"] = previous
 
 
 def test_the_public_interest_view_never_leaks_other_drivers(client):

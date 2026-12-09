@@ -3,10 +3,14 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import {
+  adminAcceptQuote,
   adminAskShop,
   adminAssignLead,
+  adminBookLead,
+  adminCreateQuote,
   adminGetAvailability,
   adminGetLead,
+  adminGetQuote,
   adminListLeads,
   adminRecordAnswer,
 } from "@/lib/leadsApi";
@@ -19,6 +23,10 @@ jest.mock("@/lib/leadsApi", () => ({
   adminAssignLead: jest.fn(),
   adminAskShop: jest.fn(),
   adminRecordAnswer: jest.fn(),
+  adminGetQuote: jest.fn(),
+  adminCreateQuote: jest.fn(),
+  adminAcceptQuote: jest.fn(),
+  adminBookLead: jest.fn(),
 }));
 
 jest.mock("@/lib/interestApi", () => ({
@@ -103,6 +111,11 @@ beforeEach(() => {
   jest.clearAllMocks();
   adminListInterest.mockResolvedValue({ registrations: [], count: 0, demand_by_city: [] });
   adminGetAvailability.mockResolvedValue(AVAILABILITY);
+  adminGetQuote.mockResolvedValue({
+    lead_id: LEAD.id, lead_status: "matched", confirmation: null, confirmed_at: null,
+    quote_blocked: "No shop has been asked yet.", can_quote: false, current_quote: null,
+    quotes: [], booking_blocked: "No shop has been asked yet.", can_book: false, quote_ttl_hours: 72,
+  });
 });
 
 afterEach(async () => {

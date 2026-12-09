@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useState } from "react";
+import { adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote } from "@/lib/leadsApi";
+
+const msg = (error) => {
+  const d = error?.response?.data?.detail;
+  if (error?.response?.status === 401) return "Admin token rejected.";
+  return Array.isArray(d) ? d.join(" ") : typeof d === "string" ? d : "Request failed.";
+};
+
+const money = (cents) => (cents ? `$${(cents / 100).toFixed(2)} all-in` : "price not recorded");
+
+const when = (iso) => {
+  if (!iso) return "";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+};
+
+const hoursLeft = (seconds) => {
+  if (seconds === null || seconds === undefined) return "";
+  if (seconds <= 0) return "expired";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.max(1, Math.round((seconds % 3600) / 60));
+  return hours > 0 ? `${hours}h ${minutes}m left` : `${minutes}m left`;
+};
+
+/**
+ * The quote and the booking for one lead (Checkpoint 8, fourth slice).
+ *
+ * The product model is visible in the order of the screen: a quote only appears once a shop has
+ * confirmed the set, it carries its 72-hour expiry, and the booking button stays disabled until the
+ * driver has accepted that quote. Every refusal the API can give is shown in its own words rather
+ * than replaced with a generic "something went wrong".
+ */
+export default function LeadQuotePanel({ token, leadId, onChanged }) {
+  const [state, setState] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [price, setPrice] = useState("");
+  const [appointment, setAppointment] = useState("");
+  const [note, setNote] = useState("");
+
+  const load = useCallback(async () => {
+    if (!token || !leadId) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const data = await adminGetQuote(token, leadId);
+      setState(data);
+      const confirmation = data?.confirmation || {};
+      const current = data?.current_quote;
+      const cents = current?.price_all_in_cents || confirmation.price_all_in_cents;
+      setPrice(cents ? (cents / 100).toFixed(2) : "");
+      setAppointment((current?.appointment_at || confirmation.appointment_at || "").slice(0, 16));
+    } catch (error) {
+      setNotice(msg(error));
+      setState(null);
+    } finally {
+      setBusy(false);
+    }
+  }, [token, leadId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const run = async (fn) => {
+    setBusy(true);
+    setNotice("");
+    try {
+      await fn();
+      await load();
+      onChanged?.();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendQuote = () => run(async () => {
+    const body = { note: note.trim() };
+    if (price.trim()) body.price_all_in_cents = Math.round(Number(price) * 100);
+    if (appointment) body.appointment_at = appointment;
+    await adminCreateQuote(token, leadId, body);
+    setNote("");
+  });
+
+  if (!token) return null;
+  const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+  const current = state?.current_quote;
+  const booked = state?.lead_status === "booked";
+
+  return (
+    <section className="mt-5 rounded-xl border p-4" data-testid="admin-quote">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-base font-bold">Quote and booking</h3>
+        {booked ? (
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold" data-testid="admin-quote-booked">
+            Booked {current?.appointment_at ? when(current.appointment_at) : ""}
+          </span>
+        ) : (
+          <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="admin-quote-blocked">
+            Booking blocked: {state?.booking_blocked || "checking"}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        A quote is drawn from what the shop confirmed and lasts {state?.quote_ttl_hours || 72} hours.
+        The driver is only booked once they have accepted it.
+      </p>
+
+      {notice && (
+        <p className="mt-2 text-sm font-medium text-destructive" role="alert" data-testid="admin-quote-error">
+          {notice}
+        </p>
+      )}
+
+      {current && (
+        <div className="mt-3 rounded-lg border bg-secondary p-3 text-sm" data-testid="admin-quote-current">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="font-semibold">
+              {current.package_label} · {current.brand} · {current.tire_size}
+            </span>
+            <span className="font-semibold">{money(current.price_all_in_cents)}</span>
+          </div>
+          <p className="mt-0.5 text-muted-foreground">
+            {current.condition} · {current.status}
+            {current.appointment_at ? ` · appointment ${when(current.appointment_at)}` : " · no appointment yet"}
+            {current.status === "sent" ? ` · ${hoursLeft(current.expires_in_seconds)}` : ""}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Sent {when(current.sent_at)} · expires {when(current.expires_at)}
+          </p>
+
+          {current.status === "sent" && !booked && (
+            <button
+              type="button"
+              className="t4t-btn-primary t4t-focus mt-2"
+              onClick={() => run(() => adminAcceptQuote(token, current.id, {}))}
+              disabled={busy}
+              data-testid="admin-quote-accept"
+            >
+              Driver accepted the quote
+            </button>
+          )}
+
+          {current.status === "accepted" && !booked && (
+            <div className="mt-2 grid gap-2">
+              <label className="block text-sm">
+                Appointment
+                <input
+                  type="datetime-local"
+                  className={input}
+                  value={appointment}
+                  onChange={(e) => setAppointment(e.target.value)}
+                  data-testid="admin-quote-appointment"
+                />
+              </label>
+              <button
+                type="button"
+                className="t4t-btn-primary t4t-focus"
+                onClick={() => run(() => adminBookLead(token, leadId, appointment ? { appointment_at: appointment } : {}))}
+                disabled={busy || !state?.can_book}
+                data-testid="admin-quote-book"
+              >
+                Book the visit
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!current && (
+        <p className="mt-3 text-sm" data-testid="admin-quote-none">
+          {state?.quote_blocked || "No quote yet."}
+        </p>
+      )}
+
+      {state?.can_quote && !booked && (
+        <div className="mt-4 rounded-lg border p-3" data-testid="admin-quote-form">
+          <p className="text-sm font-semibold">{current ? "Send a replacement quote" : "Send the quote"}</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label className="block text-sm">
+              All-in price ($)
+              <input
+                className={input}
+                inputMode="decimal"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                data-testid="admin-quote-price"
+              />
+              <span className="mt-1 block text-xs text-muted-foreground">
+                Pre-filled from the shop&apos;s confirmation; change it only if the shop corrected it.
+              </span>
+            </label>
+            <label className="block text-sm">
+              Appointment the shop offered
+              <input
+                type="datetime-local"
+                className={input}
+                value={appointment}
+                onChange={(e) => setAppointment(e.target.value)}
+                data-testid="admin-quote-offer-appointment"
+              />
+            </label>
+            <label className="block text-sm sm:col-span-2">
+              Note for the record
+              <input
+                className={input}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Shop corrected the price on the phone"
+                data-testid="admin-quote-note"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            className="t4t-btn-primary t4t-focus mt-2"
+            onClick={sendQuote}
+            disabled={busy}
+            data-testid="admin-quote-send"
+          >
+            {current ? "Replace the quote" : "Send quote"}
+          </button>
+        </div>
+      )}
+
+      {(state?.quotes || []).length > 1 && (
+        <ol className="mt-4 grid gap-1 text-sm" data-testid="admin-quote-history">
+          {state.quotes.map((quote) => {
+            const label = quote.status === "superseded"
+              ? "Earlier quote replaced"
+              : quote.status === "expired" ? "Quote expired" : "Quote";
+            return (
+              <li key={quote.id} className="flex flex-wrap justify-between gap-2 border-b pb-1 last:border-0">
+                <span>{label} · {money(quote.price_all_in_cents)}</span>
+                <span className="text-muted-foreground">{when(quote.sent_at)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}

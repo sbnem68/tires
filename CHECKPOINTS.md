@@ -287,7 +287,7 @@ only after Checkpoint 1 is approved.
 
 ## Checkpoint 8 — Lead routing and shop workflow
 
-- **Status:** In progress (three of five deliverables built)
+- **Status:** In progress (four of five deliverables built)
 - **Approved date:** 2026-12-08
 - **Governing model:** `ROADMAP.md` section 1a — the driver finds the tires first, the request is the
   gate, and availability is confirmed with the shop after the ask. Read it before changing this area.
@@ -310,9 +310,22 @@ acceptance; booking after confirmation; lead status tracking.
 - `/admin/leads?lead=<id>` availability panel: offers to ask about, the ask (email or phone), the four
   answers with price, appointment and note, the conversation trail, and either "Booking blocked:
   reason" or "Availability confirmed time".
+- `backend/quotes.py`: the quote drawn from a recorded confirmation, priced from the shop's answer (an
+  operator override is allowed and written to the event trail), carrying a 72-hour expiry, superseding
+  any earlier live quote, and refusing when the request has no tire size or is not a pair/set.
+- Acceptance and booking: `/api/admin/quotes/{id}/accept` records that the driver said yes, and
+  `/api/admin/leads/{id}/booking` sets the lead to `booked`. The booking is refused without a
+  confirmation, again without an accepted quote, again on an expired quote, and again for a past
+  appointment. Lead status now runs `new` -> `matched` -> `quoted` -> `booked`.
+- `LeadQuotePanel` under the availability panel: the quote in play with its hours left, the
+  replacement form pre-filled from the confirmation, the acceptance, and the booking with the
+  appointment pre-filled. A booked lead offers no further quote or booking.
 
 **Not built**
-- Quotes and their 72-hour expiry, booking, and lead status transitions past `matched`.
+- The driver-facing side of the quote: no `/q/{public_token}` page and no driver-initiated acceptance,
+  because that adds a public route and needs Sam's approval. The acceptance is recorded by the operator.
+- No driver notification when a quote is sent, and nothing after the booking (install, commission,
+  referral fee).
 - Any publishing or driver contact from this checkpoint's actions: a confirmation opens the gate, it
   does not message anyone.
 

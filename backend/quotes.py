@@ -1,0 +1,364 @@
+"""Checkpoint 8: the quote and the booking that sit on top of a recorded confirmation.
+
+The product model in `ROADMAP.md` section 1a is binding: the driver finds the tires first, the
+request is the gate, and availability is confirmed with the shop after the ask. This module is the
+last step of that path, and it keeps the same shape as `routing.py`:
+
+    confirmed availability -> a quote with its 72-hour expiry -> an accepted quote -> a booking
+
+Nothing here publishes an offer, changes a price the shop did not give, contacts a driver, or books
+anything a shop has not already confirmed. Every step writes a `LeadEvent`, so a booked lead carries
+its own audit trail: who quoted, at what price, until when, and when the driver said yes.
+
+Two rules are enforced in code rather than in the screen:
+
+1. A quote cannot exist without a confirmation, and it is priced from what the shop said.
+2. A booking cannot exist without an accepted, unexpired quote. `routing.booking_blocked_reason`
+   still runs first, so the confirmation gate is never bypassed by taking this path.
+"""
+from __future__ import annotations
+
+import secrets
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+import offers as offer_rules
+import routing
+from models import Lead, LeadEvent, Quote, Shop, ShopOffer
+
+# The roadmap's expiry for a driver-facing quote. Three days is long enough for a driver to decide
+# and short enough that a shop's price is still the price it gave.
+QUOTE_TTL_HOURS = 72
+
+MAX_PRICE_CENTS = routing.MAX_PRICE_CENTS
+
+PACKAGE_LABELS = offer_rules.PACKAGE_LABELS
+
+# Statuses that mean "this quote is still the one the driver is looking at".
+LIVE_QUOTE_STATUSES = ("draft", "sent", "accepted")
+
+
+class QuoteError(Exception):
+    """A refusal the operator can act on, with the HTTP status the route should return."""
+
+    def __init__(self, message: str, status_code: int = 422):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _token() -> str:
+    return secrets.token_urlsafe(24)
+
+
+def _aware(value) -> Optional[datetime]:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def _event(session: Session, lead: Lead, event_type: str, actor: str = "operator",
+           notes: Optional[str] = None, payload: Optional[dict] = None) -> None:
+    session.add(LeadEvent(lead_id=lead.id, event_type=event_type, actor=actor, notes=notes,
+                          payload=payload or {}))
+
+
+def _shop(session: Session, lead: Lead) -> Shop:
+    if lead.assigned_shop_id is None:
+        raise QuoteError("No shop has been asked yet, so there is nothing to quote.", 409)
+    shop = session.get(Shop, lead.assigned_shop_id)
+    if shop is None:
+        raise QuoteError("The assigned shop no longer exists. Ask another shop first.", 409)
+    return shop
+
+
+def _offer(session: Session, lead: Lead) -> Optional[ShopOffer]:
+    """The offer this quote is drawn from: the driver's pick, else the shop's cheapest agreed set."""
+    if lead.selected_offer_id:
+        selected = session.get(ShopOffer, lead.selected_offer_id)
+        if selected is not None and selected.shop_id == lead.assigned_shop_id:
+            return selected
+    package = routing.package_for(lead)
+    if not package:
+        return None
+    rows = [o for o in routing._active_offers(session, lead, package)
+            if o.shop_id == lead.assigned_shop_id]
+    return rows[0] if rows else None
+
+
+def quote_blocked_reason(lead: Lead) -> Optional[str]:
+    """Why a quote cannot be drawn yet, or None when one can. The confirmation gate, in words."""
+    if lead.status in ("lost", "completed"):
+        return "This lead is closed."
+    if lead.assigned_shop_id is None:
+        return "No shop has been asked yet."
+    if lead.shop_confirmed_at is None:
+        return "The shop has not confirmed this set is still available."
+    if not (lead.shop_confirmation or {}).get("price_all_in_cents"):
+        return "The confirmation has no price on it, so there is nothing to quote."
+    if not routing.package_for(lead):
+        return "A quote is for a pair or a set of four; this request is not."
+    return None
+
+
+def expire_stale(session: Session, lead: Lead) -> list[Quote]:
+    """Close out quotes whose 72 hours ran out. Cheap, idempotent, and called before every read."""
+    now = _now()
+    stale = [
+        q for q in session.scalars(select(Quote).where(Quote.lead_id == lead.id)).all()
+        if q.status == "sent" and q.expires_at is not None and _aware(q.expires_at) <= now
+    ]
+    for quote in stale:
+        quote.status = "expired"
+        _event(session, lead, "quote_expired", payload={
+            "quote_id": str(quote.id), "expires_at": _aware(quote.expires_at).isoformat()})
+    if stale:
+        session.flush()
+    return stale
+
+
+def current_quote(session: Session, lead: Lead) -> Optional[Quote]:
+    """The newest quote that is still meaningful: draft, sent or accepted, newest first."""
+    expire_stale(session, lead)
+    rows = session.scalars(
+        select(Quote).where(Quote.lead_id == lead.id, Quote.status.in_(LIVE_QUOTE_STATUSES))
+        .order_by(Quote.created_at.desc(), Quote.id.desc())
+    ).all()
+    return rows[0] if rows else None
+
+
+def serialize(quote: Quote) -> dict:
+    expires_at = _aware(quote.expires_at)
+    seconds_left = None
+    if expires_at is not None:
+        seconds_left = int((expires_at - _now()).total_seconds())
+    return {
+        "id": str(quote.id),
+        "status": quote.status,
+        "package_type": quote.package_type,
+        "package_label": PACKAGE_LABELS.get(quote.package_type, quote.package_type),
+        "tire_count": quote.tire_count,
+        "brand": quote.brand,
+        "condition": quote.condition,
+        "tire_size": quote.tire_size,
+        "price_all_in_cents": quote.price_all_in_cents,
+        "price_display": f"${quote.price_all_in_cents / 100:,.2f}",
+        "appointment_at": _aware(quote.appointment_at).isoformat() if quote.appointment_at else None,
+        "counter_contact_name": quote.counter_contact_name,
+        "sent_at": _aware(quote.sent_at).isoformat() if quote.sent_at else None,
+        "expires_at": expires_at.isoformat() if expires_at else None,
+        "expires_in_seconds": seconds_left,
+        "expired": bool(expires_at is not None and seconds_left is not None and seconds_left <= 0),
+        "accepted_at": _aware(quote.accepted_at).isoformat() if quote.accepted_at else None,
+        "public_token": quote.public_token,
+        "is_demo": quote.is_demo,
+    }
+
+
+def create(session: Session, lead: Lead, body: Optional[dict] = None) -> dict:
+    """Draw the driver-facing quote from what the shop confirmed.
+
+    The price comes from the confirmation unless the operator overrides it, because the shop's
+    answer is the only price that exists. Overriding is allowed and recorded: a shop sometimes
+    corrects a number on the phone, and pretending it cannot happen would push that into chat.
+    """
+    body = body or {}
+    reason = quote_blocked_reason(lead)
+    if reason:
+        raise QuoteError(reason, 409)
+
+    shop = _shop(session, lead)
+    confirmation = lead.shop_confirmation or {}
+    offer = _offer(session, lead)
+    package = (offer.package_type if offer else None) or routing.package_for(lead)
+    if package not in ("pair", "set_of_4"):
+        raise QuoteError("A quote is for a pair or a set of four; this request is not.", 409)
+
+    price = body.get("price_all_in_cents")
+    if price in (None, ""):
+        price = confirmation.get("price_all_in_cents")
+    try:
+        price = int(price)
+    except (TypeError, ValueError):
+        raise QuoteError("Price must be a whole number of cents.")
+    if not (0 < price <= MAX_PRICE_CENTS):
+        raise QuoteError("Price must be between $0.01 and $10,000.")
+
+    existing = current_quote(session, lead)
+    if existing is not None:
+        if existing.status == "accepted":
+            raise QuoteError("The driver has already accepted this quote. Book it, or record what "
+                             "went wrong before quoting again.", 409)
+        existing.status = "superseded"
+        _event(session, lead, "quote_superseded", payload={"quote_id": str(existing.id)})
+
+    brand = (body.get("brand") or (offer.brand if offer else "") or "").strip()[:80]
+    if not brand:
+        brand = f"As quoted by {shop.name}"[:80]
+    # The driver's own size only. The offer's size is not a substitute: a quote that names a size
+    # the driver never gave is exactly the kind of promise the product model forbids.
+    tire_size = (body.get("tire_size") or lead.tire_size or "").strip()[:40]
+    if not tire_size:
+        raise QuoteError("The request has no tire size, so a quote would be ambiguous.")
+    condition = (body.get("condition") or (offer.condition if offer else "") or "new")
+    if condition not in ("new", "used"):
+        raise QuoteError("Condition must be new or used.")
+    appointment = _aware(body.get("appointment_at")) or _aware(confirmation.get("appointment_at"))
+
+    now = _now()
+    quote = Quote(
+        lead_id=lead.id,
+        shop_id=shop.id,
+        offer_id=offer.id if offer else None,
+        public_token=_token(),
+        status="sent",
+        package_type=package,
+        tire_count=2 if package == "pair" else 4,
+        brand=brand,
+        condition=condition,
+        tire_size=tire_size,
+        price_all_in_cents=price,
+        appointment_at=appointment,
+        counter_contact_name=(str(body.get("counter_contact_name") or "").strip()[:120] or None),
+        sent_at=now,
+        expires_at=now + timedelta(hours=QUOTE_TTL_HOURS),
+        is_demo=bool(lead.is_demo),
+    )
+    session.add(quote)
+    if lead.status in ("new", "matched"):
+        lead.status = "quoted"
+    session.flush()
+
+    _event(session, lead, "quote_sent", payload={
+        "quote_id": str(quote.id), "shop_id": str(shop.id), "shop_name": shop.name,
+        "price_all_in_cents": price, "package_type": package,
+        "expires_at": _aware(quote.expires_at).isoformat(),
+    })
+    session.flush()
+    return state(session, lead)
+
+
+def accept(session: Session, lead: Lead, quote_id, body: Optional[dict] = None) -> dict:
+    """The driver said yes. Recorded by the operator; the public API stays read-only."""
+    body = body or {}
+    quote = _quote_or_404(session, lead, quote_id)
+    expire_stale(session, lead)
+    if quote.status == "expired":
+        raise QuoteError("This quote expired. Send a fresh one before booking.", 409)
+    if quote.status == "accepted":
+        raise QuoteError("This quote is already accepted.", 409)
+    if quote.status != "sent":
+        raise QuoteError("Only a sent quote can be accepted.", 409)
+
+    quote.status = "accepted"
+    quote.accepted_at = _now()
+    note = (str(body.get("note") or "").strip())[:500]
+    _event(session, lead, "quote_accepted", notes=note or None, payload={
+        "quote_id": str(quote.id), "price_all_in_cents": quote.price_all_in_cents,
+        "shop_id": str(quote.shop_id)})
+    session.flush()
+    return state(session, lead)
+
+
+def _quote_or_404(session: Session, lead: Lead, quote_id) -> Quote:
+    if quote_id in (None, ""):
+        quote = current_quote(session, lead)
+        if quote is None:
+            raise QuoteError("There is no quote on this lead yet.", 404)
+        return quote
+    try:
+        quote_uuid = uuid.UUID(str(quote_id))
+    except (ValueError, TypeError, AttributeError):
+        raise QuoteError("That is not a quote id.")
+    quote = session.get(Quote, quote_uuid)
+    if quote is None or quote.lead_id != lead.id:
+        raise QuoteError("Quote not found on this lead.", 404)
+    return quote
+
+
+def booking_blocked_reason(session: Session, lead: Lead) -> Optional[str]:
+    """The confirmation gate first, then the quote gate. Never bypassed by the screen alone."""
+    if lead.status == "booked":
+        return "This lead is booked."
+    confirmation_block = routing.booking_blocked_reason(lead)
+    if confirmation_block:
+        return confirmation_block
+    quote = current_quote(session, lead)
+    if quote is None:
+        return "No quote has been sent yet."
+    if quote.status == "expired":
+        return "The quote expired. Send a fresh one."
+    if quote.status != "accepted":
+        return "The driver has not accepted the quote yet."
+    if quote.expires_at is not None and _aware(quote.expires_at) <= _now():
+        return "The quote expired. Send a fresh one."
+    return None
+
+
+def book(session: Session, lead: Lead, body: Optional[dict] = None) -> dict:
+    """Book the visit. Refuses without a confirmation, and again without an accepted quote."""
+    body = body or {}
+    reason = booking_blocked_reason(session, lead)
+    if reason:
+        raise QuoteError(reason, 409)
+    quote = current_quote(session, lead)
+    if quote is None:  # defensive: the reason above already covered it
+        raise QuoteError("No quote has been sent yet.", 409)
+
+    appointment = _aware(body.get("appointment_at")) or _aware(quote.appointment_at)
+    if appointment is None:
+        raise QuoteError("A booking needs the appointment time the shop gave.", 409)
+    if appointment <= _now():
+        raise QuoteError("That appointment is in the past. Confirm a new time with the shop first.",
+                         409)
+
+    lead.status = "booked"
+    _event(session, lead, "booking_confirmed", notes=(str(body.get("note") or "").strip()[:500] or None),
+           payload={
+               "quote_id": str(quote.id), "shop_id": str(quote.shop_id),
+               "price_all_in_cents": quote.price_all_in_cents,
+               "appointment_at": appointment.isoformat(),
+               "lead_status": "booked",
+           })
+    session.flush()
+    return state(session, lead)
+
+
+def state(session: Session, lead: Lead) -> dict:
+    """The quote and booking half of the operator screen: what exists, and what still blocks."""
+    expire_stale(session, lead)
+    rows = session.scalars(
+        select(Quote).where(Quote.lead_id == lead.id)
+        .order_by(Quote.created_at.desc(), Quote.id.desc()).limit(10)
+    ).all()
+    current = current_quote(session, lead)
+    blocked = booking_blocked_reason(session, lead)
+    quote_reason = quote_blocked_reason(lead)
+    return {
+        "lead_id": str(lead.id),
+        "lead_status": lead.status,
+        "confirmation": lead.shop_confirmation,
+        "confirmed_at": lead.shop_confirmed_at.isoformat() if lead.shop_confirmed_at else None,
+        "quote_blocked": quote_reason,
+        "can_quote": quote_reason is None,
+        "current_quote": serialize(current) if current else None,
+        "quotes": [serialize(q) for q in rows],
+        "booking_blocked": blocked,
+        "can_book": blocked is None,
+        "quote_ttl_hours": QUOTE_TTL_HOURS,
+    }

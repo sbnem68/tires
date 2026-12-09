@@ -1,9 +1,10 @@
 """Admin routes: offer pipeline (CSV preview/import, publish, pause), the lead inbox (Checkpoint 7),
-coming-soon interest with its per-city demand counts, and the prospect list that turns that demand into
-shop onboarding (Checkpoint 8).
+coming-soon interest with its per-city demand counts, the prospect list that turns that demand into
+shop onboarding, and the availability / quote / booking conversation (Checkpoint 8).
 
 Protected by a bearer ADMIN_TOKEN. If ADMIN_TOKEN is not set the routes are disabled (fail closed).
-Imports create drafts only; the lead routes are read-only.
+Imports create drafts only. The lead inbox is read-only; the only lead routes that write are the ones
+that record a conversation with a shop, a quote, or a booking that follows from it.
 """
 import hmac
 import os
@@ -20,6 +21,7 @@ import interest
 import leads
 import offers
 import prospects as prospect_rules
+import quotes as quote_rules
 import routing
 
 
@@ -292,6 +294,58 @@ async def record_availability(lead_id: UUID, request: Request, session: Session 
         state = routing.record_answer(session, lead, await _body(request))
     except routing.RoutingError as exc:
         _routing_error(exc)
+    session.commit()
+    return state
+
+
+# ---- Checkpoint 8: the quote (72 hours) and the booking that follows an accepted quote ----
+
+def _quote_error(exc: "quote_rules.QuoteError"):
+    raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+@router.get("/leads/{lead_id}/quote")
+def get_quote(lead_id: UUID, session: Session = Depends(get_session)):
+    """The quote in play, its expiry, and what still blocks a booking."""
+    return quote_rules.state(session, _lead_or_404(session, lead_id))
+
+
+@router.post("/leads/{lead_id}/quote")
+async def create_quote(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """Draw the driver-facing quote from the shop's confirmation. Needs a confirmation to exist."""
+    lead = _lead_or_404(session, lead_id)
+    try:
+        state = quote_rules.create(session, lead, await _body(request))
+    except quote_rules.QuoteError as exc:
+        session.commit()  # a superseded or expired quote is still worth keeping
+        _quote_error(exc)
+    session.commit()
+    return state
+
+
+@router.post("/quotes/{quote_id}/accept")
+async def accept_quote(quote_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """Record that the driver accepted the quote. The public API stays read-only."""
+    quote = session.get(quote_rules.Quote, quote_id)
+    if quote is None:
+        raise HTTPException(status_code=404, detail="Quote not found")
+    lead = _lead_or_404(session, quote.lead_id)
+    try:
+        state = quote_rules.accept(session, lead, quote_id, await _body(request))
+    except quote_rules.QuoteError as exc:
+        _quote_error(exc)
+    session.commit()
+    return state
+
+
+@router.post("/leads/{lead_id}/booking")
+async def book_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """Book the visit. Refused without a confirmation, and refused again without an accepted quote."""
+    lead = _lead_or_404(session, lead_id)
+    try:
+        state = quote_rules.book(session, lead, await _body(request))
+    except quote_rules.QuoteError as exc:
+        _quote_error(exc)
     session.commit()
     return state
 
