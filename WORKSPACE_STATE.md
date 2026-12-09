@@ -144,7 +144,9 @@ newest entry and its Status Snapshot for the one-screen version of this file and
   log is append-only.
 - Latest migration head: `0011_scheduler_role` locally (widens the `admin_users` role check so a
   `scheduler` account can exist; applied to the local test database only; never run against a hosted
-  database). Before it, `0010_admin_users`. The migration does not carry a token from the
+  database). Before it, `0010_admin_users`. **Supabase is at `0010`** - measured directly on 2026-12-09
+  (AG-0052), not inferred: `select version_num from alembic_version` returns `0010`, so `0005`-`0010` are
+  applied there. Earlier notes in this file and the log that said `0004` were stale. The migration does not carry a token from the
   old world into the new one - the shared `ADMIN_TOKEN` keeps working until the first owner account
   exists, so the first owner is created with it and the env var can then be removed. Before it,
   `0009_lead_recheck_requested` and `0008_lead_ask_reply_token` locally (one nullable, unique column on `leads`;
@@ -258,7 +260,9 @@ newest entry and its Status Snapshot for the one-screen version of this file and
 - Supabase (connected 2026-12-09): project `sbnem68's Project` (`yhvnhzkwbvbfpozofjnw`, us-east-1,
   ACTIVE_HEALTHY) holds this schema at alembic revision `0002` - 28 cities, 14 market groups, empty
   `shops`, `prospects`, `leads`, `quotes`. It is not wired to the app and no migration was run against
-  it. Its public tables have RLS disabled, which only matters if it is ever reached with an anon key;
+  it, and it is at `0010` (measured directly 2026-12-09). All 18 public tables have RLS disabled, which
+  only matters if it is ever reached with an anon key; no remediation SQL exists in the repository yet -
+  the earlier claim that it did was wrong (AG-0052);
   the app connects as the database owner, so this is a note rather than a hole in the current design
 - Current approval status: Checkpoints 0, 1 and 3-8 approved on 2026-12-08 (Checkpoint 1 from
   2026-11-24); Checkpoint 2 approved for development only. Deployment not approved.

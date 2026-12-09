@@ -72,10 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 08:45 by AG-0051 (the Monday receipt run now has a trigger and a
-  least-privilege `scheduler` role. Times are indicative - treat the sequence of entries, not the clock,
-  as the order)
-- Branch / HEAD: `main` at AG-0051's commit (its parent is AG-0050's commit `9c148c3`)
+- Updated (UTC): 2026-12-09 09:00 by AG-0052 (three stale Supabase claims measured and corrected;
+  Supabase is at `0010`, 18 tables have RLS off, and no remediation SQL exists. Times are indicative -
+  treat the sequence of entries, not the clock, as the order)
+- Branch / HEAD: `main` at AG-0052's commit (its parent is AG-0051's commit `d1fbaf9`)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -107,13 +107,15 @@ Updated by the most recent entry. Keep to one screen.
   empty database in this session: `alembic upgrade head`, `seed.py --review-cities-only
   --with-demo-offers`, which reproduces the documented 357/14 baseline at the parent commit
 - Migration head: `0011_scheduler_role` locally (single head, applied to the local test database only).
-  Supabase is still at `0004` and has not been migrated; `0005`-`0010` are unapplied there. AG-0041 to AG-0043 added no
+  Supabase was reported as `0004`; AG-0052 measured it directly and it is at `0010`, so `0005`-`0010` are
+  applied there. AG-0041 to AG-0043 added no
   migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
   and AG-0045 added none either: the notice is one constant, the promise is one sentence, AG-0046
   adds none because `installs` already existed - it simply had no way to be written - and AG-0047 adds
   none because `shops.install_capacity_per_day` and `shops.intake_token` already existed
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0047 was
+  every push to `main`; `t4.up.railway.app` last reported `0004` to the last agent that could read it.
+  Nothing in AG-0029 to AG-0047 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
@@ -135,8 +137,10 @@ Updated by the most recent entry. Keep to one screen.
      signs in as a `scheduler` account (migration `0011`), which the admin API refuses on every route
      except the two receipt ones. Inert until `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` are set, and send
      nothing in production until SMTP is configured.
-  4. **RLS on Supabase** - NOT STARTED. 17 tables have RLS disabled; backend-only access today. The
-     remediation SQL exists but has deliberately not been applied; it needs Sam's eyes first.
+  4. **RLS on Supabase** - NOT STARTED. All 18 public tables have RLS disabled; backend-only access
+     today. The snapshot used to say 17 and that "the remediation SQL exists" - AG-0052 checked: it is 18
+     tables, and no remediation SQL exists anywhere in the repository. It has to be written before it can
+     be reviewed.
   5. **SMS** - NOT STARTED, and blocked outside code: Twilio, Canadian A2P registration and a stop
      policy. Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
   Ops work that is not a build item but blocks a real driver tomorrow: SMTP is console-only (no email
@@ -2472,4 +2476,38 @@ read the "Half-written" block before you touch code.
   server, which is the same shell, not the same runner
 - Next action: item 4, RLS on Supabase, or the listing-clarity slice Sam asked for in this thread
   (pair versus set, per-tire estimate, a confirmation in the relay) - whichever Sam names first
+- Snapshot updated: yes
+
+### AG-0052 — 2026-12-09 09:00 UTC — Three stale claims about Supabase, measured instead of repeated
+
+- Agent / session: Perplexity Computer `/root`, this thread, as part of resolving the build state Sam
+  asked to have corrected
+- Branch / base / HEAD: `main` from `d1fbaf9` (AG-0051), ended at this entry's commit
+- Checkpoint / authorisation: none opened; documentation correction only. No migration, no DDL, no code
+- Scope claimed: the three Supabase claims in the Status Snapshot and `WORKSPACE_STATE.md` that were
+  demonstrably wrong. Deliberately left alone: every historical entry (the log is append-only and a dated
+  entry that was true when written is not an error), and everything about RLS policy design - item 4 is
+  still not started
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `select version_num from alembic_version` against project `yhvnhzkwbvbfpozofjnw` ->
+  `0010`; `select tablename, rowsecurity from pg_tables where schemaname='public'` -> 18 rows, every one
+  `false`; `grep -rli "row level security" --include=*.sql --include=*.md --include=*.py .` in the
+  repository -> no match, so the remediation SQL the snapshot described does not exist
+- Tests: none run - no code changed
+- Decisions / approvals: (a) The corrections go in the current-state blocks, not in the historical
+  entries. A reader needs the live truth in one place; rewriting old entries would break the append-only
+  contract that everything else in this log relies on. (b) The snapshot's claim that a remediation script
+  existed is deleted rather than softened: it is not in the repository, and a next agent who trusted it
+  would plan an RLS slice around a file that is not there. Writing that script is the first task of item
+  4, and it needs Sam's review before it is applied - not because it is clever, but because a policy that
+  is wrong in the permissive direction is worse than none
+- Blockers / risks: the deployed database is a separate question from Supabase and is still unverifiable
+  from here (`t4.up.railway.app` returns a Railway 404, no service in the project this account can see).
+  Supabase being at `0010` means the two environments now differ: the local test database and Supabase
+  agree, the Railway database is unknown
+- Progress against Sam's build order: items 1, 1b, 2 and 3 are done and pushed. Item 4 (RLS) is not
+  started, and its first deliverable is the script this entry established does not exist. Item 5 (SMS)
+  remains blocked outside code
+- Next action: the listing-clarity slice Sam asked for in this thread - pair versus set of four, a per-tire
+  estimate, and a confirmation in the relay - unless Sam names item 4 first
 - Snapshot updated: yes
