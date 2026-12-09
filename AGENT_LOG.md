@@ -72,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 09:00 by AG-0052 (three stale Supabase claims measured and corrected;
+- Updated (UTC): 2026-12-09 09:05 by AG-0053 (three stale Supabase claims measured and corrected;
   Supabase is at `0010`, 18 tables have RLS off, and no remediation SQL exists. Times are indicative -
   treat the sequence of entries, not the clock, as the order)
 - Branch / HEAD: `main` at AG-0052's commit (its parent is AG-0051's commit `d1fbaf9`)
@@ -163,6 +163,9 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
 | AG-0049 | Perplexity Computer `/root` | documentation sync after AG-0048: `README.md` and `AGENTS.md` now describe named accounts, verified the repo state end to end | `main` | 2026-12-09 08:05 | done, pushed with its entry |
+| AG-0050 | Perplexity Computer `/root` | Wheel-Size attribution demoted from `h3` to a 14px credit line; component and its test | `main` | 2026-12-09 08:15 | done, pushed with its entry (row recorded late - see AG-0053) |
+| AG-0051 | Perplexity Computer `/root` | Monday receipt scheduler: workflow, `scheduler` role, migration `0011`, gate in `require_admin`, 7 tests | `main` | 2026-12-09 08:30 | done, pushed with its entry (row recorded late - see AG-0053) |
+| AG-0052 | Perplexity Computer `/root` | Supabase state corrections: migration head, RLS table count, absent remediation SQL | `main` | 2026-12-09 09:00 | done, pushed with its entry (row recorded late - see AG-0053) |
 
 ---
 
@@ -2510,4 +2513,34 @@ read the "Half-written" block before you touch code.
   remains blocked outside code
 - Next action: the listing-clarity slice Sam asked for in this thread - pair versus set of four, a per-tire
   estimate, and a confirmation in the relay - unless Sam names item 4 first
+- Snapshot updated: yes
+
+### AG-0053 — 2026-12-09 09:05 UTC — The claim rows AG-0050 to AG-0052 never took
+
+- Agent / session: Perplexity Computer `/root`, this thread, after Sam asked whether everything was
+  updated and logged in the repository
+- Branch / base / HEAD: `main` from `3da1d03` (AG-0052), ended at this entry's commit
+- Checkpoint / authorisation: none opened; coordination record only. No application code, no tests
+- Scope claimed: the Active Claims table. Deliberately left alone: every entry body, including the three
+  whose claims were missing - the work they describe is unchanged and already pushed
+- Files changed: `AGENT_LOG.md`
+- Commands run: `git status --short` (clean); `git log --oneline -3 origin/main` (`3da1d03`, `d1fbaf9`,
+  `9c148c3`); `git show origin/main:AGENT_LOG.md | grep "^### AG-005"` (three entries on the remote);
+  `git ls-tree -r --name-only origin/main | grep monday-receipts` (the workflow is on the remote);
+  `python3 scripts/agent_log_check.py --quiet` (only the pre-existing AG-0022 failure)
+- Tests: none run - no code changed in this entry
+- Decisions / approvals: (a) The claim rows are added after the fact and labelled as late rather than
+  backdated. Rule 2 asks for a claim before the build and I did not take one for AG-0050 to AG-0052; the
+  honest repair is a visible note, not a tidy table that implies I did. Nothing was built twice and no
+  other agent held a conflicting claim, so the miss cost nothing here - it would have if someone else had
+  picked up the scheduler. (b) The rows stay after their entries are pushed, marked done, because that is
+  how this table records what happened; deleting them would lose the only row-level trace of the three
+  slices
+- Blockers / risks: the process gap, not the work. Three slices were built and pushed in one session
+  without claims, and the log now says so; a strict reading of rule 2 would have wanted the rows before
+  the first commit
+- Progress against Sam's build order: items 1, 1b, 2 and 3 done and pushed. Item 4 (RLS) not started.
+  Item 5 (SMS) blocked outside code. Outstanding in this thread: the listing-clarity slice (pair versus
+  set of four, per-tire estimate, a confirmation in the relay) is not started
+- Next action: the listing-clarity slice, or item 4 if Sam names it first
 - Snapshot updated: yes
