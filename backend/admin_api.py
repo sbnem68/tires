@@ -6,7 +6,6 @@ Protected by a bearer ADMIN_TOKEN. If ADMIN_TOKEN is not set the routes are disa
 Imports create drafts only. The lead inbox is read-only; the only lead routes that write are the ones
 that record a conversation with a shop, a quote, or a booking that follows from it.
 """
-import hmac
 import os
 from datetime import datetime, timezone
 from uuid import UUID
@@ -18,6 +17,7 @@ from sqlalchemy.orm import Session
 from db import get_session
 from models import City, InterestRegistration, Lead, Prospect, Shop, ShopOffer
 from sqlalchemy.orm import joinedload
+import adminauth
 import intake
 import interest
 import leads
@@ -33,11 +33,26 @@ import routing
 import visits as visit_rules
 
 
-def require_admin(authorization: str = Header(default="")):
-    token = os.environ.get("ADMIN_TOKEN", "")
+def require_admin(authorization: str = Header(default=""),
+                  session: Session = Depends(get_session)) -> adminauth.Who:
+    """Who is making this request. An account token first, then the bootstrap shared token.
+
+    Returns the identity so a route can record the person, and so account management can require an
+    owner. Nothing about which tokens exist is revealed: every refusal is the same 401.
+    """
     supplied = authorization[7:] if authorization.lower().startswith("bearer ") else ""
-    if not token or not supplied or not hmac.compare_digest(token, supplied):
+    who = adminauth.who_from_token(session, supplied) if supplied else None
+    if who is None:
         raise HTTPException(status_code=401, detail="Admin token required")
+    return who
+
+
+def require_owner(who: adminauth.Who = Depends(require_admin)) -> adminauth.Who:
+    """Handing out access is its own permission, not something every operator inherits."""
+    if not who.is_owner:
+        raise HTTPException(status_code=403,
+                            detail="This account cannot manage accounts. Ask an owner.")
+    return who
 
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -391,11 +406,12 @@ def get_quote(lead_id: UUID, session: Session = Depends(get_session)):
 
 
 @router.post("/leads/{lead_id}/quote")
-async def create_quote(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+async def create_quote(lead_id: UUID, request: Request, session: Session = Depends(get_session),
+                       who: adminauth.Who = Depends(require_admin)):
     """Draw the driver-facing quote from the shop's confirmation. Needs a confirmation to exist."""
     lead = _lead_or_404(session, lead_id)
     try:
-        state = quote_rules.create(session, lead, await _body(request))
+        state = quote_rules.create(session, lead, await _body(request), actor=who.name)
     except quote_rules.QuoteError as exc:
         session.commit()  # a superseded or expired quote is still worth keeping
         _quote_error(exc)
@@ -418,14 +434,15 @@ async def send_quote_link(quote_id: UUID, session: Session = Depends(get_session
 
 
 @router.post("/quotes/{quote_id}/accept")
-async def accept_quote(quote_id: UUID, request: Request, session: Session = Depends(get_session)):
+async def accept_quote(quote_id: UUID, request: Request, session: Session = Depends(get_session),
+                       who: adminauth.Who = Depends(require_admin)):
     """Record that the driver accepted the quote, on the operator's word."""
     quote = session.get(quote_rules.Quote, quote_id)
     if quote is None:
         raise HTTPException(status_code=404, detail="Quote not found")
     lead = _lead_or_404(session, quote.lead_id)
     try:
-        state = quote_rules.accept(session, lead, quote_id, await _body(request))
+        state = quote_rules.accept(session, lead, quote_id, await _body(request), actor=who.name)
     except quote_rules.QuoteError as exc:
         _quote_error(exc)
     session.commit()
@@ -433,11 +450,12 @@ async def accept_quote(quote_id: UUID, request: Request, session: Session = Depe
 
 
 @router.post("/leads/{lead_id}/booking")
-async def book_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+async def book_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session),
+                    who: adminauth.Who = Depends(require_admin)):
     """Book the visit. Refused without a confirmation, and refused again without an accepted quote."""
     lead = _lead_or_404(session, lead_id)
     try:
-        state = quote_rules.book(session, lead, await _body(request))
+        state = quote_rules.book(session, lead, await _body(request), actor=who.name)
     except quote_rules.QuoteError as exc:
         _quote_error(exc)
     session.commit()
@@ -452,7 +470,8 @@ def get_visit(lead_id: UUID, session: Session = Depends(get_session)):
 
 
 @router.post("/leads/{lead_id}/visit")
-async def record_visit(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+async def record_visit(lead_id: UUID, request: Request, session: Session = Depends(get_session),
+                       who: adminauth.Who = Depends(require_admin)):
     """Came or did not come. The one write that turns a booking into an install or into a real no-show."""
     lead = _lead_or_404(session, lead_id)
     body = await _body(request)
@@ -460,7 +479,7 @@ async def record_visit(lead_id: UUID, request: Request, session: Session = Depen
     if not isinstance(came, bool):
         raise HTTPException(status_code=422, detail="Send came: true or came: false.")
     try:
-        state = visit_rules.record(session, lead, came, body)
+        state = visit_rules.record(session, lead, came, body, actor=who.name)
     except visit_rules.VisitError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     session.commit()
@@ -485,6 +504,56 @@ def list_interest(city: str = Query("", max_length=120),
         "count": len(rows),
         "demand_by_city": interest.demand_by_city(session),
     }
+
+
+# --------------------------------------------------------------------------- accounts
+# Who works the desk. Creating an account is the only way a token is ever shown, and it is shown once.
+
+@router.get("/accounts")
+def list_accounts(who: adminauth.Who = Depends(require_owner),
+                  session: Session = Depends(get_session)):
+    """Every account, active or revoked, with the last four characters of its token - never the token."""
+    live_owners = adminauth.active_owners(session)
+    return {
+        "accounts": adminauth.list_users(session),
+        "you": {"name": who.name, "role": who.role, "legacy": who.legacy},
+        # Said out loud, because it answers the question an operator asks next: is the old secret off?
+        "shared_token": {
+            "configured": bool(os.environ.get("ADMIN_TOKEN", "")),
+            "still_works": adminauth.shared_token(session) is not None,
+        },
+        "active_owners": live_owners,
+    }
+
+
+@router.post("/accounts", status_code=201)
+async def create_account(request: Request, who: adminauth.Who = Depends(require_owner),
+                         session: Session = Depends(get_session)):
+    """Create a person, and hand back their token once. It is not stored and cannot be shown again."""
+    body = await _body(request)
+    try:
+        user, token = adminauth.create(session, body.get("name") or "", body.get("role") or "operator",
+                                       body.get("email"), created_by=who.name)
+    except adminauth.AdminAuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    session.commit()
+    return {"account": adminauth.serialize(user), "token": token,
+            "once": "This token is shown once. Give it to the person and do not keep a copy."}
+
+
+@router.delete("/accounts/{account_id}")
+def revoke_account(account_id: UUID, who: adminauth.Who = Depends(require_owner),
+                   session: Session = Depends(get_session)):
+    """Revoke one token. The person keeps their name on what they already did; they cannot do more."""
+    user = session.get(adminauth.AdminUser, account_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+    try:
+        adminauth.revoke(session, user, who)
+    except adminauth.AdminAuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    session.commit()
+    return {"account": adminauth.serialize(user)}
 
 
 # --------------------------------------------------------------------------- shop intake and freshness

@@ -1,0 +1,147 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import AdminAccountsPage from "@/pages/AdminAccountsPage";
+import { adminCreateAccount, adminListAccounts, adminRevokeAccount } from "@/lib/accountsApi";
+
+jest.mock("@/lib/accountsApi", () => ({
+  adminListAccounts: jest.fn(),
+  adminCreateAccount: jest.fn(),
+  adminRevokeAccount: jest.fn(),
+}));
+
+const OWNER = {
+  id: "acc-1",
+  name: "Sam",
+  email: null,
+  role: "owner",
+  token_hint: "9f2a",
+  created_at: "2026-12-01T14:00:00+00:00",
+  revoked_at: null,
+  last_seen_at: "2026-12-09T15:30:00+00:00",
+  active: true,
+};
+
+const OPERATOR = { ...OWNER, id: "acc-2", name: "Dana", role: "operator", token_hint: "77bc" };
+
+const LIST = {
+  accounts: [OWNER, OPERATOR],
+  you: { name: "Sam", role: "owner", legacy: false },
+  shared_token: { configured: true, still_works: false },
+  active_owners: 1,
+};
+
+let container;
+let root;
+
+const render = async () => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <AdminAccountsPage />
+      </MemoryRouter>,
+    );
+  });
+};
+
+const setValue = async (selector, value) => {
+  const element = container.querySelector(selector);
+  const setter = Object.getOwnPropertyDescriptor(element.constructor.prototype, "value")?.set;
+  await act(async () => {
+    if (setter) setter.call(element, value);
+    else element.value = value;
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+};
+
+const click = async (selector) => {
+  const element = container.querySelector(selector);
+  if (!element) throw new Error(`Missing element: ${selector}`);
+  await act(async () => element.click());
+};
+
+const load = async () => {
+  await setValue('[data-testid="admin-accounts-token"]', "secret");
+  await click('[data-testid="admin-accounts-load"]');
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  adminListAccounts.mockResolvedValue(LIST);
+  adminCreateAccount.mockResolvedValue({
+    account: { ...OPERATOR, id: "acc-3", name: "Chris" },
+    token: "brand-new-token-value",
+    once: "This token is shown once.",
+  });
+  adminRevokeAccount.mockResolvedValue({ account: { ...OPERATOR, active: false } });
+});
+
+afterEach(async () => {
+  if (root) {
+    await act(async () => root.unmount());
+    root = null;
+  }
+  if (container?.parentNode) container.parentNode.removeChild(container);
+  container = null;
+});
+
+test("everyone with access is listed with their role and the end of their token, never the token", async () => {
+  await render();
+  await load();
+  const rows = container.querySelectorAll('[data-testid="admin-account"]');
+  expect(rows).toHaveLength(2);
+  expect(rows[0].textContent).toContain("Sam");
+  expect(rows[0].textContent).toContain("you");
+  expect(rows[1].textContent).toContain("operator");
+  expect(rows[1].textContent).toContain("77bc");
+  expect(container.textContent).not.toContain("brand-new-token-value");
+});
+
+test("a new token is shown once with a copy button and a warning", async () => {
+  await render();
+  await load();
+  await setValue('[data-testid="admin-accounts-name"]', "Chris");
+  await click('[data-testid="admin-accounts-create"]');
+  expect(adminCreateAccount).toHaveBeenCalledWith("secret", {
+    name: "Chris",
+    email: null,
+    role: "operator",
+  });
+  expect(container.querySelector('[data-testid="admin-accounts-token-value"]').value)
+    .toBe("brand-new-token-value");
+  expect(container.querySelector('[data-testid="admin-accounts-issued"]').textContent)
+    .toContain("Shown once");
+});
+
+test("revoking a person's access says their token stopped working", async () => {
+  await render();
+  await load();
+  await click('[data-testid="admin-account-revoke"]');
+  expect(adminRevokeAccount).toHaveBeenCalledWith("secret", "acc-1");
+  expect(container.querySelector('[data-testid="admin-account-notice"]').textContent)
+    .toContain("stopped working");
+});
+
+test("an operator opening this page is told plainly that they cannot manage accounts", async () => {
+  const refused = { response: { status: 403, data: { detail: "nope" } } };
+  adminListAccounts.mockRejectedValue(refused);
+  await render();
+  await load();
+  expect(container.querySelector('[data-testid="admin-accounts-notice"]').textContent)
+    .toContain("cannot manage accounts");
+});
+
+test("the page says whether the old shared token still works", async () => {
+  adminListAccounts.mockResolvedValue({
+    ...LIST,
+    shared_token: { configured: true, still_works: true },
+  });
+  await render();
+  await load();
+  expect(container.querySelector('[data-testid="admin-accounts-shared"]').textContent)
+    .toContain("still works");
+});

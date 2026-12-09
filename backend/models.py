@@ -519,6 +519,38 @@ class Quote(Base, Timestamps):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
+ADMIN_ROLES = ("owner", "operator")
+
+
+class AdminUser(Base, Timestamps):
+    """A named person who works the desk.
+
+    One shared ADMIN_TOKEN means every action is attributed to nobody and revoking one laptop means
+    changing the password for everyone. An account is a name, a role and a token that can be revoked
+    on its own.
+
+    The token itself is never stored: only its SHA-256, and the last four characters so a person can
+    recognise their own row. A leaked database therefore cannot be replayed against the admin API.
+    """
+
+    __tablename__ = "admin_users"
+    __table_args__ = (
+        CheckConstraint(_in("role", ADMIN_ROLES), name="ck_admin_users_role"),
+        Index("ix_admin_users_token_hash", "token_hash", unique=True),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[Optional[str]] = mapped_column(String(200))
+    # owner can create and revoke accounts; operator can work the desk but not hand out access.
+    role: Mapped[str] = mapped_column(String(20), default="operator", server_default="operator")
+    token_hash: Mapped[str] = mapped_column(String(64))
+    token_hint: Mapped[str] = mapped_column(String(8))
+    created_by: Mapped[Optional[str]] = mapped_column(String(120))
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
 class Install(Base, Timestamps):
     __tablename__ = "installs"
     __table_args__ = (

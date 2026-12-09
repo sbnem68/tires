@@ -72,9 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 09:05 by AG-0047 (this sandbox's clock matches Sam's; the 11:xx stamps on
-  AG-0041 to AG-0043 came from a clock running about four hours fast)
-- Branch / HEAD: `main` at AG-0047's commit (its parent is AG-0046's commit `0aa9024`)
+- Updated (UTC): 2026-12-09 07:55 by AG-0048 (this sandbox's clock reports 07:55 while AG-0047 stamped
+  09:05 an hour earlier, so the clock is drifting backwards; treat the sequence of entries, not the
+  times, as the order)
+- Branch / HEAD: `main` at AG-0048's commit (its parent is AG-0047's commit `e5888b2`)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -87,9 +88,11 @@ Updated by the most recent entry. Keep to one screen.
   AG-0042 put the meaning of "all-in" there, AG-0043 let the yes carry a time, AG-0044 says how
   much notice a shop needs - as a sentence, enforced nowhere - AG-0045 says who answers and how fast,
   at the two moments a driver is deciding whether to phone the shop instead, AG-0046 records the one
-  thing that was never recorded: whether the booked driver came, and AG-0047 closes the route from
+  thing that was never recorded: whether the booked driver came, AG-0047 closes the route from
   "signed" to "visible to drivers" - capacity at signing, the shop's link on an operator screen, and
-  the reason a shop's prices are not showing
+  the reason a shop's prices are not showing - and AG-0048 replaces the one shared admin token with
+  named accounts, so access can be given and taken one person at a time and the recorded actions carry
+  a name
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -97,14 +100,14 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0047): frontend 214 of 214 across 18 suites; backend 383 pass /
+- Test state (local, last full run, AG-0048): frontend 219 of 219 across 19 suites; backend 396 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
   empty database in this session: `alembic upgrade head`, `seed.py --review-cities-only
   --with-demo-offers`, which reproduces the documented 357/14 baseline at the parent commit
-- Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
-  database only). Supabase is still at `0004` and has not been migrated. AG-0041 to AG-0043 added no
+- Migration head: `0010_admin_users` locally (single head, applied to the local test database only).
+  Supabase is still at `0004` and has not been migrated; `0005`-`0010` are unapplied there. AG-0041 to AG-0043 added no
   migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
   and AG-0045 added none either: the notice is one constant, the promise is one sentence, AG-0046
   adds none because `installs` already existed - it simply had no way to be written - and AG-0047 adds
@@ -123,8 +126,10 @@ Updated by the most recent entry. Keep to one screen.
   1b. **A shop can be signed and actually become visible** - DONE (AG-0047). Signing sets installs per
      day (default 4), `PATCH /api/admin/shops/{id}` sets capacity / status / receipt email, the new
      `/admin/shops` screen hands out and rotates each shop's link, and every hidden shop says why.
-  2. **Admin accounts instead of one shared `ADMIN_TOKEN`** - NOT STARTED. Why it matters: one token
-     that can delete an offer is shared by whoever works the desk, and nothing records who did what.
+  2. **Admin accounts instead of one shared `ADMIN_TOKEN`** - DONE (AG-0048). A named account gets a
+     token shown once and stored as a hash; owner can add and revoke, operator works the desk; the
+     shared token keeps working only until the first owner exists; the person's name lands on the
+     quote, the booking and the recorded visit.
   3. **A Monday scheduler for the receipt run** - NOT STARTED. Today the weekly run is a click on
      `/admin/desk`; `POST /api/admin/receipts/run` is idempotent (`receipt_sent_at`), so this is a
      trigger, not new logic.
@@ -139,7 +144,7 @@ Updated by the most recent entry. Keep to one screen.
   `PROPOSAL_SHOP_RELAY.md`; it is built. The shop onboarding route it belonged to is built too.
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
   sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
-  the Monday run is a click; the admin surface is one shared token rather than accounts; this sandbox's
+  the Monday run is a click; this sandbox's
   `yarn` absence (the frontend suite runs through `npx craco` after `npm install --legacy-peer-deps`,
   and `ajv@8` must be installed locally for the build)
 - Working rule: push every completed, tested change immediately
@@ -151,7 +156,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0047 | Perplexity Computer `/root` | the shop onboarding route: capacity at signing, `PATCH /admin/shops/{id}`, the `/admin/shops` screen with the link, `shop_visibility_reason`, and their tests | `main` | 2026-12-09 08:50 | done, pushed with its entry |
+| AG-0048 | Perplexity Computer `/root` | admin accounts: `admin_users` + migration `0010`, `adminauth.py`, `/api/admin/accounts` (owner-only), actor names on the quote/booking/visit events, the `/admin/accounts` screen, and their tests | `main` | 2026-12-09 07:40 | done, pushed with its entry |
 
 ---
 
@@ -2257,4 +2262,74 @@ read the "Half-written" block before you touch code.
   states once; nothing revisits it, so it can go stale in either direction
 - Deployment: none
 - Next action: item 2 of Sam's order - admin accounts instead of one shared `ADMIN_TOKEN`
+- Snapshot updated: yes
+
+### AG-0048 — 2026-12-09 07:55 UTC — Named accounts instead of one shared admin token
+
+- Agent / session: Perplexity Computer, `/root`, single session in this thread; Sam asked for "lets work
+  on 3", which in the numbered list in this session meant item 3 (admin accounts) and in this log's
+  checklist means item 2. Same object either way - see Decisions below
+- Branch / base / HEAD: `main` from `e5888b2` (AG-0047), ended at this entry's commit
+- Checkpoint / authorisation: CP7 conditions plus Sam's standing approval of the build order recorded in
+  the Status Snapshot; Sam approved this item by number and asked for no gate before it
+- Scope claimed: authentication for the admin API - the account model, its migration, the dependency, the
+  three account routes, the `/admin/accounts` screen, and threading the person's name into the events
+  that already existed. Deliberately left alone: the scheduler, RLS, SMS, and any change to what an
+  operator is allowed to do on leads, offers or shops
+- Files changed: `backend/models.py` (`ADMIN_ROLES`, `AdminUser`), `backend/adminauth.py` (new),
+  `backend/alembic/versions/0010_admin_users.py` (new), `backend/admin_api.py` (`require_admin` returns a
+  `Who`, new `require_owner`, `GET`/`POST /api/admin/accounts`, `DELETE /api/admin/accounts/{id}`, four
+  routes now take the identity and pass it on), `backend/quotes.py` (`create`, `accept`, `book` take an
+  `actor`), `backend/tests/test_checkpoint12_admin_accounts.py` (new, 13 tests),
+  `backend/tests/test_checkpoint2_no_writes.py` (two allow-list paths), `frontend/src/lib/accountsApi.js`
+  (new), `frontend/src/pages/AdminAccountsPage.jsx` (new), `frontend/src/pages/AdminAccountsPage.test.jsx`
+  (new, 5 tests), `frontend/src/App.js`, `frontend/src/components/admin/AdminNav.jsx` (sixth link),
+  `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `sudo -n pg_ctlcluster 18 main start`; `alembic upgrade head` (`0009` -> `0010` on the
+  local test database); `python -m pytest -n 0 -q backend/tests` (396 pass, 14 by-design failures);
+  `CI=true npx craco test --watchAll=false` (219 pass, 19 suites); `npm install --no-save
+  --legacy-peer-deps ajv@8` then `CI=true npx craco build` (compiles), then `git checkout
+  frontend/yarn.lock` and `rm frontend/package-lock.json`
+- Tests: 13 new backend, 5 new frontend. Totals moved 383 -> 396 backend and 214 -> 219 frontend, with
+  the same 14 by-design failures. The backend tests hold: a created token works on an admin route and
+  the row stores only its SHA-256 plus the last four characters; revoking stops it at once; an operator
+  can read leads but gets 403 on accounts; two owners can revoke each other while you cannot revoke the
+  account you are using and the last owner cannot be revoked at all; the shared token works during
+  bootstrap and stops the moment an owner exists, unless `ADMIN_ALLOW_SHARED_TOKEN` is set; the list
+  never returns a token and reports whether the shared one still works; a recorded visit and an accepted
+  quote carry the person's name; a blank name, a role like "boss" and a malformed email are all refused;
+  and no token at all is the same 401 as a wrong one
+- Decisions / approvals: (a) The numbering. This log numbers Sam's order 1, 1b, 2, 3, 4, 5 and admin
+  accounts is **2**; the list given to Sam in this session numbered it 3. Sam said "3" and I took it as
+  admin accounts and said so in one line before starting, so the scheduler (this log's 3) has not been
+  touched. If Sam meant the scheduler, the correction is to build that next - nothing here conflicts
+  with it. (b) The shared token is not deleted. It works until the first live owner exists, because that
+  is how the first owner gets created, and `ADMIN_ALLOW_SHARED_TOKEN=true` keeps it working after that
+  for a deployment that wants both. (c) There is a shell escape hatch for a lost token:
+  `python -m adminauth --name "Sam" --role owner` from `backend/`, which prints the token once. (d) The
+  token is stored as SHA-256 with the last four characters kept in clear as a hint. Plain SHA-256 is the
+  right choice here and not a shortcut: the token is 32 random bytes, so there is no dictionary to run,
+  and it is never reused as a password anywhere else. (e) Accounts are owner-only for both reading and
+  writing - an operator does not learn who else holds access. (f) The person's name now lands on
+  `quote_sent`, `quote_accepted`, `booking_confirmed` and `install_recorded`; the shared token's actions
+  still say "shared token", which is honest, and the day accounts are switched on the distinction
+  disappears on its own. (g) The nav grew to six items, which is the point where it should stop growing -
+  a seventh needs something else removed first
+- Progress against Sam's build order: items 1, 1b and 2 are done and pushed. Item 3 (Monday scheduler),
+  item 4 (RLS on Supabase) and item 5 (SMS) are untouched. Ops blockers outside code, unchanged: SMTP is
+  console-only, every hosted shop is `is_demo`, and Supabase migrations `0005`-`0010` are unapplied
+- Blockers / risks: the first owner still has to be created with the shared token in a browser or from
+  the shell, so the env var stays in the Railway service until that has happened - and once an owner
+  exists, removing it is safe. A revoked account keeps its row, so `admin_users` grows slowly and
+  nothing prunes it, which is deliberate: the name on an old event has to keep resolving to a person.
+  There is no rate limit or lockout on the login, so a token is a bearer secret and nothing more; that
+  is a smaller exposure than the single shared token it replaced, not a solved problem. And there is
+  still no way to change a person's role - promoting an operator to owner means revoking and reissuing,
+  which is the honest form of it until someone asks for the other
+- Deployment: none. There is a new migration, so the Railway service will apply `0010` on its next
+  deploy through its existing `alembic upgrade head && ...` start command. Nothing here has been
+  deployed and Supabase is still at `0004`
+- Next action: item 3 in this log's numbering - the Monday scheduler. `POST /api/admin/receipts/run` is
+  already idempotent through `receipt_sent_at`, so the work is a trigger (Railway cron or a small
+  scheduler) plus one test that the same week cannot be sent twice through it
 - Snapshot updated: yes

@@ -209,7 +209,8 @@ def checked(session: Session, lead: Lead) -> dict:
     }
 
 
-def create(session: Session, lead: Lead, body: Optional[dict] = None) -> dict:
+def create(session: Session, lead: Lead, body: Optional[dict] = None,
+           actor: str = "operator") -> dict:
     """Draw the driver-facing quote from what the shop confirmed.
 
     The price comes from the confirmation unless the operator overrides it, because the shop's
@@ -283,7 +284,7 @@ def create(session: Session, lead: Lead, body: Optional[dict] = None) -> dict:
         lead.status = "quoted"
     session.flush()
 
-    _event(session, lead, "quote_sent", payload={
+    _event(session, lead, "quote_sent", actor=actor, payload={
         "quote_id": str(quote.id), "shop_id": str(shop.id), "shop_name": shop.name,
         "price_all_in_cents": price, "package_type": package,
         "expires_at": _aware(quote.expires_at).isoformat(),
@@ -292,7 +293,8 @@ def create(session: Session, lead: Lead, body: Optional[dict] = None) -> dict:
     return state(session, lead)
 
 
-def accept(session: Session, lead: Lead, quote_id, body: Optional[dict] = None) -> dict:
+def accept(session: Session, lead: Lead, quote_id, body: Optional[dict] = None,
+           actor: str = "operator") -> dict:
     """The driver said yes. Recorded by the operator; the public API stays read-only."""
     body = body or {}
     quote = _quote_or_404(session, lead, quote_id)
@@ -307,7 +309,7 @@ def accept(session: Session, lead: Lead, quote_id, body: Optional[dict] = None) 
     quote.status = "accepted"
     quote.accepted_at = _now()
     note = (str(body.get("note") or "").strip())[:500]
-    _event(session, lead, "quote_accepted", notes=note or None, payload={
+    _event(session, lead, "quote_accepted", actor=actor, notes=note or None, payload={
         "quote_id": str(quote.id), "price_all_in_cents": quote.price_all_in_cents,
         "shop_id": str(quote.shop_id)})
     session.flush()
@@ -349,7 +351,8 @@ def booking_blocked_reason(session: Session, lead: Lead) -> Optional[str]:
     return None
 
 
-def book(session: Session, lead: Lead, body: Optional[dict] = None) -> dict:
+def book(session: Session, lead: Lead, body: Optional[dict] = None,
+         actor: str = "operator") -> dict:
     """Book the visit. Refuses without a confirmation, and again without an accepted quote."""
     body = body or {}
     reason = booking_blocked_reason(session, lead)
@@ -367,7 +370,8 @@ def book(session: Session, lead: Lead, body: Optional[dict] = None) -> dict:
                          409)
 
     lead.status = "booked"
-    _event(session, lead, "booking_confirmed", notes=(str(body.get("note") or "").strip()[:500] or None),
+    _event(session, lead, "booking_confirmed", actor=actor,
+           notes=(str(body.get("note") or "").strip()[:500] or None),
            payload={
                "quote_id": str(quote.id), "shop_id": str(quote.shop_id),
                "price_all_in_cents": quote.price_all_in_cents,

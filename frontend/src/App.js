@@ -2,6 +2,7 @@ import "@/App.css";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { SiteProvider } from "@/context/SiteContext";
 import { captureAttribution } from "@/lib/attribution";
+import AdminAccountsPage from "@/pages/AdminAccountsPage";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import AdminDeskPage from "@/pages/AdminDeskPage";
 import AdminOffersPage from "@/pages/AdminOffersPage";
@@ -33,6 +34,7 @@ function App() {
           <Route path="/admin/leads" element={<AdminLeadsPage />} />
           <Route path="/admin/prospects" element={<AdminProspectsPage />} />
           <Route path="/admin/shops" element={<AdminShopsPage />} />
+          <Route path="/admin/accounts" element={<AdminAccountsPage />} />
           {/* The driver's quote link. Declared before /:citySlug or the city page would claim "q". */}
           <Route path="/q/:token" element={<QuotePage />} />
           {/* The shop's own private link, same idea and same place in the route order. */}

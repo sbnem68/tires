@@ -118,7 +118,11 @@ def test_every_api_route_is_read_only():
                             # Checkpoint 11: a signed shop's capacity, status and receipt address.
                             # It publishes no price - that is still /offers/{id}/publish, one at a
                             # time - and it cannot make an offer visible on its own.
-                            "/api/admin/shops/{shop_id}"}
+                            "/api/admin/shops/{shop_id}",
+                            # Checkpoint 12: who works the desk. Creating an account writes one row
+                            # and hands back a token once; revoking one writes a timestamp. Neither
+                            # touches a lead, a price or a driver, and both are owner-only.
+                            "/api/admin/accounts", "/api/admin/accounts/{account_id}"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes

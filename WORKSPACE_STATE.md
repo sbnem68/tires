@@ -10,7 +10,9 @@ newest entry and its Status Snapshot for the one-screen version of this file and
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0037 commit (the shop's one-tap reply to an ask; before it AG-0036's log
+- Current main HEAD: the AG-0048 commit (named admin accounts; before it AG-0047's shop onboarding route,
+  AG-0046's came / did not come, AG-0045's promise line, AG-0044's notice line; and before those
+  AG-0037's shop one-tap reply to an ask; before it AG-0036's log
   correction, AG-0035's operator Today screen, AG-0034's weekly
   receipt run, then AG-0033, the shop's receipt
   and the driver's freshness line, then AG-0032's handoff and `848fc12`, the four-price listing and the
@@ -129,8 +131,8 @@ newest entry and its Status Snapshot for the one-screen version of this file and
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0043): frontend 203 of 203 across 17 suites; backend
-  357 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0048): frontend 219 of 219 across 19 suites; backend
+  396 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
@@ -140,7 +142,11 @@ newest entry and its Status Snapshot for the one-screen version of this file and
   south demo shop has listed a used set since AG-0026. `scripts/agent_log_check.py` reports one
   pre-existing problem, AG-0022 missing its `Files changed` field; it is left uncorrected because the
   log is append-only.
-- Latest migration head: `0008_lead_ask_reply_token` locally (one nullable, unique column on `leads`;
+- Latest migration head: `0010_admin_users` locally (the `admin_users` table, applied to the local test
+  database only; never run against a hosted database). The migration does not carry a token from the
+  old world into the new one - the shared `ADMIN_TOKEN` keeps working until the first owner account
+  exists, so the first owner is created with it and the env var can then be removed. Before it,
+  `0009_lead_recheck_requested` and `0008_lead_ask_reply_token` locally (one nullable, unique column on `leads`;
   never run against a hosted database). Before it `0007_shop_receipt_sent_at` locally (single head, applied to the local test
   database; Supabase is still at `0004` and has not been migrated). AG-0034 adds one nullable timestamp
   so the weekly receipt run is idempotent without a job table. AG-0030 adds `shops.offer_slot_limit` (default 4, even and at least 2)
@@ -155,7 +161,7 @@ newest entry and its Status Snapshot for the one-screen version of this file and
   no agreed offers locally, so the first real availability conversation needs one signed shop's prices
   imported; budget tiers start at "Under $400"; the city badge reads "Not open for requests yet" while
   demo prices are shown, because Ottawa is `onboarding` in the seed.
-- Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); **GitHub access is resolved** (GitHub CLI authenticated in the Perplexity cloud sandbox; `main` pushed 2026-12-08, see `AGENT_LOG.md` AG-0001) — pushes from a sandbox without `gh` still need Sam's token; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; admin page is token-gated rather than account-based.
+- Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); **GitHub access is resolved** (GitHub CLI authenticated in the Perplexity cloud sandbox; `main` pushed 2026-12-08, see `AGENT_LOG.md` AG-0001) — pushes from a sandbox without `gh` still need Sam's token; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; the admin page now has named accounts (AG-0048), but there is no rate limit or lockout on them, and no way to change a role without reissuing a token.
 - Local staging scenario (local only): `backend/scenario_open_city.py --city hamilton --demo` opens a
   city on a throwaway database with two chooseable demo shops built from Sam's master list, eight offers
   across two sizes (each now carrying three drawn pictures), indexing off and an honest staging approval
