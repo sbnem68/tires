@@ -72,7 +72,11 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-10 00:35 by AG-0090 (the relay walked end to end in one test on
+- Updated (UTC): 2026-12-09 18:40 by AG-0091 (PR #18 **merged** as `a90f276` on Sam's "merge . approved.";
+  the deploy applied `0018` to the hosted database and `GET /api/health` now reports `0018` with
+  `email_settings` present and empty. Main is at this commit; the mailbox screen is live and unconfigured.
+  Next: the shop's own journey walked end to end, as if it had been onboarded)
+- Updated (previous, AG-0090): 2026-12-10 00:35 by AG-0090 (the relay walked end to end in one test on
   `build/email-settings`, plus a mailbox an owner can configure: `email_settings` + migration `0018`
   (local only), `GET/PUT /api/admin/settings/email`, `POST .../email/test`, the `settings_test` email
   kind, and `/admin/settings` behind the owner gate. Hosted project re-measured read-only: `0017`, 4
@@ -4519,4 +4523,32 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: open the PR against `main`, watch CI (backend, frontend, log), then ask Sam for the word
   to merge - and, separately, for the shop email addresses, since without them no ask can leave the
   building even with a perfect mailbox
+- Snapshot updated: yes
+
+### AG-0091 — 2026-12-09 18:40 UTC — Merged, deployed, `0018` applied
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "merge . approved." in the working thread
+- Branch / base / HEAD: `main` at `a90f276` (the PR #18 merge of `564b7fc`), level with `origin/main`
+- Checkpoint / authorisation: Sam gave explicit merge approval for PR #18 in the thread. Merging deploys,
+  and this branch carries `0018`, so the merge itself is the authorisation to apply it to the hosted
+  database - the same route PR #14 took
+- Scope claimed: merge PR #18, verify the deploy and the migration on the host, correct the snapshot.
+  Nothing else is touched in this entry
+- Files changed: `AGENT_LOG.md` only (the branch is deleted after the merge)
+- Commands run: `gh pr merge 18 --merge`, `git pull --ff-only`, `curl -s https://t4.up.railway.app/api/health`
+  (four times, twenty seconds apart), one read-only `select count(*) from email_settings` against the
+  hosted project
+- Tests: no code changed, so the suites are AG-0090's, already green in CI on the merged commit
+  (backend, frontend and log all passed on the PR). Verified instead: `/api/health` went `0017` -> one
+  502 during the redeploy -> `0018` with `database: connected`; `email_settings` exists on the hosted
+  database with **0 rows**, which is the designed first state (nothing saved means every setting falls
+  back to the environment, exactly as before)
+- Decisions / approvals: merge strategy `--merge`, matching PRs #10-#17, so the slice stays one readable
+  commit. Branch `build/email-settings` is deleted after the merge
+- Blockers / risks: the live mailbox is still unconfigured and still unreachable for shops (no shop has
+  an address). The 502 during a Railway redeploy is the known blip `uptime.yml` retries through; it was
+  not a lasting failure. The shared token remains the only key on the host, since there are still zero
+  named accounts
+- Next action: walk the shop's experience end to end as if it had been onboarded - intake link, the first
+  ten minutes, prices, the ask, the reply, the receipt - and record what breaks
 - Snapshot updated: yes
