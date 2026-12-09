@@ -1008,3 +1008,34 @@ write `none` rather than leaving a field blank.
 - Next action: Sam connects the service to `sbnem68/tires`, branch `main`, root directory `/`; the
   first build then runs the migrations and the seed, and `/api/health` should report `0004`
 - Snapshot updated: yes
+### AG-0021 — 2026-12-09 04:45 UTC — The preview opens two cities with demo shops so a driver can test
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020
+- Branch / base / HEAD: `main` from `3a57ab1`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Sam reported "the wizard for drivers i cant test when i go
+  to t4.up.railway.app"; making a walkable preview is what he asked for
+- Scope claimed: the preview's boot data only. The container now runs `scenario_open_city.py` for
+  hamilton and toronto after the seed, on staging and development only, and the built-in demo shops
+  are named for the city they land in. No application code, model, migration or route changed
+- Files changed: `Dockerfile` (boot command), `backend/scenario_open_city.py` (demo shop names),
+  this file
+- Why: the first deploy reached `0004` but `seed.py` writes all 28 cities as `planned` with no shops,
+  so `/api/public/offers` returned an empty list and the wizard ended on "no matching offers".
+  Observed live, after the AG-0020 deploy: `/api/health` `0004`, `main.52afc1d1.js`, locations
+  hamilton `planned`
+- Commands run: `git push origin main`; then, against the live host, repeated `curl` on
+  `/api/public/offers?city=hamilton&need=buy_4_tires&size=225%2F65R17` until the boot scenario had run
+- Tests: no pytest run (no Postgres in this sandbox). Verified live instead: hamilton `launch_status`
+  is `live`, four offers return with `shop_name` "Demo Hamilton Tire South" and three photos each, a
+  photo URL returns 200 `image/jpeg` at 32,627 bytes, `/api/public/locations` now lists hamilton live
+  alongside ottawa and toronto, and the site still serves `main.52afc1d1.js`. A `buy_2_tires` query
+  correctly returns no offers, because the scenario pair is sold as sets of four
+- Decisions / approvals: two cities rather than one, because Sam tests from Toronto; the demo names
+  follow the city so a Toronto walkthrough does not show a Hamilton shop; slugs stay fixed so reruns
+  match rows; the production path still never runs the scenario
+- Blockers / risks: every price, shop and photograph in the preview is invented and flagged demo; the
+  `onboarding` city (ottawa) still only offers interest registration, which is correct behaviour.
+  Toronto is now `live` in the preview database, so it no longer exercises the planned-city path
+- Next action: Sam walks the wizard from the home page, picks Toronto or Hamilton, size `225/65R17`,
+  a set of four, and follows it to a request and a quote
+- Snapshot updated: yes

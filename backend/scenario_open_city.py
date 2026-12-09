@@ -276,7 +276,12 @@ def run(session: Session, city_slug: str, count: int, csv_text: Optional[str],
             "offers": DEMO_SHOPS[i % len(DEMO_SHOPS)]["offers"],
         } for i, row in enumerate(rows)]
     else:
-        shops = DEMO_SHOPS[:count]
+        # The built-in pair is named for the city it lands in, so a walkthrough in Toronto does not
+        # show a Hamilton shop. Slugs stay fixed, so reruns still match the same rows.
+        shops = [
+            {**spec, "name": spec["name"].replace("Hamilton", city.name)}
+            for spec in DEMO_SHOPS[:count]
+        ]
 
     made = add_shops(session, city, shops, note)
     return {
