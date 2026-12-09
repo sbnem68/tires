@@ -29,6 +29,13 @@ below in order. Do not skip step 1 and do not skip step 6.
    failures are expected; do not "fix" them by changing tests or seeds).
 6. **Log.** Append an entry to `AGENT_LOG.md` using the template in that file, refresh the Status
    Snapshot, and release your claim. Then run `python3 scripts/agent_log_check.py`.
+   - **Assume you will be stopped without warning.** Credits run out, connections drop. Every slice
+     ends with a pushed entry that names the exact state: what runs, the command you ran and its count,
+     what is half-written, and one next action. If a slice will not finish in this session, push a
+     handoff entry first and mark it as one in the title; never hold half-finished work locally.
+   - A commit whose tests were not run says so in the entry and in the commit message.
+   - One slice, one push: do not batch unfinished slices, so every commit behind you is trustworthy.
+   - This is not optional and does not need asking. It is the reason the log exists.
 7. **Push.** Commit the work and the log entry together and push immediately. Finished, tested work is
    never held locally — that is a standing instruction from Sam.
 8. **Enable the guard once per clone.** `git config core.hooksPath .githooks`. The pre-commit hook then

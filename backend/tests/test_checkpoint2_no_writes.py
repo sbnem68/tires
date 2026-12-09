@@ -58,6 +58,7 @@ def test_every_api_route_is_read_only():
     assert routes, "expected the API to expose at least the health and public routes"
     allowed_write_routes = {"/api/admin/offers/import", "/api/admin/offers/{offer_id}/publish",
                             "/api/admin/offers/{offer_id}/pause", "/api/admin/prospects/import",
+                            "/api/admin/prospects/{prospect_id}", "/api/admin/prospects/{prospect_id}/convert",
                             "/api/public/leads", "/api/public/interest"}
     for route in routes:
         if route.path in allowed_write_routes:
@@ -83,7 +84,9 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
         if path in ("/api/public/leads", "/api/public/interest"):
             assert response.status_code == 422, response.text
             continue
-        assert response.status_code in (401, 403, 404, 503), f"POST {path} returned {response.status_code}"
+        # 405 is legitimate: PATCH-only admin routes refuse a POST before any token check runs.
+        assert response.status_code in (401, 403, 404, 405, 503), \
+            f"POST {path} returned {response.status_code}"
     assert record_counts() == before
 
 

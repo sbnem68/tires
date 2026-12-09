@@ -158,6 +158,50 @@ def list_prospects(city: str = Query("", max_length=120),
     }
 
 
+def _prospect(session: Session, prospect_id: UUID) -> Prospect:
+    prospect = session.get(Prospect, prospect_id)
+    if prospect is None:
+        raise HTTPException(status_code=404, detail="Prospect not found")
+    return prospect
+
+
+@router.patch("/prospects/{prospect_id}")
+async def update_prospect(prospect_id: UUID, request: Request,
+                          session: Session = Depends(get_session)):
+    """Record a call: the contact status and the operator's note. Nothing else is editable here."""
+    prospect = _prospect(session, prospect_id)
+    try:
+        prospect_rules.update(session, prospect, await request.json())
+    except prospect_rules.ProspectError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    session.commit()
+    session.refresh(prospect)
+    return prospect_rules.serialize(prospect, session.get(City, prospect.city_id))
+
+
+@router.post("/prospects/{prospect_id}/convert")
+async def convert_prospect(prospect_id: UUID, request: Request,
+                           session: Session = Depends(get_session)):
+    """The shop said yes: create the partner record, still `onboarding` and not public.
+
+    This is the step that turns a call list into a partner. It publishes nothing: offers still have to
+    be agreed and imported before a driver can see anything.
+    """
+    prospect = _prospect(session, prospect_id)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    try:
+        shop = prospect_rules.convert(session, prospect, body if isinstance(body, dict) else {})
+    except prospect_rules.ProspectError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    session.commit()
+    return {"shop": {"id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
+                     "city": (session.get(City, shop.city_id).name if shop.city_id else None)},
+            "prospect": prospect_rules.serialize(prospect, session.get(City, prospect.city_id))}
+
+
 @router.get("/leads")
 def list_leads(status: str = Query("", pattern="^$|^(new|matched|quoted|booked|completed|lost|needs_operator_review)$"),
                city: str = Query("", max_length=120),

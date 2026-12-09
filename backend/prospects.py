@@ -19,13 +19,16 @@ from __future__ import annotations
 import csv
 import io
 import re
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import leads as lead_rules
-from models import City, InterestRegistration, Prospect
+
+WORKED_STATUSES = ("contacted", "interested", "declined", "converted")
+from models import City, InterestRegistration, Prospect, Shop
 
 IMPORT_SOURCE = "Shops master list"
 STAGE_STATUSES = (
@@ -284,3 +287,70 @@ def _priority(prospects: int, converted: int, waiting: int) -> str:
     if waiting:
         return "demand_needs_shops"
     return "not_started"
+
+
+class ProspectError(ValueError):
+    """A refusal the operator can read and act on."""
+
+
+def slug_for(session: Session, name: str) -> str:
+    """A unique, readable slug. Collisions get a numeric suffix rather than failing the conversion."""
+    base = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")[:140] or "shop"
+    candidate, n = base, 2
+    while session.scalar(select(Shop.id).where(Shop.slug == candidate)) is not None:
+        candidate = f"{base}-{n}"
+        n += 1
+    return candidate
+
+
+def update(session: Session, prospect: Prospect, payload: dict) -> Prospect:
+    """Record what happened on a call. Only the two fields an operator actually owns."""
+    status = (payload.get("contact_status") or "").strip()
+    if status:
+        if status not in ("not_contacted", "contacted", "interested", "declined", "converted"):
+            raise ProspectError(f"Unknown contact status: {status}.")
+        if status == "converted" and prospect.converted_shop_id is None:
+            raise ProspectError("Mark the shop as signed to record a conversion; a label alone would "
+                                "claim a partner that does not exist.")
+        if status == "not_contacted" and prospect.contact_status in WORKED_STATUSES:
+            raise ProspectError("Work already recorded on this shop cannot be reset to not called.")
+        prospect.contact_status = status
+        if status != "not_contacted":
+            prospect.last_contacted_at = datetime.now(timezone.utc)
+    if "notes" in payload:
+        prospect.notes = (payload.get("notes") or "").strip()[:999] or None
+    return prospect
+
+
+def convert(session: Session, prospect: Prospect, payload: dict) -> Shop:
+    """A called shop said yes: create the shop record so it can be onboarded.
+
+    The shop starts as `onboarding`, never `active` and never live, because a shop with no agreed
+    offers can receive nothing. Nothing is published and no driver is contacted by this.
+    """
+    if prospect.converted_shop_id is not None:
+        raise ProspectError("This shop is already signed.")
+    name = (payload.get("name") or prospect.business_name or "").strip()[:160]
+    if not name:
+        raise ProspectError("A shop needs a name.")
+    selling_used = "sells used tires" in (prospect.notes or "").lower()
+    shop = Shop(
+        city_id=prospect.city_id,
+        name=name,
+        slug=slug_for(session, name),
+        status="onboarding",
+        is_demo=False,
+        address=prospect.address,
+        phone=prospect.phone,
+        email=(payload.get("email") or prospect.email or None),
+        sells_used_tires=bool(payload.get("sells_used_tires", selling_used)),
+        notes=f"Converted from the prospect list on {datetime.now(timezone.utc).date().isoformat()}.",
+        approved_by=(payload.get("approved_by") or "operator")[:120],
+        approved_at=datetime.now(timezone.utc),
+    )
+    session.add(shop)
+    session.flush()
+    prospect.converted_shop_id = shop.id
+    prospect.contact_status = "converted"
+    prospect.last_contacted_at = datetime.now(timezone.utc)
+    return shop

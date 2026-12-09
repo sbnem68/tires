@@ -49,6 +49,16 @@ If this log and any other document disagree, **this log wins for "what is happen
    in this file.
 10. **Numbers are sequential.** Take the next `AG-####` after the highest existing entry. Do not
     renumber.
+11. **Write for a stop, not for a finish.** A session can end at any moment - exhausted credits, a
+    dropped connection, a closed laptop. So every slice, however small, ends with a pushed entry that
+    names the exact state: what runs, what was tested with which command, what is half-written, and the
+    single next action. If a slice will not finish, push a handoff entry *before* continuing rather than
+    holding work locally, and mark it as a handoff in its title. A commit whose tests have not been run
+    must say so in the entry and in the commit message. The next agent must be able to resume from the
+    entry alone, without reading the diff and without redoing finished work.
+12. **One slice, one push.** Do not batch several unfinished slices into one commit. Each pushed slice
+    with a green suite gets its own entry and its own commit, so a later agent can trust every commit
+    behind them.
 
 Validate the file before pushing:
 
@@ -62,7 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-08 by AG-0006
+- Updated (UTC): 2026-12-08 by AG-0007
 - Branch / HEAD: `main`, based on `7dd8938`, this entry's commit on top
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
@@ -84,7 +94,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| — | — | No active claims | — | — | — |
+| AG-0007 | Perplexity Computer `/root` | CP8 slice 2: prospect status update and prospect-to-shop conversion (`backend/prospects.py`, `backend/admin_api.py`, `frontend/src/pages/AdminProspectsPage.jsx`, tests) | `main` | 2026-12-08 03:30 | In progress - backend routes and tests written, frontend controls not started |
 
 ---
 
@@ -346,4 +356,38 @@ write `none` rather than leaving a field blank.
   city; that is the seed, not the list. A full-directory seed or the hosted database imports all 348
 - Next action: routing and shop alerts (CP8 core), starting with operator assignment of a lead to a
   converted shop
+- Snapshot updated: yes
+
+### AG-0007 — 2026-12-08 — Handoff entry: prospect status and conversion, in progress
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0006
+- Branch / base / HEAD: `main` from `960fdc2`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved by Sam 2026-12-08. Sam asked for this entry
+  explicitly: "if the build stops, i need a way that allows all the work to not be duplicated if
+  credits run out, thus it must be in a log update to the min in the respository for the next agent to
+  know". This entry is that safety record, written before the slice is finished
+- Scope claimed: the two actions that make the call list usable - `PATCH /api/admin/prospects/{id}`
+  (contact status and notes) and `POST /api/admin/prospects/{id}/convert` (a shop that said yes becomes
+  a partner). Deliberately left alone: routing, shop alerts, quotes, booking, lead status transitions
+- State at this commit, exactly: backend code and both routes are written and the import tests pass
+  (`python3 -m pytest -q tests/test_checkpoint8_prospects.py tests/test_checkpoint2_no_writes.py` ->
+  29 passed, after one fix to the no-writes probe so a PATCH-only route may answer 405). The 23 existing
+  prospect tests were not extended yet, so status update and conversion are covered only by the probe
+  tests, not by behavioural tests. The frontend has no controls for either action yet
+- Files changed: `backend/prospects.py`, `backend/admin_api.py`,
+  `backend/tests/test_checkpoint2_no_writes.py`, this file
+- Commands run: `python3 -c "import prospects, admin_api"`; the two test files above;
+  `python3 scripts/agent_log_check.py`; `git commit` and `git push origin main`
+- Tests: 29 passed across the two files, 0 failures. The full suite was not run for this entry, and the
+  frontend suites were not run, because this is a handoff commit rather than a finished slice
+- Decisions / approvals: a shop created by conversion is always `onboarding`, never `active` and never
+  live, because a shop with no agreed offers can receive nothing; a prospect cannot be labelled
+  `converted` without an actual shop record, so the label cannot claim a partner that does not exist;
+  work already recorded cannot be reset to `not called`; only `contact_status` and `notes` are editable
+  through this route
+- Next action: write the behavioural tests for status update and conversion,
+  add the status control and "mark signed" action to `/admin/prospects`, run the full backend and
+  frontend suites, then replace this entry with a completion entry naming AG-0007
+- Blockers / risks: none technical. The local database holds 86 real prospects imported from Sam's
+  list, so the prospect tests clear the pipeline inside their savepoint before asserting
 - Snapshot updated: yes
