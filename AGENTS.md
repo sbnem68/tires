@@ -61,6 +61,21 @@ below in order. Do not skip step 1 and do not skip step 6.
 - Demo partner data stays behind `is_demo` and out of production (`APP_ENV=production`).
 - Secrets live in environment variables only.
 
+## Admin access
+
+The `/api/admin` routes take one of two bearer tokens:
+
+- An account token from `admin_users`, created on `/admin/accounts` (owner only) or from the shell with
+  `cd backend && python -m adminauth --name "Sam" --role owner`. It is shown once at creation and stored
+  as a SHA-256, so it cannot be looked up later - only revoked and reissued.
+- The shared `ADMIN_TOKEN` environment variable, which still works only while no live owner account
+  exists, or always with `ADMIN_ALLOW_SHARED_TOKEN=true`. It is the bootstrap: create the first owner with
+  it, then remove it from the deployment.
+
+An `operator` works the desk; an `owner` can also add and revoke accounts. Every quote, booking and
+recorded visit is stamped with the account's name, so a `lead_events` row says who and not just
+"operator".
+
 ## Test commands
 
 ```bash

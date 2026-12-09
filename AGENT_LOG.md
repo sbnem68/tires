@@ -72,10 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 07:55 by AG-0048 (this sandbox's clock reports 07:55 while AG-0047 stamped
-  09:05 an hour earlier, so the clock is drifting backwards; treat the sequence of entries, not the
-  times, as the order)
-- Branch / HEAD: `main` at AG-0048's commit (its parent is AG-0047's commit `e5888b2`)
+- Updated (UTC): 2026-12-09 08:10 by AG-0049 (documentation sync; this sandbox's clock reported 07:55
+  for AG-0048 after 09:05 for AG-0047, so treat the sequence of entries, not the times, as the order)
+- Branch / HEAD: `main` at AG-0049's commit (its parent is AG-0048's commit `8479be6`)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -156,7 +155,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0048 | Perplexity Computer `/root` | admin accounts: `admin_users` + migration `0010`, `adminauth.py`, `/api/admin/accounts` (owner-only), actor names on the quote/booking/visit events, the `/admin/accounts` screen, and their tests | `main` | 2026-12-09 07:40 | done, pushed with its entry |
+| AG-0049 | Perplexity Computer `/root` | documentation sync after AG-0048: `README.md` and `AGENTS.md` now describe named accounts, verified the repo state end to end | `main` | 2026-12-09 08:05 | done, pushed with its entry |
 
 ---
 
@@ -2332,4 +2331,48 @@ read the "Half-written" block before you touch code.
 - Next action: item 3 in this log's numbering - the Monday scheduler. `POST /api/admin/receipts/run` is
   already idempotent through `receipt_sent_at`, so the work is a trigger (Railway cron or a small
   scheduler) plus one test that the same week cannot be sent twice through it
+- Snapshot updated: yes
+
+### AG-0049 — 2026-12-09 08:10 UTC — Documentation sync, and a check that the repository is actually current
+
+- Agent / session: Perplexity Computer, `/root`; Sam asked to "make sure all is available on the
+  repository and logged and up to date"
+- Branch / base / HEAD: `main` from `8479be6` (AG-0048), ended at this entry's commit
+- Checkpoint / authorisation: none opened; this is the documentation-only follow-up AG-0048 named as its
+  remaining gap, done under Sam's standing instruction that docs must not lag the build
+- Scope claimed: verification of the repository state, and the two documents that described admin access
+  in pre-AG-0048 terms. Deliberately left alone: every other document (the planning docs `plan.md` and
+  `CHECKPOINTS.md` describe what was planned at the time and are correct as history), all code, all
+  migrations
+- Files changed: `README.md` (the CP5 row, the sign-in row, and the backend file list - `adminauth.py`
+  added, `admin_api.py` described as account-gated), `AGENTS.md` (a new "Admin access" section: the two
+  kinds of bearer token, the bootstrap order, which role can do what, and the fact that events carry a
+  name), `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `git fetch origin` then `git rev-parse HEAD` and
+  `git rev-parse origin/main` - both `8479be6`; `git status --short --branch` - clean, `## main...origin/main`
+  with no ahead/behind; `git cat-file -e origin/main:<path>` for all six files AG-0048 added - all present
+  on the remote; `git show origin/main:AGENT_LOG.md | grep -c AG-0048` - 7 matches, so the entry is on the
+  remote and not only locally; `git status --ignored --short` filtered for build output, caches, `.env`
+  and virtualenvs - nothing that should have been committed; `alembic heads` - `0010 (head)`, a single
+  head; `alembic current` against the local test database - `0010 (head)`; `python3
+  scripts/agent_log_check.py` - one failure, the pre-existing AG-0022 missing `Files changed`, unchanged
+  by this session
+- Tests: none run - no code changed. The counts recorded in the Status Snapshot are AG-0048's: backend 396
+  pass / 14 by-design failures, frontend 219 across 19 suites, build compiling
+- Decisions / approvals: `plan.md` and `CHECKPOINTS.md` keep their `ADMIN_TOKEN` language on purpose. They
+  are dated records of what was planned and approved at a checkpoint, and rewriting them would falsify
+  that record; `AGENTS.md` is the live instruction, so the live truth went there. `WORKSPACE_STATE.md`'s
+  own run commands still say `ADMIN_TOKEN=test-token`, which remains correct: the shared token is exactly
+  what a fresh local database needs before any account exists
+- Blockers / risks: the repository is current, the deployment is not. `t4.up.railway.app` last reported
+  `0009` and AG-0048 adds migration `0010`, so the next push to `main` will apply a new table on a
+  live-ish service through the existing `alembic upgrade head` start command. That migration only creates
+  `admin_users`; it changes nothing existing, and the shared token keeps working on the deployed build
+  because no owner account exists there yet
+- Progress against Sam's build order: items 1, 1b and 2 are done and pushed. Items 3 (Monday scheduler),
+  4 (RLS on Supabase) and 5 (SMS) are untouched. Ops blockers outside code, unchanged: SMTP is
+  console-only, every hosted shop is `is_demo`, Supabase migrations `0005`-`0010` are unapplied
+- Deployment: none
+- Next action: item 3 in this log's numbering - the Monday scheduler, as a trigger for the already
+  idempotent `POST /api/admin/receipts/run`
 - Snapshot updated: yes

@@ -23,7 +23,7 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | 2 | Tire Match wizard: city and need steps | Built and verified — awaiting approval |
 | 3 | Tire-size entry (manual and Wheel-Size embed) | Approved 2026-12-08; live widget blocked on Wheel-Size domain authorization |
 | 4 | Preferences (priority, budget cap, urgency) | Approved 2026-12-08 |
-| 5 | Shop and offer database, admin API and page | Approved 2026-12-08; demo data only, admin page is token-gated |
+| 5 | Shop and offer database, admin API and page | Approved 2026-12-08; demo data only, admin access is now named accounts (AG-0048) |
 | 6 | Offer matching and display | Approved 2026-12-08 |
 | 7 | Lead capture, driver confirmation, operator alert, admin lead inbox | Approved 2026-12-08, conditional on driver conversion |
 | 8–14 | Routing, quotes, installs, admin polish, multi-city, deployment | Not started |
@@ -37,7 +37,7 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | Database | PostgreSQL, SQLAlchemy 2 models, Alembic migrations, psycopg 3 driver |
 | Hosting plan | Backend + PostgreSQL on Railway, frontend on Vercel (not deployed yet) |
 | Notifications (Checkpoint 7) | Email first; structured so SMS can be added later |
-| Sign-in | Drivers never sign in. The admin area (Checkpoint 5+) will require sign-in |
+| Sign-in | Drivers never sign in. The admin area uses named accounts: a token per person, owner or operator, revocable on its own (AG-0048) |
 
 ## Project structure
 
@@ -50,8 +50,9 @@ backend/
   interest.py            Checkpoint 7 coming-soon interest: validation, de-duplication, demand_by_city
   prospects.py           Checkpoint 8 shop-list import (preview/confirm), duplicates, onboarding order
   notifications.py       Checkpoint 7 driver confirmation and operator alert (smtp | console | none)
-  admin_api.py           Token-gated admin API: offers import/publish/pause, prospects import,
-                         lead inbox and coming-soon demand (read-only)
+  adminauth.py           Who works the desk: named accounts, hashed tokens, owner vs operator, revoke
+  admin_api.py           Account-gated admin API: offers import/publish/pause, prospects import,
+                         lead inbox and coming-soon demand (read-only), shop onboarding, receipts
   settings.py            Environment-driven settings (APP_ENV, SITE_INDEXING_ENABLED)
   db.py                  Engine + session (reads DATABASE_URL)
   models.py              All tables

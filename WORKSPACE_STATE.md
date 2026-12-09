@@ -10,7 +10,7 @@ newest entry and its Status Snapshot for the one-screen version of this file and
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0048 commit (named admin accounts; before it AG-0047's shop onboarding route,
+- Current main HEAD: the AG-0049 commit (documentation sync; before it AG-0048's named admin accounts; before that AG-0047's shop onboarding route,
   AG-0046's came / did not come, AG-0045's promise line, AG-0044's notice line; and before those
   AG-0037's shop one-tap reply to an ask; before it AG-0036's log
   correction, AG-0035's operator Today screen, AG-0034's weekly
