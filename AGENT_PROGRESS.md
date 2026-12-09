@@ -598,3 +598,38 @@ notice as display only.
 Test log: backend 357 pass with the same 14 by-design failures; frontend 203 across 17 suites; build
 compiles. No migration; nothing deployed; Supabase still at `0004`.
 
+
+## 2026-12-09 - The desk signs in once, and the count is the fact (AG-0044 to AG-0060)
+
+The slices after AG-0043 stopped adding screens and started making the existing ones honest. Notice,
+promise, vehicle, "all-in" and the time a shop gives all became sentences the driver and the shop read
+in the same words, each drawn from one function so two screens cannot drift. AG-0046 recorded the
+outcome nobody had recorded: whether the booked driver came. AG-0047 closed the route from "signed" to
+"visible to drivers" by setting capacity at signing and showing, on an operator screen, why a shop's
+prices are not showing. AG-0048 replaced the single shared admin token with named accounts, so access
+can be given and taken one person at a time and every recorded action carries a name.
+
+AG-0054 then made that usable: one gate in front of all six admin screens, checked against
+`GET /api/admin/me` before a screen renders, held in `sessionStorage` only, with a Sign out, an email
+that must match the token's own, Accounts owner-only in both nav and API, and Today opening on the day's
+work. AG-0055 gave guessing a cost - eight failures in five minutes from one address buys a 429 with
+`Retry-After`, one good sign-in clears it - let a role change without reissuing a token, guarded the last
+owner, and made a `scheduler` account creatable from the screen so the Monday run can be armed without a
+shell.
+
+AG-0056 wrote the migration that closes the database itself: RLS on the 17 application tables in
+`public`, no policies, default deny, with a documented rollback and a local proof that the owner sees
+rows a granted stranger cannot. It is written, proved and unapplied on Supabase, which is a credentials
+problem rather than a code one. AG-0057 answered the listing question Sam kept asking: the tire count is
+now the fact everywhere - a 2 / 4 chip on the card, "all-in for 4 tires" on the price line, the count in
+the heading, the request summary, the receipt, the driver's confirmation and both lines of the shop's
+message - and the per-tire figure moved into a disclosure that calls itself a guide for comparing rather
+than a second charge.
+
+AG-0060 was verification rather than product: both suites re-run from an empty database, the sign-in
+contract checked against a live server, and the two documents that had drifted (`WORKSPACE_STATE.md`
+and the log's Status Snapshot) put back in line with `main`.
+
+Test log: backend 422 pass with the same 14 by-design failures; frontend 239 across 22 suites; production
+build compiles. Migrations `0005`-`0012` exist locally and are unapplied on Supabase, which sits at
+`0010`. Nothing is deployed; SMTP is console-only and SMS is blocked outside code.

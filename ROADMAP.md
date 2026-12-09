@@ -1382,6 +1382,32 @@ Use this template for future entries:
 - Status: Implemented and tested locally (backend 276 pass / 14 by-design failures, frontend 168 pass,
   production build compiles). Not deployed; Supabase remains at `0004`.
 
+### 2026-12-09 — The desk signs in once, the database closes, and the tire count is said plainly (AG-0044 to AG-0060)
+
+- Checkpoint: unnumbered slices inside Checkpoint 9's operator area, requested directly by Sam in the
+  working thread rather than through a checkpoint gate.
+- Type: Scope addition (named admin accounts, a scheduler credential, RLS) plus Correction (listing
+  vocabulary, the six token boxes, the log gate).
+- Proposed by: Sam, in the working thread: the driver's screens should say how many tires and what the
+  per-tire figure means; the desk should be one sign-in with a name on the work rather than one secret
+  pasted into six screens; and the database should stop being readable by an anonymous key.
+- Reason: a shared token pasted six times a day is lost on every refresh and cannot be attributed to a
+  person, and an anon key that can read a driver's phone number is the largest single exposure in the
+  build. The product model in section 1a is untouched: the driver still finds the tires first, the
+  request is still the gate, and nothing was written that implies stock, a booking or a shop checkout.
+- Impact: migration `0010` (named accounts, hashed tokens, roles, revoke), `0011` (the `scheduler` role),
+  `0012` (RLS on the 17 application tables in `public`, default deny, `alembic_version` deliberately
+  outside it); `backend/adminauth.py`, `backend/throttle.py`, `backend/admin_api.py` (`/api/admin/me`,
+  owner-only account routes, the scheduler path allowlist, per-caller failed-attempt counting);
+  `frontend/src/components/admin/AdminGate.jsx`, `src/lib/adminSession.js` and `src/lib/adminApi.js`
+  (one gate in `sessionStorage`, never `localStorage`, a cookie or the markup); six admin pages lose
+  their own token boxes; the tire count and the per-tire disclosure across the offer card, request
+  summary, receipt and shop messages.
+- Status: Implemented and tested locally (backend 422 pass / 14 by-design failures, frontend 239 across
+  22 suites, production build compiles), and re-verified from an empty database at AG-0060. Not
+  deployed. Supabase is at `0010` with RLS off, so `0012` is proved but unapplied until that project's
+  database URL is supplied; SMTP is console-only and SMS remains blocked outside code.
+
 ## 9. Agent Session Protocol
 
 **At the start of every session**

@@ -72,11 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 13:20 by AG-0060 (independent re-run of both suites on a database built from
-  empty, a live-server check of the sign-in behaviours, and the two stale documents corrected: this
-  snapshot and `WORKSPACE_STATE.md`. Times are indicative - treat the sequence of entries, not the
-  clock, as the order)
-- Branch / HEAD: `main` at AG-0059's commit `29a6d8f`, verified identical to `origin/main` before this
+- Updated (UTC): 2026-12-09 13:50 by AG-0061 (the three narrative documents that still stopped before the
+  admin-account work now describe it: `README.md`, `ROADMAP.md`'s change log and `AGENT_PROGRESS.md`.
+  Times are indicative - treat the sequence of entries, not the clock, as the order)
+- Branch / HEAD: `main` at AG-0060's commit `382a430`, verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -199,7 +198,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0057 | Perplexity Computer `/root` | Listing clarity: the tire count in plain words on every card, the request summary, the receipt and both shop/ driver messages; per-tire figure moved into a labelled disclosure | `main` | 2026-12-09 11:40 | done, this commit |
 | AG-0058 | Perplexity Computer `/root` | Documentation sync after AG-0056 and AG-0057: `WORKSPACE_STATE.md` migration head, Supabase RLS state, listing vocabulary | `main` | 2026-12-09 12:05 | done, this commit |
 | AG-0059 | Perplexity Computer `/root` | Correction: `cd6f1ce` was pushed while `agent_log_check.py` reported the snapshot-reference failure, fixed in `fbb2201` | `main` | 2026-12-09 12:25 | done, this commit |
-| AG-0060 | Perplexity Computer `/root` | Independent verification of AG-0054 to AG-0059: both suites from an empty database, live-server check of the sign-in behaviours, `WORKSPACE_STATE.md` and this snapshot refreshed, `AG-0022`'s missing `Files changed` field restored | `main` | 2026-12-09 13:00 | done, this commit |
+| AG-0060 | Perplexity Computer `/root` | Independent verification of AG-0054 to AG-0059: both suites from an empty database, live-server check of the sign-in behaviours, `WORKSPACE_STATE.md` and this snapshot refreshed, `AG-0022`'s missing `Files changed` field restored | `main` | 2026-12-09 13:00 | done, pushed as `382a430` |
+| AG-0061 | Perplexity Computer `/root` | Documentation backfill for AG-0044 to AG-0060: `README.md` sign-in row, env table and migration history; `ROADMAP.md` change-log entry; `AGENT_PROGRESS.md` narrative section. No product code | `main` | 2026-12-09 13:40 | done, this commit |
 
 ---
 
@@ -2885,4 +2885,38 @@ read the "Half-written" block before you touch code.
   only in this session's throwaway local database and were not written to any hosted project
 - Next action: apply `0012` to Supabase with that project's URL, then re-run the two receipt routes against
   the hosted service to confirm the scheduler account still answers 200 / 403 there
+- Snapshot updated: yes
+
+### AG-0061 — 2026-12-09 13:50 UTC — The three documents that stopped before the admin work now describe it
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering Sam's "only if it's logical to do
+  so" after the gap was reported in AG-0060's answer
+- Branch / base / HEAD: `main` from `382a430`, ended at this entry's commit
+- Checkpoint / authorisation: none opened. Documentation only: no product code, no migration, no deploy
+- Scope claimed: `README.md`, `ROADMAP.md` and `AGENT_PROGRESS.md` only. Deliberately left alone:
+  `AGENT_LOG.md`'s entries (append-only), `WORKSPACE_STATE.md` (brought current in AG-0060, and its numbers
+  are unchanged), `CHECKPOINTS.md` and `plan.md` (neither tracks slice ids, so neither had drifted), and
+  every file under `backend/` and `frontend/src/`
+- Files changed: `README.md` (sign-in row, environment table, migration history), `ROADMAP.md` (one
+  change-log entry for AG-0044 to AG-0060), `AGENT_PROGRESS.md` (one narrative section for the same
+  range), `AGENT_LOG.md` (this entry, the snapshot and the claim row)
+- Commands run: `git status --porcelain` -> clean at `382a430`; `grep` for the newest AG id in each
+  document, which is how the three stale files were found (`AGENT_PROGRESS.md` stopped at AG-0043,
+  `ROADMAP.md` at AG-0050, `README.md` at AG-0048, while `main` was at AG-0059); `python3
+  scripts/agent_log_check.py` -> `OK` before and after this entry
+- Tests: none run, and none needed: no executable file changed. The last full run stands at AG-0060 -
+  backend 422 pass / 14 by-design failures, frontend 239 of 239 across 22 suites, build compiles
+- Decisions / approvals: (a) `README.md` and `ROADMAP.md` were worth correcting because both state facts a
+  reader would act on: the environment table omitted `ADMIN_TOKEN`, its bootstrap rule, the shared-token
+  override and the whole SMTP block, and the migration history stopped at `0003` while the head is `0012`.
+  Those are instructions that were wrong, not history that was thin. (b) `AGENT_PROGRESS.md` got one
+  consolidated section for AG-0044 to AG-0060 rather than sixteen copied entries: it exists so a later
+  agent does not rebuild finished work, and the granular record is this log. Restating each entry would
+  duplicate the thing it points at. (c) ROADMAP's binding product model in section 1a was not touched, and
+  the new change-log entry says so explicitly
+- Blockers / risks: none new. The same two remain outside the code: migration `0012` is unapplied on
+  Supabase `yhvnhzkwbvbfpozofjnw` (at `0010`, 18 open tables) and needs that project's database URL, and
+  SMTP/SMS are unconfigured, so nothing sends in production. `README.md` still states Python 3.11, which
+  matches the `Dockerfile` and Railway rather than the 3.14 this sandbox ran the suites on
+- Next action: apply `0012` to Supabase, then re-run the two receipt routes against the hosted service
 - Snapshot updated: yes
