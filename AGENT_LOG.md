@@ -152,6 +152,9 @@ Updated by the most recent entry. Keep to one screen.
      turns all 17 off again. Supabase is still at `0010` with all 18 tables open, so one
      `alembic upgrade head` with that project's credentials closes it. AG-0052 measured the count: 18
      tables, and the remediation SQL the snapshot once described did not exist until now.
+  4c. **The log checker lies about its exit code** - KNOWN, NOT FIXED (AG-0059). `scripts/agent_log_check.py`
+     prints its verdicts and then exits zero, so a failing check reads as a pass to any shell chain. It is
+     recorded there rather than changed, because it is the gate other agents rely on.
   4b. **Two tires or four, said once** - DONE (AG-0057). The count is the fact and the shop's word for it
      ("pair", "set of 4") only ever sits beside the number: a chip on each offer card, "all-in for 4
      tires" on the price line, the count in the heading, in the request summary, on the receipt after
@@ -187,6 +190,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0056 | Perplexity Computer `/root` | RLS migration `0012` for the 17 application tables in `public`, default deny, documented rollback, proved locally; applying it to Supabase is Sam's step | `main` | 2026-12-09 10:10 | done, this commit |
 | AG-0057 | Perplexity Computer `/root` | Listing clarity: the tire count in plain words on every card, the request summary, the receipt and both shop/ driver messages; per-tire figure moved into a labelled disclosure | `main` | 2026-12-09 11:40 | done, this commit |
 | AG-0058 | Perplexity Computer `/root` | Documentation sync after AG-0056 and AG-0057: `WORKSPACE_STATE.md` migration head, Supabase RLS state, listing vocabulary | `main` | 2026-12-09 12:05 | done, this commit |
+| AG-0059 | Perplexity Computer `/root` | Correction: `cd6f1ce` was pushed while `agent_log_check.py` reported the snapshot-reference failure, fixed in `fbb2201` | `main` | 2026-12-09 12:25 | done, this commit |
 
 ---
 
@@ -2787,5 +2791,33 @@ read the "Half-written" block before you touch code.
 - Progress against Sam's build order: items 1-4 done in code, item 4 pending one command from Sam; item 5
   (SMS) blocked outside code
 - Next action: Sam runs `alembic upgrade head` against Supabase, or supplies the URL for it to be run
+- Snapshot updated: yes
+
+### AG-0059 — 2026-12-09 12:30 UTC — A commit went up with the checker still complaining
+
+- Agent / session: Perplexity Computer `/root`, this thread, correcting its own push from minutes earlier
+- Branch / base / HEAD: `main` from `fbb2201`, ended at this entry's commit
+- Checkpoint / authorisation: none opened; correction only. No code changed
+- Scope claimed: one fact about `cd6f1ce`. `scripts/agent_log_check.py` was run before that commit and
+  reported two problems, not one: the known `AG-0022` field, plus "Status Snapshot does not reference the
+  newest entry AG-0058". The commit and push followed anyway, because the script exits zero and the shell
+  chain carried on. `fbb2201` fixed the second problem by writing AG-0056, AG-0057 and AG-0058 into the
+  build-order list, and the checker now reports only the known `AG-0022` failure. Deliberately left alone:
+  the two commits themselves, and the script's exit code
+- Files changed: `AGENT_LOG.md`
+- Commands run: `python3 scripts/agent_log_check.py` at `d001cae` -> 2 problems; after `fbb2201` -> 1,
+  the known `AG-0022`; no test suites, because nothing executable changed
+- Tests: none
+- Decisions / approvals: (a) The slip is recorded rather than quietly fixed, because the log's value is
+  that a later agent can trust it. A push that skipped a failing check is exactly the kind of thing the
+  next agent needs to know happened. (b) `scripts/agent_log_check.py` printing a violation and exiting
+  zero is the root cause; changing it is outside this slice and would alter a gate Sam relies on, so it is
+  written down here as the next improvement rather than done unannounced
+- Blockers / risks: the script's zero exit makes it easy for any agent to repeat this. Until its exit code
+  matches its verdict, every run has to be read, not just trusted
+- Progress against Sam's build order: unchanged by this entry - items 1-4 done in code with item 4 waiting
+  on one command from Sam, item 5 blocked outside code
+- Next action: apply migration `0012` to Supabase `yhvnhzkwbvbfpozofjnw` (currently `0010`), which needs
+  that project's database URL
 - Snapshot updated: yes
 
