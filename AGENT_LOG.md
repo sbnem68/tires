@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 07:15 by AG-0035 (sandbox clock; the earlier entries were stamped from the
+- Updated (UTC): 2026-12-09 07:25 by AG-0036 (correction; sandbox clock; the earlier entries were stamped from the
   user's machine, which reads about 45 minutes ahead of it)
-- Branch / HEAD: `main` at AG-0035's commit (its parent is `c402b54`)
+- Branch / HEAD: `main` at AG-0036's commit (its parent is `77cc08c`, AG-0035)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -1611,4 +1611,23 @@ read the "Half-written" block before you touch code.
   Nothing deployed, Supabase still at `0004`
 - Next action: the one-tap reply in the ask email (Yes / Change / Gone), which is the change most
   likely to move the answer rate, then a per-shop page holding the listing, the receipt and the link
+- Snapshot updated: yes
+
+### AG-0036 — 2026-12-09 07:25 UTC — Correction: AG-0035 was built without a claim row
+
+- Agent / session: Perplexity Computer (`/root`), same session
+- Branch / base / HEAD: `main` from `77cc08c`, ended at this entry's commit
+- Checkpoint / authorisation: documentation correction only
+- Scope claimed: this correction, and nothing else
+- Files changed: `AGENT_LOG.md` only
+- Commands run: `python3 scripts/agent_log_check.py` -> the same single pre-existing AG-0022 failure
+- Tests: not run; no code changed
+- Decisions / approvals: rule 2 says claim before you build. AG-0035 was built and pushed without a
+  claim row: the insertion into the Active Claims table silently did not match, the file was written
+  anyway, and the row was never verified before the commit. Nothing stale is left behind - the table is
+  empty - so no row needs releasing. Recorded here rather than amended into AG-0035, because entries
+  are append-only. The fix is procedural: verify the claim row is present before writing any code, not
+  before pushing
+- Blockers / risks: none technical
+- Next action: the one-tap reply in the ask email (Yes / Change / Gone)
 - Snapshot updated: yes
