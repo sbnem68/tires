@@ -72,7 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 17:55 by AG-0086 (the access portal built on `build/access-portal`: an emailed,
+- Updated (UTC): 2026-12-09 17:40 by AG-0087 (PR **#16** opened for AG-0086; CI green on `e001c4d` for
+  backend, frontend and log. Awaiting Sam's word to merge, because merging applies `0017` to the hosted
+  database. AG-0086 before it built the access portal: an emailed,
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
@@ -4256,4 +4258,41 @@ confirmation would go. The day SMTP is set, the same code delivers - there is no
 - Next action: merge `build/access-portal` (which applies `0017`), then set SMTP and `EMAIL_REPLY_TO`, then
   create the first owner account and check that `/access` emails a link that opens `/admin/desk`. After
   that, `RELAY_AUTOMATION_PLAN.md` slice A - the recheck row on the desk and an honest "gone" answer
+- Snapshot updated: yes
+
+### AG-0087 — 2026-12-09 17:40 UTC — The access portal is a pull request, and CI says so
+
+- Agent / session: Perplexity Computer `/root`, this thread, after Sam asked that progress be logged and
+  pushed as each task finishes so a successor can resume without duplicating work
+- Branch / base / HEAD: `build/access-portal` at `e001c4d`, pushed; PR **#16** opened against `main`.
+  `main` is still `a6f639a` and the hosted database is still at `0016`
+- Checkpoint / authorisation: checkpoint 12, continuation of AG-0086. The request approved building, not
+  deploying, so nothing was merged. Merging is Sam's word because it runs `alembic upgrade head` on the
+  hosted database
+- Scope claimed: log only. No code, migration, test or workflow changed in this commit
+- Files changed: `AGENT_LOG.md`
+
+**What CI proves.** `.github/workflows/tests.yml` runs only on pushes to `main` and on pull requests to it,
+so a branch push alone produces no run; opening PR #16 is what put the branch in front of CI. Run
+`48363356572` finished **success** on all three jobs: `backend` (the 14 by-design failures named and
+deselected, migrations applied, preview seed), `frontend` (suite plus production build) and `log`
+(`scripts/agent_log_check.py`). That confirms the local numbers in AG-0086 on a clean machine: 521 passed /
+14 deselected backend, 279 frontend tests across 27 suites, build compiles.
+
+**State a successor needs, in one place.** PR #16 is open, green and mergeable; nothing is queued behind it.
+Merging applies `0017_access_links` and re-runs the seed (idempotent, and this migration adds no seed rows).
+The portal then needs two environment variables - SMTP credentials and `EMAIL_REPLY_TO` - before a link can
+reach an inbox; until then `/access` prints the honest sentence and `emails.send` records `held` with the
+full body kept. Then the first owner account, then `RELAY_AUTOMATION_PLAN.md` slice A (the recheck row on
+the desk, and an honest "gone" answer).
+- Commands run: `git push -u origin build/access-portal`, `gh pr create`, `gh run list`, `gh run watch`,
+  `gh run view 48363356572 --json status,conclusion,jobs`, `python3 scripts/agent_log_check.py`
+- Tests: CI **green** on `e001c4d` - backend, frontend and log jobs all `success`. This is the first CI run
+  for the branch; AG-0086's numbers were local, these are not
+- Decisions / approvals: none taken. PR opened rather than merged - a merge here is a deploy and a
+  migration, which needs Sam's explicit word
+- Blockers / risks: the slice is finished but unshipped, so the portal exists only on the branch. If this
+  session ends here, the resume point is PR #16: merge it, set SMTP and `EMAIL_REPLY_TO`, create the first
+  owner, then slice A
+- Next action: Sam merges PR #16 (or says not to), then SMTP, then the first owner account
 - Snapshot updated: yes

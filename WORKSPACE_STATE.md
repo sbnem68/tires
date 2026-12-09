@@ -3,7 +3,12 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 12:55 EST (AG-0086 - the access portal is built on `build/access-portal`: an email
+Updated: 2026-12-09, 12:40 EST (AG-0087 - AG-0086 is PR **#16**, open against `main` and **green in CI** on
+`e001c4d` for backend, frontend and log. Nothing is merged, so `main` is still `a6f639a` and the hosted
+database is still at `0016`. Resume point if this session ends: merge #16, set SMTP + `EMAIL_REPLY_TO`,
+create the first owner account, then `RELAY_AUTOMATION_PLAN.md` slice A)
+
+Updated before it: 2026-12-09, 12:55 EST (AG-0086 - the access portal is built on `build/access-portal`: an email
 link instead of a password for the desk, a re-send instead of a new credential for a shop, migration
 `0017`, four public routes and `/access`. Backend 521 passed / 14 by-design; frontend 279 across 27
 suites; build compiles. Not merged, so the hosted database is still at `0016`, and the portal cannot
