@@ -72,10 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 07:35 by AG-0044 (this sandbox's clock now matches Sam's; the 11:xx
-  stamps on AG-0041 to AG-0043 came from a clock running about four hours fast, which is why they
-  read later than the commits they describe)
-- Branch / HEAD: `main` at AG-0044's commit (its parent is `dfb66c9`, AG-0043)
+- Updated (UTC): 2026-12-09 07:55 by AG-0045 (this sandbox's clock matches Sam's; the 11:xx stamps on
+  AG-0041 to AG-0043 came from a clock running about four hours fast)
+- Branch / HEAD: `main` at AG-0045's commit (its parent is `b691d64`, AG-0044)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -85,8 +84,9 @@ Updated by the most recent entry. Keep to one screen.
   one-tap shop reply, AG-0038 made a recorded confirmation draw and send its own quote, AG-0039 gave
   the driver one tap to ask for an aged price to be checked again, AG-0040 appraised the
   shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`, AG-0041 put the vehicle on the shop's ask,
-  AG-0042 put the meaning of "all-in" there, AG-0043 let the yes carry a time, and AG-0044 says how
-  much notice a shop needs - as a sentence, enforced nowhere
+  AG-0042 put the meaning of "all-in" there, AG-0043 let the yes carry a time, AG-0044 says how
+  much notice a shop needs - as a sentence, enforced nowhere - and AG-0045 says who answers and how
+  fast, at the two moments a driver is deciding whether to phone the shop instead
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -94,7 +94,7 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0044): frontend 205 of 205 across 17 suites; backend 363 pass /
+- Test state (local, last full run, AG-0045): frontend 208 of 208 across 17 suites; backend 365 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -103,16 +103,18 @@ Updated by the most recent entry. Keep to one screen.
 - Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
   database only). Supabase is still at `0004` and has not been migrated. AG-0041 to AG-0043 added no
   migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
-  added none either: the notice is one constant, not a column
+  and AG-0045 added none either: the notice is one constant, the promise is one sentence
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0044 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0045 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
 - Approved next action: Sam approved the reasoning and asked that nothing be made harder than it needs
   to be, which is why AG-0041 to AG-0044 are an email line, a caption, an optional chip row and one
-  sentence. Next in the proposal's order, and the last item on it: recording came / did not come, for
+  sentence. On 2026-12-09 02:34 EST Sam then approved the instant-connection direction outright
+  ("i trust what you think and approve how you think this needs to be addressed"), so AG-0045 took the
+  display-only half of it. Next in the proposal's order, and the last item on it: recording came / did not come, for
   the receipt. Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
   Still unanswered: migrations `0005`-`0009` on Supabase, SMS, and the alternatives a "gone" answer
   deserves
@@ -130,7 +132,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0044 | Perplexity Computer `/root` | minimum notice as display only (routing, notifications, quotes, QuotePage) and its tests | `main` | 2026-12-09 07:15 | done, pushed with its entry |
+| AG-0045 | Perplexity Computer `/root` | who answers and how fast, on the offer card and the ask step (settings, notifications, desk.js, OffersResults, ContactStep) and its tests | `main` | 2026-12-09 07:45 | done, pushed with its entry |
 
 ---
 
@@ -2070,4 +2072,50 @@ read the "Half-written" block before you touch code.
 - Next action: the last item on the proposal's list - record whether the driver came or did not come,
   so the receipt at `/admin/shops/{id}/receipt` can tell a tire-kicker from a customer, and leave
   section 1a unchanged
+- Snapshot updated: yes
+
+### AG-0045 — 2026-12-09 07:55 UTC — who answers, and how fast
+
+- Agent / session: Perplexity Computer `/root`, same sandbox and same rebuilt Postgres as AG-0044
+- Branch / base / HEAD: `main` from `b691d64` (AG-0044), ended at this commit
+- Checkpoint / authorisation: CP8 remains the open checkpoint under the product model in `ROADMAP.md`
+  section 1a; CP9 still not opened. Sam asked on 2026-12-09 02:31 EST whether there is a path to an
+  instant connection with a marketplace feel, then at 02:34 EST: "i trust what you think and approve
+  how you think this needs to be addressed and move to the next logical part of the build"
+- Scope claimed: the display-only half of that answer. The two moments where "ask" competes with
+  phoning the shop - the offer card and the last screen before the driver types - now say who answers
+  and how long it takes. Deliberately left alone: no new step, no new required field (the contact step
+  was already email-first with name and phone optional, verified by reading `lib/contact.js`), no chat
+  surface, no shop-facing messaging, and nothing that promises stock or a slot
+- Files changed: `backend/settings.py` (`operator_name()`, `reply_promise()`),
+  `backend/notifications.py` (the confirmation carries the promise), `frontend/src/lib/desk.js` (new;
+  `DESK_NAME` from `REACT_APP_DESK_NAME`, default Sam, and the one sentence built from it),
+  `frontend/src/components/site/OffersResults.jsx` (the promise under "Ask about this offer", only when
+  a request is actually offered), `frontend/src/components/site/ContactStep.jsx` (the same sentence
+  above the form), plus the two test files, this file and `WORKSPACE_STATE.md`
+- What the driver reads now: under the ask button, "Sam answers these personally, usually within the
+  hour, 9am-6pm." - and the same line again on the request screen, immediately above the email field
+- Why this and not the rest: the friction in this flow was never the form - a driver can already leave
+  an email and nothing else - it was that asking felt like throwing a message into a void while the
+  shop's phone number was one tap away. Naming a person and a reply time is the cheapest honest answer,
+  and it costs no backend behaviour at all. A real SMS thread is still the only true "instant" and is
+  still blocked on Twilio, Canadian A2P and a stop policy (proposal item A)
+- Commands run: `python3 -m pytest -n 0 -q backend/tests` (365 pass, 14 by-design failures), `CI=true
+  npx craco test --watchAll=false` (208 pass, 17 suites), `CI=true npx craco build` (compiles, then
+  `git checkout frontend/yarn.lock` and `rm frontend/package-lock.json`)
+- Tests: 2 new backend tests (the confirmation names the operator and the window and says it after the
+  promise to come back; the sentence follows `OPERATOR_NAME` and falls back to Sam), 3 new frontend
+  tests (the card carries the promise and no stock language; a card with no request button makes no
+  promise; the request step carries it before the driver types). Totals moved 363 -> 365 backend and
+  205 -> 208 frontend, 14 by-design failures unchanged
+- Decisions / approvals: the name is configuration (`OPERATOR_NAME`, `REACT_APP_DESK_NAME`), so a
+  different operator is not a code change. The hours 9am-6pm are the desk's, stated as such, and no
+  screen claims to know a shop's hours
+- Blockers / risks: with no SMS and no live chat, this is a promise about email reply time - if Sam is
+  asleep the promise is still true only because "usually" and "9am-6pm" bound it. Nothing measures
+  whether the promise is kept; when there is real volume the receipt should
+- Deployment: none
+- Next action: on the proposal's list, recording came / did not come, so the receipt at
+  `/admin/shops/{id}/receipt` can tell a tire-kicker from a customer; separately, the launch checklist in
+  this entry's sibling message - migrations `0005`-`0009` on Supabase, SMTP, and real partner offers
 - Snapshot updated: yes

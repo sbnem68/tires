@@ -967,3 +967,14 @@ test("28. Reloading after a sent request starts a fresh wizard and sends nothing
   expect(container.querySelector('[data-testid="location-step"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="contact-step"]')).toBeNull();
 });
+
+test("23b. The request step names who answers and how fast, before the driver types", async () => {
+  await goToResults();
+  await click('[data-testid="offer-request"]');
+  const promise = container.querySelector('[data-testid="contact-desk-promise"]');
+  expect(promise).not.toBeNull();
+  expect(promise.textContent).toContain("answers these personally");
+  expect(promise.textContent).toContain("within the hour");
+  // It promises our reply, never the shop's stock or a slot.
+  expect(promise.textContent.toLowerCase()).not.toMatch(/confirmed|reserved|in stock|booked/);
+});

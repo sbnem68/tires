@@ -185,3 +185,24 @@ def test_the_shop_page_and_the_ask_are_untouched_by_the_notice(client, session):
     known = {key for key, _label, _days, _hour, _cutoff in shop_reply.WINDOWS}
     assert {w["key"] for w in state["windows"]} <= known
     assert state["windows"]
+
+
+# --------------------------------------------------------------------------- who answers
+
+def test_the_confirmation_names_a_person_and_how_fast(client, session, monkeypatch):
+    monkeypatch.setenv("OPERATOR_NAME", "Sam")
+    lead = make_lead(session)
+    message = notifications.driver_confirmation_text(lead, "Hamilton")
+    assert "Sam answers these personally, usually within the hour, 9am-6pm." in message
+    # Said after the promise to come back with options, and never about the shop's stock.
+    assert message.index("We'll email you") < message.index("answers these personally")
+    assert "in stock" not in message.lower()
+
+
+def test_the_promise_follows_the_configured_operator(session, monkeypatch):
+    import settings
+
+    monkeypatch.setenv("OPERATOR_NAME", "Dana")
+    assert settings.reply_promise().startswith("Dana answers these personally")
+    monkeypatch.delenv("OPERATOR_NAME", raising=False)
+    assert settings.reply_promise().startswith("Sam answers these personally")

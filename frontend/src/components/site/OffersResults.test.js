@@ -218,3 +218,19 @@ test("a card with no confirmation stamp invents none", async () => {
   const c = await render({ need: "buy_4_tires" });
   expect(c.querySelector('[data-testid="offer-freshness"]')).toBeNull();
 });
+
+test("the card says who answers and how fast, and promises nothing about stock", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
+  const c = await render({ need: "buy_4_tires", onRequestOffer: () => {} });
+  const promise = c.querySelector('[data-testid="offer-desk-promise"]').textContent;
+  expect(promise).toContain("answers these personally");
+  expect(promise).toContain("within the hour");
+  expect(promise).toContain("9am-6pm");
+  expect(promise.toLowerCase()).not.toMatch(/confirmed|reserved|in stock|booked/);
+});
+
+test("a card with no request button makes no promise about a reply", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
+  const c = await render({ need: "buy_4_tires" });
+  expect(c.querySelector('[data-testid="offer-desk-promise"]')).toBeNull();
+});

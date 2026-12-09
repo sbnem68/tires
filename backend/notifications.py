@@ -93,11 +93,15 @@ def driver_confirmation_text(lead, city_name: str) -> str:
     # from the shop's answer, because the honest thing at this moment is a range: a shop needs time
     # to have the tires, and the driver should plan around that instead of hoping for this afternoon.
     import routing as routing_rules
+    import settings
 
     return (
         f"{greeting} Your Tire Match request has been received.\n\n"
         f"We're checking available options for: {detail}.\n\n"
         f"{channel}"
+        # The driver has just handed over contact details and been told to wait. This is the sentence
+        # that says a person, not a queue, is on the other end, and roughly how long it takes.
+        f"\n\n{settings.reply_promise()}"
         f"\n\n{routing_rules.notice_line()}"
         f"\n\nIf the one you picked has just gone, we'll send the closest alternatives."
     )

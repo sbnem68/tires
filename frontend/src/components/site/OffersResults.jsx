@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ShieldCheck, Tag, Wrench } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { fetchPublicOffers } from "@/lib/offersApi";
+import { DESK_PROMISE } from "@/lib/desk";
 import { apiNeedFor, offerTitle, formatPrice, freshnessLine, packageForNeed } from "@/lib/offers";
 
 // Per-tire figures are exact division results, so they keep cents: $142.50, never $142.5.
@@ -80,11 +81,18 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
         </button>
       )}
       {onRequest && (
+        <>
         <p className="mt-2 text-xs text-muted-foreground" data-testid="offer-ask-note">
           Asking sends your details to us, not to the shop. A person rings this{" "}
           {offer.package_type === "pair" ? "pair" : "set"} in and replies with a yes, or with the
           closest alternatives.
         </p>
+        {/* The other half of the decision: who answers, and how long they wait. Said here because
+            this is the moment "ask" competes with phoning the shop directly. */}
+        <p className="mt-1 text-xs font-medium text-muted-foreground" data-testid="offer-desk-promise">
+          {DESK_PROMISE}
+        </p>
+        </>
       )}
     </article>
   );

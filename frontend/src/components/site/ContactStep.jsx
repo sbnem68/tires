@@ -10,6 +10,7 @@ import {
   effectiveContactMethod,
 } from "@/lib/contact";
 import { formatPrice } from "@/lib/offers";
+import { DESK_PROMISE } from "@/lib/desk";
 
 const FieldError = ({ message }) =>
   message ? (
@@ -136,6 +137,11 @@ export default function ContactStep({
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
           We email you the all-in installed prices for {tireSize || "your size"} in {cityName}. One
           message, no obligation, nothing to pay now.
+        </p>
+        {/* Said on the last screen before they type, because this is where "ask" competes with
+            phoning the shop. It promises our own reply time and nothing about stock. */}
+        <p className="mt-2 text-sm font-medium text-muted-foreground" data-testid="contact-desk-promise">
+          {DESK_PROMISE}
         </p>
       </div>
 
