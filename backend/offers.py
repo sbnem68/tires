@@ -346,6 +346,40 @@ def shop_visibility_reason(shop: Shop) -> Optional[str]:
     return None
 
 
+def has_live_price(session: Session, shop: Shop, now: Optional[datetime] = None) -> bool:
+    """Does this shop own at least one price a driver could be shown right now?"""
+    for offer in shop.offers or []:
+        if offer.status == "active" and is_fresh(offer, now):
+            return True
+    return False
+
+
+def maybe_activate(session: Session, shop: Shop, now: Optional[datetime] = None) -> bool:
+    """A shop that has done everything right becomes visible without waiting for an operator.
+
+    The three facts that make a listing real, and no others: one fresh confirmed price, an install
+    capacity above zero, and an address. Until AG-0047 the capacity gate had no default, and until now
+    nothing flipped the status at all, so a shop could hold four perfect prices and be invisible with no
+    screen saying why - the first week is exactly when a new shop decides whether signing was worth it.
+
+    Deliberate limits: only `onboarding` flips (a paused or closed shop is the operator's decision), and
+    demo shops never flip, because their status belongs to the scenario script and a demo city must not
+    drift into looking live. `went_live_at` is written once and never rewritten.
+    """
+    if shop.status != "onboarding" or shop.is_demo:
+        return False
+    if not shop.address or not str(shop.address).strip():
+        return False
+    if not shop.install_capacity_per_day or shop.install_capacity_per_day <= 0:
+        return False
+    if not has_live_price(session, shop, now):
+        return False
+    shop.status = "active"
+    shop.went_live_at = now or datetime.now(timezone.utc)
+    session.flush()
+    return True
+
+
 def public_offers_query(city_slug: str, need: str, size: str, condition: Optional[str] = None,
                         max_price_cents: Optional[int] = None, shop_slug: Optional[str] = None,
                         limit: int = MAX_PUBLIC_OFFERS, tire_type: Optional[str] = None):

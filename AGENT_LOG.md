@@ -72,50 +72,34 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 16:20 by AG-0072 (documentation only: the shop onboarding plan, and the
-  deck-page question settled as the offer-deck card rather than a missing route)
-- Branch / HEAD: `main` at `68073a6` (the PR #8 merge), verified identical to `origin/main` before this
-  entry's commit; this entry's commit is the new HEAD
-- Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
-  2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
-  deliverables built. AG-0068 is interface work inside that approved scope: it changed no product rule,
-  added no route, no migration and no new claim about stock or availability. CP9 is not opened as a
-  checkpoint; see AG-0029 onward for the shop side, the receipt routine and the operator's day
-- Merge authority: Sam approved the merge of PR #8 in this thread on 2026-12-09 13:27 UTC ("approved"),
-  after reviewing the PR, its screenshots and the 243/243 run. That approval covers this merge only
-- Public API: unchanged by AG-0068 - read-only except the five named POSTs and the `/api/shop/{token}`
-  routes, exactly as recorded above
-- CI: `.github/workflows/tests.yml` (AG-0063) and `.github/workflows/uptime.yml` (AG-0065, retuned in
-  AG-0066) both green on the PR #8 merge commit's checks; silently still true unless someone breaks it
-- Test state (local, re-run by AG-0068 after the last interface edit): frontend 243 of 243 across 23
-  suites; `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build` compiles. Backend untouched by this
-  slice; the last backend run stands at AG-0063 (436 passed / 14 by-design failures)
-- Interface state: the public surfaces are now one system - tokens and primitives in
-  `frontend/src/index.css`, documented for the next agent in `frontend/UI_SYSTEM.md`. The wizard is a
-  12-column workspace (9/3, the request step 12), the offer deck is one offer per row with the all-in
-  price opposite the title, and the request step puts contact method first. Test ids and the copy the
-  tests pin did not change
-- Deployment: live. Pushing `68073a6` to `main` rebuilt both Railway services (project `15718152` /
-  `ed1599d8`); check-runs for the merge commit went `pending` -> `success`, the host served a 502 for
-  about fifteen seconds during the restart, then 200. `t4.up.railway.app` now serves bundle
-  `main.fa8982fa.js`, which contains the new copy. Verified by walking the wizard on the live host at
-  1440 and 390, not only by the build going green
-- Migration head: `0012_rls_public_tables` everywhere that matters (measured by AG-0064). AG-0068 added
-  no migration
-- Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
-  hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each
-- Where the build stands: the item-by-item list Sam set on 2026-12-09 lives in `WORKSPACE_STATE.md` and in
-  AG-0046 onward. AG-0068 moved none of those items; it made the surfaces those items describe legible
-- Open item closed (AG-0071): the two gates and the other five open questions are now decided in section
-  10 of `PROPOSAL_SHOP_NUDGES.md`, each with its reason, so the next agent implements rather than
-  re-litigates. Nothing sends until SMTP (D2) is set and a reply-to mailbox exists
-- Deck offer page (AG-0072): Sam has now described it as the page that will be "given out a lot" and used
-  as the familiar in shop onboarding, which matches the offer deck inside the wizard that AG-0068 rebuilt.
-  No separate `/deck` route is planned; the deck card becomes one component used on three surfaces (driver
-  deck, onboarding preview, shop page)
-- Known open item from this slice: the Wheel-Size.com widget still paints its own "not authorized for
-  this domain" panel wherever the host is not registered with the vendor. The failure path around it is
-  graceful, but the panel itself can only be removed in the vendor account
+- Updated (UTC): 2026-12-09 18:05 by AG-0073 (first build slice of the shop onboarding plan: the loop now
+  closes without an operator - a shop that confirms one honest price goes live, a normal repricing
+  publishes itself, and the weekly ritual is one tap)
+- Branch / HEAD: `build/shop-loop`, forked from `main` at `19ffa47` (the PR #9 merge). Not merged: a push
+  to `main` redeploys the Railway services, and deployment is still unapproved. PR opened, Sam's merge
+- Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
+  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 is
+  build work inside that approved scope: `ONBOARDING_BUILD_PLAN.md` is the reconciled plan, and Sam asked
+  for the build to start ("lets start the build"). No new checkpoint is opened
+- Merge authority: Sam approved PR #8 on 2026-12-09 13:27 UTC and PR #9 was merged before this slice. The
+  AG-0073 merge is Sam's; this branch does not merge itself
+- Public API: three new shop-token routes (`/{token}/offers/confirm-all`, `/{token}/quiet`) are added to
+  the named write allow-list in `test_checkpoint2_no_writes.py`. No admin route changed shape
+- CI: `.github/workflows/tests.yml` will run this branch. Not yet observed green on the branch
+- Test state (local, re-run in this slice): backend 452 passed / 14 by-design failures (baseline 436
+  passed before the 16 new tests); frontend 251 of 251 across 24 suites (was 243/23); the production
+  build compiles with `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
+- Migration head: `0013_shop_goes_live` (local). Adds `shops.went_live_at` and `shops.nudge_opt_in`,
+  both nullable/defaulted, with a working downgrade. Not applied to Supabase - that is Sam's step, and
+  the host is still at `0012` until this merges and deploys
+- Deployment: not deployed. `build/shop-loop` is a branch; `main` still serves bundle `main.fa8982fa.js`
+- Data state (Supabase preview): unchanged - 28 cities, hamilton and toronto `live`, ottawa `onboarding`,
+  four demo shops with ten active offers each. `nudge_opt_in` will default true when `0013` lands there
+- Where the build stands: slice 1 of `ONBOARDING_BUILD_PLAN.md` is done (items 4-7 of its §1 table).
+  Slices 2-5 remain: the first-ten-minutes wizard, `nudges.py` and its table, the operator's went-live
+  and self-published lines, and the driver's pair-to-set line. Nudges still need SMTP (D2) to send
+- Known open item: the Wheel-Size.com widget still paints "not authorized for this domain" wherever the
+  host is not registered with the vendor; only the vendor account can remove the panel
 
 ## Active Claims
 
@@ -147,6 +131,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
 | AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
 | AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
+| AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 
 ---
 
@@ -3482,4 +3467,72 @@ AG-0068 rebuilt. No separate route is planned, and the snapshot says so instead 
   use the real serializer or it will drift; new columns `avg_set_cents` and `wanted_sets_week` are the only
   schema change
 - Next action: on SMTP and Sam's approval, P0 then P0.5, then the four beats. Nothing here is built
+- Snapshot updated: yes
+
+### AG-0073 — 2026-12-09 18:05 UTC — The loop closes without a person
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "lets make sure the onboarding all the
+  way to useable features is finished planned and lets start the build"
+- Branch / base / HEAD: `build/shop-loop`, forked from `main` at `19ffa47` (the PR #9 merge)
+- Checkpoint / authorisation: build work inside approved CP7/CP8 scope. No deploy, no Supabase migration,
+  no Railway change. Sam asked for the build to start
+- Scope claimed: `ONBOARDING_BUILD_PLAN.md` (new plan), backend `intake.py` / `offers.py` / `shop_api.py` /
+  `receipt.py` / `notifications.py` / `admin_api.py` / `models.py`, migration `0013`, `ShopPage.jsx`,
+  `ShopQuietPage.jsx`, `shopApi.js`, `App.js`, tests, and the coordination documents
+- Files changed: `ONBOARDING_BUILD_PLAN.md` (new), `AGENTS.md`, backend: `models.py`, `offers.py`,
+  `intake.py`, `shop_api.py`, `receipt.py`, `notifications.py`, `admin_api.py`,
+  `alembic/versions/0013_shop_goes_live.py` (new), `tests/test_shop_onboarding_loop.py` (new),
+  `tests/test_checkpoint2_no_writes.py`, `tests/test_checkpoint9_shop_intake.py`; frontend:
+  `src/pages/ShopPage.jsx`, `src/pages/ShopQuietPage.jsx` (new), `src/pages/ShopPage.test.jsx`,
+  `src/pages/ShopQuietPage.test.jsx` (new), `src/lib/shopApi.js`, `src/App.js`; `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+
+**What was planned first.** `ONBOARDING_BUILD_PLAN.md` reconciles the two existing plans into a build
+order, and names the seam neither covered: nothing in the code flipped a shop from `onboarding` to
+`active`, so a shop could hold four perfect prices and be invisible with no screen saying why. It defines
+"usable" as eight things true without an operator (§1), measures what exists (§2), settles the edge cases
+the plans left implicit (§3), and orders five slices (§4).
+
+**What was built (slice 1).**
+
+- **Activation** - `offers.maybe_activate` flips `onboarding` to `active` when a shop has one fresh
+  confirmed price, an install capacity above zero and an address; writes `went_live_at` once; never
+  touches a demo shop or a paused one. Called from every shop confirm path.
+- **The publish band** - `intake.PRICE_SELF_PUBLISH_BAND = 0.30`. A change inside ±30% of the shop's own
+  last price publishes immediately, stamped `confirmed_via="intake"`; outside it, the offer holds as a
+  draft with a sentence that says why. A paused offer is never republished by a change.
+- **One tap** - `intake.confirm_all` and `POST /api/shop/{token}/offers/confirm-all`: confirms every
+  active price that needs a tap, skips drafts and paused ones, counts what it did, and reports whether
+  that tap is what made the shop live.
+- **The switch** - `shops.nudge_opt_in` (default true), `POST /api/shop/{token}/quiet`, and
+  `/shop/:token/quiet`. The page says the weekly numbers still arrive, because they do.
+- **The truth on the page** - `shop_view.visibility` is built from `offers.shop_visibility_reason`, so the
+  shop reads the same refusal the operator screen reads, and a "0 of 4 showing yet" is not a lie.
+- **The link** - `intake.intake_url` / `intake_url_for_token` is now the one builder; `admin_api._intake_url`
+  delegates to it, and the weekly receipt finally contains the URL it already told shops to open.
+- **The reply** - `notifications.email_reply_to()` and a `Reply-To` header on every SMTP message, because
+  `EMAIL_FROM` is `no-reply@` while the receipt invites a reply.
+
+**Two existing tests were corrected, deliberately.** `test_a_changed_price_is_not_a_confirmation_and_needs_publishing`
+asserted that every change queues; the product changed by decision (nudge plan §10.1), so it is now
+`test_a_price_change_outside_the_band_holds_for_publishing` with a 42% cut - inside the band the new test
+pins immediate publication. `test_checkpoint2_no_writes` gained the two new token-gated shop routes and
+still asserts that nothing else may join the list silently.
+
+- Commands run: `alembic upgrade head` (0012 -> 0013) on a local Postgres 18; `python3 seed.py
+  --review-cities-only --with-demo-offers`; `python -m pytest -n 0 -q` (twice: baseline before the change,
+  full after); `CI=true yarn test --watchAll=false`; `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`;
+  `python3 scripts/agent_log_check.py`
+- Tests: backend 452 passed / 14 by-design failures (the 14 are the named checkpoint0/1 set, unchanged);
+  frontend 251 of 251 across 24 suites; build compiles. The 16 new backend tests and 8 new frontend tests
+  are in `test_shop_onboarding_loop.py` and `ShopQuietPage.test.jsx` / `ShopPage.test.jsx`
+- Decisions / approvals: the two edge cases in plan §3.1 and §3.2 are recorded in the plan and in tests -
+  demo and paused shops never auto-activate; a change on a paused offer never republishes it. The ±30%
+  band is the number from nudge plan §10.1, not a new one
+- Blockers / risks: nothing sends until SMTP (D2) and an `EMAIL_REPLY_TO` mailbox exist - slice 3 is the
+  first one that needs them. `0013` is local only; the host stays at `0012` until this branch merges and
+  deploys, which is Sam's call because a push to `main` redeploys both Railway services
+- Next action: merge this PR (or ask for the wizard first), then slice 2 - `avg_set_cents`,
+  `wanted_sets_week`, `onboarding_step` (migration `0014`) and the four beats, with the desk-card preview
+  rendered by `serialize_public_offer`
 - Snapshot updated: yes

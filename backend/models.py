@@ -219,6 +219,14 @@ class Shop(Base, Timestamps):
     intake_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
     intake_issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     intake_last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # When this shop first became visible to drivers. Written once, by offers.maybe_activate, when the
+    # three facts that make a listing real are all true (one fresh confirmed price, capacity, address).
+    # The operator screen reads it so "went live" is a fact with a time, not a memory.
+    went_live_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # The switch ONBOARDING_SHOPS.md Beat 3 and PROPOSAL_SHOP_NUDGES.md 3.1 both assume: reminders are
+    # on by default because a shop that agreed to list four prices has agreed to be told when one lapses.
+    # It never gates the weekly numbers email, only the reminders.
+    nudge_opt_in: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
 
     city: Mapped[City] = relationship()
     offers: Mapped[list["ShopOffer"]] = relationship(back_populates="shop")

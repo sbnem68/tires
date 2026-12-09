@@ -7,10 +7,21 @@ Updated: 2026-12-09, 09:10 EST (AG-0068 - the interface pass: one design system 
 wizard and the offer deck, merged as PR #8 and deployed; see `AGENT_LOG.md` AG-0068 for the entry and its
 Status Snapshot for the one-screen version of this file)
 
+## Latest slice (2026-12-09, AG-0073) - the build starts, and the loop closes
+`ONBOARDING_BUILD_PLAN.md` is the reconciled plan from a signed shop to usable features. Slice 1 is built
+on `build/shop-loop`: `offers.maybe_activate` flips an `onboarding` shop to `active` on its first fresh
+price (capacity and an address required, demo and paused shops excluded); `intake.PRICE_SELF_PUBLISH_BAND`
+publishes a shop's own +/-30% repricing and holds anything bigger; `POST /api/shop/{token}/offers/confirm-all`
+and `/quiet` plus `ShopQuietPage` make the weekly ritual and the switch one tap; `shop_view.visibility` tells
+the shop what drivers can see; `intake.intake_url` is the one link builder, the receipt now carries the link,
+and `EMAIL_REPLY_TO` is set on every SMTP message. Migration `0013` is local only. Backend 452 passed / 14
+by-design, frontend 251 of 251 across 24 suites, build compiles. **Not merged and not deployed** - a push to
+`main` redeploys Railway, and that merge is Sam's.
+
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `main`
-- Current main HEAD: `68073a6` (AG-0068, the PR #8 merge). Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
+- Current branch: `build/shop-loop` (unmerged; `main` is at `19ffa47`)
+- Current main HEAD: `19ffa47` (the PR #9 merge). The build branch is `build/shop-loop`, AG-0073. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
   AG-0054's one sign-in for the six admin screens, AG-0049's documentation sync, AG-0048's named admin
