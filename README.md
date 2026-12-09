@@ -1,5 +1,7 @@
 # Tires4Today — Tire Match Intake System
 
+> For the canonical build plan, checkpoint order, approval gates, and approved scope changes, read [ROADMAP.md](./ROADMAP.md) before starting any work.
+
 ## Project purpose
 
 Tires4Today matches drivers who need tires with local partner shops and sends them one clear
@@ -15,7 +17,8 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 |---|---|---|
 | 0 | Project setup and architecture | Approved (with conditions) |
 | 1 | City-aware landing page | Approved |
-| 2–14 | Wizard, offers, leads, routing, quotes, installs, admin, multi-city, deployment | Not started |
+| 2 | Tire Match wizard: city and need steps | Built and verified — awaiting approval |
+| 3–14 | Tire-size entry, offers, leads, routing, quotes, installs, admin, multi-city, deployment | Not started |
 
 ## Stack
 
@@ -60,6 +63,34 @@ design_guidelines.md     Visual design system
 
 Requirements: Python 3.11+, Node 18+, Yarn, a PostgreSQL database.
 
+### Emergent workspace preview
+
+The Emergent workspace cannot reach the Replit database. It uses a local PostgreSQL (loopback only)
+for the preview, with `DATABASE_URL`, `APP_ENV=staging` and `SITE_INDEXING_ENABLED=false` set in the
+git-ignored `backend/.env`. The same two commands apply: `python -m alembic upgrade head`, then
+`python seed.py --review-cities-only`. Install only the pinned API/database packages if the full
+`requirements.txt` fails to resolve.
+
+### Replit preview
+
+The Replit preview uses the Replit **development** PostgreSQL database and a same-origin `/api`
+proxy. No public backend URL is needed. After confirming the target is the development database:
+
+```bash
+cd backend
+python -m alembic upgrade head
+python seed.py --review-cities-only
+cd ..
+bash scripts/start-preview.sh
+```
+
+On the current branch, `alembic upgrade head` applies `0001_initial_schema.py` followed by
+`0002_checkpoint1_listing_and_flags.py`. The restricted seed adds only Ottawa, Toronto, and Hamilton
+as city records, plus required non-public province and market-group parent rows. The required
+parent planning-count fields are zero placeholders. It does not add other cities, subareas, shops,
+offers, prospects, leads, installs, customer data, or actual planning counts. Do not use the full
+`python seed.py` command for this preview.
+
 ```bash
 git clone https://github.com/sbnem68/tires.git && cd tires
 
@@ -73,7 +104,6 @@ uvicorn server:app --port 8001 --reload
 
 # frontend (second terminal)
 cd frontend
-cp .env.example .env              # REACT_APP_BACKEND_URL=http://localhost:8001
 yarn install
 yarn start                        # http://localhost:3000
 ```
@@ -89,7 +119,7 @@ git-ignored. No secret is ever returned by an API.
 | `APP_ENV` | backend | `staging` or `production`. Anything else behaves as production |
 | `SITE_INDEXING_ENABLED` | backend | Site-wide search indexing switch. Keep `false` until launch is approved |
 | `CORS_ORIGINS` | backend | Comma-separated allowed frontend origins |
-| `REACT_APP_BACKEND_URL` | frontend | Public backend URL (no trailing slash) |
+| `REACT_APP_BACKEND_URL` | frontend | Optional backend override for a separately hosted frontend; omitted in the Replit preview |
 
 ## Database setup
 
@@ -107,19 +137,20 @@ alembic revision --autogenerate -m "describe change"   # create a new migration 
 alembic check                        # verify models and database match
 ```
 
-Migration history: `0001` initial schema → `0002` Checkpoint 1 flags and review-city listing.
+Migration history: `0001` initial schema → `0002` Checkpoint 1 flags and review-city listing → `0003` unique index for live offers (Checkpoint 5/6; one Alembic head).
 Approved migrations are never edited or deleted; changes are made in a new migration.
 
 ### Seed commands
 
 ```bash
 cd backend
-python seed.py
+python seed.py --review-cities-only   # Replit preview: only Ottawa, Toronto, Hamilton
+python seed.py                        # Full directory seed; not approved for this preview
 ```
 
-The seed is idempotent. It refreshes planning metadata (names, tiers, group planning counts) and never
-touches operational state (launch status, listing, approvals). It creates no shops, offers, prospects,
-leads or installs.
+The full seed is idempotent and refreshes planning metadata; use it only when the full location
+directory is explicitly approved. The restricted Replit preview seed preserves existing records and
+adds only the three review cities and required zero-count parent rows.
 
 ### Test commands
 
@@ -130,6 +161,24 @@ python -m pytest tests/test_checkpoint1.py
 ```
 
 Tests run against `DATABASE_URL`. Tests that write do so inside a transaction that is rolled back.
+Run serially with `-n 0`. `test_checkpoint0.py` and `test_checkpoint1.py` assert the full 28-city
+directory, so 13 of them fail against the three-city preview seed; the Checkpoint 2 files pass on either.
+
+Checkpoint 2 frontend unit tests:
+
+```bash
+cd frontend
+CI=true yarn test --watchAll=false --runInBand
+```
+
+Checkpoint 2 real-browser suite (mobile and desktop, read-only, needs Python `playwright` and Chromium):
+
+```bash
+T4T_BASE_URL=https://<preview-host> python3 tests/e2e/checkpoint2_browser.py --screenshots screenshots
+```
+
+It runs the 18 acceptance tests plus precedence and attribution tests, records every network request,
+and writes `test_reports/checkpoint2_browser.json`.
 
 ## Data model
 
@@ -166,7 +215,7 @@ Rules enforced by the schema:
 |---|---|
 | `/` | Homepage with city selector |
 | `/ottawa`, `/toronto`, `/hamilton` | City pages. One domain, one path per city |
-| `/tire-match` | Destination of the CTA. The form is Checkpoint 2; this page collects nothing |
+| `/tire-match` | Checkpoint 2 wizard: city/location and need selection only |
 | `/internal/architecture` | Staging-only schema and seed review |
 
 **City states.** `live` shows the approved hero and CTA. `planned` and `onboarding` show
@@ -182,8 +231,69 @@ referrer_url, landing_url` are captured on first landing into local storage and 
 navigation or by changing city. The selected city is stored separately. Internal links also keep the
 query string.
 
+## Tire Match wizard (Checkpoint 2)
+
+The `/tire-match` page contains the first two steps only: city/location, followed by tire need. The city
+choices come from the public, database-backed locations API. Postal code and travel radius are optional.
+Need selection supports two tires, four tires, winter changeover, repair/inspection, and guidance. The
+winter and repair follow-up questions appear only when relevant.
+
+City precedence is strict: (1) a valid listed city in the URL (`?city=ottawa`), (2) saved wizard
+progress, (3) nothing selected, and the driver must choose. The city chosen elsewhere on the site or
+on an earlier visit is never used. A URL city is applied once per browser session, so a refresh does
+not undo a manual change. If a URL city replaces a different saved city, the wizard returns to Step 1
+and keeps every other answer. None of this touches the original attribution record.
+
+The wizard shows progress as steps 1 and 2 of 6 and saves partial answers in the browser. This checkpoint
+does not collect contact information, create a lead, submit a request, or write to the server. Original
+attribution stays in the existing 30-day store; the driver's selected city and wizard progress are stored
+separately. Later wizard steps are not included.
+
 **SEO.** Every page is `noindex` today. A city page becomes indexable only when
 `SITE_INDEXING_ENABLED=true` **and** `cities.seo_indexable` **and** the city is `live`.
+
+## Analytics and tracking
+
+The application loads no analytics, tracking, session-recording or third-party scripts. The PostHog
+snippet and the platform script that came with the original workspace template were removed from
+`frontend/public/index.html` on 2026-11-24, and must not be replaced by another provider without Sam's
+approval. `frontend/src/lib/noAnalytics.test.js` and browser test 19 fail if any return.
+
+### Development-preview tooling (not application code)
+
+A development preview (the workspace dev server, `yarn start`) carries tooling that the application
+does not contain and that `yarn build` never includes:
+
+| Item | Added by | Status |
+|---|---|---|
+| Session recorder `/__emergent_overlay__/recorder.js` (rrweb) | Workspace dev server, through the dev-only package `@emergentbase/overlay` | **Switched off** on 2026-11-24 at Sam's request. `craco.config.js` forces `EMERGENT_OVERLAY_RRWEB`, `EMERGENT_OVERLAY_NETWORK` and `EMERGENT_OVERLAY_FAB` off before the overlay loads. Guarded by `noAnalytics.test.js` and browser test 19 |
+| Error overlay and preview health probe (`/__emergent_overlay__/report`, `/health`) | Same package | Still on. It posts a small same-origin status message (page path and any runtime errors) to the workspace's own dev server; the workspace uses it to know the preview is healthy. It can be removed completely by starting the dev server with `DISABLE_EMERGENT_OVERLAY=true` |
+| Cloudflare beacon (`static.cloudflareinsights.com`, `/cdn-cgi/rum`) and `cf_clearance` cookie | The preview host's network edge | Cannot be controlled from this repository. It is not present when the build is served anywhere else |
+
+The dev server also sends `Referrer-Policy: no-referrer` (set in `craco.config.js`, review previews only), so
+campaign and attribution values in the page address are not attached as a Referer header to requests made by
+the page, the overlay or the preview host's scripts. No production hosting setting is changed by this.
+
+These are platform development tools, not application dependencies. The only third-party requests
+the production bundle makes are font files from Google Fonts (a known third-party asset request: GET
+only, no cookie, no script, no wizard input).
+
+## Location seeds and what the tests expect
+
+There are two seeds, and two kinds of backend test:
+
+| | Full directory seed (`python seed.py`) | Three-city preview seed (`python seed.py --review-cities-only`) |
+|---|---|---|
+| Contents | 14 market groups, 28 cities, 3 Toronto subareas, 348 planning total, Ontario and Quebec | Ottawa, Toronto, Hamilton; 3 parent groups with zero counts; Ontario only |
+| Used for | Staging and production | Checkpoint 2 preview only |
+| Full-directory integrity tests (`test_checkpoint0.py`, `test_checkpoint1.py`) | Expected to pass | 13 fail by design |
+| Three-city preview tests (`test_checkpoint2_seed.py`, `test_checkpoint2_no_writes.py`) | `test_checkpoint2_seed.py` refuses to run over a full directory | Pass |
+
+The 13 failures on the preview seed are expected and are not defects: those tests assert all 14 groups,
+all 28 cities, the Toronto subareas, the 348 planning total and the Gatineau/Quebec rows. Do not change
+the seed or the tests merely to make them pass. **The three-city preview is not production-ready.**
+Before public launch, either restore the full location seed or split the suites explicitly into
+full-directory integrity tests and three-city preview tests.
 
 ## Deployment notes
 

@@ -1,67 +1,74 @@
-const setUrl = (path) => window.history.replaceState({}, "", path);
-const freshAttributionModule = () => {
-  jest.resetModules();
-  return require("@/lib/attribution");
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const loadAttribution = () => {
+  let attribution;
+  jest.isolateModules(() => {
+    attribution = require("@/lib/attribution");
+  });
+  return attribution;
 };
 
-describe("original landing attribution", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date("2026-11-24T12:00:00.000Z"));
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date("2026-11-24T12:00:00.000Z"));
+  window.localStorage.clear();
+  window.history.replaceState({}, "", "/");
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  window.localStorage.clear();
+});
+
+test("keeps an organic first landing as the original during the 30-day lock", () => {
+  const firstVisit = loadAttribution();
+  firstVisit.captureAttribution();
+  const original = firstVisit.getAttribution();
+
+  jest.setSystemTime(new Date(Date.now() + 29 * DAY_MS));
+  window.history.replaceState({}, "", "/toronto?city=toronto&utm_source=followup&shop=shop-2");
+  const laterVisit = loadAttribution();
+  laterVisit.captureAttribution();
+
+  expect(laterVisit.getAttribution()).toEqual(original);
+  expect(laterVisit.getAttributionRecord().last_touch).toMatchObject({
+    city: "toronto",
+    utm_source: "followup",
+    shop: "shop-2",
   });
+});
 
-  afterEach(() => {
-    jest.useRealTimers();
-  });
+test("keeps all original attribution fields intact for 30 days", () => {
+  window.history.replaceState(
+    {},
+    "",
+    "/ottawa?city=ottawa&source=partner&campaign=fall&shop=shop-1&package=full&price=quoted"
+      + "&utm_source=first&utm_medium=email&utm_campaign=launch",
+  );
+  const firstVisit = loadAttribution();
+  firstVisit.captureAttribution();
+  const original = firstVisit.getAttribution();
 
-  test("keeps the first landing locked for 30 days and records a later touch separately", () => {
-    setUrl("/ottawa?city=ottawa&utm_source=first-campaign&source=ad");
-    let attribution = freshAttributionModule();
-    attribution.captureAttribution();
-    const firstRecord = attribution.getAttributionRecord();
+  jest.setSystemTime(new Date(Date.now() + 29 * DAY_MS));
+  window.history.replaceState({}, "", "/toronto?city=toronto&utm_source=second");
+  const laterVisit = loadAttribution();
+  laterVisit.captureAttribution();
 
-    jest.setSystemTime(new Date("2026-12-20T12:00:00.000Z"));
-    setUrl("/toronto?city=toronto&utm_source=second-campaign&source=search");
-    attribution = freshAttributionModule();
-    attribution.captureAttribution();
+  expect(laterVisit.getAttribution()).toEqual(original);
+  expect(laterVisit.getAttributionRecord().last_touch.utm_source).toBe("second");
+});
 
-    const updated = attribution.getAttributionRecord();
-    expect(updated.original).toEqual(firstRecord.original);
-    expect(updated.original_meta).toEqual(firstRecord.original_meta);
-    expect(updated.last_touch.utm_source).toBe("second-campaign");
-    expect(updated.original.city).toBe("ottawa");
-  });
+test("starts a new original touch after the 30-day lock expires", () => {
+  window.history.replaceState({}, "", "/ottawa?city=ottawa&utm_source=first");
+  const firstVisit = loadAttribution();
+  firstVisit.captureAttribution();
 
-  test("keeps an organic first landing as the original record", () => {
-    setUrl("/ottawa");
-    let attribution = freshAttributionModule();
-    attribution.captureAttribution();
-    const firstRecord = attribution.getAttributionRecord();
+  jest.setSystemTime(new Date(Date.now() + 31 * DAY_MS));
+  window.history.replaceState({}, "", "/toronto?city=toronto&utm_source=second");
+  const laterVisit = loadAttribution();
+  laterVisit.captureAttribution();
 
-    jest.setSystemTime(new Date("2026-11-25T12:00:00.000Z"));
-    setUrl("/toronto?city=toronto&utm_source=follow-up");
-    attribution = freshAttributionModule();
-    attribution.captureAttribution();
-
-    const updated = attribution.getAttributionRecord();
-    expect(updated.original).toEqual(firstRecord.original);
-    expect(updated.original_meta).toEqual(firstRecord.original_meta);
-    expect(updated.original_meta.landing_path_city).toBe("ottawa");
-    expect(updated.last_touch.utm_source).toBe("follow-up");
-  });
-
-  test("starts a new original touch after the 30-day lock expires", () => {
-    setUrl("/ottawa?city=ottawa&utm_source=first");
-    let attribution = freshAttributionModule();
-    attribution.captureAttribution();
-
-    jest.setSystemTime(new Date("2027-01-01T12:00:00.001Z"));
-    setUrl("/toronto?city=toronto&utm_source=after-lock");
-    attribution = freshAttributionModule();
-    attribution.captureAttribution();
-
-    expect(attribution.getAttributionRecord().original.utm_source).toBe("after-lock");
-    expect(attribution.getAttributionRecord().last_touch).toBeNull();
-  });
+  expect(laterVisit.getAttribution().city).toBe("toronto");
+  expect(laterVisit.getAttribution().utm_source).toBe("second");
+  expect(laterVisit.getAttributionRecord().last_touch).toBeNull();
 });

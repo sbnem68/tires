@@ -25,11 +25,13 @@ def require_admin(authorization: str = Header(default="")):
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 
-def _summary(results):
+def _summary(results, saved_rows=frozenset()):
     return {
-        "rows": [{"row": r["row"], "valid": r["valid"], "errors": r["errors"],
-                  "shop_slug": r["values"]["shop_slug"], "tire_size": r["values"]["tire_size"],
-                  "package_type": r["values"]["package_type"], "brand": r["values"]["brand"]} for r in results],
+        "rows": [{"row": r["row"], "shop_slug": r["values"]["shop_slug"], "shop_name": r["shop_name"],
+                  "tire_size": r["values"]["tire_size"], "package_type": r["values"]["package_type"],
+                  "brand": r["values"]["brand"], "status": "valid" if r["valid"] else "invalid",
+                  "valid": r["valid"], "errors": r["errors"], "saved_as_draft": r["row"] in saved_rows}
+                 for r in results],
         "valid_count": sum(r["valid"] for r in results),
         "invalid_count": sum(not r["valid"] for r in results),
     }
@@ -43,11 +45,14 @@ async def import_offers(request: Request, confirm: bool = Query(False), session:
         results = offers.preview_csv(session, content)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    body = _summary(results)
-    body["created_drafts"] = 0
+    saved = set()
     if confirm:
-        body["created_drafts"] = offers.import_valid_rows(session, results)
+        offers.import_valid_rows(session, results)
+        saved = {r["row"] for r in results if r["valid"]}
         session.commit()
+    body = _summary(results, saved)
+    body["created_drafts"] = len(saved)
+    body["confirmed"] = confirm
     return body
 
 
@@ -63,9 +68,12 @@ def list_offers(status: str = "", session: Session = Depends(get_session)):
     q = select(ShopOffer).order_by(ShopOffer.created_at.desc())
     if status:
         q = q.where(ShopOffer.status == status)
-    return {"offers": [{"id": str(o.id), "shop": o.shop.name, "status": o.status, "package_type": o.package_type,
-                        "tire_sizes": o.tire_sizes, "brand": o.brand, "price_all_in_cents": o.price_all_in_cents,
-                        "valid_until": o.valid_until.date().isoformat() if o.valid_until else None}
+    return {"offers": [{"id": str(o.id), "shop": o.shop.name, "city": o.shop.city.name, "status": o.status,
+                        "package_type": o.package_type, "tire_sizes": o.tire_sizes, "brand": o.brand,
+                        "brand_tier": o.brand_tier, "condition": o.condition,
+                        "price_all_in_cents": o.price_all_in_cents,
+                        "valid_until": o.valid_until.date().isoformat() if o.valid_until else None,
+                        "why_not_public": offers.why_not_public(session, o)}
                        for o in session.scalars(q).all()]}
 
 

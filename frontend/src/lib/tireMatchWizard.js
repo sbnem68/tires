@@ -1,138 +1,294 @@
 export const WIZARD_STORAGE_KEY = "t4t.tire_match_wizard.v1";
-export const TOTAL_WIZARD_STEPS = 6;
-
-export const TRAVEL_RADIUS_OPTIONS = [
-  { value: "10km", label: "Within 10 km" },
-  { value: "25km", label: "Within 25 km" },
-  { value: "50km", label: "Within 50 km" },
-  { value: "flexible", label: "Flexible" },
-];
-
-// Accepts 225/45R17, 225/45 R17, 225 45 17, 225/45ZR17. Returns the canonical form or "".
-export const normalizeTireSize = (value) => {
-  const compact = cleanRaw(value).toUpperCase().replace(/\s+/g, "");
-  const match = compact.match(/^(\d{3})[/-]?(\d{2})(?:Z?R|[/-])?(\d{2})$/);
-  if (!match) return "";
-  const [width, ratio, rim] = match.slice(1).map(Number);
-  if (width < 125 || width > 355 || ratio < 20 || ratio > 90 || rim < 12 || rim > 26) return "";
-  return `${width}/${ratio}R${rim}`;
-};
+/** Session marker: the URL city that has already been applied in this browser session. */
+export const URL_CITY_SESSION_KEY = "t4t.tire_match_wizard.url_city.v1";
 
 export const NEED_OPTIONS = [
-  { value: "buy_2_tires", label: "Buy 2 tires" },
-  { value: "buy_4_tires", label: "Buy 4 tires" },
-  { value: "winter_changeover", label: "Winter tire changeover" },
-  { value: "repair_inspection", label: "Tire repair or inspection" },
+  { value: "buy_2", label: "Buy 2 tires" },
+  { value: "buy_4", label: "Buy 4 tires" },
+  { value: "changeover", label: "Winter tire changeover" },
+  { value: "repair", label: "Tire repair or inspection" },
   { value: "unsure", label: "I’m not sure — help me choose" },
 ];
 
-const cleanRaw = (value) => (typeof value === "string" ? value.slice(0, 40) : "");
+export const RADIUS_OPTIONS = [
+  { value: "10", label: "Within 10 km" },
+  { value: "25", label: "Within 25 km" },
+  { value: "50", label: "Within 50 km" },
+  { value: "flexible", label: "Flexible" },
+];
 
-const cleanString = (value, maxLength = 500) =>
-  typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+export const INITIAL_WIZARD_STATE = {
+  step: 1,
+  citySlug: "",
+  postalCode: "",
+  radius: "",
+  need: "",
+  winterNeedsNewTires: null,
+  issueDescription: "",
+  outcome: null,
+  vehicle: { make: "", model: "", year: "", trim: "", tireSize: "", tireType: "Unknown", condition: "", saved: false },
+};
 
-const normalizeSlug = (value) => cleanString(value, 100).toLowerCase();
+export const TIRE_TYPES = ["Winter", "All-season", "Summer", "Performance", "Unknown"];
+export const TIRE_CONDITIONS = ["New", "Good", "Worn", "Damaged", "Unknown"];
 
-const getBrowserStorage = () => {
+export const normalizeTireSize = (value = "") => {
+  if (typeof value !== "string") return "";
+  const compact = value.trim().toUpperCase().replace(/\s+/g, "");
+  // Accept metric, flotation, and older inch-based sidewall formats without
+  // trying to infer whether a size is appropriate for a particular vehicle.
+  const metric = /^(?:P|LT|ST|T)?[1-9]\d{2}\/[1-9]\d(?:ZR|R|D|B)[1-9]\d(?:\.\d)?C?(?:\d{2,3}(?:\/\d{2,3})?[A-Z])?(?:XL)?$/;
+  const flotation = /^(?:LT)?\d{2,3}(?:\.\d{1,2})?X\d{1,2}(?:\.\d{1,2})?(?:ZR|R|D|B)[1-9]\d(?:LT)?(?:\d{2,3}(?:\/\d{2,3})?[A-Z])?(?:XL|C)?$/;
+  const inchBased = /^(?:LT)?[1-9]\d?\.\d{1,2}(?:-|ZR|R|D|B)[1-9]\d(?:LT)?(?:\d{2,3}(?:\/\d{2,3})?[A-Z])?(?:XL|C)?$/;
+  return metric.test(compact) || flotation.test(compact) || inchBased.test(compact) ? compact : "";
+};
+
+const readVehicle = (value) => {
+  const field = (name, limit) => typeof value?.[name] === "string" ? value[name].slice(0, limit) : "";
+  const tireSize = field("tireSize", 40);
+  return {
+    make: field("make", 60),
+    model: field("model", 60),
+    year: field("year", 4).replace(/\D/g, ""),
+    trim: field("trim", 60),
+    tireSize,
+    tireType: TIRE_TYPES.includes(value?.tireType) ? value.tireType : "Unknown",
+    condition: TIRE_CONDITIONS.includes(value?.condition) ? value.condition : "",
+    saved: value?.saved === true && Boolean(normalizeTireSize(tireSize)),
+  };
+};
+
+const safeStorage = (providedStorage) => {
+  if (providedStorage) return providedStorage;
+  if (typeof window === "undefined") return null;
   try {
-    return typeof window !== "undefined" ? window.localStorage : null;
+    return window.localStorage;
   } catch (error) {
     return null;
   }
 };
 
-export const readWizardProgress = (storage = getBrowserStorage()) => {
+const validStep = (step) => (step === 2 || step === 3 ? step : 1);
+
+export const readWizardProgress = (providedStorage) => {
+  const storage = safeStorage(providedStorage);
   if (!storage) return null;
+
   try {
     const parsed = JSON.parse(storage.getItem(WIZARD_STORAGE_KEY) || "null");
-    if (!parsed || typeof parsed !== "object") return null;
+    if (!parsed || parsed.version !== 1 || !parsed.state || typeof parsed.state !== "object") return null;
+
+    const stored = parsed.state;
     return {
-      step: [2, 3, 4].includes(parsed.step) ? parsed.step : 1,
-      city: normalizeSlug(parsed.city),
-      cityManuallySelected: parsed.cityManuallySelected === true,
-      postalCode: cleanString(parsed.postalCode, 16),
-      travelRadius: TRAVEL_RADIUS_OPTIONS.some((option) => option.value === parsed.travelRadius)
-        ? parsed.travelRadius
-        : "",
-      need: NEED_OPTIONS.some((option) => option.value === parsed.need) ? parsed.need : "",
-      newTires: ["yes", "no"].includes(parsed.newTires) ? parsed.newTires : "",
-      issueDescription: cleanString(parsed.issueDescription, 500),
-      showNextStep: parsed.showNextStep === true,
-      tireSize: cleanString(parsed.tireSize, 16),
+      step: validStep(stored.step),
+      citySlug: typeof stored.citySlug === "string" ? stored.citySlug : "",
+      postalCode: typeof stored.postalCode === "string" ? stored.postalCode : "",
+      radius: RADIUS_OPTIONS.some((option) => option.value === stored.radius) ? stored.radius : "",
+      need: NEED_OPTIONS.some((option) => option.value === stored.need) ? stored.need : "",
+      winterNeedsNewTires: typeof stored.winterNeedsNewTires === "boolean" ? stored.winterNeedsNewTires : null,
+      issueDescription: typeof stored.issueDescription === "string" ? stored.issueDescription.slice(0, 300) : "",
+      outcome: typeof stored.outcome === "string" ? stored.outcome : null,
+      vehicle: readVehicle(stored.vehicle),
     };
   } catch (error) {
     return null;
   }
 };
 
-export const createInitialWizardState = (search = "", selectedCitySlug = "", saved = readWizardProgress()) => {
-  const requestedCity = normalizeSlug(new URLSearchParams(search).get("city"));
-  const savedCity = normalizeSlug(saved?.city);
-  const shouldKeepManualChoice = Boolean(saved?.cityManuallySelected && savedCity);
-  const city = shouldKeepManualChoice
-    ? savedCity
-    : requestedCity || savedCity || normalizeSlug(selectedCitySlug);
-
-  return {
-    step: [2, 3, 4].includes(saved?.step) ? saved.step : 1,
-    city,
-    cityManuallySelected: shouldKeepManualChoice,
-    postalCode: cleanString(saved?.postalCode, 16),
-    travelRadius: TRAVEL_RADIUS_OPTIONS.some((option) => option.value === saved?.travelRadius)
-      ? saved.travelRadius
-      : "",
-    need: NEED_OPTIONS.some((option) => option.value === saved?.need) ? saved.need : "",
-    newTires: ["yes", "no"].includes(saved?.newTires) ? saved.newTires : "",
-    issueDescription: cleanString(saved?.issueDescription, 500),
-    showNextStep: saved?.showNextStep === true,
-    tireSize: cleanString(saved?.tireSize, 16),
-  };
-};
-
-export const saveWizardProgress = (state, storage = getBrowserStorage()) => {
+export const saveWizardProgress = (state, providedStorage) => {
+  const storage = safeStorage(providedStorage);
   if (!storage) return false;
-  const safeState = {
-    step: [2, 3, 4].includes(state.step) ? state.step : 1,
-    city: normalizeSlug(state.city),
-    cityManuallySelected: state.cityManuallySelected === true,
-    postalCode: cleanString(state.postalCode, 16),
-    travelRadius: TRAVEL_RADIUS_OPTIONS.some((option) => option.value === state.travelRadius)
-      ? state.travelRadius
-      : "",
-    need: NEED_OPTIONS.some((option) => option.value === state.need) ? state.need : "",
-    newTires: ["yes", "no"].includes(state.newTires) ? state.newTires : "",
-    issueDescription: cleanString(state.issueDescription, 500),
-    showNextStep: state.showNextStep === true,
-    tireSize: cleanString(state.tireSize, 16),
+
+  const persisted = {
+    version: 1,
+    state: {
+      step: validStep(state.step),
+      citySlug: state.citySlug || "",
+      postalCode: state.postalCode || "",
+      radius: state.radius || "",
+      need: state.need || "",
+      winterNeedsNewTires: typeof state.winterNeedsNewTires === "boolean" ? state.winterNeedsNewTires : null,
+      issueDescription: (state.issueDescription || "").slice(0, 300),
+      outcome: state.outcome || null,
+      vehicle: readVehicle(state.vehicle),
+    },
   };
+
   try {
-    storage.setItem(WIZARD_STORAGE_KEY, JSON.stringify(safeState));
+    storage.setItem(WIZARD_STORAGE_KEY, JSON.stringify(persisted));
     return true;
   } catch (error) {
     return false;
   }
 };
 
-export const canContinueFromNeed = ({ need, newTires }) =>
-  NEED_OPTIONS.some((option) => option.value === need)
-  && (need !== "winter_changeover" || ["yes", "no"].includes(newTires));
+const sessionStore = () => {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage;
+  } catch (error) {
+    return null;
+  }
+};
 
-export const getNextStep = ({ need, newTires }) => {
-  if (need === "winter_changeover") {
-    return newTires === "yes"
-      ? { destination: "vehicle_tire_size", label: "Vehicle and tire-size details", guidanceNeeded: false }
-      : newTires === "no"
-        ? { destination: "changeover_request", label: "Changeover request details", guidanceNeeded: false }
-        : null;
+/** The `city` URL parameter, lower-cased. Empty when absent. Validity is checked against the API list. */
+export const requestedCityFrom = (search = "") =>
+  new URLSearchParams(search).get("city")?.trim().toLowerCase() || "";
+
+export const readAppliedUrlCity = () => {
+  try {
+    return sessionStore()?.getItem(URL_CITY_SESSION_KEY) || "";
+  } catch (error) {
+    return "";
   }
-  if (need === "repair_inspection") {
-    return { destination: "repair_inspection", label: "Repair or inspection details", guidanceNeeded: false };
+};
+
+/**
+ * Records that the URL city has been applied (or deliberately replaced by the driver) in this
+ * session, so a refresh or in-app navigation does not undo a later manual city change.
+ * This never touches the attribution record.
+ */
+export const markUrlCityApplied = (slug) => {
+  if (!slug) return;
+  try {
+    sessionStore()?.setItem(URL_CITY_SESSION_KEY, slug);
+  } catch (error) {
+    /* storage unavailable: the URL city is simply applied again on the next load */
   }
-  if (need === "buy_2_tires" || need === "buy_4_tires") {
-    return { destination: "vehicle_tire_size", label: "Vehicle and tire-size details", guidanceNeeded: false };
+};
+
+export const createInitialWizardState = ({
+  search = "",
+  savedProgress = readWizardProgress(),
+} = {}) => {
+  const requestedCity = requestedCityFrom(search);
+  const base = savedProgress || INITIAL_WIZARD_STATE;
+  return {
+    ...INITIAL_WIZARD_STATE,
+    ...base,
+    // Provisional until the city list has loaded; resolveInitialCity() makes the final decision.
+    citySlug: requestedCity || savedProgress?.citySlug || "",
+    savedCitySlug: savedProgress?.citySlug || "",
+    hasSavedProgress: Boolean(savedProgress),
+  };
+};
+
+/**
+ * Decides the selected city once the listed cities are known.
+ *
+ * Strict precedence (approved by Sam, 2026-11-24):
+ *   1. A valid listed city in the URL.
+ *   2. Saved wizard progress.
+ *   3. Nothing selected: the driver must choose.
+ *
+ * The city the driver chose elsewhere on the site, or on a previous visit, is never used.
+ *
+ * A URL city is applied once per browser session, so a refresh does not undo a manual city
+ * change made afterwards. When a URL city replaces a different saved city the wizard returns
+ * to the location step and keeps every other answer.
+ * The original attribution record is never read or written here.
+ */
+export const resolveInitialCity = ({ state, cities, search = "", appliedUrlCity = readAppliedUrlCity() }) => {
+  const available = new Set(cities.map((city) => city.slug));
+  const valid = (slug) => Boolean(slug) && available.has(slug);
+  const requestedCity = requestedCityFrom(search);
+  const savedCity = state.hasSavedProgress ? state.savedCitySlug : "";
+
+  if (valid(requestedCity) && requestedCity !== appliedUrlCity) {
+    return {
+      citySlug: requestedCity,
+      source: "url",
+      returnToLocation: valid(savedCity) && savedCity !== requestedCity,
+    };
   }
-  if (need === "unsure") {
-    return { destination: "vehicle_tire_size", label: "Vehicle and tire-size details", guidanceNeeded: true };
-  }
+  if (valid(savedCity)) return { citySlug: savedCity, source: "saved", returnToLocation: false };
+  // The URL city was already applied this session and nothing has been saved since.
+  if (valid(requestedCity)) return { citySlug: requestedCity, source: "url", returnToLocation: false };
+  return { citySlug: "", source: "none", returnToLocation: false };
+};
+
+export const canContinueLocation = (state) => Boolean(state.citySlug);
+
+export const getNeedOutcome = (state) => {
+  if (state.need === "buy_2" || state.need === "buy_4") return "vehicle_tire_size";
+  if (state.need === "unsure") return "guidance_needed";
+  if (state.need === "repair") return "repair_inspection";
+  if (state.need === "changeover" && state.winterNeedsNewTires === true) return "vehicle_tire_size";
+  if (state.need === "changeover" && state.winterNeedsNewTires === false) return "changeover_request";
   return null;
+};
+
+export const canContinueNeed = (state) => {
+  if (!state.need) return false;
+  if (state.need === "changeover") return typeof state.winterNeedsNewTires === "boolean";
+  if (state.need === "repair") return Boolean(state.issueDescription.trim());
+  return true;
+};
+
+const entersVehicleStep = (outcome) => outcome === "vehicle_tire_size" || outcome === "guidance_needed";
+
+export const wizardReducer = (state, action) => {
+  switch (action.type) {
+    case "set-city":
+      return { ...state, citySlug: action.value, outcome: null };
+    case "set-postal":
+      return { ...state, postalCode: action.value.slice(0, 10) };
+    case "set-radius":
+      return { ...state, radius: action.value };
+    case "set-need":
+      return {
+        ...state,
+        need: action.value,
+        winterNeedsNewTires: null,
+        issueDescription: "",
+        outcome: null,
+      };
+    case "set-winter-new-tires":
+      return { ...state, winterNeedsNewTires: action.value, outcome: null };
+    case "set-issue":
+      return { ...state, issueDescription: action.value.slice(0, 300), outcome: null };
+    case "continue-location":
+      return canContinueLocation(state) ? { ...state, step: 2, outcome: null } : state;
+    case "continue-need": {
+      if (state.step !== 2 || !state.citySlug || !canContinueNeed(state)) return state;
+      const outcome = getNeedOutcome(state);
+      return { ...state, outcome, step: entersVehicleStep(outcome) ? 3 : 2 };
+    }
+    case "set-vehicle-field":
+      return state.step === 3 && Object.hasOwn(INITIAL_WIZARD_STATE.vehicle, action.field) && action.field !== "saved"
+        ? { ...state, vehicle: readVehicle({ ...state.vehicle, [action.field]: action.value, saved: false }) }
+        : state;
+    case "save-vehicle": {
+      const tireSize = normalizeTireSize(state.vehicle.tireSize);
+      return state.step === 3 && tireSize
+        ? { ...state, vehicle: { ...state.vehicle, tireSize, saved: true } }
+        : state;
+    }
+    case "edit-vehicle":
+      return state.step === 3 ? { ...state, vehicle: { ...state.vehicle, saved: false } } : state;
+    case "back":
+      return { ...state, step: state.step === 3 ? 2 : 1, outcome: null };
+    case "edit-need":
+      return { ...state, step: 2, outcome: null };
+    case "hydrate-city": {
+      if (action.returnToLocation || !action.value) {
+        return { ...state, citySlug: action.value, step: 1, outcome: null };
+      }
+      if (state.step === 3) {
+        const outcome = getNeedOutcome(state);
+        return canContinueNeed(state) && entersVehicleStep(outcome)
+          ? { ...state, citySlug: action.value, outcome }
+          : { ...state, citySlug: action.value, step: 2, outcome: null };
+      }
+      return { ...state, citySlug: action.value };
+    }
+    default:
+      return state;
+  }
+};
+
+/** Driver-facing wording only. Internal checkpoint or development language never appears here. */
+export const outcomeCopy = {
+  changeover_request: "Winter tire changeover noted. The next steps are coming soon.",
+  repair_inspection: "Tire repair or inspection noted. The next steps are coming soon.",
 };

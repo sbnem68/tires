@@ -35,8 +35,8 @@ export const LiveHero = ({ city }) => {
 
   return (
     <HeroFrame testId="hero-live" state="live">
-      <div className="grid grid-cols-1 gap-10">
-        <motion.div className="max-w-3xl" {...enter}>
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
+        <motion.div className="lg:col-span-7" {...enter}>
           <h1 className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl" data-testid="hero-title">
             Winter Tires Installed in {city.name}
           </h1>
@@ -47,7 +47,24 @@ export const LiveHero = ({ city }) => {
             Tell us your vehicle and tire needs. We&rsquo;ll match you with available options from local partner shops
             and send you a clear all-in installed price.
           </p>
-          <div className="mt-6 max-w-xl rounded-2xl border bg-card p-6 shadow-[0_1px_0_rgba(15,23,42,0.06),0_12px_24px_rgba(15,23,42,0.06)]" data-testid="hero-what-we-ask">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link to={carry("/tire-match")} className="t4t-btn-primary t4t-focus w-full sm:w-auto" data-testid="primary-cta-hero">
+              Find My Tire Match
+              <ArrowRight className="h-5 w-5" aria-hidden="true" />
+            </Link>
+            <button type="button" onClick={openSelector} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="hero-change-city-button">
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              Change location
+            </button>
+          </div>
+          <p className="mt-5 flex max-w-xl items-start gap-2 text-sm leading-relaxed text-muted-foreground" data-testid="hero-trust-line">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+            <span>No cost to request a quote. All-in pricing includes tires, mounting, balancing, disposal, and taxes.</span>
+          </p>
+        </motion.div>
+
+        <motion.aside className="lg:col-span-5" {...enter} transition={{ ...enter.transition, delay: 0.08 }}>
+          <div className="rounded-2xl border bg-card p-6 shadow-[0_1px_0_rgba(15,23,42,0.06),0_12px_24px_rgba(15,23,42,0.06)]" data-testid="hero-what-we-ask">
             <h2 className="text-lg font-semibold">What we&rsquo;ll ask you</h2>
             <p className="mt-1 text-sm text-muted-foreground">A short form. Just the essentials to match you correctly.</p>
             <ul className="mt-5 space-y-4">
@@ -65,25 +82,10 @@ export const LiveHero = ({ city }) => {
             </ul>
             <p className="mt-5 flex items-start gap-2 border-t pt-4 text-sm text-muted-foreground">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-              Found tires that fit your needs and budget? We&rsquo;ll help you book with the shop, so you both stay in the loop and your time is confirmed.
+              Your appointment is only set once the shop confirms it.
             </p>
           </div>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link to={carry("/tire-match")} className="t4t-btn-primary t4t-focus w-full sm:w-auto" data-testid="primary-cta-hero">
-              Find My Tire Match
-              <ArrowRight className="h-5 w-5" aria-hidden="true" />
-            </Link>
-            <button type="button" onClick={openSelector} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="hero-change-city-button">
-              <MapPin className="h-4 w-4" aria-hidden="true" />
-              Change location
-            </button>
-          </div>
-          <p className="mt-5 flex max-w-xl items-start gap-2 text-sm leading-relaxed text-muted-foreground" data-testid="hero-trust-line">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-            <span>No cost to request a quote. All-in pricing includes tires, mounting, balancing, disposal, and taxes.</span>
-          </p>
-        </motion.div>
-
+        </motion.aside>
       </div>
     </HeroFrame>
   );

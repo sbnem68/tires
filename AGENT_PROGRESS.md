@@ -1,65 +1,239 @@
 # Agent Progress
 
+Working branch: `checkpoint-3-vehicle-tire-size`, baseline `c05f0c7`. Never merge to `main` without Sam's approval.
+
 ## Current checkpoint
-Checkpoint 2 handoff — audit completed; workspace updates synced to GitHub; assigned project task remains IN_PROGRESS.
+
+Checkpoint 3 — Vehicle and tire size, explicitly authorized by Sam on 2026-11-24: “Start Checkpoint 3 with
+the approved handoff prompt on a separate branch.” Checkpoint 2 was accepted for development, not release.
+The tested Checkpoint 2 code is `b721fe4`; its closeout is documented at `c05f0c7`. Keep the recorder off,
+keep the development overlay with its no-referrer policy, and preserve Checkpoint 2's accepted limitations.
+The historical audit and evidence below describe the Checkpoint 2 branch.
+
+Checkpoint 3 manual flow: qualifying Step 2 intents route into an editable vehicle/tire-size step.
+The manual path saves in the browser and shows confirmation without submitting a request.
+Live widget and selection capture are blocked pending vendor permissions and entitlement; no calls to
+the widget are made. Checkpoint 4, tag, merge, deployment and launch are not authorized.
+
+Checkpoint 3 manual verification: `CI=true corepack yarn test --watchAll=false --runInBand`
+(33/33), `corepack yarn build` (compiled), and `tests/e2e/checkpoint3_browser.py` (mobile and desktop
+pass). The adapted Checkpoint 2 browser regression also passed 54/54. Browser tests use a locally
+served production bundle with read-only snapshots of the three-city preview responses, not a new
+backend or a live deployment; the backend and seed were not changed or rerun.
+
+Standing instruction from Sam: push to GitHub the instant each approved change is complete and tested;
+never hold finished work locally.
+
+## Backup branches
+
+- `backup/checkpoint2-fixes-verified-20261124-170722` — state after both required Checkpoint 2 fixes (same commit as the working branch).
+- `backup/checkpoint2-verified-20261124-163933` — full Checkpoint 2 state at the end of this session (same commit as the working branch).
+- `backup/roadmap-20261124-110719` — Sam's roadmap commit.
+
+## Roadmap
+
+`ROADMAP.md` (added by Sam in `406893a`) is the canonical build plan, checkpoint order, approval-gate
+record and change log. Read it, `CHECKPOINTS.md`, this file, `README.md` and recent commits before any work.
+Sam's roadmap commit changed documentation only and is also saved on `backup/roadmap-20261124-110719`.
+
+## Audit summary (starting point, commit `d8daf86`)
+
+- Wizard Steps 1 and 2, progress indicator, back navigation, local-storage progress, and the
+  attribution lock were already built. 21 frontend tests passed (18 numbered + 3 attribution) and
+  the production build compiled. This work is kept; it is not being rebuilt.
+- Not done at audit time: a database behind the API, a working preview, real-browser evidence,
+  screenshots, and this file on the working branch.
+- Weak tests found: 12 (checked CSS class names only), 15 (checked local-storage keys only),
+  16 (mocked `fetch`, but the app uses axios).
+
+## Decisions from Sam (2026-11-24)
+
+- A. A valid listed city in the URL wins over saved progress; otherwise saved progress; otherwise
+  nothing selected. Original attribution and landing city are never overwritten.
+- B. Drivers see neutral wording only: "Next: vehicle and tire size (coming soon)." No checkpoint
+  or development language in the UI.
+- C. Use a local PostgreSQL in the Emergent workspace for the preview only. The Replit development
+  database is untouched and unverified. Do not request or use its connection string.
+- D. Pushing to the working branch after each completed, in-scope change is authorised. The token
+  is supplied through the secure card only; never in a remote URL, file or chat.
+- E. Run Checkpoint 0/1 backend tests against the three-city seed; report failures; do not run the
+  full 28-city seed; do not change seed scope.
+- F. Leave the three extra commits on `main` alone.
 
 ## Completed items
-- Read the project README and identified the React frontend and FastAPI/PostgreSQL backend.
-- Read the attached Checkpoint 2 brief and its audit-before-coding requirements.
-- Confirmed the README records Checkpoints 0 and 1 as approved and Checkpoint 2 as not started; the current `main` still has only the Checkpoint 1 placeholder.
-- Audited the local Git state and fetched remote branch refs for comparison without changing application files.
-- Found existing Checkpoint 2 implementations on remote branches; the most complete candidate is `checkpoint-2-tire-match-wizard`.
-- Queried the Replit development PostgreSQL database read-only: it has no Alembic table, schema tables, or seeded locations.
-- Pushed the existing workspace commit to GitHub `main` and verified remote `main` matches the local commit.
-- Recorded the handoff state here so a resumed agent can continue the existing task rather than treating it as complete.
+
+- `ROADMAP.md` created as the canonical roadmap, with references added to `README.md` and
+  `CHECKPOINTS.md` (Sam, `406893a`).
+- Working branch loaded into the Emergent workspace unchanged. Platform environment keys were not edited.
+- Local preview database created: PostgreSQL 15, loopback only (`127.0.0.1:5433`), database
+  `t4t_preview`. It was empty with no Alembic revision before the run.
+- Ran `python -m alembic upgrade head` (applied existing `0001`, then `0002`). No new migration.
+- Ran `python seed.py --review-cities-only`. Result: 3 cities (Ottawa onboarding, Toronto planned,
+  Hamilton planned; all listed, none indexable), 3 parent market groups with zero planning counts,
+  1 province. Zero subareas, prospects, shops, offers, leads, quotes, installs, registrations.
+- `GET /api/health` returns 200 with revision `0002`; `GET /api/public/locations` returns 200 with
+  the three cities. The earlier HTTP 500 was an unmigrated database.
+
+- REQUIRED FIX 1 done: analytics, session recording and platform script removed from the page template.
+- REQUIRED FIX 2 done: strict city precedence (URL city, saved wizard progress, none). This replaces
+  the earlier fallback to the city last chosen on the site.
+- Seed/test distinction documented in README ("Location seeds and what the tests expect").
+- Decision A implemented (first version, since tightened). Precedence was: valid listed URL city, then saved wizard progress, then the
+  city the driver last chose on the site, then nothing selected. A URL city is applied once per
+  browser session, so a manual change afterwards survives refresh. If the URL city replaces a
+  different saved city the wizard returns to Step 1 so the driver sees it; other answers are kept.
+  Attribution is never read or written by this logic.
+- Decision B implemented. Driver wording is now "Next: vehicle and tire size (coming soon)." and
+  similar neutral lines. No checkpoint or development language remains in the UI.
+- Tests strengthened: 12 (markup in Jest, real viewport in the browser suite), 15 and 16 (real
+  SiteProvider and real axios client with only the transport replaced by a recorder; fetch,
+  XMLHttpRequest and sendBeacon are also watched).
+
+- Independent testing-agent verification completed with no application bugs.
+- Documentation updated: `ROADMAP.md` (status and three change-log entries), `CHECKPOINTS.md`,
+  `README.md`, `plan.md`, `memory/PRD.md`.
 
 ## Incomplete items
-- Assigned project task “Set up the imported project” remains IN_PROGRESS; do not mark it complete on recovery.
-- Continue from the existing Checkpoint 2 branch without reimplementing completed work.
-- Resolve development-database setup approval before applying migrations or seeding; the prior approval question was canceled and did not grant consent.
-- Reconcile the optional repair-description field and avoid applying either competing `0003` migration unless later evidence shows one is necessary.
-- Re-verify the selected implementation, run tests/build, and capture desktop/mobile preview screenshots.
+
+- Checkpoint 3: Wheel-Size embed, supported selection capture and live mobile verification are pending.
 
 ## Known issues
-- The checked-out `main` still has only the Checkpoint 1 placeholder at `/tire-match`; the wizard exists on remote Checkpoint 2 branches, not in the current worktree.
-- The Replit development database is empty and has no current Alembic revision. No migrations or seed scripts were run.
-- The database approval question ended with `agent_cancelled`; this is neither approval nor a user refusal.
-- `APP_ENV` is unset; backend settings therefore default to production behavior unless the preview process explicitly sets staging.
-- Two remote branches contain different revision-`0003` migrations for the same review-city defaults. Do not combine or run them automatically; the database is currently empty.
-- The latest remote wizard branch marks the repair issue description optional, while the brief asks for a short description.
-- Replit automatically added `postgresql-16` to `.replit` after the initial status check. This environment change was left untouched.
+
+- RESOLVED — analytics. Sam required removal. The PostHog snippet, its recorder error shim and
+  `emergent-main.js` are gone from `frontend/public/index.html`. Guard: `noAnalytics.test.js` and
+  browser test 19. Do not add any analytics, tracking, cookies or session recording.
+- Development preview only (not the application, not in the production bundle): the preview host
+  injects its own CDN beacon (`static.cloudflareinsights.com`, `/cdn-cgi`), and the development
+  server's overlay (dev dependency `@emergentbase/overlay`, wired in `craco.config.js`) injects an
+  error overlay and a same-origin recorder (`/__emergent_overlay__/recorder.js`) and posts a small
+  heartbeat (page path and error list). No wizard input appeared in any request. It can be switched
+  off in a dev preview with `DISABLE_EMERGENT_OVERLAY=true`; left as is pending Sam's wish.
+- Fonts load from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`): font files only, no
+  script or cookie. Self-hosting them would remove the last third-party request. Not changed.
+- The template's meta description still reads "A product of emergent.sh". Not changed (out of scope).
+- A consequence of strict precedence: if a driver lands with `?city=ottawa`, picks Toronto in the
+  header city selector, then opens the wizard, the wizard shows Ottawa (the URL city still carried
+  in the query string), because the site-wide choice is never consulted.
+- Backend tests against the three-city seed: 25 passed, 13 failed. Every failure asserts the full
+  planning directory (14 groups, 28 cities, 3 Toronto subareas, planning total 348, Gatineau/Quebec
+  rows). None is a Checkpoint 2 defect. Left unchanged per decision E.
+  - `test_checkpoint0.py`: test_01, test_02, test_03, test_04, test_09, test_10, test_11, test_14,
+    test_architecture_endpoint_is_hidden_in_production.
+  - `test_checkpoint1.py`: test_toronto_subareas_are_not_cities,
+    test_no_city_is_live_and_ottawa_is_onboarding, test_tax_components_are_unverified_placeholders,
+    test_gatineau_is_french_first_and_unpublished.
+- With the three-city seed there are no Toronto subareas, so subarea search in the city selector
+  (North York, Scarborough, Etobicoke) finds nothing in this preview.
+- `pip install -r backend/requirements.txt` fails in this workspace on a resolver conflict between
+  two template packages unrelated to this project. Only the pinned database/API packages were
+  installed; `requirements.txt` was not changed.
+- The local PostgreSQL server binaries live outside the workspace's persistent folders. The data
+  folder persists, but after a workspace restart the server may need reinstalling and restarting.
+- `AGENT_PROGRESS.md` on `main` and `AGENT_HANDOFF.md` on `backup/replit-stalled-work` are stale.
 
 ## Next immediate task
-Resume the existing “Set up the imported project” task; first resolve whether development-database initialization is approved, then continue Checkpoint 2 without starting Checkpoint 3.
 
-## Files changed
-- `AGENT_PROGRESS.md` — created per the user's continuity rule.
-- `.replit` — changed automatically by Replit metadata; not edited by the agent.
-- No application source files have been changed in this workspace.
+Confirm the Wheel-Size widget entitlement, permitted use on a review preview and permission to persist
+the driver-confirmed selection, or get approval to revise the lookup requirement. Do not rebuild the
+manual flow or start Checkpoint 4.
+
+## Files changed (this session)
+
+- `AGENT_PROGRESS.md` — created, then merged with Sam's version from `406893a`.
+- `frontend/src/lib/tireMatchWizard.js` — URL city precedence, session marker, neutral wording.
+- `frontend/src/pages/TireMatchPage.jsx` — uses the new precedence; neutral privacy note; `data-outcome`.
+- `frontend/src/components/site/CitySelector.jsx` — an explicit city choice outranks a carried `city` parameter.
+- `frontend/public/index.html` — PostHog snippet, recorder shim and `emergent-main.js` removed.
+- `frontend/src/lib/noAnalytics.test.js` — new guard test.
+- `test_reports/checkpoint2_production_bundle.json` — browser results against the production bundle.
+- `ROADMAP.md`, `CHECKPOINTS.md`, `README.md`, `plan.md`, `memory/PRD.md` — status and documentation.
+- `test_reports/iteration_3.json` — independent testing-agent report.
+- `tests/e2e/checkpoint2_browser.py` — new: real-browser suite (mobile and desktop) with network recording.
+- `test_reports/checkpoint2_browser.json` — results of the latest browser run.
+- `screenshots/checkpoint-2-step-{1,2,2-next}-{mobile,desktop}.jpg` — six screenshots.
+- `frontend/src/lib/tireMatchWizard.js` (second change) — an explicit city choice now outranks a URL city already applied in the session (found by browser test A3).
+- `backend/tests/test_checkpoint2_no_writes.py` — new: every API route is read-only; no lead or wizard endpoint; write attempts return 404/405 and create no records.
+- `frontend/src/pages/TireMatchPage.test.jsx` — tests 3b, 3c, 3d added; 12, 15, 16 strengthened; wording test.
 
 ## Commands run
-- `pwd`
-- `ls -a`
-- `rg --files -g '!package-lock.json' -g '!pnpm-lock.yaml' -g '!yarn.lock' -g '!vendor/**' -g '!node_modules/**' | head -45`
-- `cat .local/skills/reading-uploaded-files/SKILL.md`
-- `git status --short --branch`
-- `git branch -a`
-- `git log -8 --oneline --decorate`
-- `git ls-remote --heads origin`
-- `git fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'`
-- `git diff`, `git show`, and `git grep` on Checkpoint 2 branches and migration files
-- Read-only `executeSql` schema probe against the development database
-- `git push origin main`
-- `git ls-remote origin refs/heads/main`
-- `git rev-parse HEAD`
-- `git status --short --branch`
-- `git log -3 --oneline --decorate`
 
-## Test results
-- No tests or build were run in this audit-only stage.
-- Git sync verification passed: remote `main` and local `HEAD` are both `594aeb2265441b8d00ca2dfb15d45ecd57da9a51`; worktree was clean before this handoff-log update.
-- Existing remote reports claim 33 frontend and 36 backend tests passed on `checkpoint-2-tire-match-wizard`; another branch claims 18 frontend tests. These results have not been rerun in this workspace.
+- `git clone`, `git checkout checkpoint-2-wizard-steps-1-2-continuation` (read-only audit)
+- `cd frontend && yarn install --frozen-lockfile`
+- `cd frontend && CI=true yarn test --watchAll=false --runInBand` → 21 passed
+- `cd frontend && yarn build` → compiled
+- `apt-get install postgresql` (workspace only), `initdb`, create role and database
+- `cd backend && python -m alembic current` → none; `python -m alembic history`
+- `cd backend && python -m alembic upgrade head`
+- `cd backend && python seed.py --review-cities-only`
+- `cd backend && python -m pytest tests -n 0` → 25 passed, 13 failed (see Known issues)
+
+## Test log (newest first; add an entry and push immediately after every test run)
+
+Times marked ~ are approximate (taken before the first commit of this session); the rest match commit times.
+
+| When (UTC) | What was tested | Command | Result |
+|---|---|---|---|
+| 2026-11-24 20:30 | Closeout follow-up at `b721fe4`: preview Referer behaviour (before/after, synthetic values, wire headers, 390x844 and 1440x900); affected suites; independent testing-agent check; backend baseline at `checkpoint-1-approved` on the same three-city database | `referrer_check.py`; `CI=true yarn test --watchAll=false --runInBand --verbose`; `python3 tests/e2e/checkpoint2_browser.py` (preview); `python -m pytest tests -n 0 -v` at `6bd57cf` and at `b721fe4`; `yarn build` | Referer with attribution: 17–18 requests before, 0 after, in application, overlay and Cloudflare traffic. Attribution still saved and kept; recorder off; no wizard input sent; health checks 200. Frontend 31 of 31; browser 54 of 54; build file unchanged. Testing agent: all ten requirements met (`test_reports/iteration_4.json`). Backend: 13 failed at baseline (23 passed) and at `b721fe4` (30 passed), identical errors, all from the three-city seed. One coverage gap recorded (architecture-endpoint test stops early; checked directly). Cloudflare beacon, challenge and cookies remain outside repository control |
+| 2026-11-24 19:40 | Checkpoint 2 closeout at `ce3bfb0`: full frontend unit, backend, and browser acceptance suites (preview and production build, 390x844 and 1440x900); network check with attribution parameters, typed input and secret comparison; review of workspace commit `ca726a1` | `CI=true yarn test --watchAll=false --runInBand --verbose`; `python -m pytest tests -n 0 -v`; `python3 tests/e2e/checkpoint2_browser.py` on both targets; `closeout_network_check.py` | Frontend 30 of 30; backend 30 passed, 13 failed (same 13); browser 54 of 54 on both targets. Recorder off. No wizard input and no secret in any request. Overlay and Cloudflare messages contain no attribution parameters, but the browser's Referer header on them carries the full page address. Limitation recorded in `CHECKPOINTS.md`. No application code, test or seed changed |
+| 2026-11-24 19:05 | Checkpoint 2 approved by Sam (not production-ready, not deployed). Required follow-up 1: development-preview session recorder switched off in `frontend/craco.config.js`. Verified on the preview at 390x844 and 1440x900 | `CI=true yarn test --watchAll=false --runInBand`; `python3 tests/e2e/checkpoint2_browser.py --only 19`; `yarn build` | Frontend 30 of 30 (new guard test); browser test 19 passes 2 of 2 with the stricter no-recorder assertions; no `recorder.js` request and no `window.rrweb`; production bundle unchanged (`main.6ba5c62b.js`). Still present on the preview and documented in README: the overlay's same-origin status message and the preview host's Cloudflare beacon. Evidence: `test_reports/cp2_review_evidence/followup_recorder_off/`. Full suites not rerun (already accepted) |
+| 2026-11-24 18:33 | Independent re-verification of `2c3eeb8` in a new workspace for Sam's Checkpoint 2 review: frontend unit, backend, production build, browser suite on the preview and on the production build, network recording at 390x844 and 1440x900 | see `test_reports/cp2_review_evidence/CHECKPOINT2_VERIFICATION_REPORT.md` | Frontend 29 of 29; backend 30 passed, 13 failed (same 13 full-directory tests); build compiles; browser 54 of 54 on both targets. No PostHog or emergent.sh request; no wizard input in any request. Development preview still carries a platform-injected recorder (`/__emergent_overlay__/recorder.js`) and Cloudflare beacon, absent from the production build. No application file changed. Foot memo not started |
+| 2026-11-24 17:06 | Full backend suite, three-city seed, after both fixes | `cd backend && python -m pytest tests -n 0` | 30 passed, 13 failed — the same 13 full-directory tests, expected on the preview seed; Checkpoint 2 files 7 of 7 |
+| 2026-11-24 17:06 | Production build, then the browser suite against the built bundle served on its own (mobile and desktop) | `cd frontend && yarn build`; `T4T_BASE_URL=http://127.0.0.1:4173 T4T_API_URL=<preview> python3 tests/e2e/checkpoint2_browser.py --only ... --report checkpoint2_production_bundle.json` | PASS — build compiles; 40 of 40; one script tag (the app); no recorder, overlay, PostHog or platform script; only font files fetched from third parties |
+| 2026-11-24 17:04 | Real-browser suite after BOTH required fixes (analytics removed; strict city precedence), mobile 390x844 and desktop 1440x900 | `T4T_BASE_URL=<preview> python3 tests/e2e/checkpoint2_browser.py --screenshots screenshots` | PASS — 54 of 54 (27 per viewport). No request to PostHog, `ap.emergent.sh` or `assets.emergent.sh`; no third-party write; no wizard input in any request. An earlier run the same minute had two desktop page-load timeouts (tests 12, 13) that did not recur |
+| 2026-11-24 17:04 | Frontend unit suite after both fixes | `cd frontend && CI=true yarn test --watchAll=false --runInBand` | PASS — 29 of 29 (includes template guard test and strict-precedence tests) |
+| 2026-11-24 16:39 | Independent verification by the testing agent: backend API, wizard at 390x844 and 1920x800, URL precedence, attribution, network recording, regression of `/`, city pages and city selector | testing agent, report `test_reports/iteration_3.json` | PASS — 49 checks passed, no application bugs. One of the agent's own mobile assertions was wrong (its logic, not the app). No source files changed; database unchanged |
+| 2026-11-24 16:26 | Full backend suite, three-city seed | `cd backend && python -m pytest tests -n 0` | 30 passed, 13 failed — the same 13 full-directory tests (see Known issues); all Checkpoint 2 tests pass |
+| 2026-11-24 16:26 | Production frontend build | `cd frontend && yarn build` | PASS — compiled successfully |
+| 2026-11-24 16:26 | Real-browser acceptance (headless Chromium) at mobile 390x844 and desktop 1440x900: the 18 required tests, 3a/3b precedence, attribution A1-A3 | `T4T_BASE_URL=<preview> python3 tests/e2e/checkpoint2_browser.py --screenshots screenshots` | PASS — 46 of 46 (23 per viewport). Report: `test_reports/checkpoint2_browser.json` |
+| 2026-11-24 16:26 | Frontend unit suite after the precedence fix (test 3e) | `cd frontend && CI=true yarn test --watchAll=false --runInBand` | PASS — 26 of 26 |
+| 2026-11-24 16:14 | Backend Checkpoint 2 suites: no write/lead endpoint, write attempts rejected, three listed cities, restricted seed | `cd backend && python -m pytest tests/test_checkpoint2_no_writes.py tests/test_checkpoint2_seed.py -n 0` | PASS — 7 of 7 |
+| 2026-11-24 16:13 | Frontend unit suite after decisions A and B and stronger tests 12, 15, 16 | `cd frontend && CI=true yarn test --watchAll=false --runInBand` | PASS — 25 of 25 (18 numbered, 3b/3c/3d precedence, wording, 3 attribution) |
+| 2026-11-24 ~16:00 | Backend Checkpoint 0/1/2 suites against the three-city seed | `cd backend && python -m pytest tests -n 0` | 25 passed, 13 failed — all 13 assert the full 28-city directory (see Known issues); not changed |
+| 2026-11-24 ~15:58 | Local API after migration and seed | `GET /api/health`, `GET /api/public/locations` | PASS — 200, revision `0002`, three cities |
+| 2026-11-24 ~15:50 | Frontend unit suite and build at `d8daf86` (audit) | `yarn test`, `yarn build` | PASS — 21 of 21; build compiled |
+
+## Recovery branch test log (2026-12-09, local only)
+
+Branch `recovery/rebaseline-main-from-checkpoint-2`. Local Postgres 16, three-city seed, `APP_ENV=staging`. Nothing deployed.
+
+| Check | Result |
+|---|---|
+| Frontend unit (`CI=true yarn test --watchAll=false`) | 45 of 45 pass (WheelSizeWidget 3, OffersResults 7 incl. display-only, CP2/CP3 wizard 28, attribution, noAnalytics) |
+| Production build (`yarn build`) | compiles |
+| Backend, three-city seed | 66 pass, 14 fail before the CP2 no-writes amendment; 13 are the known full-28-city tests, 1 (`test_every_api_route_is_read_only`) conflicted with the CP5 admin POST routes and is amended in its own commit; 13 known failures remain |
+| Backend, full 28-city seed (scratch db) | 72 pass, 9 fail: the tests that assert the three-city restricted state, by design |
+| Migrations | single head `0003`; downgrade to `0002` drops `uq_shop_offers_active_combo`; upgrade restores it; second upgrade is a no-op |
+| Seed rerun | `--review-cities-only` twice: cities, market groups, province configs unchanged (3, 3, 1) |
+| Browser `checkpoint2_browser.py` at 390x844 and 1440x900 | 54 of 54 |
+| Browser `checkpoint3_browser.py` at both viewports | pass (its "no wheel-size.com request" assertion changed to "GET only, no typed value" after the approved widget) |
+| Wheel-Size widget in a real browser | script and iframe load; the vendor shows "Domain Not Authorized" for `localhost`, so the domain must be authorised with Wheel-Size. Manual entry works. Selection events are undocumented, so the confirmed selection is not captured automatically |
+| Third-party hosts on step 3 | `services.wheel-size.com`, `fonts.googleapis.com`, `fonts.gstatic.com`; no PostHog, `ap.emergent.sh` or `assets.emergent.sh` |
+
+Screenshots: `docs/recovery-screenshots/`.
+
+### Recovery cleanup re-run (2026-12-09, after Sam's conditional approval)
+
+Removed the `index.html` Emergent meta description (replaced with a Tires4Today description), the Emergent dev-server overlay block in `craco.config.js` (switches, loader, plugin and wrapper) and the `@emergentbase/overlay` and `@emergentbase/visual-edits` dependencies (both were downloaded from `assets.emergent.sh`). No replacement analytics, cookies or recording.
+
+| Check | Result |
+|---|---|
+| Frontend unit | 45 of 45 pass (guard test now asserts no `emergent`, `rrweb` or `visual-edits` in template, config or package.json) |
+| Production build | compiled successfully; no `emergent` string in `build/` |
+| Dev server HTML | no overlay script, no `/__emergent_overlay__` route (404) |
+| Backend, three-city seed | 68 pass, 13 fail. **Expected by design:** the 13 tests assert the full 28-city directory |
+| Backend, full 28-city seed | 72 pass, 9 fail. **Expected by design:** the 9 tests assert the restricted three-city preview state |
+| Migrations | downgrade `0003` to `0002`, upgrade, upgrade again: clean, single head `0003` |
+| Seed rerun | `--review-cities-only` twice: 3 cities, 3 market groups, 1 province config both times |
+| Browser CP2 at 390x844 and 1440x900 | 54 of 54; no non-API writes at all (the earlier `/__emergent_overlay__` writes are gone), third-party hosts only fonts |
+| Browser CP3 at both sizes | pass |
+
+Seeds and tests were not changed to make either failure group pass.
+
+Checkpoint 3 status: the exact Wheel-Size embed is implemented; the widget loads but is blocked by Wheel-Size domain authorization (Sam must authorize the domains); manual entry works and is always available; widget selection capture is not implemented because Wheel-Size selection events are undocumented; the driver can proceed without the widget.
 
 ## Decisions pending user approval
-- No approval was received to apply `0001` and `0002` or run the location seed against the Replit development database; the prior approval question was canceled, so the decision remains unresolved.
-- No migration or seed operation has run.
+
+- Checkpoint 3 vendor entitlement and permissions, or approval of a revised lookup requirement. No tag,
+  merge, deployment, launch or Checkpoint 4.
+- Optional: switch off the development overlay in dev previews; self-host fonts; fix the template meta description.
+- Launch-time: restore the full location seed or split the backend suites (see README).

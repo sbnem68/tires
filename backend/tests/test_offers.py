@@ -63,7 +63,7 @@ def preview(client, *rows):
 def active_offer(session, shop, **kw):
     now = datetime.now(timezone.utc)
     o = ShopOffer(shop_id=shop.id, package_type=kw.get("package", "pair"),
-                  tire_count=2 if kw.get("package", "pair") == "pair" else 4, brand="Toyo", brand_tier="well_known",
+                  tire_count=2 if kw.get("package", "pair") == "pair" else 4, brand="Toyo", brand_tier=kw.get("tier", "well_known"),
                   condition=kw.get("condition", "new"), tire_sizes=["205/55R16"], price_all_in_cents=kw.get("price", 26000),
                   status=kw.get("status", "active"), valid_from=now - timedelta(days=1),
                   valid_until=kw.get("until", now + timedelta(days=5)),
@@ -210,3 +210,84 @@ def test_database_refuses_active_offer_missing_all_in_component(session):
     from sqlalchemy.exc import IntegrityError
     with pytest.raises(IntegrityError):
         active_offer(session, make_shop(session), taxes=False)
+
+
+# ---- hardening: database-level duplicate protection
+def test_database_blocks_duplicate_active_offers(session):
+    from sqlalchemy.exc import IntegrityError
+    shop = make_shop(session)
+    active_offer(session, shop)
+    with pytest.raises(IntegrityError) as exc:
+        with session.begin_nested():
+            active_offer(session, shop, price=30000)  # same shop/size/package/tier/condition
+    assert "uq_shop_offers_active_combo" in str(exc.value)
+    # drafts and other combinations are still allowed
+    active_offer(session, shop, status="draft")
+    active_offer(session, shop, condition="used")
+    active_offer(session, shop, package="set_of_4")
+
+
+def test_publish_survives_the_database_guard(client, session, monkeypatch):
+    """If the app-level check misses a concurrent duplicate, the index still stops it (422, not 500)."""
+    shop = make_shop(session)
+    active_offer(session, shop)
+    draft = active_offer(session, shop, status="draft")
+    monkeypatch.setattr(offers, "duplicate_active_offer", lambda *a, **k: None)
+    r = client.post(f"/api/admin/offers/{draft.id}/publish", headers=AUTH)
+    assert r.status_code == 422
+    session.refresh(draft)
+    assert draft.status == "draft"
+
+
+def test_republish_after_expiry_replaces_the_stale_active_row(client, session):
+    shop = make_shop(session)
+    old = active_offer(session, shop, until=datetime.now(timezone.utc) - timedelta(days=1))
+    fresh = active_offer(session, shop, status="draft")
+    assert client.post(f"/api/admin/offers/{fresh.id}/publish", headers=AUTH).status_code == 200
+    session.refresh(old)
+    assert old.status == "inactive"
+
+
+# ---- ordering, limit, shop-first
+def test_results_sorted_by_price_with_limit_and_shop_first(client, session):
+    cheap, other = make_shop(session), make_shop(session)
+    other.name = "Arrived From"
+    for price, tier, cond in [(50000, "well_known", "new"), (40000, "semi_known", "new"), (30000, "well_known", "used")]:
+        active_offer(session, cheap, price=price, condition=cond, tier=tier)
+    o = active_offer(session, other, price=45000)
+    session.flush()
+    prices = [x["price_all_in_cents"] for x in public(client)]
+    assert prices == sorted(prices)
+    first = public(client, shop=other.slug)[0]
+    assert first["shop_name"] == "Arrived From" and first["price_all_in_cents"] == 45000
+    assert len(client.get("/api/public/offers", params={"city": "hamilton", "need": "buy_2_tires",
+                                                         "size": "205/55R16", "limit": 2}).json()["offers"]) == 2
+
+
+def test_every_card_has_installation_city_and_only_exact_size(client, session):
+    shop = make_shop(session)
+    active_offer(session, shop)
+    assert public(client)[0]["city_name"] == "Hamilton"
+    assert public(client, size="205/55R17") == [] and public(client, size="215/55R16") == []
+
+
+# ---- CSV report fields
+def test_import_report_lists_every_row_with_shop_size_package_status_error_and_saved_flag(client, session):
+    shop = make_shop(session)
+    good, bad = csv_row(shop.slug), csv_row(shop.slug, size="zzz", package="set_of_4")
+    body = client.post("/api/admin/offers/import?confirm=true", headers=AUTH,
+                       content="\n".join([HEADER, good, bad])).json()
+    assert len(body["rows"]) == 2 and body["created_drafts"] == 1
+    ok, nope = body["rows"]
+    assert ok == {**ok, "row": 2, "shop_name": "Test Shop", "tire_size": "205/55R16", "package_type": "pair",
+                  "status": "valid", "errors": [], "saved_as_draft": True}
+    assert nope["row"] == 3 and nope["status"] == "invalid" and nope["saved_as_draft"] is False
+    assert nope["package_type"] == "set_of_4" and "malformed" in nope["errors"][0]
+    assert session.query(ShopOffer).filter_by(shop_id=shop.id, status="active").count() == 0
+
+
+def test_admin_list_explains_why_not_public(client, session):
+    shop = make_shop(session)
+    active_offer(session, shop, status="draft")
+    row = client.get("/api/admin/offers?status=draft", headers=AUTH).json()["offers"][0]
+    assert row["city"] == "Hamilton" and "Offer status is draft." in row["why_not_public"]

@@ -4,9 +4,9 @@
  * The ORIGINAL touch is written once and never overwritten by navigation, by changing the
  * selected city, or by later visits. It is kept separately from the driver's selected city.
  *
- * - The first landing is the original attribution, including an organic landing with no tracked
- *   parameters. It stays locked for 30 days; later visits with different parameters are recorded
- *   as `last_touch` only.
+ * - The first landing, including an organic landing, is the original touch.
+ * - The original touch is locked for 30 days; later landings with different parameters
+ *   are recorded as `last_touch` only.
  */
 
 const STORAGE_KEY = "t4t.attribution.v1";
@@ -109,8 +109,10 @@ export const captureAttribution = () => {
 
   const { touch, hasParams, meta } = readTouch();
   const stored = storage.read(STORAGE_KEY);
-  const expired = !stored?.original_meta?.captured_at
-    || Date.now() - new Date(stored.original_meta.captured_at).getTime() > TTL_MS;
+  const capturedAt = stored?.original_meta?.captured_at
+    ? new Date(stored.original_meta.captured_at).getTime()
+    : Number.NaN;
+  const expired = !Number.isFinite(capturedAt) || Date.now() - capturedAt > TTL_MS;
 
   if (!stored || expired) {
     storage.write(STORAGE_KEY, { original: touch, original_meta: meta, original_has_params: hasParams, last_touch: null });

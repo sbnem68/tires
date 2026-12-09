@@ -1,517 +1,375 @@
-import { useEffect, useMemo, useState } from "react";
-import VehicleTireStep from "@/components/site/VehicleTireStep";
-import OffersResults from "@/components/site/OffersResults";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowLeft, Info, MapPin, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
 import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Seo } from "@/components/site/Seo";
+import VehicleTireStep from "@/components/site/VehicleTireStep";
 import { useSite } from "@/context/SiteContext";
-import { ATTRIBUTION_KEYS, getAttribution } from "@/lib/attribution";
 import {
-  canContinueFromNeed,
+  canContinueLocation,
+  canContinueNeed,
   createInitialWizardState,
-  getNextStep,
+  markUrlCityApplied,
   NEED_OPTIONS,
-  normalizeTireSize,
-  readWizardProgress,
+  outcomeCopy,
+  RADIUS_OPTIONS,
+  resolveInitialCity,
   saveWizardProgress,
-  TOTAL_WIZARD_STEPS,
-  TRAVEL_RADIUS_OPTIONS,
+  wizardReducer,
 } from "@/lib/tireMatchWizard";
 
-const progressText = (step) => `Step ${step} of ${TOTAL_WIZARD_STEPS}`;
+const FieldLabel = ({ htmlFor, children, optional = false }) => (
+  <label htmlFor={htmlFor} className="mb-2 block text-sm font-semibold">
+    {children}
+    {optional && <span className="ml-1 font-normal text-muted-foreground">(optional)</span>}
+  </label>
+);
 
-function Progress({ step }) {
-  return (
-    <div className="mb-8" data-testid="wizard-progress-wrap">
-      <div className="mb-2 flex items-center justify-between text-sm font-semibold">
-        <span data-testid="wizard-progress-label">{progressText(step)}</span>
-        <span className="text-muted-foreground">Your progress stays on this device</span>
-      </div>
-      <div
-        className="h-2 overflow-hidden rounded-full bg-secondary"
-        role="progressbar"
-        aria-label={progressText(step)}
-        aria-valuemin="1"
-        aria-valuemax={TOTAL_WIZARD_STEPS}
-        aria-valuenow={step}
-        data-testid="wizard-progress"
-      >
-        <div
-          className="h-full rounded-full bg-[hsl(var(--t4t-cta))] transition-[width] duration-300"
-          style={{ width: `${(step / TOTAL_WIZARD_STEPS) * 100}%` }}
-        />
-      </div>
+const WizardProgress = ({ step }) => (
+  <div className="mb-8" data-testid="wizard-progress">
+    <div className="mb-2 flex items-center justify-between gap-4">
+      <span className="text-sm font-semibold" data-testid="wizard-progress-label">Step {step} of 6</span>
     </div>
-  );
-}
-
-function WizardNotice({ children, warning = false }) {
-  return (
     <div
-      className={`mt-5 flex gap-3 rounded-xl border p-4 text-sm leading-relaxed ${
-        warning
-          ? "border-amber-300 bg-amber-50 text-amber-950"
-          : "border-border bg-secondary text-muted-foreground"
-      }`}
-      role={warning ? "alert" : undefined}
+      role="progressbar"
+      aria-label="Intake progress"
+      aria-valuemin="1"
+      aria-valuemax="6"
+      aria-valuenow={step}
+      className="h-2 overflow-hidden rounded-full bg-secondary"
     >
-      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{children}</span>
+      <div
+        className="h-full rounded-full bg-[hsl(var(--t4t-cta))] transition-all"
+        style={{ width: `${(step / 6) * 100}%` }}
+      />
     </div>
-  );
-}
+  </div>
+);
 
-function StepOne({ cities, state, onChange, onContinue, validationMessage }) {
-  return (
-    <section aria-labelledby="wizard-step-one-heading" data-testid="wizard-step-one">
-      <div className="mb-6 flex items-start gap-3">
-        <div className="mt-1 rounded-xl bg-[hsl(var(--t4t-wash-1))] p-2 text-[hsl(var(--t4t-cta))]">
-          <MapPin className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-[hsl(var(--t4t-cta))]">City and location</p>
-          <h2 id="wizard-step-one-heading" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            Which city are you in?
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Choose a listed city. Postal code and travel distance are optional.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <label className="block sm:col-span-2">
-          <span className="mb-2 block text-sm font-semibold">City</span>
-          <select
-            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-4 text-base"
-            value={state.city}
-            onChange={(event) => onChange("city", event.target.value)}
-            aria-label="City"
-            data-testid="wizard-city"
-          >
-            <option value="">Choose a city</option>
-            {cities.map((city) => (
-              <option key={city.slug} value={city.slug}>{city.name}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="block">
-          <span className="mb-2 block text-sm font-semibold">
-            Postal code <span className="font-normal text-muted-foreground">(optional)</span>
-          </span>
-          <input
-            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-4 text-base"
-            type="text"
-            name="postalCode"
-            autoComplete="postal-code"
-            maxLength={16}
-            value={state.postalCode}
-            onChange={(event) => onChange("postalCode", event.target.value)}
-            aria-label="Postal code, optional"
-            data-testid="wizard-postal-code"
-          />
-        </label>
-
-        <label className="block">
-          <span className="mb-2 block text-sm font-semibold">
-            Travel radius <span className="font-normal text-muted-foreground">(optional)</span>
-          </span>
-          <select
-            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-4 text-base"
-            value={state.travelRadius}
-            onChange={(event) => onChange("travelRadius", event.target.value)}
-            aria-label="Travel radius, optional"
-            data-testid="wizard-travel-radius"
-          >
-            <option value="">Choose a travel radius</option>
-            {TRAVEL_RADIUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {validationMessage && <p className="mt-4 text-sm font-medium text-destructive" role="alert">{validationMessage}</p>}
-
-      <WizardNotice>
-        This preview does not ask for contact details. Your location and selections are saved only in this browser.
-      </WizardNotice>
-
-      <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <a href="/" className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-link">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back
-        </a>
-        <button
-          type="button"
-          onClick={onContinue}
-          disabled={!state.city}
-          className="t4t-btn-primary t4t-focus w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-          data-testid="wizard-step-one-continue"
-        >
-          Continue
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function StepTwo({ state, onChange, onContinue, onBack, validationMessage }) {
-  const nextStep = getNextStep(state);
-  return (
-    <section aria-labelledby="wizard-step-two-heading" data-testid="wizard-step-two">
-      <div className="mb-6">
-        <p className="text-sm font-semibold uppercase tracking-wide text-[hsl(var(--t4t-cta))]">Need selection</p>
-        <h2 id="wizard-step-two-heading" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-          What do you need today?
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Choose one option. No request or booking is created.
-        </p>
-      </div>
-
-      <fieldset>
-        <legend className="sr-only">Choose what you need today</legend>
-        <div className="grid gap-3">
-          {NEED_OPTIONS.map((option) => {
-            const selected = state.need === option.value;
-            return (
-              <label
-                key={option.value}
-                className={`t4t-focus flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-colors ${
-                  selected
-                    ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]"
-                    : "bg-card hover:bg-muted"
-                }`}
-                data-testid={`wizard-need-option-${option.value}`}
-              >
-                <input
-                  type="radio"
-                  name="need"
-                  value={option.value}
-                  checked={selected}
-                  onChange={() => onChange("need", option.value)}
-                  className="h-4 w-4 accent-[hsl(var(--t4t-cta))]"
-                />
-                <span className="font-medium">{option.label}</span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      {state.need === "winter_changeover" && (
-        <fieldset className="mt-5 rounded-xl border bg-card p-4" data-testid="wizard-winter-followup">
-          <legend className="px-1 text-sm font-semibold">Do you also need new tires installed?</legend>
-          <div className="mt-2 flex flex-wrap gap-3">
-            {[
-              { value: "yes", label: "Yes" },
-              { value: "no", label: "No" },
-            ].map((option) => (
-              <label key={option.value} className="t4t-focus inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4">
-                <input
-                  type="radio"
-                  name="newTires"
-                  value={option.value}
-                  checked={state.newTires === option.value}
-                  onChange={() => onChange("newTires", option.value)}
-                  className="h-4 w-4 accent-[hsl(var(--t4t-cta))]"
-                  data-testid={`wizard-new-tires-${option.value}`}
-                />
-                <span>{option.label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-
-      {state.need === "repair_inspection" && (
-        <label className="mt-5 block" data-testid="wizard-repair-description-wrap">
-          <span className="mb-2 block text-sm font-semibold">
-            Briefly describe the issue <span className="font-normal text-muted-foreground">(optional)</span>
-          </span>
-          <textarea
-            className="t4t-focus min-h-24 w-full resize-y rounded-xl border bg-background px-4 py-3 text-base"
-            value={state.issueDescription}
-            maxLength={500}
-            onChange={(event) => onChange("issueDescription", event.target.value)}
-            aria-label="Briefly describe the issue, optional"
-            data-testid="wizard-repair-description"
-          />
-        </label>
-      )}
-
-      {validationMessage && <p className="mt-4 text-sm font-medium text-destructive" role="alert">{validationMessage}</p>}
-
-      {state.showNextStep && nextStep && (
-        <div
-          className="mt-5 rounded-xl border border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] p-4"
-          data-testid="wizard-next-step"
-          data-next-step={nextStep.destination}
-        >
-          <p className="text-sm font-semibold text-[hsl(var(--t4t-cta))]">Next step</p>
-          <h3 className="mt-1 text-lg font-bold">{nextStep.label}</h3>
-          {nextStep.guidanceNeeded && (
-            <p className="mt-2 text-sm" data-testid="wizard-guidance-needed">
-              We’ll help you choose as you continue.
-            </p>
-          )}
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            The next intake step is not part of this checkpoint. Your progress stays in this browser; nothing is sent to us.
-          </p>
-          <button
-            type="button"
-            onClick={() => onChange("showNextStep", false)}
-            className="t4t-btn-secondary t4t-focus mt-4 min-h-11 px-4 text-sm"
-            data-testid="wizard-change-need"
-          >
-            Change this selection
-          </button>
-        </div>
-      )}
-
-      <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <button
-          type="button"
-          onClick={onBack}
-          className="t4t-btn-secondary t4t-focus w-full sm:w-auto"
-          data-testid="wizard-back-to-step-one"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back
-        </button>
-        {!state.showNextStep && (
-          <button
-            type="button"
-            onClick={onContinue}
-            disabled={!canContinueFromNeed(state)}
-            className="t4t-btn-primary t4t-focus w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-            data-testid="wizard-step-two-continue"
-          >
-            Continue
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
+const ChoiceCard = ({ checked, label, name, onChange, value, testId }) => (
+  <label
+    className={`t4t-focus flex min-h-[56px] cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors ${
+      checked ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]" : "bg-card hover:bg-muted"
+    }`}
+    data-testid={testId}
+  >
+    <input
+      className="h-4 w-4 accent-[hsl(var(--t4t-cta))]"
+      type="radio"
+      name={name}
+      value={value}
+      checked={checked}
+      onChange={() => onChange(value)}
+    />
+    <span className="font-medium">{label}</span>
+  </label>
+);
 
 export default function TireMatchPage() {
+  const { cities, loading, error, reload, findCity, selectedCitySlug, selectCity, stateOf } = useSite();
   const { search } = useLocation();
   const carry = useCarry();
-  const { cities, loading, error, reload, findCity, selectedCitySlug, selectCity, previewEnabled } = useSite();
-  const [wizard, setWizard] = useState(() => createInitialWizardState(search, selectedCitySlug, readWizardProgress()));
-  const [storageWarning, setStorageWarning] = useState(false);
-  const [validationMessage, setValidationMessage] = useState("");
-  const [tireSizeSaved, setTireSizeSaved] = useState(false);
-  const attribution = getAttribution();
-  const city = useMemo(
-    () => (findCity ? findCity(wizard.city) : cities.find((item) => item.slug === wizard.city)) || null,
-    [cities, findCity, wizard.city],
-  );
+  const initializedRef = useRef(false);
+  const [initialized, setInitialized] = useState(false);
+  const [state, dispatch] = useReducer(wizardReducer, null, () => createInitialWizardState({ search }));
+  const city = findCity(state.citySlug);
+
+  // Strict precedence: URL city, then saved wizard progress, then nothing selected.
+  // The city chosen elsewhere on the site is deliberately not consulted.
+  useEffect(() => {
+    if (loading || error || initializedRef.current) return;
+    const resolved = resolveInitialCity({ state, cities, search });
+    const initialCity = resolved.citySlug;
+    dispatch({ type: "hydrate-city", value: initialCity, returnToLocation: resolved.returnToLocation });
+    // Selected city only. The original attribution record (landing city included) is not touched.
+    if (resolved.source === "url") markUrlCityApplied(initialCity);
+    if (initialCity && initialCity !== selectedCitySlug) selectCity(initialCity);
+    initializedRef.current = true;
+    setInitialized(true);
+  }, [cities, error, loading, search, selectCity, selectedCitySlug, state]);
 
   useEffect(() => {
-    setStorageWarning(!saveWizardProgress(wizard));
-  }, [wizard]);
+    if (initialized) saveWizardProgress(state);
+  }, [initialized, state]);
 
-  useEffect(() => {
-    if (loading || error || !cities.length) return;
-    const available = (slug) => cities.some((item) => item.slug === slug);
-    const requestedCity = new URLSearchParams(search).get("city")?.trim().toLowerCase() || "";
-    if (wizard.city && !available(wizard.city)) {
-      const fallback = [requestedCity, selectedCitySlug].find(available) || "";
-      setWizard((current) => ({
-        ...current,
-        city: fallback,
-        cityManuallySelected: false,
-        step: 1,
-        showNextStep: false,
-      }));
-    } else if (wizard.city && wizard.city !== selectedCitySlug && available(wizard.city)) {
-      selectCity(wizard.city);
-    }
-  }, [cities, error, loading, search, selectCity, selectedCitySlug, wizard.city]);
-
-  const updateField = (field, value) => {
-    setValidationMessage("");
-    setTireSizeSaved(false);
-    if (field === "city" && value) selectCity(value);
-    setWizard((current) => {
-      const next = { ...current, [field]: value, showNextStep: field === "showNextStep" ? value : false };
-      if (field === "need") {
-        next.newTires = "";
-        next.issueDescription = "";
-      }
-      if (field === "city") {
-        next.cityManuallySelected = Boolean(value);
-      }
-      return next;
-    });
+  const chooseCity = (slug) => {
+    dispatch({ type: "set-city", value: slug });
+    if (slug) selectCity(slug);
   };
 
-  const handleContinueFromCity = () => {
-    if (!wizard.city || !city) {
-      setValidationMessage("Choose one of the listed cities to continue.");
-      return;
-    }
-    setValidationMessage("");
-    setWizard((current) => ({ ...current, step: 2, showNextStep: false }));
+  const continueLocation = (event) => {
+    event.preventDefault();
+    dispatch({ type: "continue-location" });
   };
 
-  const handleContinueFromNeed = () => {
-    if (!canContinueFromNeed(wizard)) {
-      setValidationMessage(
-        wizard.need === "winter_changeover"
-          ? "Choose yes or no about new tires to continue."
-          : "Choose one option to continue.",
-      );
-      return;
-    }
-    setValidationMessage("");
-    if (getNextStep(wizard)?.destination === "vehicle_tire_size") {
-      setWizard((current) => ({ ...current, step: 3, showNextStep: false }));
-      return;
-    }
-    setWizard((current) => ({ ...current, showNextStep: true }));
-  };
-
-  const handleBackToNeed = () => {
-    setValidationMessage("");
-    setTireSizeSaved(false);
-    setWizard((current) => ({ ...current, step: 2, showNextStep: false }));
-  };
-
-  const handleContinueFromTireSize = () => {
-    if (!normalizeTireSize(wizard.tireSize)) {
-      setTireSizeSaved(false);
-      setValidationMessage("Enter a valid tire size, for example 225/45R17.");
-      return;
-    }
-    setValidationMessage("");
-    setWizard((current) => ({ ...current, tireSize: normalizeTireSize(current.tireSize), step: 4 }));
-  };
-
-  const handleBackToTireSize = () => {
-    setValidationMessage("");
-    setWizard((current) => ({ ...current, step: 3, showNextStep: false }));
-  };
-
-  const handleBackToCity = () => {
-    setValidationMessage("");
-    setWizard((current) => ({ ...current, step: 1, showNextStep: false }));
+  const continueNeed = (event) => {
+    event.preventDefault();
+    dispatch({ type: "continue-need" });
   };
 
   return (
     <PageShell city={city}>
       <Seo title="Tire Match" indexable={false} path="/tire-match" />
       <section className="t4t-container py-8 sm:py-14" data-testid="tire-match-page">
-        <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-5 shadow-sm sm:p-9">
-          <div className="mb-6">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[hsl(var(--t4t-cta))]">
-              Tire Match
-            </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="tire-match-title">
-              Let’s find the right next step.
-            </h1>
-            {city && (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Selected city: <span className="font-semibold text-foreground" data-testid="tire-match-city">{city.name}</span>
-              </p>
-            )}
-          </div>
-
-          <Progress step={wizard.step} />
-
-          {loading && (
-            <div className="rounded-xl border bg-secondary p-5 text-sm text-muted-foreground" role="status">
-              Loading listed cities…
-            </div>
-          )}
-          {error && !loading && (
-            <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-5" role="alert">
-              <p className="font-semibold">City information could not be loaded.</p>
-              <p className="mt-1 text-sm text-muted-foreground">Please try again before continuing.</p>
-              <button type="button" onClick={reload} className="t4t-btn-secondary t4t-focus mt-4 min-h-11 px-4 text-sm">
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Try again
-              </button>
-            </div>
-          )}
-          {!loading && !error && cities.length > 0 && wizard.step === 1 && (
-            <StepOne
-              cities={cities}
-              state={wizard}
-              onChange={updateField}
-              onContinue={handleContinueFromCity}
-              validationMessage={validationMessage}
-            />
-          )}
-          {!loading && !error && cities.length > 0 && wizard.step === 2 && (
-            <StepTwo
-              state={wizard}
-              onChange={updateField}
-              onContinue={handleContinueFromNeed}
-              onBack={handleBackToCity}
-              validationMessage={validationMessage}
-            />
-          )}
-
-          {!loading && !error && cities.length > 0 && wizard.step === 3 && (
-            <VehicleTireStep
-              state={wizard}
-              onChange={updateField}
-              onBack={handleBackToNeed}
-              onContinue={handleContinueFromTireSize}
-              validationMessage={validationMessage}
-              guidanceNeeded={wizard.need === "unsure"}
-              saved={tireSizeSaved}
-            />
-          )}
-
-          {!loading && !error && cities.length > 0 && wizard.step === 4 && (
-            <OffersResults
-              city={wizard.city}
-              need={wizard.need}
-              tireSize={normalizeTireSize(wizard.tireSize)}
-              onBack={handleBackToTireSize}
-            />
-          )}
-
-          {storageWarning && (
-            <WizardNotice warning>
-              This browser did not allow progress to be saved. You can continue, but it may not survive a refresh.
-            </WizardNotice>
-          )}
-
-          <WizardNotice>
-            No contact information is collected and no lead is created. Offers are looked up using only your city, tire size and need.
-          </WizardNotice>
-
-          {previewEnabled && (
-            <details className="mt-6 rounded-xl border bg-secondary p-4" data-testid="tire-match-carried-attribution">
-              <summary className="cursor-pointer text-sm font-semibold">Staging only: original landing attribution</summary>
-              <dl className="mt-3 grid gap-x-4 gap-y-2 font-mono-internal text-xs sm:grid-cols-2">
-                {ATTRIBUTION_KEYS.map((key) => (
-                  <div key={key} className="min-w-0">
-                    <dt className="text-muted-foreground">{key}</dt>
-                    <dd className="break-all" data-testid={`carried-attribution-${key}`}>{attribution[key] || "—"}</dd>
-                  </div>
-                ))}
-              </dl>
-            </details>
-          )}
-
-          <div className="mt-7 border-t pt-5 text-sm">
+        <div className="mx-auto max-w-2xl">
+          <div className="mb-5 flex items-center justify-between gap-3">
             <Link
               to={carry(city ? `/${city.slug}` : "/")}
-              className="t4t-focus inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-medium text-muted-foreground hover:text-foreground"
+              className="t4t-focus inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
               data-testid="tire-match-back-link"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to {city?.name || "home"}
+              Exit intake
             </Link>
+            {city && stateOf(city) !== "live" && (
+              <span className="rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground" data-testid="city-status-note">
+                Not open for requests yet
+              </span>
+            )}
+          </div>
+
+          <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-9">
+            <WizardProgress step={state.step} />
+
+            {loading && (
+              <div className="py-8 text-center text-sm text-muted-foreground" role="status" data-testid="wizard-loading">
+                Loading available cities…
+              </div>
+            )}
+
+            {!loading && error && (
+              <div className="rounded-xl border border-[hsl(var(--t4t-warning-border))] bg-[hsl(var(--t4t-warning-bg))] p-4" role="alert" data-testid="wizard-load-error">
+                <p className="font-semibold">We couldn’t load the available cities.</p>
+                <p className="mt-1 text-sm">Please try again. Your information has not been sent.</p>
+                <button type="button" onClick={reload} className="t4t-btn-secondary mt-4 min-h-11 px-4 text-sm">
+                  Try again
+                </button>
+              </div>
+            )}
+
+            {!loading && !error && initialized && state.step === 1 && (
+              <form onSubmit={continueLocation} data-testid="location-step">
+                <div className="mb-6">
+                  <p className="text-sm font-semibold uppercase tracking-wide text-[hsl(var(--t4t-cta))]">Your location</p>
+                  <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="step-heading">
+                    Which city are you in?
+                  </h1>
+                  <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+                    Choose the city where you would like tire service.
+                  </p>
+                </div>
+
+                <div className="space-y-5">
+                  <div>
+                    <FieldLabel htmlFor="wizard-city">City</FieldLabel>
+                    <select
+                      id="wizard-city"
+                      className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+                      value={state.citySlug}
+                      onChange={(event) => chooseCity(event.target.value)}
+                      required
+                      data-testid="city-select"
+                    >
+                      <option value="">Choose a city</option>
+                      {cities.map((availableCity) => (
+                        <option key={availableCity.slug} value={availableCity.slug}>{availableCity.name}</option>
+                      ))}
+                    </select>
+                    {cities.length === 0 && (
+                      <p className="mt-2 text-sm text-muted-foreground" data-testid="no-cities-message">
+                        No cities are available yet.
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <FieldLabel htmlFor="wizard-postal" optional>Postal code</FieldLabel>
+                    <input
+                      id="wizard-postal"
+                      type="text"
+                      autoComplete="postal-code"
+                      inputMode="text"
+                      maxLength={10}
+                      value={state.postalCode}
+                      onChange={(event) => dispatch({ type: "set-postal", value: event.target.value })}
+                      placeholder="Example: K1A 0B1"
+                      className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+                      data-testid="postal-code-input"
+                    />
+                  </div>
+
+                  <div>
+                    <FieldLabel htmlFor="wizard-radius" optional>How far can you travel?</FieldLabel>
+                    <select
+                      id="wizard-radius"
+                      className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+                      value={state.radius}
+                      onChange={(event) => dispatch({ type: "set-radius", value: event.target.value })}
+                      data-testid="travel-radius-select"
+                    >
+                      <option value="">Choose a travel radius</option>
+                      {RADIUS_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Your progress is saved on this device only. Nothing is submitted.
+                  </p>
+                  <button
+                    type="submit"
+                    className="t4t-btn-primary w-full sm:w-auto"
+                    disabled={!canContinueLocation(state)}
+                    data-testid="continue-location"
+                  >
+                    Continue <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {!loading && !error && initialized && state.step === 2 && (
+              <form onSubmit={continueNeed} data-testid="need-step">
+                <div className="mb-6">
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: "back" })}
+                    className="t4t-focus -ml-2 mb-4 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+                    data-testid="wizard-back"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Back
+                  </button>
+                  <p className="text-sm font-semibold uppercase tracking-wide text-[hsl(var(--t4t-cta))]">Your tire needs</p>
+                  <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="step-heading">
+                    What do you need today?
+                  </h1>
+                </div>
+
+                {(state.need === "changeover" || state.need === "repair") ? (
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-secondary/60 p-3" data-testid="selected-need-summary">
+                    <span className="text-sm font-medium">
+                      Selected: {NEED_OPTIONS.find((option) => option.value === state.need)?.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => dispatch({ type: "set-need", value: "" })}
+                      className="t4t-focus min-h-10 rounded-lg px-2 text-sm font-semibold underline underline-offset-4"
+                      data-testid="change-need"
+                    >
+                      Change selection
+                    </button>
+                  </div>
+                ) : (
+                  <fieldset>
+                    <legend className="mb-3 text-sm font-semibold">Choose one option</legend>
+                    <div className="space-y-3">
+                      {NEED_OPTIONS.map((option) => (
+                        <ChoiceCard
+                          key={option.value}
+                          name="tire-need"
+                          value={option.value}
+                          label={option.label}
+                          checked={state.need === option.value}
+                          onChange={(value) => dispatch({ type: "set-need", value })}
+                          testId={`need-option-${option.value}`}
+                        />
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+
+                {state.need === "changeover" && (
+                  <fieldset className="mt-6 rounded-xl border bg-secondary/60 p-4" data-testid="winter-question">
+                    <legend className="px-1 text-sm font-semibold">Do you also need new tires installed?</legend>
+                    <div className="mt-2 grid grid-cols-2 gap-3">
+                      {[
+                        { value: true, label: "Yes" },
+                        { value: false, label: "No" },
+                      ].map((option) => (
+                        <ChoiceCard
+                          key={String(option.value)}
+                          name="winter-new-tires"
+                          value={String(option.value)}
+                          label={option.label}
+                          checked={state.winterNeedsNewTires === option.value}
+                          onChange={() => dispatch({ type: "set-winter-new-tires", value: option.value })}
+                          testId={`winter-new-tires-${option.value ? "yes" : "no"}`}
+                        />
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+
+                {state.need === "repair" && (
+                  <div className="mt-6">
+                    <FieldLabel htmlFor="wizard-issue">Briefly describe the issue</FieldLabel>
+                    <textarea
+                      id="wizard-issue"
+                      rows={3}
+                      maxLength={300}
+                      value={state.issueDescription}
+                      onChange={(event) => dispatch({ type: "set-issue", value: event.target.value })}
+                      className="t4t-focus w-full resize-y rounded-xl border bg-background p-3 text-base"
+                      placeholder="For example: slow leak in the front tire"
+                      required
+                      data-testid="issue-description"
+                    />
+                    <p className="mt-1 text-right text-xs text-muted-foreground">
+                      {state.issueDescription.length}/300
+                    </p>
+                  </div>
+                )}
+
+                {outcomeCopy[state.outcome] && (
+                  <div className="mt-6 rounded-xl border border-[hsl(var(--t4t-cta))]/30 bg-[hsl(var(--t4t-wash-1))] p-4" role="status" data-testid="next-step-notice" data-outcome={state.outcome}>
+                    <p className="flex items-start gap-2 font-semibold">
+                      <Check className="mt-0.5 h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                      <span>{outcomeCopy[state.outcome]}</span>
+                    </p>
+                    <p className="mt-2 pl-7 text-sm leading-relaxed text-muted-foreground">
+                      Your selections stay in this browser. Nothing has been submitted, and no request has been created.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => dispatch({ type: "edit-need" })}
+                      className="t4t-focus mt-3 min-h-10 rounded-lg px-2 text-sm font-semibold underline underline-offset-4"
+                      data-testid="edit-need"
+                    >
+                      Edit this step
+                    </button>
+                  </div>
+                )}
+
+                {!outcomeCopy[state.outcome] && (
+                  <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      No contact details are requested at this stage.
+                    </p>
+                    <button
+                      type="submit"
+                      className="t4t-btn-primary w-full sm:w-auto"
+                      disabled={!canContinueNeed(state)}
+                      data-testid="continue-need"
+                    >
+                      Continue <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </form>
+            )}
+
+            {!loading && !error && initialized && state.step === 3 && (
+              <VehicleTireStep vehicle={state.vehicle} guidanceNeeded={state.outcome === "guidance_needed"} dispatch={dispatch} />
+            )}
+
+            <div className="mt-6 border-t pt-4 text-xs leading-relaxed text-muted-foreground" data-testid="privacy-note">
+              We don’t ask for contact information here, and no tire request is created. Your selections are saved in this browser only.
+            </div>
           </div>
         </div>
       </section>
