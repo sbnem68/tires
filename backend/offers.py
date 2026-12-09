@@ -347,11 +347,28 @@ def shop_visibility_reason(shop: Shop) -> Optional[str]:
 
 
 def has_live_price(session: Session, shop: Shop, now: Optional[datetime] = None) -> bool:
-    """Does this shop own at least one price a driver could be shown right now?"""
-    for offer in shop.offers or []:
-        if offer.status == "active" and is_fresh(offer, now):
-            return True
-    return False
+    """Does this shop own at least one price a driver could be shown right now?
+
+    Asked of the database, not of `shop.offers`, because the caller that matters most - a shop adding
+    its first price - holds a collection that was loaded *before* the insert. Iterating that collection
+    said "no live price" to the one request that had just created one, so the first price was saved,
+    `maybe_activate` returned False, and the shop stayed invisible until some later write happened to
+    reload it. That is the silent "I put my prices up and nothing happened" this module exists to
+    prevent, so the check now reads the row it can actually see.
+    """
+    moment = now or datetime.now(timezone.utc)
+    row = session.scalar(
+        select(ShopOffer.id)
+        .where(
+            ShopOffer.shop_id == shop.id,
+            ShopOffer.status == "active",
+            ShopOffer.price_all_in_cents > 0,
+            ShopOffer.valid_until >= moment,
+            func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) >= freshness_cutoff(moment),
+        )
+        .limit(1)
+    )
+    return row is not None
 
 
 def maybe_activate(session: Session, shop: Shop, now: Optional[datetime] = None) -> bool:

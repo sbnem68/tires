@@ -221,3 +221,41 @@ test("a spent link explains itself", async () => {
   expect(container.querySelector('[data-testid="shop-start-problem"]')).not.toBeNull();
   expect(text()).toContain("not valid");
 });
+
+test("the first price carries a tire type, so a driver filtering by type can find it", async () => {
+  axios.get.mockResolvedValueOnce({ data: startView({ onboarding_step: 2 }) });
+  await render();
+
+  await type("shop-start-size", "205/55R16");
+  await type("shop-start-brand", "Michelin");
+  await type("shop-start-price", "640");
+  axios.post.mockImplementation((url) => {
+    if (url.endsWith("/offers")) {
+      return Promise.resolve({ data: { message: "That is your first price, and it is showing to drivers now.", went_live: true } });
+    }
+    return Promise.resolve({ data: { onboarding_step: 3 } });
+  });
+  axios.get.mockResolvedValueOnce({ data: startView({ onboarding_step: 3 }) });
+  await click("shop-start-offer-submit");
+
+  // "unknown" is what the backend stores when nothing is sent, and the card renders that as "type not
+  // set" while a driver who asked for all-season never matches it.
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers`, expect.objectContaining({ tire_type: "all_season" }));
+});
+
+test("reading the last beat is finishing, so the setup banner stops asking", async () => {
+  axios.get.mockResolvedValueOnce({ data: startView({ onboarding_step: 4 }) });
+  axios.post.mockResolvedValue({ data: { onboarding_step: 5 } });
+  await render();
+
+  // `intake.ONBOARDING_LAST_STEP` is 5 and the beats only numbered 1 to 4, so nothing ever wrote it and a
+  // finished shop kept "You haven't finished setting up" over its own prices.
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/step`, { step: 5 });
+});
+
+test("a shop already past the last beat is not asked to save the step again", async () => {
+  axios.get.mockResolvedValueOnce({ data: startView({ onboarding_step: 5 }) });
+  await render();
+
+  expect(axios.post).not.toHaveBeenCalledWith(`/api/shop/${token}/step`, { step: 5 });
+});

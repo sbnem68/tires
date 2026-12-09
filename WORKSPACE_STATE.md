@@ -3,10 +3,17 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 19:30 EST (AG-0090 - the relay walked end to end in one test, and the mailbox made a
-screen: `email_settings`, migration `0018` (local only), three owner-only routes and `/admin/settings`.
+Updated: 2026-12-09, 14:10 EST (AG-0092 - the shop's own journey walked end to end in one test and in a
+browser, which found three silences: a shop's **first price never went live** (`has_live_price` read a
+stale `shop.offers`), a finished shop kept its "you haven't finished setting up" banner (the beats never
+wrote step 5), and an opening price carried no tire type so a driver filtering by type never matched it.
+All three fixed with tests. Backend 559 passed / 14 by-design, frontend 291 across 28 suites, build
+compiles. The host is at `0018` and still cannot email any shop - none of its four has an address)
+
+Updated (previous): 2026-12-09, 19:30 EST (AG-0090 - the relay walked end to end in one test, and the
+mailbox made a screen: `email_settings`, migration `0018`, three owner-only routes and `/admin/settings`.
 Hosted project re-measured read-only at `0017`, and **none of its four shops has an email address**, so
-no ask can be emailed there yet. Not merged, not deployed)
+no ask can be emailed there yet)
 
 Updated (previous): 2026-12-09, 18:40 EST (AG-0089 - Slice A of `RELAY_AUTOMATION_PLAN.md`. The recheck now has
 its own row at the top of Today and a "gone" answer now carries real alternatives; no migration, no route

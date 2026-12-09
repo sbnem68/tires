@@ -1155,6 +1155,28 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
   production build compiles.
 - Status: Implemented locally. Not deployed; Supabase remains at `0004`.
 
+### 2026-12-09 — The shop's journey is walked end to end, and three silences closed (AG-0092)
+
+- Checkpoint: 7 onward. Read-only against the hosted project; nothing deployed, nothing migrated there
+- Type: Verification plus three corrections
+- Proposed by: Sam, in the working thread: "continue to testing the shops experience fully from login and
+  use as if it has been onboarded"
+- Reason: the shop side had a suite per endpoint and no test of the order a shop meets them in, which is
+  where the seams are. Walking it found three things 559 tests did not
+- Impact: `backend/tests/test_shop_journey_end_to_end.py` (new, three tests: the first ten minutes, the
+  weekly tap and the reminder switch, and the ask answered plus the receipt); `offers.has_live_price` now
+  queries the database instead of reading `shop.offers`, so a shop's **first price actually goes live** -
+  before this, the one request that had just inserted the price saw an empty collection and the shop stayed
+  onboarding with the price invisible; the four beats now record step 5, so a finished shop stops being
+  told it has not finished; beat two asks for a tire type, so an opening price is no longer stored as
+  `unknown` and unmatched by a driver filtering by type. One stale assertion in
+  `test_checkpoint11_shop_onboarding.py` corrected to the documented auto-activation behaviour. No
+  migration, no route changed shape, nothing deployed
+- Measured: backend 559 passed / 14 by-design deselected; frontend 291 across 28 suites; build compiles;
+  and the four beats plus the prices page walked in a browser against a local build
+- Status: Implemented and verified locally on `fix/shop-journey-silences`; **awaiting Sam's word to
+  merge.** Nothing deployed, and nothing here has been exercised on the host yet
+
 ### 2026-12-09 — The relay is walked end to end, and the mailbox becomes a screen (AG-0090)
 
 - Checkpoint: 7 onward. Read-only against the hosted project; nothing deployed, nothing migrated there

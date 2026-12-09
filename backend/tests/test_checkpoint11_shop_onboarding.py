@@ -123,23 +123,29 @@ def test_signing_refuses_a_capacity_that_is_not_a_day_count(client, session):
 # --------------------------------------------------------------------------- the whole route
 
 def test_a_shop_signed_this_way_can_actually_be_seen_by_a_driver(client, session):
-    """The test that would have caught the silence: sign, link, price, publish, match."""
+    """The test that would have caught the silence: sign, link, price, publish, match.
+
+    This used to assert the shop was still `onboarding` after its first price, waiting for an operator
+    to flip the switch. `offers.maybe_activate` (AG-0047) replaced that with the promise the shop is
+    actually given: a fresh price, an address and an install capacity are everything we ask for, so
+    the first price is what turns the shop on. That assertion kept passing only because
+    `has_live_price` read a stale relationship and answered "no live price" to the very request that
+    had just created one (AG-0092), so it was holding the bug rather than the design. The end state is
+    what this test is for - and the operator's switch still takes the shop back down.
+    """
     prospect = make_prospect(session)
     shop_id = sign(client, prospect).json()["shop"]["id"]
     token, offer_id = publish_a_price(client, shop_id)
 
-    # Signed and published is not yet visible: the shop is still onboarding.
-    assert matches(session) == []
-    row = row_for(client, shop_id)
-    assert row["showing"] == 0
-    assert "onboarding" in row["not_showing_reason"]
-
-    launched = client.patch(f"/api/admin/shops/{shop_id}", json={"status": "active"}, headers=ADMIN)
-    assert launched.status_code == 200, launched.text
-    found = matches(session)
-    assert [str(o.id) for o in found] == [offer_id]
+    assert [str(o.id) for o in matches(session)] == [offer_id]
     row = row_for(client, shop_id)
     assert row["showing"] == 1 and row["not_showing_reason"] is None
+    assert session.get(Shop, uuid.UUID(shop_id)).status == "active"
+
+    paused = client.patch(f"/api/admin/shops/{shop_id}", json={"status": "paused"}, headers=ADMIN)
+    assert paused.status_code == 200, paused.text
+    assert matches(session) == []
+    assert "paused" in row_for(client, shop_id)["not_showing_reason"]
 
 
 def test_taking_the_capacity_away_says_so_instead_of_failing_silently(client, session):
