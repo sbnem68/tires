@@ -537,6 +537,8 @@ class Quote(Base, Timestamps):
 # `scheduler` is a machine, not a person: it may start the weekly receipt run and read what is due, and
 # nothing else. Keeping it a role rather than a second shared secret means it is revoked like anyone
 # else, and a leaked cron credential cannot read a lead or hand out access.
+EMAIL_STATUSES = ("sent", "failed", "held", "skipped")
+
 ADMIN_ROLES = ("owner", "operator", "scheduler")
 
 
@@ -567,6 +569,45 @@ class AdminUser(Base, Timestamps):
     created_by: Mapped[Optional[str]] = mapped_column(String(120))
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class EmailMessage(Base, Timestamps):
+    """One composed email, kept whether or not a transport delivered it.
+
+    The transport in `notifications` decides how a message leaves, and silently forgets it. This row is
+    the memory around that call: who it was for, what it said, and what happened. It exists because the
+    product now writes to shops, and "we sent that last Tuesday" has to be checkable by a person; see
+    migration `0015`. Nothing resends from here - it is a record, not a queue.
+
+    `held` is the status that earns the table its keep: a message composed while SMTP is unset is kept in
+    full rather than dropped, so the day the mailbox exists the desk can see exactly what a shop would
+    have received. `dedupe_key` makes a two-tap send one row.
+    """
+
+    __tablename__ = "email_messages"
+    __table_args__ = (
+        CheckConstraint(_in("status", EMAIL_STATUSES), name="ck_email_messages_status"),
+        CheckConstraint(_in("audience", ("shop", "admin")), name="ck_email_messages_audience"),
+        Index("ix_email_messages_created_at", "created_at"),
+        Index("ix_email_messages_shop_id", "shop_id"),
+        Index("ix_email_messages_kind", "kind"),
+        Index("uq_email_messages_dedupe", "kind", "dedupe_key", unique=True,
+              postgresql_where=text("dedupe_key IS NOT NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    kind: Mapped[str] = mapped_column(String(40))
+    audience: Mapped[str] = mapped_column(String(10))
+    shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("shops.id", ondelete="SET NULL"))
+    to_address: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(12))
+    transport: Mapped[Optional[str]] = mapped_column(String(12))
+    error: Mapped[Optional[str]] = mapped_column(String(200))
+    dedupe_key: Mapped[Optional[str]] = mapped_column(String(200))
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class Install(Base, Timestamps):

@@ -72,35 +72,37 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 19:20 by AG-0074 (build slice 2 of the shop onboarding plan: the four beats
-  of the first ten minutes as one page - their own two numbers, their first price going live on the spot,
-  the one tap a week, and the fee arithmetic from the shop's own figures)
-- Branch / HEAD: `build/shop-start`, forked from `main` at `af256b4` (the PR #10 merge). PR #10 is merged
-  and the Railway services redeployed from `main`; this slice is not merged, pending Sam
+- Updated (UTC): 2026-12-09 20:15 by AG-0075 (the email wire: every shop and desk message composed in one
+  module, recorded in `email_messages`, delivered through the existing transport, with one digest a day
+  for whoever works the desk and one unasked email to a shop the moment it goes live)
+- Branch / HEAD: `build/email-wire`, stacked on `build/shop-start` (AG-0074), which is itself forked from
+  `main` at `af256b4` (the PR #10 merge). PR #11 carries slice 2; this branch's PR is based on it and
+  retargets to `main` when #11 merges
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
-  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0074 is build
-  work inside that approved scope, continuing `ONBOARDING_BUILD_PLAN.md` §4 slice 2 under the standing
-  instruction "as long as the build is within scope of the project with best useful in nature to the shops
-  employees or owners"
-- Merge authority: PR #10 was merged and deployed on Sam's explicit answer ("Merge and deploy now"). The
-  AG-0074 merge is Sam's; this branch does not merge itself, and it is not deployed
-- Public API: three new shop-token routes (`/{token}/start`, `/{token}/numbers`, `/{token}/step`) join the
-  named write allow-list in `test_checkpoint2_no_writes.py` (the read route is not a write). No admin route
-  changed shape, and the driver's public routes are untouched
+  CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0075 is build
+  work inside that approved scope: `ONBOARDING_BUILD_PLAN.md` §4 slice 3's foundation, plus the email half
+  of the shop's first week
+- Merge authority: PR #10 was merged and deployed on Sam's explicit answer. PRs #11 and this one are Sam's
+  to merge; neither merges itself
+- Public API: one new admin write, `POST /api/admin/emails/digest`, added to the named write allow-list in
+  `test_checkpoint2_no_writes.py`; one new admin read, `GET /api/admin/emails`. No shop-token or driver
+  route changed shape, and no public route was added
 - CI: `.github/workflows/tests.yml` will run this branch. Not yet observed green on the branch
-- Test state (local, re-run in this slice): backend 462 passed / 14 by-design failures (baseline 452
-  passed; the 10 new tests are `test_shop_start.py`); frontend 259 of 259 across 25 suites (was 251/24;
-  8 new tests in `ShopStartPage.test.jsx` and `ShopPage.test.jsx`); the production build compiles with
-  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
-- Migration head: `0014_shop_first_ten_minutes` (local). Adds `shops.avg_set_cents`,
-  `shops.wanted_sets_week`, `shops.onboarding_step` (0..5, check-constrained), with a working downgrade.
-  Not applied to Supabase - that is Sam's step; the host is at `0013` once PR #10's deploy finished
-- Deployment: PR #10 merged and deploying from `main`; `build/shop-start` is not deployed
+- Test state (local, re-run in this slice): backend 480 passed / 14 by-design failures (baseline 462; the
+  18 new tests are `test_emails.py`); frontend 265 of 265 across 26 suites (was 259/25; 6 new in
+  `EmailPanel.test.jsx`); the production build compiles with `DISABLE_ESLINT_PLUGIN=true CI=false npx
+  craco build`
+- Migration head: `0015_email_messages` (local). Adds `email_messages` with a partial unique index on
+  `(kind, dedupe_key)`, status and audience checks, and a working downgrade. Not applied to Supabase -
+  that is Sam's step; the host is at `0013` after PR #10's deploy
+- Deployment: PR #10 merged and deployed from `main`; `build/shop-start` and `build/email-wire` are not
+  deployed
 - Data state (Supabase preview): unchanged - 28 cities, hamilton and toronto `live`, ottawa `onboarding`,
-  four demo shops with ten active offers each. `0013` and `0014` land there only when Sam runs them
-- Where the build stands: slices 1 and 2 of `ONBOARDING_BUILD_PLAN.md` are built. Slices 3-5 remain:
-  `nudges.py` and its table, the operator's went-live and self-published lines, and the driver's
-  pair-to-set line. Nudges still need SMTP (D2) to send
+  four demo shops with ten active offers each. `0014` and `0015` land there only when Sam runs them
+- Where the build stands: slices 1 and 2 of `ONBOARDING_BUILD_PLAN.md` are built, and slice 3 now has its
+  delivery layer. Still to come: `backend/nudges.py` and its table on top of this wire, the operator's
+  went-live and self-published lines, and the driver's pair-to-set line. Sending needs SMTP (D2) and an
+  `EMAIL_REPLY_TO` mailbox; until then every message is recorded as `held` rather than lost
 - Known open item: the Wheel-Size.com widget still paints "not authorized for this domain" wherever the
   host is not registered with the vendor; only the vendor account can remove the panel
 
@@ -134,6 +136,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
 | AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
 | AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
+| AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 
@@ -3610,4 +3613,92 @@ operator's publish gate is unchanged for every other case, which the rest of tha
 - Next action: merge this PR, then slice 3 (`backend/nudges.py` and `shop_nudges`, migration `0015`) -
   buildable on the console transport, but it cannot send until SMTP (D2) and an `EMAIL_REPLY_TO` mailbox
   exist
+- Snapshot updated: yes
+
+### AG-0075 — 2026-12-09 20:15 UTC — The wire: one record, one recipient list, two messages worth sending
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "setup the bones for the email
+  portion of the backend ... logically and intuitively where needed ... simple and not cluttered and
+  useable from day one and informative in the way the project infers value"
+- Branch / base / HEAD: `build/email-wire`, stacked on `build/shop-start` (AG-0074), which forks `main` at
+  `af256b4`
+- Checkpoint / authorisation: build work inside approved CP7/CP8 scope. No deploy, no Supabase migration,
+  no Railway change, no new credential
+- Scope claimed: `backend/emails.py` (new), `models.py` (`EmailMessage`), migration `0015`,
+  `offers.py` (went-live email on activation), `leads.py` (desk alert), `routing.py` and `receipt.py` and
+  `admin_api.py` (existing sends through the wire), `admin_api.py` (two routes), `frontend/src/lib/deskApi.js`,
+  `frontend/src/components/admin/EmailPanel.jsx` (new), `AdminDeskPage.jsx`, tests, coordination documents
+- Files changed: backend: `emails.py` (new), `models.py`, `alembic/versions/0015_email_messages.py` (new),
+  `offers.py`, `leads.py`, `routing.py`, `receipt.py`, `admin_api.py`, `tests/test_emails.py` (new),
+  `tests/test_checkpoint2_no_writes.py`; frontend: `src/lib/deskApi.js`,
+  `src/components/admin/EmailPanel.jsx` (new), `src/components/admin/EmailPanel.test.jsx` (new),
+  `src/pages/AdminDeskPage.jsx`; `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `ONBOARDING_BUILD_PLAN.md`
+
+**What was already there, and what was missing.** `notifications._send` has always been the transport, with
+four honest modes (smtp, console, none, and the console outbox that lives in a Python list). What it has
+never had is a memory: a message sent through SMTP left no trace, and a message composed on a deployment
+with no SMTP was dropped. That was survivable while the only reader was Sam. It stops being survivable the
+moment the product writes to shops, because "we sent you that" becomes a claim a shop can dispute.
+
+**What was built.**
+
+- **One module, a fixed set of messages** - `emails.KINDS` names the five things the product is allowed to
+  say: `shop_request`, `shop_receipt`, `shop_went_live`, `admin_request`, `admin_digest`. A kind outside
+  that dict is refused (`EmailError`), so the set stays finite and reviewable instead of growing a
+  notification per event. Each kind carries its audience, a label and a one-line description of what it is
+  for, which is what the desk panel and the API both read.
+- **One record per message** - `email_messages` (migration `0015`) holds kind, audience, shop, recipient,
+  subject, the exact body, status, transport, error, and when it was sent. Statuses are `sent`, `failed`,
+  `held` and `skipped`; `held` is the one that earns the table: composed with no transport, kept in full, so
+  the day the mailbox exists the desk can see exactly what a shop would have received. `skipped` records a
+  shop with no address rather than dropping the message silently.
+- **One send that cannot double** - `emails.send` takes an optional `dedupe_key`, enforced by a partial
+  unique index on `(kind, dedupe_key)`. The weekly receipt passes `receipt:{shop}:{week}`, the went-live
+  email passes `shop:{id}:live`, the digest passes `digest:{day}:{address}` - per recipient, because one
+  digest reaches several people and a shared key would let the first row block the rest. A re-ask after a
+  rotated link passes no key, because that is the product working, not a duplicate.
+- **One recipient list** - `emails.admin_recipients` returns the named accounts that can act (owner,
+  operator, not revoked, not `scheduler`) plus the `OPERATOR_ALERT_EMAIL`/`ADMIN_EMAIL` bootstrap address,
+  lowercased and deduped. A new request now goes to every person who can price it, one message each, so no
+  recipient learns another's address from a `To` line. A shop only ever receives its own address.
+- **The one unasked email** - `emails.shop_went_live` fires from `offers.maybe_activate`, the single place
+  that knows the flip happened: the shop reads that it is showing, how many prices, the fee sentence and
+  the one-tap promise, with the link built by `intake.intake_url`. A shop activated by an operator rather
+  than by its own link has no token, so one is minted - an existing token is never rotated, because that
+  would kill the link the shop already has open.
+- **One digest a day** - `emails.digest_text` counts only what a person has to act on: requests asked of a
+  shop and unanswered for more than a day, drafts waiting to publish, live shops that cannot show because
+  nothing has been confirmed inside the window, and shops that started showing this week. `dry_run`
+  returns the words and writes nothing.
+- **The desk's view** - `GET /api/admin/emails` (read-only, filters by kind/status/audience/shop),
+  `POST /api/admin/emails/digest` (`dry_run` or send), and `EmailPanel` at the foot of `/admin/desk`: the
+  last ten messages with their exact words behind a disclosure, and a plain sentence when the deployment
+  has no mailbox - "messages are recorded in full but nothing leaves the server yet."
+- **Existing sends rerouted** - the shop's request email (`routing.send_alert`), the weekly receipt
+  (`receipt.run_receipts`, keyed per week), a hand-sent receipt (`admin_api`) and the new-request desk alert
+  (`leads.notify` → `emails.admin_request`) all go through `emails.send` now, so each one is recorded and
+  each one respects its own dedupe rule. `notifications` remains the only place a socket is opened.
+
+**Deliberate boundaries.** Driver email (confirmation, quote) still calls `notifications` directly: this
+record exists to answer what the product told a shop or the desk, and a driver's message carries their own
+contact details, which do not need a second copy in an operator-readable table. There is no marketing kind,
+no unsubscribe link and no open pixel - nothing here tracks a reader. Nothing resends from the table.
+
+- Commands run: `alembic upgrade head` (0014 -> 0015) on local Postgres 18; `python -m pytest -n 0 -q`
+  (full, three times); `CI=true yarn test --watchAll=false` (twice); `DISABLE_ESLINT_PLUGIN=true CI=false
+  npx craco build`; `emails.digest_text` printed against the seeded local database to read the words;
+  `python3 scripts/agent_log_check.py`
+- Tests: backend 480 passed / 14 by-design failures (the named checkpoint0/1 set, unchanged; baseline 462);
+  frontend 265 of 265 across 26 suites (baseline 259/25); build compiles. 18 new backend tests in
+  `test_emails.py`, 6 new in `EmailPanel.test.jsx`
+- Decisions / approvals: no new approval taken, no credential used. The digest excludes demo shops from the
+  went-live and stale counts so the seeded environment does not report fictional activity
+- Blockers / risks: sending needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox. Until then every message is
+  `held` on a production-shaped deployment and `sent/console` locally, and the desk panel says so. `0015`
+  is local only. The went-live email is a side effect inside `offers.maybe_activate`; it is the one side
+  effect in that module and is documented there, but a future refactor that calls the function for a
+  read-only reason would send. `digest_text` orders by `Shop.name` for stale shops - no ranking by need
+- Next action: merge PR #11, then this; then slice 3's scheduler (`backend/nudges.py` + `shop_nudges`,
+  migration `0016`) can reuse `emails.send` with a `shop_nudge` kind, and the pair-to-set line on the
+  driver's deck is the last unbuilt slice
 - Snapshot updated: yes

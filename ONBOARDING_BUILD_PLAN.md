@@ -130,9 +130,9 @@ receipt carries the current token, shop view tells the truth) and `ShopPage.test
 route `GET /shop/{token}/start` plus small writes; the desk-card preview from `serialize_public_offer`;
 the arithmetic from the shop's own numbers; resume where they stopped.
 
-### Slice 3 — the nudges
+### Slice 3 — the nudges (its delivery layer is built: `emails.py`, AG-0075)
 
-`backend/nudges.py`, `shop_nudges` table (migration `0015`), `GET /api/admin/nudges/due`,
+`backend/nudges.py`, `shop_nudges` table (migration `0016`), `GET /api/admin/nudges/due`,
 `POST /api/admin/nudges/run`, `shop-nudges.yml`, the suppression rules as tests. **Blocked on SMTP for
 sending**, not for building: the module and its tests run on the console transport.
 

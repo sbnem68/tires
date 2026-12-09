@@ -8,6 +8,7 @@ that record a conversation with a shop, a quote, or a booking that follows from 
 """
 import os
 from datetime import datetime, timezone
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
@@ -25,6 +26,7 @@ import metrics as metrics_rules
 import offers
 import notifications
 import desk as desk_rules
+import emails as email_rules
 import relay
 import photos as photo_rules
 import prospects as prospect_rules
@@ -827,6 +829,34 @@ async def set_shop_listing(shop_id: UUID, request: Request, session: Session = D
             "capacity": intake.slot_capacity(session, shop)}
 
 
+@router.get("/emails")
+def list_emails(limit: int = Query(50, ge=1, le=200), kind: str = Query("", max_length=40),
+                status: str = Query("", max_length=12), audience: str = Query("", max_length=10),
+                shop_id: Optional[UUID] = None, session: Session = Depends(get_session)):
+    """What the product has written, to whom, and what the transport did with it.
+
+    Read-only on purpose. The record exists so a person can answer "did that shop get it"; a screen that
+    could also resend from here would turn every email question into a second send.
+    """
+    return email_rules.recent(session, limit=limit, kind=kind or None, status=status or None,
+                              audience=audience or None, shop_id=shop_id)
+
+
+@router.post("/emails/digest")
+def send_desk_digest(dry_run: bool = False, session: Session = Depends(get_session)):
+    """One message a day for the people who work the desk, in the order they would act on it.
+
+    `dry_run` returns the words without writing a row or sending, which is how an operator can check the
+    digest reads correctly before the first one goes anywhere.
+    """
+    result = email_rules.send_digest(session, dry_run=dry_run)
+    if not result.get("sent") and not dry_run and not result.get("deduped"):
+        raise HTTPException(status_code=502,
+                            detail="The digest did not send. Check the email transport settings.")
+    session.commit()
+    return result
+
+
 @router.get("/desk")
 def desk(city: str = Query("", max_length=120), session: Session = Depends(get_session)):
     """The operator's day in one read: what expires, what is owed, and the one thing to do first.
@@ -892,7 +922,9 @@ def send_shop_receipt(shop_id: UUID, days: int = Query(7, ge=1, le=90),
         raise HTTPException(status_code=409,
                             detail=f"Add an email address for {shop.name} before sending a receipt.")
     message = receipt_rules.receipt_text(session, shop, days)
-    result = notifications._send(shop.email, message["subject"], message["text"])
+    # No dedupe key: a person deliberately sending this receipt again is a decision, not a double-tap.
+    result = email_rules.send(session, "shop_receipt", shop=shop,
+                              subject=message["subject"], body=message["text"])
     if not result["ok"]:
         raise HTTPException(status_code=502,
                             detail=f"The receipt to {shop.name} did not send: {result.get('error')}.")

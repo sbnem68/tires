@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { adminAskMessage, adminDesk, adminRunReceipts, adminSendReceipt } from "@/lib/deskApi";
 import AdminNav from "@/components/admin/AdminNav";
 import ConversionPanel from "@/components/admin/ConversionPanel";
+import EmailPanel from "@/components/admin/EmailPanel";
 import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
@@ -324,6 +325,8 @@ export default function AdminDeskPage() {
               </details>
             ) : null}
           </Section>
+
+          <EmailPanel token={token} />
         </>
       ) : null}
     </main>

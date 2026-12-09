@@ -1,0 +1,408 @@
+"""The wire: every email the product composes for a shop or for the desk, in one place, with a record.
+
+Three rules make this module worth having rather than five call sites reaching for `notifications._send`.
+
+**One place decides who hears what.** A shop is written to about its own listing - a request it is being
+asked about, its weekly numbers, the moment it starts showing. The desk is written to about work that
+needs a person - a new request, and one digest a day. Nothing else. A shop never receives a message that
+mentions another shop, a driver's contact details or an operator; the desk never receives a copy of what
+was said to a shop, because the shop's own record is the truth about that.
+
+**Every message is kept.** `notifications._send` returns whether a transport accepted the message and
+then forgets it. A row in `email_messages` is written first, then updated with the outcome, so a shop
+that says "I never got that" can be answered, and a message composed before SMTP existed is held in full
+rather than lost. Nothing resends from the table - it is a record, not a queue.
+
+**Sending twice is a bug, not a retry.** A message that passes a `dedupe_key` cannot be written twice,
+which is what stops a double-tapped button from sending a shop two receipts. Messages that are
+deliberately repeatable - a re-ask after a link is rotated - pass no key.
+
+The transport itself stays in `notifications`: `smtp` when configured, `console` on a developer's machine,
+`none` in production without SMTP. This module never builds an SMTP message and never reads a credential.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Iterable, Optional
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+import notifications
+import offers as offer_rules
+from models import AdminUser, City, EmailMessage, Lead, Shop, ShopOffer
+
+logger = logging.getLogger("tires4today.emails")
+
+
+# What the product is allowed to say to whom. A kind not in here cannot be sent, which keeps the set of
+# emails finite and reviewable - the alternative is a product that slowly grows a notification for every
+# event, which is how shops learn to ignore the ones that matter.
+KINDS: dict[str, dict] = {
+    "shop_request": {
+        "audience": "shop",
+        "label": "A request for this shop",
+        "about": "A driver's request the shop is being asked to price.",
+    },
+    "shop_receipt": {
+        "audience": "shop",
+        "label": "The weekly numbers",
+        "about": "What the listing brought the shop, counted from its own rows.",
+    },
+    "shop_went_live": {
+        "audience": "shop",
+        "label": "You are showing to drivers",
+        "about": "The moment the listing became visible, with the link to keep it true.",
+    },
+    "admin_request": {
+        "audience": "admin",
+        "label": "A new request for the desk",
+        "about": "A driver's request that needs a person to price it.",
+    },
+    "admin_digest": {
+        "audience": "admin",
+        "label": "The desk digest",
+        "about": "One message a day: what needs a human, and nothing else.",
+    },
+}
+
+
+class EmailError(Exception):
+    """A message that could not even be composed. Raised so a caller can show the sentence."""
+
+    def __init__(self, message: str, status_code: int = 409):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+# --------------------------------------------------------------------------- who hears from us
+
+def _clean(addresses: Iterable[Optional[str]]) -> list[str]:
+    seen, out = set(), []
+    for address in addresses:
+        value = (address or "").strip().lower()
+        if not value or "@" not in value or value in seen:
+            continue
+        seen.add(value)
+        out.append(value)
+    return out
+
+
+def admin_recipients(session: Session) -> list[str]:
+    """Everyone who works the desk, in one list.
+
+    The named accounts come first because they are the real people: a `owner` or `operator` row with an
+    email is somebody who signed in and can act. `OPERATOR_ALERT_EMAIL` and `ADMIN_EMAIL` remain, because
+    they are what a fresh deployment has before the first account exists, and a desk alert that goes to
+    nobody is worse than one that goes to the bootstrap address.
+
+    Deliberately excluded: `scheduler` accounts, which are unattended and may not read a lead, and
+    revoked accounts, whose owner has lost access.
+    """
+    named = session.scalars(
+        select(AdminUser.email).where(
+            AdminUser.revoked_at.is_(None),
+            AdminUser.email.is_not(None),
+            AdminUser.role != "scheduler",
+        )
+    ).all()
+    return _clean([*named, notifications.operator_email()])
+
+
+def shop_recipient(shop: Shop) -> Optional[str]:
+    """A shop's own address, or None. Never a fallback to the desk: a message to a shop is to the shop."""
+    address = (shop.email or "").strip()
+    return address if "@" in address else None
+
+
+# --------------------------------------------------------------------------- the one send
+
+def _record(session: Session, *, kind: str, audience: str, shop_id, to_address: str,
+            subject: str, body: str, dedupe_key: Optional[str]) -> EmailMessage:
+    row = EmailMessage(kind=kind, audience=audience, shop_id=shop_id, to_address=to_address,
+                       subject=subject, body=body, status="held", dedupe_key=dedupe_key)
+    session.add(row)
+    session.flush()
+    return row
+
+
+def _existing(session: Session, kind: str, dedupe_key: Optional[str]) -> Optional[EmailMessage]:
+    if not dedupe_key:
+        return None
+    return session.scalars(
+        select(EmailMessage).where(EmailMessage.kind == kind, EmailMessage.dedupe_key == dedupe_key)
+    ).first()
+
+
+def send(session: Session, kind: str, *, subject: str, body: str, to: Optional[str] = None,
+         shop: Optional[Shop] = None, dedupe_key: Optional[str] = None,
+         now: Optional[datetime] = None) -> dict:
+    """Compose nothing, deliver one message, and record what happened.
+
+    `to` wins when given, because a digest goes to several people at once; otherwise the shop's own
+    address is used. An address that is missing is recorded as `skipped` rather than raised, so a caller
+    in the middle of a weekly run can keep going and the operator can see which shops have no email.
+    """
+    spec = KINDS.get(kind)
+    if spec is None:
+        raise EmailError(f"Unknown email kind: {kind}", 500)
+    audience = spec["audience"]
+    recipient = (to or "").strip() or (shop_recipient(shop) if shop is not None else None)
+
+    duplicate = _existing(session, kind, dedupe_key)
+    if duplicate is not None:
+        return {"id": str(duplicate.id), "ok": duplicate.status == "sent", "deduped": True,
+                "status": duplicate.status, "transport": duplicate.transport,
+                "to": duplicate.to_address, "kind": kind, "error": duplicate.error}
+
+    if not recipient:
+        row = _record(session, kind=kind, audience=audience,
+                      shop_id=shop.id if shop is not None else None, to_address="",
+                      subject=subject, body=body, dedupe_key=dedupe_key)
+        row.status = "skipped"
+        row.error = "no email address on file"
+        session.flush()
+        return {"id": str(row.id), "ok": False, "deduped": False, "status": "skipped",
+                "transport": None, "to": "", "kind": kind, "error": row.error}
+
+    row = _record(session, kind=kind, audience=audience,
+                  shop_id=shop.id if shop is not None else None, to_address=recipient,
+                  subject=subject, body=body, dedupe_key=dedupe_key)
+    result = notifications._send(recipient, subject, body)
+    transport = result.get("transport")
+    if result.get("ok"):
+        row.status = "sent"
+        row.sent_at = now or datetime.now(timezone.utc)
+    elif transport == "none":
+        # Not a failure: there is no mailbox configured, so the words are kept for the day there is.
+        row.status = "held"
+        row.error = "no transport configured"
+    else:
+        row.status = "failed"
+        row.error = (result.get("error") or "delivery failed")[:200]
+    row.transport = transport
+    session.flush()
+    return {"id": str(row.id), "ok": row.status == "sent", "deduped": False, "status": row.status,
+            "transport": transport, "to": recipient, "kind": kind, "error": row.error}
+
+
+# --------------------------------------------------------------------------- what a shop is told
+
+def shop_went_live(session: Session, shop: Shop, now: Optional[datetime] = None) -> Optional[dict]:
+    """The one moment worth an unasked email: drivers can see the shop.
+
+    Everything else the product tells a shop is an answer to something the shop did. This is the
+    exception, and it is the message the whole onboarding argument rests on - the shop that reads "you
+    are showing" on its own phone does not need to wonder whether signing was worth it.
+
+    Sent once per shop (`dedupe_key`), because a later price change must not re-announce a listing that
+    has been live for a month.
+    """
+    city = session.get(City, shop.city_id)
+    offers = [o for o in shop.offers if o.status == "active"]
+    import intake as intake_rules
+
+    # The same builder every other shop link uses, so the address in this email is the one the desk
+    # emails by hand - never a second way to reach the same page. A shop activated by an operator rather
+    # than by its own link has no token yet, so one is minted here; an existing token is never rotated,
+    # because that would break the link the shop already has open.
+    token = shop.intake_token
+    if not token:
+        token = intake_rules.issue_token(session, shop)
+    share = intake_rules.intake_url_for_token(token)
+    prices = len(offers)
+    lines = [
+        f"{shop.name} is showing on Tires4Today.",
+        "",
+        f"Drivers in {city.name if city else 'your city'} can now see "
+        + (f"the {'price' if prices == 1 else f'{prices} prices'} you set" if prices else "your listing")
+        + ". No listing fee, no monthly charge - our fee is only charged when a driver actually turns up "
+        "and gets tires put on.",
+        "",
+        "What keeps it live: once a week we send one email asking whether the price is still right. One "
+        "tap answers it for every price you have. A price nobody has confirmed for seven days stops "
+        "showing, so the tap is the whole job.",
+        "",
+        *(["Your page:", share, ""] if share else []),
+        "Reply to this message if anything needs changing - a person reads it.",
+        "",
+        "— Tires4Today",
+    ]
+    return send(session, "shop_went_live", shop=shop,
+                subject=f"{shop.name} is showing on Tires4Today",
+                body="\n".join(lines), dedupe_key=f"shop:{shop.id}:live", now=now)
+
+
+# --------------------------------------------------------------------------- what the desk is told
+
+def admin_request(session: Session, lead: Lead, city_name: str, need_label: str,
+                  now: Optional[datetime] = None) -> dict:
+    """A new request, to every person who can price it.
+
+    One message per recipient rather than one with several addresses in `To`, because a desk where
+    everyone can see everyone else's address is a desk that forwards carelessly. The record shows each
+    person the same words, so "who was told" is answerable.
+    """
+    body = notifications.operator_alert_text(lead, city_name, need_label)
+    subject = f"New Tire Match request — {lead.first_name or 'no name given'}, {city_name}"
+    recipients = admin_recipients(session)
+    results = [send(session, "admin_request", to=address, subject=subject, body=body, now=now)
+               for address in recipients]
+    if not results:
+        results = [send(session, "admin_request", subject=subject, body=body, now=now)]
+    return {"ok": any(r["ok"] for r in results), "transport": results[0]["transport"],
+            "to": ", ".join(r["to"] for r in results if r["to"]), "subject": subject,
+            "recipients": len(results), "results": results}
+
+
+def _waiting(session: Session, now: datetime, hours: int = 24) -> list[Lead]:
+    """Requests that were asked of a shop and have not been answered.
+
+    Counted from the shop's own answer (`shop_confirmed_at`), not from an operator's note, because the
+    only answer that puts a price in front of a driver is the shop's.
+    """
+    cutoff = now - timedelta(hours=hours)
+    return list(session.scalars(
+        select(Lead).where(
+            Lead.assigned_shop_id.is_not(None),
+            Lead.shop_confirmed_at.is_(None),
+            Lead.shop_alert_sent_at.is_not(None),
+            Lead.shop_alert_sent_at <= cutoff,
+        ).order_by(Lead.shop_alert_sent_at)
+    ).all())
+
+
+def _stale_shops(session: Session, now: datetime) -> list[str]:
+    """Shops whose newest confirmed price is past the freshness window: they cannot show right now.
+
+    The whole point of the window is that a stale listing disappears rather than misleads, which means a
+    shop can be perfectly healthy and invisible at the same time. That is the state a person has to be
+    told about, because no screen in the shop's own link will say "you vanished".
+    """
+    cutoff = offer_rules.freshness_cutoff(now)
+    newest = (
+        select(ShopOffer.shop_id.label("shop_id"), func.max(ShopOffer.confirmed_at).label("last"))
+        .where(ShopOffer.status == "active")
+        .group_by(ShopOffer.shop_id)
+        .subquery()
+    )
+    rows = session.execute(
+        select(Shop.name)
+        .join(newest, newest.c.shop_id == Shop.id)
+        .where(Shop.status == "active", Shop.is_demo.is_(False), newest.c.last < cutoff)
+        .order_by(Shop.name)
+    ).all()
+    return [name for (name,) in rows]
+
+
+def digest_text(session: Session, now: Optional[datetime] = None) -> dict:
+    """One message a day, in the order a person would act on it.
+
+    Deliberately not a dashboard: four lines, each with the number that decides whether it is worth a
+    click, and a link. A digest that summarises everything is read once and filtered forever after.
+    """
+    now = now or datetime.now(timezone.utc)
+    waiting = _waiting(session, now)
+    stale = _stale_shops(session, now)
+    drafts = session.scalar(
+        select(func.count()).select_from(ShopOffer).where(ShopOffer.status == "draft")
+    ) or 0
+    live_week = session.scalars(
+        select(Shop).where(Shop.went_live_at.is_not(None), Shop.is_demo.is_(False),
+                           Shop.went_live_at >= now - timedelta(days=7))
+    ).all()
+
+    base = notifications.public_app_url()
+    leads_link = f"{base}/admin/leads" if base else "/admin/leads"
+    shops_link = f"{base}/admin/shops" if base else "/admin/shops"
+
+    lines = ["The desk today", ""]
+    if waiting:
+        lines.append(f"- {len(waiting)} request{'s' if len(waiting) != 1 else ''} waiting on a shop's answer "
+                     f"for more than a day. Oldest: {waiting[0].first_name or 'a driver'}, "
+                     f"{waiting[0].tire_size or 'size not given'}.")
+        lines.append(f"  {leads_link}")
+    else:
+        lines.append("- Nothing is waiting on a shop.")
+    if drafts:
+        lines.append(f"- {drafts} price{'s' if drafts != 1 else ''} waiting for you to publish.")
+        lines.append(f"  {shops_link}")
+    if stale:
+        lines.append(f"- {len(stale)} live shop{'s' if len(stale) != 1 else ''} cannot show right now "
+                     f"(no price confirmed in {offer_rules.FRESHNESS_WINDOW_DAYS} days): "
+                     + ", ".join(stale[:3]) + ("…" if len(stale) > 3 else ""))
+    if live_week:
+        lines.append(f"- {len(live_week)} shop{'s' if len(live_week) != 1 else ''} started showing this "
+                     "week.")
+    lines += ["", "That is everything that needs a person today. The rest is running.", "",
+              "— Tires4Today"]
+    return {
+        "subject": f"Desk digest — {now:%A, %B} {now.day}",
+        "text": "\n".join(lines),
+        "waiting": len(waiting), "drafts": drafts, "stale": len(stale), "went_live_week": len(live_week),
+    }
+
+
+def send_digest(session: Session, now: Optional[datetime] = None, dry_run: bool = False) -> dict:
+    """Compose today's digest. `dry_run` shows the words without writing a row or sending anything."""
+    now = now or datetime.now(timezone.utc)
+    message = digest_text(session, now)
+    if dry_run:
+        return {**message, "sent": False, "recipients": admin_recipients(session)}
+    # The key is per person, not per day: one digest reaches every person on the desk, and a shared key
+    # would let the first recipient's row block the rest. Two people, one email each, once a day.
+    day = now.date().isoformat()
+    recipients = admin_recipients(session)
+    results = [send(session, "admin_digest", to=address, subject=message["subject"],
+                    body=message["text"], dedupe_key=f"digest:{day}:{address}", now=now)
+               for address in recipients]
+    if not results:
+        results = [send(session, "admin_digest", subject=message["subject"], body=message["text"],
+                        dedupe_key=f"digest:{day}", now=now)]
+    return {**message, "sent": any(r["ok"] for r in results), "deduped": any(r["deduped"] for r in results),
+            "recipients": len(results), "results": results}
+
+
+# --------------------------------------------------------------------------- reading the record
+
+def serialize(row: EmailMessage) -> dict:
+    return {
+        "id": str(row.id),
+        "kind": row.kind,
+        "label": KINDS.get(row.kind, {}).get("label", row.kind),
+        "audience": row.audience,
+        "shop_id": str(row.shop_id) if row.shop_id else None,
+        "to": row.to_address,
+        "subject": row.subject,
+        "status": row.status,
+        "transport": row.transport,
+        "delivered": row.transport == "smtp" and row.status == "sent",
+        "error": row.error,
+        "body": row.body,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "sent_at": row.sent_at.isoformat() if row.sent_at else None,
+    }
+
+
+def recent(session: Session, limit: int = 50, kind: Optional[str] = None,
+           status: Optional[str] = None, shop_id=None, audience: Optional[str] = None) -> dict:
+    query = select(EmailMessage).order_by(EmailMessage.created_at.desc()).limit(min(limit, 200))
+    if kind:
+        query = query.where(EmailMessage.kind == kind)
+    if status:
+        query = query.where(EmailMessage.status == status)
+    if audience:
+        query = query.where(EmailMessage.audience == audience)
+    if shop_id is not None:
+        query = query.where(EmailMessage.shop_id == shop_id)
+    rows = session.scalars(query).all()
+    return {
+        "messages": [serialize(row) for row in rows],
+        "kinds": [{"kind": key, **spec} for key, spec in KINDS.items()],
+        # The honest headline: SMTP is the only transport that reaches an inbox, so a desk reading this
+        # page needs to know at a glance whether the numbers above are deliveries or intentions.
+        "transport": notifications.transport_name(),
+        "delivers": notifications.transport_name() == "smtp",
+    }
