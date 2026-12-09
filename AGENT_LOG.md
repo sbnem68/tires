@@ -72,11 +72,13 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 22:40 by AG-0083 (CI caught one renamed test; see AG-0083 for AG-0082's slice) (repository, hosted database and plan reconciled: the seed now
+- Updated (UTC): 2026-12-09 17:35 by AG-0084 (PR #15 merged as `1fa4ad7` on Sam's authorisation, deployed and
+  verified; the AG-0082/AG-0083 timestamps were recorded five hours ahead and are corrected here) (repository, hosted database and plan reconciled: the seed now
   carries all 45 directory cities, and the checkpoint, migration and deployment statements in `README.md`,
   `ROADMAP.md` and `CHECKPOINTS.md` were corrected to what was measured)
-- Branch / HEAD: `main` at `88d3fb8` plus the AG-0082 commit on `reconcile/state-20261209`, merged to `main`.
-  Before it `028e53b` (AG-0081), `62a2d92` (AG-0080), `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs)
+- Branch / HEAD: `main` at `1fa4ad7`, level with `origin/main`, working tree clean - the PR #15 merge, carrying
+  `64cd583` (AG-0082) and `df3da85` (AG-0083). Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
+  `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs). The reconciliation branch is deleted
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
   CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 to
   AG-0081 are all build, merge and record work inside that scope
@@ -94,7 +96,8 @@ Updated by the most recent entry. Keep to one screen.
   added: `GET /api/admin/nudges/due`, `GET /api/admin/nudges/recent`, plus `went_live_at`,
   `self_published_7d` and `demand` on the existing `GET /api/admin/shops`. No public route was added and no
   existing route changed shape
-- CI: green on `fc965d5` and on `028e53b` (backend, frontend and log jobs).
+- CI: green on `fc965d5`, `028e53b` and `1fa4ad7` (backend, frontend and log jobs). PR #15 was red on its first
+  push - a renamed test lost its deselect entry (AG-0083) - and green after the fix.
   `.github/workflows/shop-nudges.yml` is daily at 13:00 UTC, dry unless dispatched to send
 - Test state (`main` at `028e53b`): backend **511 passed / 14 by-design failures** (the named checkpoint0/1
   set, untouched); frontend **274 of 274 across 26 suites**; production build compiles
@@ -4097,4 +4100,24 @@ still holds that `main` does not is the twelve-shop Hamilton demo dataset with i
 - Decisions / approvals: no new authorisation. The alternative - renaming the test back to its old 28-city id - would have made the name false, so the deselect list was moved instead
 - Blockers / risks: a rename is a cross-file change in this repository. Any future rename of a checkpoint0/1 test must move its node id in `tests.yml` in the same commit
 - Next action: merge PR #15 once green, then the three moves that turn this from demo to business - first owner account, SMTP with `EMAIL_REPLY_TO`, one signed shop's three real prices
+- Snapshot updated: yes
+
+### AG-0084 — 2026-12-09 17:35 UTC — PR #15 merged, deployed and verified; the last two entries' clock corrected
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "update the logs and repository, make sure its up to date"
+- Branch / base / HEAD: `main` at `1fa4ad7`, level with `origin/main`, working tree clean
+- Checkpoint / authorisation: Sam authorised the merge explicitly ("Merge it") after being told that merging to `main` deploys the Railway staging host and re-runs the seed against the shared Supabase database. Nothing else was authorised and nothing else was done
+- Scope claimed: record the merge, its deploy and its verification; correct a timestamp error in AG-0082 and AG-0083; refresh the snapshot and `WORKSPACE_STATE.md`. No product code, migration, seed or frontend file touched
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+
+**The merge.** PR #15 (`reconcile/state-20261209`) merged as `1fa4ad7`, carrying `64cd583` (AG-0082, the reconciliation) and `df3da85` (AG-0083, the CI repair). The branch was deleted on merge. `main` is level with `origin/main` and the tree is clean; the only open PR left is #4, still a draft and still the superseded one AG-0081 assessed.
+
+**The deploy, measured after it.** Railway rebuilt `main` and ran its own start command (`alembic upgrade head && python seed.py`). `GET https://t4.up.railway.app/api/health` returns `ok`, `database: connected`, `migration_revision: "0016"`, `environment: "staging"`. `/api/public/locations` returns the same three listed cities, Hamilton and Toronto `live` and Ottawa `onboarding`. The database afterwards: **45 cities** - 2 `live`, 1 `onboarding`, 42 `planned`, none indexable - with per-group counts identical to `seed_data.py` (2/1/7/1/2/4/4/4/3/3/4/2/4/4). So the seed re-run rewrote `sort_order` and nothing else, exactly as AG-0082 predicted, and `test_04b_rerunning_seed_preserves_launch_state` still describes the behaviour that happened.
+
+**The correction.** AG-0082 and AG-0083 were stamped `22:10` and `22:40` UTC. The session's actual clock read 12:05 and 12:40 EST, which is `17:05` and `17:40` UTC - both entries are about five hours ahead. The log is append-only, so the error is corrected here rather than edited: AG-0082 happened at 17:05 UTC and AG-0083 at 17:30 UTC. The `Status Snapshot`, which AG-0082 wrote from the same wrong clock, is now stamped from the correct one.
+- Commands run: `git fetch`, `git status --branch`, `git log --oneline -4`, `gh run list --branch main`, `gh pr list --state open`, `gh pr merge 15 --merge --delete-branch`, `git pull`, `curl /api/health`, `curl /api/public/locations`, `supabase_execute_sql` reads on `cities` grouped by `launch_status`, on the three review cities, and on cities joined to `market_groups`; `python3 scripts/agent_log_check.py`
+- Tests: not re-run locally (this sandbox still has no PostgreSQL server and no SQLAlchemy/FastAPI). The measurement is CI: **green on `1fa4ad7`** for backend, frontend and log jobs. The full-directory assertions the workflow deselects remain unexercised by CI, as AG-0082 recorded
+- Decisions / approvals: the merge proceeded only after Sam's explicit yes, because a merge to `main` here is a deploy and a seed write. No owner account was created, no SMTP configured, no migration run by hand
+- Blockers / risks: unchanged and now the whole story - no real shop (`is_demo` only), no SMTP, no `EMAIL_REPLY_TO`, and still zero rows in `admin_users`, so `ADMIN_TOKEN` remains the only key to the desk. PR #4 lingers as a draft that looks like owed work
+- Next action: create the first owner account in the hosted database with `python -m adminauth --name … --role owner --email …`, then set SMTP and `EMAIL_REPLY_TO`, then get one signed shop's three real prices in with `is_demo = false`
 - Snapshot updated: yes

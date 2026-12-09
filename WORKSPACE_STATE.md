@@ -3,10 +3,23 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 17:05 EST (AG-0082 - the repository, the hosted database and the plan brought back into
-agreement, with no product behaviour changed. `main` at `88d3fb8` plus the AG-0082 commit; the seed now
-carries all 45 directory cities; the checkpoint tables, migration state and measured host/database numbers
-in `README.md`, `ROADMAP.md` and `CHECKPOINTS.md` were corrected to what is actually true)
+Updated: 2026-12-09, 12:35 EST (AG-0084 - PR #15 merged as `1fa4ad7`, deployed and verified: `main` clean,
+CI green, host at `0016`, 45 cities still 2 `live` / 1 `onboarding` / 42 `planned`. Before it AG-0082 brought
+the repository, the hosted database and the plan back into agreement - the seed now carries all 45 directory
+cities, and the checkpoint, migration and deployment statements in `README.md`, `ROADMAP.md` and
+`CHECKPOINTS.md` were corrected to what is actually true. No product behaviour changed by either slice)
+
+## Latest state (2026-12-09, AG-0084) - the reconciliation is merged, deployed and verified
+
+PR #15 merged as `1fa4ad7` on Sam's explicit authorisation, after being told that a merge to `main` deploys
+the Railway staging host and re-runs the seed against the shared Supabase database. Measured after the
+deploy: `/api/health` returns `ok`, database connected, `migration_revision: "0016"`, `environment:
+"staging"`; `/api/public/locations` returns Hamilton and Toronto `live` and Ottawa `onboarding`; the
+database holds 45 cities (2 `live`, 1 `onboarding`, 42 `planned`) with per-group counts identical to
+`seed_data.py`. The seed re-run rewrote `sort_order` and nothing else. CI is green on `1fa4ad7` (backend,
+frontend, log). AG-0082 and AG-0083 were stamped five hours ahead UTC; AG-0084 corrects the clock without
+editing them. **The build itself has not moved: still no real shop, no SMTP, no `EMAIL_REPLY_TO`, and zero
+admin accounts in the hosted database.**
 
 ## Latest state (2026-12-09, AG-0082) - the documents agree with the database again
 
@@ -88,7 +101,9 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch: `main` at `88d3fb8` plus the AG-0082 reconciliation commit, carrying AG-0073 to AG-0082. The only open PR is #4, which AG-0081 assessed as superseded (108 commits behind, four conflicts, an older public offers route shape) and did not merge. The four build branches remain on the remote for history, and no work is stacked on an unmerged base.
+- Current branch: `main` at `1fa4ad7` (the PR #15 merge, carrying AG-0082 and AG-0083), level with
+  `origin/main` and clean, carrying AG-0073 to AG-0084. The `reconcile/state-20261209` branch is deleted; PR
+  #4 remains the only open one, still a draft and still superseded. The only open PR is #4, which AG-0081 assessed as superseded (108 commits behind, four conflicts, an older public offers route shape) and did not merge. The four build branches remain on the remote for history, and no work is stacked on an unmerged base.
 - Current main HEAD: `028e53b` (AG-0081) on `62a2d92` (the AG-0080 correction commit), on `fc965d5` (the PR #14 merge), on `8927dd0` (AG-0077 docs) and `b03a08e` (the PR #13 merge). Before it `b710a94` (PR #12) and `1e5ea79` (PR #11), all three landed 2026-12-09; before them `af256b4` was the PR #10 merge. Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
