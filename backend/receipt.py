@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import notifications
+import visits as visit_rules
 from models import Install, Lead, LeadEvent, Quote, Shop
 
 # The receipt covers the price week plus the days since, because a shop thinks in weeks and asks on a
@@ -103,6 +104,14 @@ def shop_receipt(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         select(Install).where(Install.shop_id == shop.id, Install.completed_at >= since,
                               Install.completed_at <= until)
     ).all()
+
+    # The number the receipt exists for: of the drivers we booked you, how many actually came. A shop
+    # can tell a tire-kicker from a customer, and a no-show is counted out loud instead of vanishing.
+    came = _event_lead_ids(session, shop.id, (visit_rules.CAME_EVENT,), since, until)
+    no_shows = _event_lead_ids(session, shop.id, (visit_rules.NO_SHOW_EVENT,), since, until) - came
+    visit_total = len(came) + len(no_shows)
+    show_rate = round(100 * len(came) / visit_total) if visit_total else None
+
     owed = sum(i.referral_fee_cents for i in installs if i.payment_status != "paid")
     paid = sum(i.referral_fee_cents for i in installs if i.payment_status == "paid")
 
@@ -138,6 +147,13 @@ def shop_receipt(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         },
         "booked": int(booked),
         "installs": len(installs),
+        # Recorded outcomes only. `null` show rate means nobody has told us yet, which is not 0%.
+        "visits": {
+            "recorded": visit_total,
+            "came": len(came),
+            "did_not_come": len(no_shows),
+            "show_rate_pct": show_rate,
+        },
         "referral": {"owed_cents": owed, "paid_cents": paid, "currency": "CAD"},
     }
     receipt["summary"] = summary_line(receipt)
@@ -148,12 +164,17 @@ def shop_receipt(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
 def summary_line(receipt: dict) -> str:
     """One sentence a shop owner can read on a phone, in the order they care about."""
     asks = receipt["asked"]
-    if asks == 0:
+    recorded = receipt["visits"]["recorded"]
+    # The honest zero only applies when nothing at all was recorded. A shop whose visits were recorded
+    # but who was sent no new requests still gets its own sentence, not a blank week.
+    if asks == 0 and not recorded:
         return "No driver requests came your way this period. Your prices are still listed."
     installs = receipt["installs"]
     dollars = receipt["referral"]["owed_cents"] / 100
-    parts = [f"We sent you {asks} request{'s' if asks != 1 else ''}",
-             f"you answered {receipt['answered']}"]
+    parts = []
+    if asks:
+        parts += [f"We sent you {asks} request{'s' if asks != 1 else ''}",
+                  f"you answered {receipt['answered']}"]
     if receipt["outcomes"]["confirmed"]:
         parts.append(f"{receipt['outcomes']['confirmed']} you still had")
     if installs:
@@ -161,6 +182,9 @@ def summary_line(receipt: dict) -> str:
                      + (f" and ${dollars:,.2f} owed to us" if dollars else ""))
     else:
         parts.append("no install recorded yet")
+    no_shows = receipt["visits"]["did_not_come"]
+    if no_shows:
+        parts.append(f"{no_shows} booked driver{'s' if no_shows != 1 else ''} did not come")
     return ", ".join(parts) + "."
 
 
@@ -206,6 +230,11 @@ def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         f"- Appointments booked: {receipt['booked']}",
         f"- Installs recorded: {receipt['installs']}",
     ]
+    v = receipt["visits"]
+    if v["recorded"]:
+        lines.append(f"- Of {v['recorded']} booked driver{'s' if v['recorded'] != 1 else ''} we "
+                     f"checked up on, {v['came']} came and {v['did_not_come']} did not "
+                     f"({v['show_rate_pct']}% came)")
     owed = receipt["referral"]["owed_cents"] / 100
     if receipt["referral"]["owed_cents"]:
         lines.append(f"- Referral owed to us: ${owed:,.2f} (${receipt['referral']['paid_cents'] / 100:,.2f} "

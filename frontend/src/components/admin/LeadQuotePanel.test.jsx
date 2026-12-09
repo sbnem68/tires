@@ -1,7 +1,10 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import LeadQuotePanel from "@/components/admin/LeadQuotePanel";
-import { adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminSendQuoteLink } from "@/lib/leadsApi";
+import {
+  adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminGetVisit, adminRecordVisit,
+  adminSendQuoteLink,
+} from "@/lib/leadsApi";
 
 jest.mock("@/lib/leadsApi", () => ({
   adminGetQuote: jest.fn(),
@@ -9,6 +12,8 @@ jest.mock("@/lib/leadsApi", () => ({
   adminAcceptQuote: jest.fn(),
   adminBookLead: jest.fn(),
   adminSendQuoteLink: jest.fn(),
+  adminGetVisit: jest.fn(),
+  adminRecordVisit: jest.fn(),
 }));
 
 const QUOTE = {
@@ -83,6 +88,8 @@ const text = () => container.textContent;
 beforeEach(() => {
   jest.clearAllMocks();
   adminGetQuote.mockResolvedValue(state());
+  adminGetVisit.mockResolvedValue({ lead_status: "quoted", can_record: false,
+    blocked: "Only a booked visit can be marked as came or did not come.", recorded: null });
 });
 
 afterEach(async () => {
@@ -233,4 +240,39 @@ test("an accepted quote offers no send button at all", async () => {
   }));
   await render();
   expect(container.querySelector('[data-testid="admin-quote-send-link"]')).toBeNull();
+});
+
+// After the visit (Checkpoint 10): the one recording that makes the shop's receipt worth reading.
+test("a booked visit offers came and did not come, and sends exactly one of them", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    lead_status: "booked",
+    current_quote: { ...QUOTE, status: "accepted" },
+    booking_blocked: "This lead is booked.", can_book: false,
+  }));
+  adminGetVisit.mockResolvedValue({ lead_status: "booked", can_record: true, blocked: null,
+    recorded: null });
+  adminRecordVisit.mockResolvedValue({ lead_status: "completed", can_record: false, blocked: null,
+    recorded: { came: true, at: "2026-12-11T16:00:00+00:00", referral_fee_cents: 4500,
+      install_value_cents: 56500, label: "Came and had the tires fitted" } });
+  await render();
+  expect(container.querySelector('[data-testid="admin-visit"]')).not.toBeNull();
+  await click('[data-testid="admin-visit-came"]');
+  expect(adminRecordVisit).toHaveBeenCalledWith("secret", "lead-1", { came: true, note: "" });
+});
+
+test("a recorded no-show is shown in its own words and cannot be recorded again", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    lead_status: "lost",
+    current_quote: { ...QUOTE, status: "accepted" },
+    booking_blocked: "This lead is lost.", can_book: false,
+  }));
+  adminGetVisit.mockResolvedValue({ lead_status: "lost", can_record: false,
+    blocked: "This lead is closed (Driver did not come to the booked visit).",
+    recorded: { came: false, at: "2026-12-11T16:00:00+00:00", referral_fee_cents: 0,
+      install_value_cents: 0, label: "Did not come" } });
+  await render();
+  const recorded = container.querySelector('[data-testid="admin-visit-recorded"]');
+  expect(recorded.textContent).toContain("Did not come");
+  expect(container.querySelector('[data-testid="admin-visit-came"]')).toBeNull();
+  expect(container.querySelector('[data-testid="admin-visit-no-show"]')).toBeNull();
 });

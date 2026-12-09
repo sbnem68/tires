@@ -72,6 +72,10 @@ def test_every_api_route_is_read_only():
                             # names no promise beyond the shop's confirmation.
                             "/api/admin/quotes/{quote_id}/send",
                             "/api/admin/leads/{lead_id}/booking",
+                            # Checkpoint 10: the visit outcome. It records that the driver came or did
+                            # not, once, after a booking - and it is the only route that creates an
+                            # install, which is why it is named here rather than folded into the above.
+                            "/api/admin/leads/{lead_id}/visit",
                             # Checkpoint 8: the driver accepting their own quote. The token is the
                             # only credential, and the route can only move one sent quote to
                             # accepted - it books nothing and touches no other row.
@@ -181,7 +185,9 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
         "/api/admin/leads/{lead_id}/ask-message",
         "/api/admin/leads/{lead_id}/assign",
         "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/booking",
-        "/api/admin/leads/{lead_id}/quote", "/api/admin/quotes/{quote_id}/accept",
+        "/api/admin/leads/{lead_id}/quote",
+        # Checkpoint 10: came or did not come, recorded once after the booking.
+        "/api/admin/leads/{lead_id}/visit", "/api/admin/quotes/{quote_id}/accept",
         "/api/admin/quotes/{quote_id}/send",
         # The shop link the operator issues. It writes a token onto one shop and nothing else.
         "/api/admin/shops/{shop_id}/intake-link",
@@ -193,6 +199,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
                  "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/quote",
                  "/api/admin/quotes/{quote_id}/accept", "/api/admin/quotes/{quote_id}/send",
                  "/api/admin/leads/{lead_id}/booking",
+                 # Checkpoint 10: came or did not come, recorded once after the booking.
+                 "/api/admin/leads/{lead_id}/visit",
                  # Issuing a shop's own link. It writes one token onto one shop and nothing else.
                  "/api/admin/shops/{shop_id}/intake-link"}
     for route in intake_routes:

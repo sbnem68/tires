@@ -30,6 +30,7 @@ import prospects as prospect_rules
 import receipt as receipt_rules
 import quotes as quote_rules
 import routing
+import visits as visit_rules
 
 
 def require_admin(authorization: str = Header(default="")):
@@ -438,6 +439,29 @@ async def book_lead(lead_id: UUID, request: Request, session: Session = Depends(
         state = quote_rules.book(session, lead, await _body(request))
     except quote_rules.QuoteError as exc:
         _quote_error(exc)
+    session.commit()
+    return state
+
+
+@router.get("/leads/{lead_id}/visit")
+def get_visit(lead_id: UUID, session: Session = Depends(get_session)):
+    """Whether the visit can be recorded, and what was recorded if it already was."""
+    lead = _lead_or_404(session, lead_id)
+    return visit_rules.state(session, lead)
+
+
+@router.post("/leads/{lead_id}/visit")
+async def record_visit(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+    """Came or did not come. The one write that turns a booking into an install or into a real no-show."""
+    lead = _lead_or_404(session, lead_id)
+    body = await _body(request)
+    came = body.get("came")
+    if not isinstance(came, bool):
+        raise HTTPException(status_code=422, detail="Send came: true or came: false.")
+    try:
+        state = visit_rules.record(session, lead, came, body)
+    except visit_rules.VisitError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     session.commit()
     return state
 

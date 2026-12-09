@@ -60,3 +60,11 @@ export const adminAcceptQuote = (token, quoteId, body = {}) =>
 
 export const adminBookLead = (token, id, body = {}) =>
   axios.post(`${API}/admin/leads/${id}/booking`, body, admin(token)).then((r) => r.data);
+
+// After the visit (Checkpoint 10). One recording, once: "came" creates the install the shop is billed
+// for, "did not come" closes the lead as lost. The refusal to record it twice comes from the API.
+export const adminGetVisit = (token, id) =>
+  axios.get(`${API}/admin/leads/${id}/visit`, admin(token)).then((r) => r.data);
+
+export const adminRecordVisit = (token, id, body = {}) =>
+  axios.post(`${API}/admin/leads/${id}/visit`, body, admin(token)).then((r) => r.data);

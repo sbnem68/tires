@@ -349,7 +349,9 @@ RECORDING_ROUTES = {"/api/admin/leads/{lead_id}/assign", "/api/admin/leads/{lead
                     "/api/admin/leads/{lead_id}/availability",
                     # Checkpoint 8, fourth slice: the quote drawn from the answer, and the booking
                     # that follows the driver accepting it.
-                    "/api/admin/leads/{lead_id}/quote", "/api/admin/leads/{lead_id}/booking"}
+                    "/api/admin/leads/{lead_id}/quote", "/api/admin/leads/{lead_id}/booking",
+                    # Checkpoint 10: what happened after the booking - came, or did not come.
+                    "/api/admin/leads/{lead_id}/visit"}
 
 
 def test_admin_lead_routes_are_read_only_except_the_availability_conversation():

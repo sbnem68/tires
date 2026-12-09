@@ -72,9 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 07:55 by AG-0045 (this sandbox's clock matches Sam's; the 11:xx stamps on
+- Updated (UTC): 2026-12-09 08:40 by AG-0046 (this sandbox's clock matches Sam's; the 11:xx stamps on
   AG-0041 to AG-0043 came from a clock running about four hours fast)
-- Branch / HEAD: `main` at AG-0045's commit (its parent is `b691d64`, AG-0044)
+- Branch / HEAD: `main` at AG-0046's commit (its parent is AG-0045's commit)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -85,8 +85,9 @@ Updated by the most recent entry. Keep to one screen.
   the driver one tap to ask for an aged price to be checked again, AG-0040 appraised the
   shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`, AG-0041 put the vehicle on the shop's ask,
   AG-0042 put the meaning of "all-in" there, AG-0043 let the yes carry a time, AG-0044 says how
-  much notice a shop needs - as a sentence, enforced nowhere - and AG-0045 says who answers and how
-  fast, at the two moments a driver is deciding whether to phone the shop instead
+  much notice a shop needs - as a sentence, enforced nowhere - AG-0045 says who answers and how fast,
+  at the two moments a driver is deciding whether to phone the shop instead, and AG-0046 records the one
+  thing that was never recorded: whether the booked driver came
 - Public API: read-only except the approved admin routes, five named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
   `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
@@ -94,7 +95,7 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0045): frontend 208 of 208 across 17 suites; backend 365 pass /
+- Test state (local, last full run, AG-0046): frontend 210 of 210 across 17 suites; backend 375 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -103,19 +104,22 @@ Updated by the most recent entry. Keep to one screen.
 - Migration head: `0009_lead_recheck_requested` locally (single head, applied to the local test
   database only). Supabase is still at `0004` and has not been migrated. AG-0041 to AG-0043 added no
   migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
-  and AG-0045 added none either: the notice is one constant, the promise is one sentence
+  and AG-0045 added none either: the notice is one constant, the promise is one sentence, and AG-0046
+  adds none because `installs` already existed - it simply had no way to be written
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0045 was
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0046 was
   deployed
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: Sam approved the reasoning and asked that nothing be made harder than it needs
+- Approved next action: on 2026-12-09 Sam asked to work the build order item by item and said "lets
+  work on 1", item 1 being came / did not come on the receipt; AG-0046 built it. Next: admin accounts
+  (item 2), then the Monday scheduler, then RLS, then SMS. Sam approved the reasoning and asked that nothing be made harder than it needs
   to be, which is why AG-0041 to AG-0044 are an email line, a caption, an optional chip row and one
   sentence. On 2026-12-09 02:34 EST Sam then approved the instant-connection direction outright
   ("i trust what you think and approve how you think this needs to be addressed"), so AG-0045 took the
-  display-only half of it. Next in the proposal's order, and the last item on it: recording came / did not come, for
-  the receipt. Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
+  display-only half of it. The last item on the proposal's list, coming / not coming, is now built.
+  Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
   Still unanswered: migrations `0005`-`0009` on Supabase, SMS, and the alternatives a "gone" answer
   deserves
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
@@ -132,7 +136,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0045 | Perplexity Computer `/root` | who answers and how fast, on the offer card and the ask step (settings, notifications, desk.js, OffersResults, ContactStep) and its tests | `main` | 2026-12-09 07:45 | done, pushed with its entry |
+| AG-0046 | Perplexity Computer `/root` | came / did not come after a booking: `backend/visits.py`, the admin visit route, the receipt's visit numbers, the operator panel and their tests | `main` | 2026-12-09 08:05 | done, pushed with its entry |
 
 ---
 
@@ -2118,4 +2122,64 @@ read the "Half-written" block before you touch code.
 - Next action: on the proposal's list, recording came / did not come, so the receipt at
   `/admin/shops/{id}/receipt` can tell a tire-kicker from a customer; separately, the launch checklist in
   this entry's sibling message - migrations `0005`-`0009` on Supabase, SMTP, and real partner offers
+- Snapshot updated: yes
+
+### AG-0046 — 2026-12-09 08:40 UTC — came, or did not come
+
+- Agent / session: Perplexity Computer `/root`, same sandbox and same rebuilt Postgres as AG-0044/0045
+- Branch / base / HEAD: `main` from AG-0045's commit, ended at this commit
+- Checkpoint / authorisation: CP8 remains the open checkpoint under the product model in `ROADMAP.md`
+  section 1a; CP9 still not opened. Sam asked for the readiness overview on 2026-12-09, was given a
+  build order, and said "lets work on 1" - item 1 being came / did not come on the shop's receipt, the
+  last item in `PROPOSAL_SHOP_RELAY.md` item E. That entry had already recorded the reasoning Sam
+  approved: record the outcome instead of taking a deposit
+- Scope claimed: one recording per booked lead, once, by the operator. `came` creates the install and
+  the referral the shop owes; `did not come` closes the lead as lost with a reason and invents nothing.
+  Nothing about stock, booking, price, the shop's listing or the driver's identity is touched, and the
+  shop is still never told who or why
+- Files changed: `backend/visits.py` (new: `CAME_EVENT` / `NO_SHOW_EVENT`, `blocked_reason`, `state`,
+  `record`), `backend/admin_api.py` (`GET`/`POST /api/admin/leads/{id}/visit`),
+  `backend/receipt.py` (`visits` block - recorded / came / did_not_come / show_rate_pct - plus the
+  summary sentence, the email line, and the fix that lets a recorded visit speak in a week with no new
+  asks), `backend/tests/test_checkpoint10_visit.py` (new, 10 tests), the three allow-lists that name
+  every admin write route by hand (`test_checkpoint2_no_writes.py` twice, `test_checkpoint7_leads.py`),
+  `frontend/src/lib/leadsApi.js` (`adminGetVisit`, `adminRecordVisit`),
+  `frontend/src/components/admin/LeadQuotePanel.jsx` (the "After the visit" block),
+  `frontend/src/components/admin/LeadQuotePanel.test.jsx` (2 tests), this file and `WORKSPACE_STATE.md`
+- Why this is the right slice, and why not a deposit: a lead accepted, booked, completed and lost all
+  existed, but a driver who accepted and never showed up looked identical to a driver who came and
+  paid, so the shop could not tell a tire-kicker from a customer and the receipt counted bookings as
+  money. A deposit would have made the driver pay to be measured; recording the outcome costs the shop
+  owner two taps and produces the one number a renewal conversation actually turns on
+- What the operator sees: on a booked lead, "After the visit" with two buttons - They came / They did
+  not come - and an optional note. Once recorded it reads back in words ("Came and had the tires
+  fitted · $565.00 · referral $45.00"). The API refuses before a booking, refuses a second recording,
+  and refuses a body that does not say `came: true` or `came: false`, each in its own sentence
+- What the shop's receipt says now: `visits` carries `recorded`, `came`, `did_not_come` and
+  `show_rate_pct` (null, not 0%, when nobody has told us yet), the summary gains "1 booked driver did
+  not come", and the email gains "Of 2 booked drivers we checked up on, 1 came and 1 did not (50%
+  came)". Driver name, phone and email still do not appear - one test exists only to hold that
+- Commands run: `python3 -m pytest -n 0 -q backend/tests` (375 pass, 14 by-design failures), `CI=true
+  npx craco test --watchAll=false` (210 pass, 17 suites), `CI=true npx craco build` (compiles, then
+  `git checkout frontend/yarn.lock` and `rm frontend/package-lock.json`)
+- Tests: 10 new backend tests (came creates the install at the shop's set fee with the quote's value
+  and completes the lead; a pair is billed the pair fee; the operator can correct the installed value;
+  no-show closes the lead with its note and creates no install; refused before a booking; refused twice;
+  refused without a boolean; the receipt counts 1 came and 1 did not at 50%; the show rate is unknown
+  rather than zero; the receipt still names no driver) and 2 new frontend tests. Totals moved 365 -> 375
+  backend and 208 -> 210 frontend, 14 by-design failures unchanged
+- Decisions / approvals: the referral fee is the shop's own term for the package (`referral_fee_set_cents`
+  or `referral_fee_pair_cents`), never a percentage of the price, because the fee is what the shop
+  agreed to. The installed value defaults to the quote's all-in price because that is what the driver
+  actually paid, and can be corrected when the counter changed it. `install_recorded` and
+  `driver_no_show` are named once in `visits.py` and imported by `receipt.py`, so the two modules cannot
+  drift. The statement week is the Monday of the visit, the same week `offers.week_start` uses
+- Blockers / risks: nothing records a visit unless the operator records it, so the number is only as
+  good as the habit - the desk screen does not yet nudge a booked lead whose appointment has passed.
+  `Lead` has no `completed_at`, so the install's `completed_at` is the timestamp for "came" and the
+  event's is the timestamp for "did not come"; a report that wants one column for both would need the
+  event in each case, which is why the event is written even when the install exists
+- Deployment: none
+- Next action: item 2 of the order Sam was given - admin accounts instead of one shared `ADMIN_TOKEN`,
+  so a second person can work the desk without sharing the token that can delete an offer
 - Snapshot updated: yes

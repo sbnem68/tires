@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminSendQuoteLink } from "@/lib/leadsApi";
+import {
+  adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminGetVisit, adminRecordVisit,
+  adminSendQuoteLink,
+} from "@/lib/leadsApi";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -39,14 +42,20 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   const [appointment, setAppointment] = useState("");
   const [note, setNote] = useState("");
   const [delivery, setDelivery] = useState(null);
+  const [visit, setVisit] = useState(null);
+  const [visitNote, setVisitNote] = useState("");
 
   const load = useCallback(async () => {
     if (!token || !leadId) return;
     setBusy(true);
     setNotice("");
     try {
-      const data = await adminGetQuote(token, leadId);
+      const [data, visitData] = await Promise.all([
+        adminGetQuote(token, leadId),
+        adminGetVisit(token, leadId),
+      ]);
       setState(data);
+      setVisit(visitData);
       const confirmation = data?.confirmation || {};
       const current = data?.current_quote;
       const cents = current?.price_all_in_cents || confirmation.price_all_in_cents;
@@ -82,6 +91,13 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
     if (appointment) body.appointment_at = appointment;
     await adminCreateQuote(token, leadId, body);
     setNote("");
+  });
+
+  // The last thing that happens to a lead, and the only thing that makes the receipt worth reading.
+  const recordVisit = (came) => run(async () => {
+    const note = visitNote.trim();
+    await adminRecordVisit(token, leadId, { came, note });
+    setVisitNote("");
   });
 
   const sendLink = () => run(async () => {
@@ -258,6 +274,63 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
           >
             {current ? "Replace the quote" : "Send quote"}
           </button>
+        </div>
+      )}
+
+      {visit && (booked || visit.recorded) && (
+        <div className="mt-4 rounded-lg border p-3" data-testid="admin-visit">
+          <p className="text-sm font-semibold">After the visit</p>
+          {visit.recorded ? (
+            <p className="mt-1 text-sm" data-testid="admin-visit-recorded">
+              {visit.recorded.label}
+              {visit.recorded.at ? ` · ${when(visit.recorded.at)}` : ""}
+              {visit.recorded.came
+                ? ` · ${money(visit.recorded.install_value_cents)} · referral $${(
+                    visit.recorded.referral_fee_cents / 100
+                  ).toFixed(2)}`
+                : ""}
+            </p>
+          ) : (
+            <>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Record this once, after the appointment. Came creates the install the shop is billed
+                for. Did not come closes the lead honestly and counts as a no-show on the shop&apos;s
+                receipt - the shop is never told who or why.
+              </p>
+              <input
+                className={input}
+                value={visitNote}
+                onChange={(e) => setVisitNote(e.target.value)}
+                placeholder="Optional: what happened"
+                data-testid="admin-visit-note"
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="t4t-btn-primary t4t-focus"
+                  onClick={() => recordVisit(true)}
+                  disabled={busy}
+                  data-testid="admin-visit-came"
+                >
+                  They came
+                </button>
+                <button
+                  type="button"
+                  className="t4t-focus rounded-lg border px-3 py-2 text-sm"
+                  onClick={() => recordVisit(false)}
+                  disabled={busy}
+                  data-testid="admin-visit-no-show"
+                >
+                  They did not come
+                </button>
+              </div>
+              {visit.blocked && (
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="admin-visit-blocked">
+                  {visit.blocked}
+                </p>
+              )}
+            </>
+          )}
         </div>
       )}
 

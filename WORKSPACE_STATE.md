@@ -3,9 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 02:55 EST (AG-0045 - the offer card and the ask step now say who answers and how
-fast, so asking does not feel like a void; see `AGENT_LOG.md` AG-0045 for the newest entry and its
-Status Snapshot for the one-screen version of this file)
+Updated: 2026-12-09, 03:40 EST (AG-0046 - a booked driver can now be recorded as came or did not come,
+which is the number the shop's receipt was missing; see `AGENT_LOG.md` AG-0046 for the newest entry and
+its Status Snapshot for the one-screen version of this file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
@@ -29,7 +29,17 @@ Status Snapshot for the one-screen version of this file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0045): who answers, and how fast. Under "Ask about this offer" and again
+- Latest slice (2026-12-09, AG-0046): came, or did not come. A booked lead now ends in one of two
+  recorded outcomes instead of looking identical either way. On an open lead, `backend/visits.py` backs
+  `GET`/`POST /api/admin/leads/{id}/visit`: `came: true` creates the `installs` row at the shop's own fee
+  for the package and completes the lead; `came: false` closes the lead as lost with a reason and writes
+  `driver_no_show`. It refuses before a booking and refuses a second recording. The shop's receipt gains
+  a `visits` block - recorded / came / did_not_come / show_rate_pct, null rather than 0% when nothing
+  has been recorded - and says "1 booked driver did not come" in the summary and "Of 2 booked drivers we
+  checked up on, 1 came and 1 did not (50% came)" in the email. The operator screen (`LeadQuotePanel`)
+  shows "After the visit" with two buttons and an optional note. No migration. 10 backend tests, 2
+  frontend tests. Nothing deployed.
+- Previous slice (2026-12-09, AG-0045): who answers, and how fast. Under "Ask about this offer" and again
   above the email field, the site now says "Sam answers these personally, usually within the hour,
   9am-6pm." - one sentence from `lib/desk.js`, with the name coming from `REACT_APP_DESK_NAME` /
   `OPERATOR_NAME` and the backend confirmation carrying the same line. No new step, no new required
@@ -146,9 +156,12 @@ Status Snapshot for the one-screen version of this file)
   loads them on `/admin/offers`, and the driver sees them on every offer card and on `/q/{token}` with a
   full-screen view. The staging scenario draws three per demo offer so a walkthrough shows galleries.
   Nothing has been tested with a real photograph yet, which is the next honest check.
-- The shop's receipt (AG-0033, local only): `backend/receipt.py` counts what the listing produced from
-  `lead_events` and `installs` - requests sent, answered, the answer rate, outcomes, quotes, booked,
-  installs, referral owed and paid - and says zero honestly. `GET /api/admin/shops/{id}/receipt` reads
+- The shop's receipt (AG-0033 and AG-0046, local only): `backend/receipt.py` counts what the listing
+  produced from `lead_events` and `installs` - requests sent, answered, the answer rate, outcomes,
+  quotes, booked, installs, referral owed and paid - and, since AG-0046, whether the drivers we booked
+  actually came (`visits`: recorded, came, did_not_come, show_rate_pct, counted from `install_recorded`
+  and `driver_no_show`). It says zero honestly, and it says "unknown" rather than 0% when nobody has
+  recorded an outcome yet. `GET /api/admin/shops/{id}/receipt` reads
   it, `POST /api/admin/shops/{id}/receipt/send` emails it (the only new write route, named in the
   no-writes allow-list), a shop with no email gets a 409, and the shop's own page carries the same two
   numbers in `week`. No driver name, phone, email or "went elsewhere" is in it. `OPERATOR_DESK.md` has
