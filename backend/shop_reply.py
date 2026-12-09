@@ -54,7 +54,10 @@ CHOICE_LABELS = {
 CHOICE_HINTS = {
     "confirmed": "Confirms the price we have listed for you. We pass it to the driver.",
     "alternative": "Say what you can do instead - a brand, a size or a price. We offer that.",
-    "unavailable": "We stop asking, and the driver gets the closest alternatives.",
+    # Shop-facing, so it describes what happens to the shop: nothing more is asked of it. The driver's
+    # half of this promise is kept by the desk, which now shows the alternatives this answer produces
+    # (AG-0089) - see the note on `relay._gone`.
+    "unavailable": "We stop asking about this one. No reply needed.",
 }
 
 

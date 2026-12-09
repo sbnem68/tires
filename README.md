@@ -200,7 +200,7 @@ applies the migrations, seeds the three-city preview plus demo offers, runs the 
 `scripts/agent_log_check.py`. It deploys nothing and needs no secret. A local run must match it:
 
 ```bash
-cd backend && python -m pytest -n 0 -q          # 522 passed, 14 by-design failures
+cd backend && python -m pytest -n 0 -q          # 539 passed, 14 by-design failures
 ```
 
 One operational note: the shared `ADMIN_TOKEN` stops working as soon as the first owner account exists

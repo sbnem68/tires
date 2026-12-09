@@ -161,8 +161,10 @@ export default function AdminDeskPage() {
         <>
           <div className="mt-6 rounded-2xl border border-muted bg-muted/20 p-4">
             <p className="text-lg font-medium" data-testid="desk-headline">{day.headline}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Count value={counts.recheck || 0} label="Fresh checks" tone="border-primary/40" />
               <Count value={counts.chase || 0} label="Calls now" tone="border-destructive/40" />
+              <Count value={counts.gone || 0} label="Said gone" tone="border-amber-500/40" />
               <Count value={counts.waiting || 0} label="To send" />
               <Count value={counts.awaiting_shop || 0} label="With a shop" />
               <Count value={counts.nudge || 0} label="Prices fading" />
@@ -171,6 +173,38 @@ export default function AdminDeskPage() {
           </div>
 
           <ConversionPanel token={token} city={city} />
+
+          <Section
+            title="Asked for a fresh check"
+            testId="desk-recheck"
+            note="A driver opened a price we sent and asked us to make it true again. It is the warmest thing on this screen and the only row where somebody is waiting on an answer they already asked for."
+          >
+            {day.recheck.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nobody has asked for a re-check.</p>
+            ) : (
+              day.recheck.map((item) => (
+                <div key={item.lead_id} className="rounded-xl border border-primary/40 bg-primary/5 p-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-medium">
+                      {item.reference}
+                      {item.tire_size ? ` \u00b7 ${item.tire_size}` : ""}
+                      {item.price_all_in_cents ? ` \u00b7 ${money(item.price_all_in_cents)} all-in` : ""}
+                    </p>
+                    <span className="text-xs text-muted-foreground">waiting {clock(item.waiting_minutes)}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {[item.shop_name, item.city, item.why_now].filter(Boolean).join(" \u00b7 ")}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                    {item.shop_phone ? (
+                      <a className="underline" href={`tel:${item.shop_phone}`}>{item.shop_phone}</a>
+                    ) : null}
+                    <Link className="underline" to={`/admin/leads?lead=${item.lead_id}`}>Make the price true again</Link>
+                  </div>
+                </div>
+              ))
+            )}
+          </Section>
 
           <Section
             title="Call now"
@@ -203,6 +237,57 @@ export default function AdminDeskPage() {
               ))
             )}
           </Section>
+
+          {day.gone.length > 0 ? (
+            <Section
+              title="The shop said gone"
+              testId="desk-gone"
+              note="These drivers were told we would come back with the closest alternatives. Here they are, with the shop that said no left out. One click asks the next one."
+            >
+              {day.gone.map((item) => (
+                <div key={item.lead_id} className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-medium">
+                      {item.reference}
+                      {item.tire_size ? ` \u00b7 ${item.tire_size}` : ""}
+                    </p>
+                    <span className="text-xs text-muted-foreground">
+                      {item.gone_shop_name} said no{item.waiting_minutes ? ` \u00b7 ${clock(item.waiting_minutes)} ago` : ""}
+                    </span>
+                  </div>
+                  {item.answer_note ? (
+                    <p className="mt-1 text-sm text-muted-foreground">{item.answer_note}</p>
+                  ) : null}
+                  {item.alternatives.length === 0 ? (
+                    <p className="mt-2 text-sm">
+                      Nothing else in {item.city} is priced for this. This is a shop call, not a click: buy
+                      the size or get a shop to price it.
+                    </p>
+                  ) : (
+                    <ul className="mt-2 space-y-1 text-sm">
+                      {item.alternatives.map((choice) => (
+                        <li key={choice.shop_id}>
+                          <span className="font-medium">{choice.shop_name}</span>{" "}
+                          {money(choice.price_all_in_cents)} all-in
+                          {choice.brand ? ` \u00b7 ${choice.brand}` : ""}
+                          {choice.matches ? (
+                            <span className="text-muted-foreground"> \u00b7 exact size</span>
+                          ) : choice.differences?.length ? (
+                            <span className="text-muted-foreground"> \u00b7 {choice.differences.join(" ")}</span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                    <Link className="underline" to={`/admin/leads?lead=${item.lead_id}`}>
+                      {item.alternatives.length === 0 ? "Record what happens" : "Ask the next shop"}
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </Section>
+          ) : null}
 
           <Section
             title="One message away"

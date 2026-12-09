@@ -25,7 +25,8 @@ const DAY = {
   city: "Hamilton",
   city_slug: "hamilton",
   headline: "Call Mountain Tire Centre about T4T-4821: asked 150 minutes ago and no answer.",
-  counts: { waiting: 1, no_offer: 1, awaiting_shop: 2, chase: 1, nudge: 1, receipts_due: 2, receipts_sendable: 2 },
+  counts: { recheck: 1, gone: 1, waiting: 1, no_offer: 1, awaiting_shop: 2, chase: 1, nudge: 1,
+    receipts_due: 2, receipts_sendable: 2 },
   calls_now: 1,
   one_email: 1,
   chase: [
@@ -45,6 +46,22 @@ const DAY = {
       options: [], shop_count: 1 },
   ],
   awaiting_shop: [],
+  recheck: [
+    { lead_id: "lead-check", reference: "T4T-4870", city: "Hamilton", tire_size: "205/55R16", need: "buy_4",
+      shop_id: "shop-1", shop_name: "Mountain Tire Centre", shop_phone: "+19055551234",
+      price_all_in_cents: 48000, quote_status: "sent", requested_at: "2026-12-09T09:00:00+00:00",
+      waiting_minutes: 540, why_now: "the driver asked for a fresh check and is still waiting" },
+  ],
+  gone: [
+    { lead_id: "lead-gone", reference: "T4T-4880", city: "Hamilton", tire_size: "215/65R16", need: "buy_4",
+      need_label: "A set of 4", gone_shop_id: "shop-9", gone_shop_name: "Barton Tire",
+      answer_note: "Sold the last set this morning.", answered_at: "2026-12-09T10:00:00+00:00",
+      waiting_minutes: 120, exact: true, why_now: "the shop said gone - offer the closest thing we can actually confirm",
+      alternatives: [
+        { shop_id: "shop-1", shop_name: "Bayfront Tire and Auto", price_all_in_cents: 55900,
+          brand: "Michelin", matches: true, differences: [] },
+      ] },
+  ],
   nudge: [{ shop_id: "shop-2", shop_name: "Delta Tire", city: "Hamilton", has_link: true,
     email: "delta@example.com", stale_offers: 2 }],
   no_offer: [{ lead_id: "lead-none", reference: "T4T-4850", city: "Hamilton", tire_size: "235/65R17",
@@ -116,7 +133,7 @@ test("the day opens on the thing that expires first, with the counts beside it",
   expect(adminDesk).toHaveBeenCalledWith("secret", "");
   expect(container.querySelector('[data-testid="desk-headline"]').textContent).toContain("Call Mountain Tire Centre");
   const values = [...container.querySelectorAll('[data-testid="desk-count-value"]')].map((el) => el.textContent);
-  expect(values).toEqual(["1", "1", "2", "1", "2"]);
+  expect(values).toEqual(["1", "1", "1", "1", "2", "1", "2"]);
 });
 
 test("a chase is a phone number and a way to record the answer", async () => {
@@ -127,6 +144,41 @@ test("a chase is a phone number and a way to record the answer", async () => {
   expect(chase.querySelector('a[href^="tel:"]').getAttribute("href")).toBe("tel:+19055551234");
   expect(chase.querySelector('a[href*="/admin/leads?lead=lead-chase"]')).not.toBeNull();
   expect(chase.textContent).toContain("asked 2h ago");
+});
+
+test("a driver asking for a fresh check is the first row on the desk", async () => {
+  await render();
+  await open();
+  const recheck = container.querySelector('[data-testid="desk-recheck"]');
+  expect(recheck.textContent).toContain("T4T-4870");
+  expect(recheck.textContent).toContain("Mountain Tire Centre");
+  expect(recheck.textContent).toContain("$480 all-in");
+  expect(recheck.textContent).toContain("waiting 9h");
+  expect(recheck.querySelector('a[href*="/admin/leads?lead=lead-check"]')).not.toBeNull();
+  expect(recheck.querySelector('a[href^="tel:"]').getAttribute("href")).toBe("tel:+19055551234");
+});
+
+test("a gone answer shows the shop that said no and the shops to try instead", async () => {
+  await render();
+  await open();
+  const gone = container.querySelector('[data-testid="desk-gone"]');
+  expect(gone.textContent).toContain("Barton Tire said no");
+  expect(gone.textContent).toContain("Sold the last set this morning.");
+  expect(gone.textContent).toContain("Bayfront Tire and Auto");
+  expect(gone.textContent).toContain("$559 all-in");
+  expect(gone.querySelector('a[href*="/admin/leads?lead=lead-gone"]').textContent).toContain("Ask the next shop");
+});
+
+test("a gone answer with nothing else priced says so instead of inventing an alternative", async () => {
+  adminDesk.mockResolvedValue({
+    ...DAY,
+    gone: [{ ...DAY.gone[0], alternatives: [], exact: false }],
+  });
+  await render();
+  await open();
+  const gone = container.querySelector('[data-testid="desk-gone"]');
+  expect(gone.textContent).toMatch(/nothing else in hamilton is priced/i);
+  expect(gone.querySelector('a[href*="/admin/leads?lead=lead-gone"]').textContent).toContain("Record what happens");
 });
 
 test("a waiting request shows the price behind it and copies the exact words to send", async () => {

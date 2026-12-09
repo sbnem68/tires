@@ -105,6 +105,13 @@ trail**, never a background process with good intentions.
 
 Found while auditing, both small, both worth fixing before anything in §5 is attempted.
 
+> **Both closed in Slice A (AG-0089, branch `build/slice-a`).** What follows is the state as found, kept
+> because the finding is the reason the slice exists. The recheck now has its own row at the top of
+> `Today` (`relay._recheck`, ordered ahead of the chase list in `next_action`), and a "gone" answer now
+> produces the alternatives from `routing.candidates` on the desk row with the shop that said no filtered
+> out (`relay._gone`), takes the lead off the chase list, and both copy lines were rewritten to promise
+> only what one operator action keeps.
+
 - **A recheck has no row on the desk.** `OPERATOR_DESK.md` says a recheck is "the warmest thing in the
   funnel short of an acceptance - so call the shop before anything else in the queue", and that the lead
   "carries `recheck_requested_at`... sorted on by the desk". It does not. `recheck_requested_at` is
@@ -164,8 +171,8 @@ plus the four the audit found. Deduplicated, and ranked by what it unblocks rath
 | # | Gap | Why now | Effort | Blocked on |
 |---|---|---|---|---|
 | G1 | SMTP and a real `EMAIL_REPLY_TO` | every email-dependent thing below, including all automation in §5, is `held` until this exists (D2) | S | **Sam: credentials** |
-| G2 | N1, the recheck row on the desk | the warmest signal in the funnel currently lands in an inbox and nowhere else | S | - |
-| G3 | N2, alternatives for a "gone" answer | copy already promises it; the promise has no code | M | - |
+| G2 | N1, the recheck row on the desk | the warmest signal in the funnel currently lands in an inbox and nowhere else | S | **done, AG-0089** |
+| G3 | N2, alternatives for a "gone" answer | copy already promises it; the promise has no code | M | **done, AG-0089** |
 | G4 | First owner account in the hosted database | 0 accounts; `ADMIN_TOKEN` is the only key to `/api/admin/*` | S | **Sam: name, email** |
 | G5 | One real shop, `is_demo = false`, three published prices | every offer a driver sees is invented (D1) | L | **commercial** |
 
@@ -287,7 +294,7 @@ one.
 
 | Screen | Question | State |
 |---|---|---|
-| Today `/admin/desk` | what expires first? | built, needs the recheck row (G2) |
+| Today `/admin/desk` | what expires first? | built, with the recheck row and the gone alternatives (G2, G3 - AG-0089) |
 | Request `/admin/leads` | what happened, what next? | built, needs paging and export (G13) |
 | Shops `/admin/shops` | who is visible, fresh, worth a call? | built, needs the 360 page and the rung (G11) |
 | Offers `/admin/offers` | what is showing, what needs publishing? | built |
@@ -355,6 +362,18 @@ alternatives answer for a "gone" (`routing.candidates` already ranks close sets,
 page is the natural place to show them). Two defects in the current build closed, both with tests, no new
 concepts. Accept when: a recheck appears at the top of Today within one refresh, and a "gone" produces
 either alternatives or an honest sentence saying we are still looking.
+
+**Slice A: done (AG-0089, `build/slice-a`).** What shipped, so Slice B can build on it rather than
+around it: `relay._recheck()` (a request is open until a newer confirmation, a newer sent quote or an
+acceptance answers it; the row carries the lead, set, shop, price and minutes waited), `relay._gone()`
+(the alternatives come from `routing.candidates`, capped at `GONE_ALTERNATIVES = 3`, with the shop that
+said no excluded, and the row says plainly when nothing else is priced), `_awaiting_shop` taking a
+`skip` set so a lead whose shop answered leaves the chase list, `recheck`/`gone` counts and lists on
+`/api/admin/desk`, recheck first in `next_action` and in the headline, and two new sections on
+`AdminDeskPage`. The driver's quote page still shows no alternatives: the slice makes the promise true
+through one operator action on the desk, not by adding a page. Showing them to the driver directly is
+Slice D's business, and the copy now says "the closest alternatives we can confirm" so nothing overclaims
+in the meantime.
 
 **Slice B — the shop's page earns its visits (G6, G8).** The ask inbox, then the demand number. Both read
 from rows that exist; `_demand` moves into a shared module so the operator screen and the shop page

@@ -164,7 +164,23 @@ The button only appears when it is honest: more than 24 hours since the check, t
 and no request from the same driver in the last six hours. Outside those, the page explains instead of
 offering it, so nobody taps into silence.
 
-Still missing, in the order they matter: an alternatives page for a "gone" answer, a per-shop page that shows its listing, its receipt and its link
+The request is a section at the top of Today - "Asked for a fresh check" - above the call list, with the
+set, the price, the shop and a phone number. It leaves when it has been answered: a newer confirmation, a
+fresh quote, or an acceptance. That is the whole rule, so an answered request cannot sit there teaching
+you to ignore the section.
+
+### When a shop says the set has gone
+
+Record the answer as "gone" and the request moves to its own section, "The shop said gone", carrying up
+to three shops that could actually answer instead - exact matches first, then close ones, from the same
+ranking the availability screen uses, with the shop that said no left out. One link opens the lead and
+asks the next shop. When nothing else in the city is priced for that set, the row says so and the work
+is a call, not a click: that is the sentence to trust rather than a list of shops that cannot help.
+
+The lead also leaves the call list the moment the answer lands. Chasing a shop that has already answered
+was the defect that made the old queue untrustworthy.
+
+Still missing, in the order they matter: an alternatives page for the driver, a per-shop page that shows its listing, its receipt and its link
 in one place, a demand signal on the shop's own page ("11 drivers wanted this size and you had no
 price"), and a scheduler for the Monday run. None of them needs a new rule; they need a screen or a
 link. `RELAY_AUTOMATION_PLAN.md` schedules all four, and settles the one thing this runbook leaves open:

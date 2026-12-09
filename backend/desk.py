@@ -30,14 +30,23 @@ def today(session: Session, city_slug: Optional[str] = None) -> dict:
 
     # What the operator would otherwise work out by hand: how much of the day is a phone call, how much
     # is one email, and how many shops are owed an explanation of their own value.
+    recheck = queue["counts"]["recheck"]
     chase = queue["counts"]["chase"]
     waiting = queue["counts"]["waiting"]
     due = receipts["due_count"]
     can_email = sum(1 for item in queue["awaiting_shop"] if not item["chase"])
 
-    if chase:
+    # Same precedence as the queue, and for the same reason: a driver who came back to ask is above the
+    # work we are waiting on other people for.
+    if recheck:
+        headline = queue["next_action"]
+    elif chase:
         headline = queue["next_action"]
     elif waiting:
+        headline = queue["next_action"]
+    elif queue["counts"]["gone"]:
+        # A shop said no and nobody has offered the alternative yet. That is a driver waiting on us, so
+        # it outranks a receipt: "nothing waiting" would be a lie with a driver on the screen.
         headline = queue["next_action"]
     elif due:
         headline = (f"No driver is waiting. {due} shop{'s' if due != 1 else ''} "
@@ -56,6 +65,8 @@ def today(session: Session, city_slug: Optional[str] = None) -> dict:
         "one_email": can_email,
         # The day's work, in the order it expires. Same objects as the queue, so there is one set of
         # rules and no second interpretation of it.
+        "recheck": queue["recheck"],
+        "gone": queue["gone"],
         "chase": [item for item in queue["awaiting_shop"] if item["chase"]],
         "waiting": queue["waiting"],
         "awaiting_shop": [item for item in queue["awaiting_shop"] if not item["chase"]],

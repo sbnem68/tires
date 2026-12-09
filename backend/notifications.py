@@ -119,7 +119,11 @@ def driver_confirmation_text(lead, city_name: str) -> str:
         # that says a person, not a queue, is on the other end, and roughly how long it takes.
         f"\n\n{settings.reply_promise()}"
         f"\n\n{routing_rules.notice_line()}"
-        f"\n\nIf the one you picked has just gone, we'll send the closest alternatives."
+        # A promise, and one that is now kept by something: `relay._gone` turns a shop's "gone" answer
+        # into a desk row carrying the closest confirmable alternatives, so the sentence describes a
+        # step that exists rather than a hope. "We can confirm" is the limitation, said plainly.
+        f"\n\nIf the one you picked has just gone, we'll come back with the closest alternatives we "
+        f"can confirm."
     )
 
 
