@@ -72,6 +72,40 @@ learn what shops actually say, what their prices really mean all-in, and which o
 The queue makes that manual work fast; it does not pretend to automate it. Automation is earned per
 shop, once that shop has shown it answers reliably through its own link.
 
+## The Monday receipt - the reason a shop stays
+
+Unpaid work is what a shop is being asked for: four prices kept true every week, and a reply to every
+request inside a few hours. The other half of the deal - "we send you drivers" - used to be taken on
+faith, and faith does not survive a renewal call. So every shop gets a receipt for the period, and the
+numbers come from events, never from an estimate.
+
+`GET /api/admin/shops/{id}/receipt` returns the JSON: requests sent to that shop, how many it answered
+and the answer rate, what it said (still had it / offered something else / already gone), quotes written
+and accepted, appointments booked, installs recorded, and the referral fee owed and paid. It also
+returns one summary sentence and exactly one ask - still-open requests first, then a slow answer rate,
+then an empty listing, then "nothing needed".
+
+`POST /api/admin/shops/{id}/receipt/send` emails that as plain text, to the shop's own address, through
+the same transport as every other shop email. It is the only new write route in this slice, and it is
+named in the no-writes allow-list. A shop with no email address gets a 409 rather than a silent nothing.
+
+Three rules the receipt keeps:
+
+- **Counted, not estimated.** Every figure comes from `lead_events` and `installs` filtered to this
+  shop. If the answer to "what did this do for me" is zero, it says zero - a zero the operator can
+  explain is worth more than a number the shop stops believing.
+- **No driver detail.** No name, no phone, no email, and no statement that a driver went elsewhere.
+  The shop sees its own work and its own result, nothing else.
+- **One ask.** A receipt with four action items is a newsletter. A receipt with one is a habit.
+
+The same two numbers appear on the shop's own page (`week` in `GET /api/shop/{token}`), so the shop
+sees them the moment it opens its link, without waiting for Monday.
+
+Timing: send it Monday morning, before the shop's week starts. The receipt is seven days by default and
+the window is clamped at 90, so nothing takes an expensive historical query. The 70% answer-rate line
+in the ask is a judgement, not data - if shops answer slower than that in practice, change the number,
+not the shop.
+
 ## What a full city looks like
 
 Three active shops in Hamilton, all with agreed offers, is enough for the request to be worth
@@ -94,7 +128,9 @@ shop's own link rather than a phone call.
 | `POST /api/admin/leads/{id}/ask` | operator | Send the request, or record a phone call |
 | `POST /api/admin/leads/{id}/availability` | operator | Record what the shop said |
 | `PATCH /api/admin/shops/{id}/listing` | operator | Raise a shop's listing |
-| `GET /api/shop/{token}` | shop | The shop's whole page in one request |
+| `GET /api/admin/shops/{id}/receipt` | operator | What the listing produced, counted |
+| `POST /api/admin/shops/{id}/receipt/send` | operator | Email that receipt to the shop |
+| `GET /api/shop/{token}` | shop | The shop's whole page in one request, including its own week |
 
 The queue is read-only. Asking a shop is still the existing assign / ask pair, so the lead's audit
 trail remains the only record of what happened and there is no quieter second way to write to a lead.

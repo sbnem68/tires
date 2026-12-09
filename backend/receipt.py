@@ -175,6 +175,14 @@ def ask_line(receipt: dict, shop: Shop) -> str:
     return "Nothing needed. Your prices are current - the tap this week keeps them on the site."
 
 
+def _slots_line(shop: Shop) -> str:
+    """The listing is a commercial term, so the receipt says what this shop actually bought."""
+    cap = max(1, int(shop.offer_slot_limit or 4) // 2)
+    if cap == 2:
+        return "Your listing holds 2 pair prices and 2 sets of 4."
+    return f"Your listing holds {cap} pair prices and {cap} sets of 4."
+
+
 def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
                  now: Optional[datetime] = None) -> dict:
     """The email the shop receives. Same numbers as the JSON, written for a counter, not a dashboard."""
@@ -205,8 +213,8 @@ def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         "",
         receipt["ask_of_the_shop"],
         "",
-        "Your prices cover 4 sizes: 2 pairs and 2 sets of 4. Reply to this email if you want more slots,",
-        "or open your own link for this week's prices.",
+        _slots_line(shop),
+        "Reply to this email if you want more slots, or open your own link for this week's prices.",
         "",
         "Sam",
         "Tires4Today",

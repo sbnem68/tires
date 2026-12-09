@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import OffersResults from "@/components/site/OffersResults";
 import { fetchPublicOffers } from "@/lib/offersApi";
-import { offerFullTitle, offerTitle } from "@/lib/offers";
+import { freshnessLine, offerFullTitle, offerTitle } from "@/lib/offers";
 
 jest.mock("@/lib/offersApi", () => ({ fetchPublicOffers: jest.fn() }));
 jest.mock("axios", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
@@ -187,4 +187,34 @@ test("sets over the driver's budget are not pushed at them", async () => {
     Promise.resolve(need === "buy_2_tires" && maxPriceCents ? [] : sets));
   const c = await render({ need: "buy_2", maxPriceCents: 40000, onSwitchNeed: () => {} });
   expect(c.querySelector('[data-testid="results-bigger-package"]')).toBeNull();
+});
+
+test("freshnessLine says who checked and when, and never claims stock", () => {
+  const dayAgo = new Date(Date.now() - 86400000).toISOString();
+  expect(freshnessLine({ freshness: { confirmed_at: dayAgo } })).toBe("Confirmed by the shop yesterday");
+  expect(freshnessLine({ confirmed_at: new Date().toISOString() })).toBe("Confirmed by the shop today");
+  expect(freshnessLine({ freshness: { confirmed_at: new Date(Date.now() - 4 * 86400000).toISOString() } }))
+    .toBe("Confirmed by the shop 4 days ago");
+  expect(freshnessLine({})).toBeNull();
+  expect(freshnessLine({ freshness: { confirmed_at: "not-a-date" } })).toBeNull();
+  for (const line of [freshnessLine({ confirmed_at: dayAgo })]) {
+    expect(line).not.toMatch(/in stock|reserved|available now|guaranteed/i);
+  }
+});
+
+test("the card shows the confirmation line when the shop stood behind the price", async () => {
+  fetchPublicOffers.mockResolvedValue([
+    { ...setForm("set_of_4"), freshness: { status: "confirmed_this_week",
+      confirmed_at: new Date(Date.now() - 86400000).toISOString() } },
+  ]);
+  const c = await render({ need: "buy_4_tires" });
+  expect(c.querySelector('[data-testid="offer-freshness"]').textContent).toContain(
+    "Confirmed by the shop yesterday",
+  );
+});
+
+test("a card with no confirmation stamp invents none", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
+  const c = await render({ need: "buy_4_tires" });
+  expect(c.querySelector('[data-testid="offer-freshness"]')).toBeNull();
 });

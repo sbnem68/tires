@@ -48,6 +48,7 @@ const view = (overrides = {}) => ({
     checked_at: "2026-12-09T12:00:00+00:00",
     window_days: 7,
   },
+  week: { days: 7, asked: 3, answered: 2, open: 1, since: "2026-12-02T00:00:00+00:00" },
   capacity: {
     limit: 4,
     used: 2,
@@ -209,7 +210,8 @@ test("the shop can see how much of its listing is used", async () => {
 test("a full listing offers more slots instead of a dead add button", async () => {
   axios.get.mockResolvedValueOnce({
     data: view({
-      capacity: {
+      week: { days: 7, asked: 3, answered: 2, open: 1, since: "2026-12-02T00:00:00+00:00" },
+  capacity: {
         ...view().capacity,
         used: 4,
         left: 0,
@@ -223,4 +225,22 @@ test("a full listing offers more slots instead of a dead add button", async () =
     "Reply to this email",
   );
   expect(container.querySelector('[data-testid="shop-add-open"]')).toBeNull();
+});
+
+test("the shop sees what the listing brought it this week", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  expect(container.querySelector('[data-testid="shop-week"]').textContent).toContain(
+    "we sent you 3 requests, you answered 2, 1 still waiting",
+  );
+});
+
+test("a week with no requests says so plainly instead of hiding", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({ week: { days: 7, asked: 0, answered: 0, open: 0, since: "2026-12-02T00:00:00+00:00" } }),
+  });
+  await render();
+  expect(container.querySelector('[data-testid="shop-week"]').textContent).toContain(
+    "we sent you 0 requests, you answered 0",
+  );
 });

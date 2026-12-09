@@ -310,6 +310,7 @@ export default function ShopPage() {
   const shop = view?.shop;
   const summary = view?.summary;
   const capacity = view?.capacity;
+  const week = view?.week;
   const offers = view?.offers || [];
   const needing = offers.filter((offer) => offer.needs_confirmation);
   const live = offers.filter((offer) => !offer.needs_confirmation && (offer.state === "live"));
@@ -362,6 +363,13 @@ export default function ShopPage() {
                 Prices stay up for {summary.window_days} days from the last confirmation. Confirming is
                 one tap, and it is the only thing that keeps a price on the site.
               </p>
+              {week && (
+                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-week">
+                  Last {week.days} days: we sent you {week.asked}{" "}
+                  {week.asked === 1 ? "request" : "requests"}, you answered {week.answered}
+                  {week.open > 0 ? `, ${week.open} still waiting` : ""}.
+                </p>
+              )}
               {capacity && (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-capacity">
                   Your listing: {capacity.used} of {capacity.limit} prices used

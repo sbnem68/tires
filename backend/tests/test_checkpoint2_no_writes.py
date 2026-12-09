@@ -94,7 +94,10 @@ def test_every_api_route_is_read_only():
                             # The listing a shop may hold: four prices free, more when it buys more.
                             # It changes one number on one shop - never a price, never a lead - and it
                             # is the only route that can lift a shop above its own cap.
-                            "/api/admin/shops/{shop_id}/listing"}
+                            "/api/admin/shops/{shop_id}/listing",
+                            # The shop's own receipt: it emails numbers already counted from events,
+                            # names no driver, and changes no row.
+                            "/api/admin/shops/{shop_id}/receipt/send"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes

@@ -72,36 +72,40 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 06:05 by AG-0032 (handoff entry, work in progress) (sandbox clock; the earlier entries were stamped from
-  the user's machine, which reads about 45 minutes ahead of it)
-- Branch / HEAD: `main` at this entry's commit (`66d0f9b` before the documentation check)
+- Updated (UTC): 2026-12-09 06:25 by AG-0033 (sandbox clock; the earlier entries were stamped from the
+  user's machine, which reads about 45 minutes ahead of it)
+- Branch / HEAD: `main` at AG-0033's commit (its parent is `a5b63b9`, AG-0032's handoff)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
   offer photographs end to end. CP8 is governed by the binding product model in `ROADMAP.md` section 1a.
-  CP9 is not opened as a checkpoint; AG-0029 built the shop-side foundation Sam asked for in this thread
+  CP9 is not opened as a checkpoint; AG-0029, AG-0030 and AG-0033 built the shop-side foundation and the
+  two conversion pieces Sam asked for in this thread
 - Public API: read-only except the approved admin routes, three named exceptions
   (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`) and
   the new shop routes under `/api/shop/{token}`, which can only touch that one shop's own offers. All
-  are asserted by name in `tests/test_checkpoint2_no_writes.py`
-- Test state (local, last full run, AG-0030): frontend 170 of 170 across 15 suites; backend 292 pass /
+  are asserted by name in `tests/test_checkpoint2_no_writes.py`, including the new admin receipt send
+- Test state (local, last full run, AG-0033): frontend 175 of 175 across 15 suites; backend 303 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
-  `test_no_public_write_endpoints_exist`); production build compiles (`main.04d6750e.js`)
+  `test_no_public_write_endpoints_exist`); production build compiles (`main.dd2be77f.js`)
 - Migration head: `0006_shop_listing_slots` locally (single head). Supabase is still at `0004` and has
   not been migrated
 - Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 was deployed
+  every push to `main`; `t4.up.railway.app` last reported `0004`. Nothing in AG-0029 to AG-0033 was
+  deployed
 - Data state (Supabase preview, project `yhvnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
   local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Approved next action: Sam to walk the operator desk and the shop page (the queue, the four-price
-  listing and the "reply to this email for more slots" copy) and say whether the shop-side wording feels
-  right to a counter, not a marketing team. Then either a real photograph through the operator screen or
-  the remaining detail of Checkpoint 9's quote card
+- Approved next action: Sam to read one receipt as a shop owner would (it is `GET
+  /api/admin/shops/{id}/receipt` or `OPERATOR_DESK.md`'s section) and say whether the numbers and the
+  single ask are the ones a counter cares about. Then the one-tap reply in the ask email, which is the
+  change most likely to move the answer rate, then the demand signal on the shop page
 - Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
-  sandbox; this sandbox's `yarn` absence (the frontend suite runs through `npx craco` after
-  `npm install --legacy-peer-deps`, and `ajv@8` must be installed locally for the build)
+  sandbox; SMTP being unset here, so the receipt and every shop email go to the console transport and
+  nothing reaches a real address; this sandbox's `yarn` absence (the frontend suite runs through
+  `npx craco` after `npm install --legacy-peer-deps`, and `ajv@8` must be installed locally for the
+  build)
 - Working rule: push every completed, tested change immediately
 
 ## Active Claims
@@ -1476,4 +1480,58 @@ read the "Half-written" block before you touch code.
 - Correction: the field above was first written as "Files changed so far", which the log checker
   rejects. Corrected in place minutes after pushing, because a malformed entry is worse than a
   one-field edit; recorded here rather than silently.
+- Snapshot updated: yes
+
+### AG-0033 — 2026-12-09 06:25 UTC — The shop gets a receipt, the driver sees the price is this week's
+
+- Agent / session: Perplexity Computer (`/root`), continuing this thread in the cloud sandbox
+- Branch / base / HEAD: `main` from `a5b63b9`, ended at this entry's commit
+- Checkpoint / authorisation: none closed. Sam's standing request in this thread - "lets make this project
+  fantastic and sees all angles" - after the conversion review that found the weekly confirmation hidden
+  from the driver and no evidence of value for the shop. Local build and tests only: no deploy, no hosted
+  migration, no tag
+- Scope claimed: finishes AG-0032's half-written list. `frontend/src/lib/offers.js`,
+  `frontend/src/components/site/OffersResults.jsx` and its test, `backend/receipt.py`,
+  `backend/admin_api.py`, `backend/intake.py`, `frontend/src/pages/ShopPage.jsx` and its test,
+  `backend/tests/test_checkpoint9_receipt.py` (new), the no-writes allow-list, plus the four documents
+  and this log. Leaves alone: `backend/routing.py` behaviour, quotes, payments, `offers.py`'s public
+  visibility rule, the 90-minute chase threshold
+- Files changed: `backend/receipt.py` (the receipt plus `_slots_line`, so the closing line states the
+  listing that shop actually bought instead of the default four), `backend/tests/test_checkpoint9_receipt.py`
+  (new, 11 tests), `backend/tests/test_checkpoint2_no_writes.py` (the send route named in the allow-list,
+  the ask-message route in its alphabetical place), `backend/admin_api.py` (`GET
+  /api/admin/shops/{id}/receipt`, `POST /api/admin/shops/{id}/receipt/send`),
+  `backend/intake.py` (`week` block in `shop_view`), `frontend/src/lib/offers.js` (`freshnessLine`),
+  `frontend/src/components/site/OffersResults.jsx` (per-card freshness stamp; the trust strip and ask
+  copy now say a person rings the set in and that details go to us, not the shop - while keeping "gave us
+  this price", because the shop is attribution, not the thing being chosen),
+  `frontend/src/components/site/OffersResults.test.js` (3 tests), `frontend/src/pages/ShopPage.jsx`
+  (capacity line, upsell instead of a dead add button, this week's two numbers),
+  `frontend/src/pages/ShopPage.test.jsx` (2 tests), `WORKSPACE_STATE.md`, `ROADMAP.md` (change log),
+  `OPERATOR_DESK.md` (the receipt section and two routes), `AGENT_PROGRESS.md` (narrative and test log),
+  and this entry
+- Commands run: `cd backend && DATABASE_URL="postgresql://postgres@/tires?host=/tmp/pgdata"
+  APP_ENV=staging NOTIFY_TRANSPORT=console python -m pytest -n 0 -q` -> 303 passed, 14 failed (the same
+  by-design 9 in `test_checkpoint0` and 5 in `test_checkpoint1`); `python -m pytest -n 0 -q
+  tests/test_checkpoint9_receipt.py` -> 11 passed; `cd frontend && CI=true npx craco test
+  --watchAll=false` -> 175 passed across 15 suites; `CI=true npx craco build` -> compiles
+  (`main.dd2be77f.js`); `python3 scripts/agent_log_check.py` -> only the pre-existing AG-0022 missing
+  `Files changed`
+- Tests: backend 303 pass / 14 by-design failures; frontend 175 pass / 15 suites; build compiles. The
+  two test corrections in this slice: the availability copy in `OffersResults` now carries all three
+  promises in one sentence ("posted offers, not locked stock", "confirm availability with the shop when
+  you ask", "closest alternatives") so the earlier assertion still holds, and the card keeps "gave us
+  this price" beside the new freshness line
+- Decisions / approvals: the receipt is counted from `lead_events` and `installs`, never estimated,
+  shows zero honestly, and carries no driver name, phone, email or "went elsewhere"; it closes with one
+  ask, never a list. The shop's page shows the same two numbers so it does not wait for Monday. The
+  driver's line states who checked and when and still promises nothing about stock, per
+  `ROADMAP.md` section 1a. The 70% answer-rate line in the receipt's ask is recorded as a judgement, not
+  data
+- Blockers / risks: two conversion items from the review remain unbuilt - the demand signal on the shop
+  page and a one-tap reply in the ask email (Yes / Change / Gone), the higher-leverage of the two - and
+  the receipt has not been sent to a real shop, because SMTP is unset here and the console transport is
+  all that runs. Nothing was deployed and Supabase is still at `0004`
+- Next action: put the one-tap reply into the ask email, which is the change most likely to move the
+  answer rate, then the demand signal ("11 drivers wanted this size and you had no price")
 - Snapshot updated: yes

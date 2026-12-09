@@ -3,15 +3,18 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 00:40 EST (AG-0030 - a shop's listing is four prices with more as a paid addition,
-and the operator's one ordered queue per city; see `AGENT_LOG.md` AG-0030 for the newest entry and its
-Status Snapshot for the one-screen version of this file)
+Updated: 2026-12-09, 01:50 EST (AG-0033 - the shop's receipt and the driver's freshness line: the
+listing now shows what it produced, and the card says when a shop last stood behind the price; see
+`AGENT_LOG.md` AG-0033 for the newest entry and its Status Snapshot for the one-screen version of this
+file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0019 commit (the driver's picture strip on the offer cards and the quote page,
-  the operator's uploader, and demo galleries in the scenario). Earlier: `56a3f67` (the photograph
+- Current main HEAD: the AG-0033 commit (the shop's receipt, the driver's freshness line; before it
+  AG-0032's handoff and `848fc12`, the four-price listing and the operator queue). Earlier: the AG-0019
+  commit (the driver's picture strip on the offer cards and the quote page,
+  the operator's uploader, and demo galleries in the scenario). Earlier still: `56a3f67` (the photograph
   backend), `2df3721` (the staging scenario city, the offers-not-shops results copy and two quote-page
   corrections, plus a recorded walkthrough of the whole driver journey), `2fee545`
   (the driver notification), `f4e616f`
@@ -52,8 +55,8 @@ Status Snapshot for the one-screen version of this file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after AG-0030): frontend 170 of 170 across 15 suites; backend
-  292 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
+- Latest test status (local, 2026-12-09 after AG-0033): frontend 175 of 175 across 15 suites; backend
+  303 pass and 14 by-design failures on the three-city seed plus demo offers (9 full-28-city directory
   tests in `test_checkpoint0` including the staging architecture-endpoint test, and 5 in
   `test_checkpoint1` including `test_no_public_write_endpoints_exist`). The earlier note of "4 in
   `test_checkpoint1`" was an undercount; 5 is the true number on this seed, verified by stashing the
@@ -86,12 +89,24 @@ Status Snapshot for the one-screen version of this file)
   loads them on `/admin/offers`, and the driver sees them on every offer card and on `/q/{token}` with a
   full-screen view. The staging scenario draws three per demo offer so a walkthrough shows galleries.
   Nothing has been tested with a real photograph yet, which is the next honest check.
+- The shop's receipt (AG-0033, local only): `backend/receipt.py` counts what the listing produced from
+  `lead_events` and `installs` - requests sent, answered, the answer rate, outcomes, quotes, booked,
+  installs, referral owed and paid - and says zero honestly. `GET /api/admin/shops/{id}/receipt` reads
+  it, `POST /api/admin/shops/{id}/receipt/send` emails it (the only new write route, named in the
+  no-writes allow-list), a shop with no email gets a 409, and the shop's own page carries the same two
+  numbers in `week`. No driver name, phone, email or "went elsewhere" is in it. `OPERATOR_DESK.md` has
+  the section; 11 backend tests. The driver side of the same slice: `freshnessLine` puts "Confirmed by
+  the shop today / yesterday / N days ago" on every card, above ask copy that says a person rings the
+  set in and that details go to us, not the shop. 3 frontend tests.
 - Operator desk (AG-0030, local only): `OPERATOR_DESK.md` is the runbook. `GET /api/admin/relay/queue`
   returns the chase list, the waiting requests with their three best shops and a turn count, and the
   shops to nudge, in one read-only response; the shop's page shows how much of its listing is used and
   offers more slots instead of a dead add button. Nothing was deployed and the Supabase project was not
   migrated.
-- Approved next action: either put one real phone photograph of a real set through the operator screen
+- Approved next action: the two conversion items still unbuilt are the demand signal on the shop page
+  ("11 drivers in Hamilton wanted 205/55R16 and you had no price") and a one-tap reply in the ask email
+  (Yes / Change / Gone), which is the highest-leverage change to the answer rate. Beyond those: either
+  put one real phone photograph of a real set through the operator screen
   before trusting the strip with one, or the remaining detail of Checkpoint 9's quote card, at Sam's
   choice. The install/referral-fee part still needs Sam's approval to start; SMS needs a provider and its
   own approval. Separately, the live preview
@@ -134,8 +149,8 @@ Status Snapshot for the one-screen version of this file)
 
 ## Handoff
 - What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, then this
-  file's current baseline. Run `git fetch origin` and `git log --oneline -10`; HEAD at handoff is
-  `88e0093` and the tree is clean. Then read `ROADMAP.md` section 1a, which now binds every driver-facing
+  file's current baseline. Run `git fetch origin` and `git log --oneline -10`; HEAD at handoff is the
+  AG-0033 commit and the tree is clean. Then read `ROADMAP.md` section 1a, which now binds every driver-facing
   screen, and continue with the next action named in the newest `AGENT_LOG.md` entry.
 - What the next agent must not do: deploy, run migrations on Railway, change Railway settings, touch `asb1.up.railway.app`, start Checkpoint 8, tag anything approved, put a secret in chat or in the repository.
 - Supabase (connected 2026-12-09): project `sbnem68's Project` (`yhvnhzkwbvbfpozofjnw`, us-east-1,

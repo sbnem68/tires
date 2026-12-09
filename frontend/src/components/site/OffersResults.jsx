@@ -59,7 +59,7 @@ function OfferCard({ offer, showLowestBadge, onRequest }) {
 
       <p className="mt-3 border-t pt-3 text-sm" data-testid="offer-shop">
         <span className="font-semibold">{offer.shop_name}</span>
-        <span data-testid="offer-city"> &middot; Installed in {offer.city_name}</span>
+        <span data-testid="offer-city"> &middot; gave us this price &middot; Installed in {offer.city_name}</span>
       </p>
       {freshness && (
         <p className="mt-1 text-xs font-medium text-[hsl(var(--t4t-cta))]" data-testid="offer-freshness">
@@ -249,9 +249,9 @@ export default function OffersResults({
             {showOverBudget && " Your budget cap is lifted."}
           </p>
           <p className="-mt-3 text-xs text-muted-foreground" data-testid="results-availability">
-            Every price here is one a shop stood behind this week. That is not the same as locked
-            stock: when you ask, a person checks the set with the shop and comes back with a yes, or
-            with the closest alternatives.
+            These are posted offers, not locked stock. We confirm availability with the shop when you
+            ask - a person checks the set in - and reply with a yes, or with the closest alternatives.
+            Every price here is one the shop stood behind this week.
           </p>
           {offers.map((offer, index) => (
             <OfferCard

@@ -898,6 +898,33 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
   in section 1a are unchanged: nothing here implies stock, a booking or a checkout.
 - Status: Implemented (16 new backend tests, 2 new frontend tests; no deploy)
 
+### 2026-12-09 — The shop gets a receipt, and the driver can see the price is this week's
+
+- Checkpoint: 9 (shop side), the two conversion gaps found when reviewing AG-0030 to AG-0032
+- Type: Scope addition
+- Proposed by: Sam, in the working thread: "logically, is this on the right track to convert both users
+  (drivers) and shops ... if any changes would enhance that i don't see" and "lets make this project
+  fantastic and sees all angles"
+- Approved by: Sam (requested directly in the thread; nothing deployed)
+- Approved at: 2026-12-09 (thread request, sandbox clock 06:05 UTC)
+- Reason: two things were true at once. The weekly confirmation was enforced in the query and then
+  invisible to the driver, so the one thing no competitor does was hidden exactly where the driver
+  decides. And a shop did unpaid work - four prices kept true, a reply to every request - with no
+  evidence of what it produced, which is what makes a renewal conversation hard and a price rise
+  impossible. The receipt is the cheapest possible answer to "what did this do for me", and it is
+  counted, never estimated.
+- Impact: `backend/receipt.py` (new) reads `lead_events` and `installs` into a period receipt with a
+  one-sentence summary and a single ask; `GET /api/admin/shops/{id}/receipt` and
+  `POST /api/admin/shops/{id}/receipt/send` (the only new write route, so it is named in
+  `tests/test_checkpoint2_no_writes.py`); `shop_view` carries a `week` block so the shop sees its own
+  two numbers without waiting for an email; `frontend/src/lib/offers.js` gains `freshnessLine` and the
+  offer card states when a shop last stood behind the price, above the ask copy that now says a person
+  rings the set in. No driver detail enters the receipt, and no copy implies stock, a booking or a
+  checkout.
+- Verified: backend 303 pass / 14 by-design failures; frontend 175 pass across 15 suites; production
+  build compiles.
+- Status: Implemented locally. Not deployed; Supabase remains at `0004`.
+
 ### 2026-11-24 — Checkpoint 3 development authorized
 
 - Checkpoint: 3, Vehicle and tire size.

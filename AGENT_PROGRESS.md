@@ -178,6 +178,8 @@ manual flow or start Checkpoint 4.
 
 Times marked ~ are approximate (taken before the first commit of this session); the rest match commit times.
 
+| 2026-12-09 ~06:20 | AG-0033 slice: the shop's receipt and the driver's freshness line. Full backend suite on the three-city seed plus demo offers; the receipt suite alone; full frontend suite; production build | `cd backend && DATABASE_URL="postgresql://postgres@/tires?host=/tmp/pgdata" APP_ENV=staging NOTIFY_TRANSPORT=console python -m pytest -n 0 -q`; `... -q tests/test_checkpoint9_receipt.py`; `cd frontend && CI=true npx craco test --watchAll=false`; `CI=true npx craco build` | Backend 303 passed, 14 failed (the same by-design 9 in `test_checkpoint0` and 5 in `test_checkpoint1`); receipt suite 11 of 11; frontend 175 of 175 across 15 suites; build compiles. No hosted migration, nothing deployed |
+
 | When (UTC) | What was tested | Command | Result |
 |---|---|---|---|
 | 2026-11-24 20:30 | Closeout follow-up at `b721fe4`: preview Referer behaviour (before/after, synthetic values, wire headers, 390x844 and 1440x900); affected suites; independent testing-agent check; backend baseline at `checkpoint-1-approved` on the same three-city database | `referrer_check.py`; `CI=true yarn test --watchAll=false --runInBand --verbose`; `python3 tests/e2e/checkpoint2_browser.py` (preview); `python -m pytest tests -n 0 -v` at `6bd57cf` and at `b721fe4`; `yarn build` | Referer with attribution: 17–18 requests before, 0 after, in application, overlay and Cloudflare traffic. Attribution still saved and kept; recorder off; no wizard input sent; health checks 200. Frontend 31 of 31; browser 54 of 54; build file unchanged. Testing agent: all ten requirements met (`test_reports/iteration_4.json`). Backend: 13 failed at baseline (23 passed) and at `b721fe4` (30 passed), identical errors, all from the three-city seed. One coverage gap recorded (architecture-endpoint test stops early; checked directly). Cloudflare beacon, challenge and cookies remain outside repository control |
@@ -363,3 +365,32 @@ Still open: whether the four-price listing and the "reply to this email for more
 to a shop owner; the 90-minute chase threshold is an unvalidated guess; issuing a shop's link is still a
 copy-paste with no email that carries it; and the batching of candidate lookups in the queue will be
 needed when a city holds hundreds of open requests.
+
+## 2026-12-09 06:20 UTC — The shop's receipt, and the price that says when it was checked
+
+Both halves of one question: does this convert the two sides, or only one?
+
+**The driver's half — the trust line.** The weekly confirmation was already enforced in the query and
+then thrown away before it reached the screen, so the one thing no competitor does was invisible at the
+moment the driver decides. `freshnessLine` now reads `confirmed_at` and puts "Confirmed by the shop
+today / yesterday / 3 days ago / this week" on every card, above ask copy that says plainly that a
+person rings the set in and that the details go to us, not the shop. No backend change: the public
+payload already carried `confirmed_at` and `freshness`.
+
+**The shop's half — the receipt.** A shop's side of this deal is unpaid work: four prices kept true and
+a reply to every request. `backend/receipt.py` counts what the listing produced - requests sent,
+answered, the answer rate, outcomes, quotes written and accepted, appointments, installs, referral owed
+and paid - from `lead_events` and `installs`, never from an estimate. `GET
+/api/admin/shops/{id}/receipt` returns JSON plus one summary sentence and exactly one ask; `POST
+/api/admin/shops/{id}/receipt/send` emails it as plain text through the normal transport, and a shop
+with no address gets a 409 rather than silence. The shop's own page carries the same two numbers in a
+`week` block, so it does not have to wait for Monday. Nothing in it names a driver or says one went
+elsewhere. `OPERATOR_DESK.md` has the runbook section.
+
+Two smaller corrections made while testing: the offers card keeps "gave us this price" (the shop is
+attribution, not the thing being chosen) now that the freshness line sits beside it, and the receipt's
+closing line states the listing the shop actually bought rather than the default four.
+
+Still open: the demand signal on the shop page ("11 drivers wanted this size and you had no price"), a
+one-tap reply in the ask email (Yes / Change / Gone), and the 70% answer-rate line in the receipt's ask
+is a judgement rather than data.
