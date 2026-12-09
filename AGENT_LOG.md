@@ -72,12 +72,11 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 17:35 by AG-0084 (PR #15 merged as `1fa4ad7` on Sam's authorisation, deployed and
-  verified; the AG-0082/AG-0083 timestamps were recorded five hours ahead and are corrected here) (repository, hosted database and plan reconciled: the seed now
-  carries all 45 directory cities, and the checkpoint, migration and deployment statements in `README.md`,
-  `ROADMAP.md` and `CHECKPOINTS.md` were corrected to what was measured)
-- Branch / HEAD: `main` at `1fa4ad7`, level with `origin/main`, working tree clean - the PR #15 merge, carrying
-  `64cd583` (AG-0082) and `df3da85` (AG-0083). Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
+- Updated (UTC): 2026-12-09 17:45 by AG-0085 (`RELAY_AUTOMATION_PLAN.md` written - the map of the three
+  loops, the signal inventory with its consumers, the four-rung earned-automation ladder with measured
+  gates, and the six-slice sequence; documentation only, no code, migration or route changed)
+- Branch / HEAD: `main` at this commit, on top of `1fa4ad7` (the PR #15 merge, carrying `64cd583` AG-0082 and
+  `df3da85` AG-0083) and `d8844ca` (AG-0084). Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
   `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs). The reconciliation branch is deleted
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved 2026-12-08;
   CP7 approved 2026-12-08 with conditions; CP8 approved with all five deliverables built. AG-0073 to
@@ -108,6 +107,10 @@ Updated by the most recent entry. Keep to one screen.
   cities), 4 shops and 40 offers all `is_demo`, 120 demo photos, 1 real lead, and **0** admin accounts,
   emails, quotes, installs and nudges. `seed.py` re-runs on every deploy and is idempotent; the seed now
   defines the same 45 cities, so a fresh environment reproduces production
+- Outstanding: `RELAY_AUTOMATION_PLAN.md` §9 lists the six decisions only Sam can take (SMTP and
+  `EMAIL_REPLY_TO`, the first owner account, the §5.2 gate numbers, whether rung 3 ever auto-quotes, the
+  tax table, post-install feedback). Two code defects are scheduled there as slice A: a recheck has no row
+  on the desk, and a "gone" answer promises alternatives that are never sent
 - Outstanding: close or rebuild PR #4; SMTP (D2) and an `EMAIL_REPLY_TO` mailbox before a nudge can reach a
   shop (`shop_nudges` records `held` until then); `SHOP_AFTER_THE_CALL.md` §11's 24-hour welcome reminder
   exists only in substance (`first_price_missing`, two days); the prospect form still does not prompt for a
@@ -152,6 +155,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0075 | Perplexity Computer `/root` | The email wire: `emails.py` (kinds, recipient resolver, one recorded send, dedupe), migration `0015` `email_messages`, went-live email on activation, desk alert to every admin, daily digest + its two admin routes, `EmailPanel` on the desk | `build/email-wire` | 2026-12-09 19:55 | in this commit |
 | AG-0074 | Perplexity Computer `/root` | Build slice 2 of `ONBOARDING_BUILD_PLAN.md`: the first ten minutes - `avg_set_cents`/`wanted_sets_week`/`onboarding_step` (migration `0014`), `intake.start_view`/`save_numbers`/`set_step`, first price self-publishes, three shop-token routes, `ShopStartPage.jsx` and the banner on `ShopPage` | `build/shop-start` | 2026-12-09 18:40 | in this commit |
 | AG-0082 | Perplexity Computer `/root` | Reconcile repository with the measured hosted database: 45-city directory in `seed_data.py` (17 Overture-import markets), directory-count assertions, `README.md` / `ROADMAP.md` / `CHECKPOINTS.md` checkpoint and migration truth, `WORKSPACE_STATE.md`, this log | `reconcile/state-20261209` | 2026-12-09 22:05 | in this commit |
+| AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 
 ---
@@ -4120,4 +4124,27 @@ still holds that `main` does not is the twelve-shop Hamilton demo dataset with i
 - Decisions / approvals: the merge proceeded only after Sam's explicit yes, because a merge to `main` here is a deploy and a seed write. No owner account was created, no SMTP configured, no migration run by hand
 - Blockers / risks: unchanged and now the whole story - no real shop (`is_demo` only), no SMTP, no `EMAIL_REPLY_TO`, and still zero rows in `admin_users`, so `ADMIN_TOKEN` remains the only key to the desk. PR #4 lingers as a draft that looks like owed work
 - Next action: create the first owner account in the hosted database with `python -m adminauth --name … --role owner --email …`, then set SMTP and `EMAIL_REPLY_TO`, then get one signed shop's three real prices in with `is_demo = false`
+- Snapshot updated: yes
+
+### AG-0085 — 2026-12-09 17:45 UTC — The admin dashboards and both feedback directions put on one map, with an earned-automation ladder
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "check the full plan for the admin dashboards and interaction with the users (drivers) and the shops ... create or find the plan ... so manual work is able to be automated ... from actionable feedback to and from shops"
+- Branch / base / HEAD: `main` from `d8844ca`, ended at this commit
+- Checkpoint / authorisation: documentation only. No checkpoint claimed, no code, schema, seed, route or workflow changed; nothing was deployed and nothing was merged
+- Scope claimed: one new document plus pointer edits in four existing files. Deliberately left alone: `PROPOSAL_SHOP_RELAY.md`, `PROPOSAL_SHOP_NUDGES.md`, `ONBOARDING_BUILD_PLAN.md` and `SHOP_AFTER_THE_CALL.md`, which are correct as written and are referenced rather than rewritten
+- Files changed: `RELAY_AUTOMATION_PLAN.md` (new), `AGENTS.md` (documents table), `ROADMAP.md` (§12d pointer), `OPERATOR_DESK.md` (pointer from "still missing"), `WORKSPACE_STATE.md`, `AGENT_LOG.md`
+
+**What was asked, and what was found.** The request was to review the plan for the admin dashboards and the driver/shop interaction, and to create or find the plan that turns manual work into automation driven by feedback in both directions. The repository already holds four plans that each own a piece - `OPERATOR_DESK.md` (the day), `PROPOSAL_SHOP_RELAY.md` (five shop features judged), `PROPOSAL_SHOP_NUDGES.md` (the scheduler and the upsell), `ONBOARDING_SHOPS.md` / `SHOP_AFTER_THE_CALL.md` / `ONBOARDING_BUILD_PLAN.md` (the first ten minutes and what followed, all built). No document owned the join: which screen belongs to which loop, which signals are captured and who consumes them, and on what evidence a manual step is allowed to become automatic. That gap is what `RELAY_AUTOMATION_PLAN.md` fills. It builds nothing.
+
+**The content, in five parts.** (1) Three loops - demand, supply, desk - each with one number it must move, and the rule that a screen which only displays is a cost. (2) A measured inventory of what exists today on `main`: the driver's four surfaces, the shop's seven answers on one link, the desk's six screens and ~50 routes, and the five automations already running (auto-quote, Monday receipts, daily nudges, the 30% self-publish band, uptime). (3) The full signal table - fifteen signals, where each is written, what consumes it, and three that are captured and unused. (4) The consolidated gap list, G1-G19 in three priority bands, deduplicated across `ROADMAP.md` §12, both proposals and the runbook's "still missing". (5) The ladder: manual, drafted, auto-ask, auto-relay, with gates counted from `lead_events` and `shop_offers`, demotion on six named events, the shop's own off switch, and the three rails that keep it honest (never invent a price, never accept for the driver, always leave a row).
+
+**Two defects the audit found, both recorded as gaps rather than fixed here.** `OPERATOR_DESK.md` states that a recheck request is sorted to the top of the desk because it is the warmest signal in the funnel. It is not: `recheck_requested_at` is written at `quotes.py:519` and read only by the quote page and the lead panel, while `relay._waiting` selects `status == "new"` with no shop assigned - so a recheck lead, already quoted, appears in neither list, and neither `desk.py` nor `relay.py` mentions the field. The email still goes out, so the signal arrives and then has nowhere to live (G2). Second, the shop's "gone" choice says "the driver gets the closest alternatives" (`shop_reply.py:57`, repeated in `notifications.py:122`) and no route, page or email produces them; `routing.candidates` can compute close sets, but only for the operator's call (G3). Both are sequenced as slice A, because a promise in copy with no code behind it is the one failure this product cannot afford.
+
+**Why the ladder is the answer to the question asked.** The request was for automation that stays accurate and timely. The mechanism proposed is not a scheduler with judgement; it is evidence per shop: eight answered asks at 80% before a shop is asked without a person, twelve at 85% with 60% clean answers before the quote can go without one, a 6-hour silence dropping it a rung, and a switch on the shop's own page that always wins. The only new field it needs is whether an operator edited an answer before the quote went out, because a gate that cannot be measured is a mood. The state is three columns derived on read, so there is no second set of counters to keep true and no backfill.
+
+- Commands run: `git log --oneline -3`, `git status -sb`, `date -u` (17:22Z), `grep`/`sed` reads across `backend/{admin_api,desk,relay,nudges,receipt,quotes,shop_reply,intake,offers,models,emails,notifications,routing,metrics,visits}.py` and `frontend/src/pages/*.jsx`, `frontend/src/App.js`, `.github/workflows/`; `python3 scripts/agent_log_check.py`
+- Tests: not run - documentation only, and this sandbox still has no PostgreSQL server or SQLAlchemy/FastAPI to run `pytest` in. No test, route, schema or seed was touched, so the CI result on `main` (`d8844ca` green) still describes the code; the workflow will re-run on this commit as usual
+- Decisions / approvals: none taken on Sam's behalf. The §5.2 gate numbers are written as defaults explicitly for him to change, and §9 lists the six decisions that are his: SMTP and `EMAIL_REPLY_TO`, the first owner account, the gate numbers, whether rung 3 should ever auto-quote, the provincial tax table, and whether a post-install driver tap is wanted
+- Blockers / risks: the ladder's rungs 2 and 3 are blocked by SMTP, which is blocked by credentials, so the sequence puts four slices that need nobody's permission ahead of it. The risk in the document itself is drift: it names files and line numbers, so a later slice that moves `relay._waiting` should update G2's evidence rather than leave a stale citation
+- Next action: slice A - add the recheck section to `relay.queue`/`desk.today` and order it first, and give "gone" either real alternatives or an honest sentence. That closes two existing promises and needs no credential
 - Snapshot updated: yes

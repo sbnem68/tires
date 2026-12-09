@@ -3,11 +3,30 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 12:35 EST (AG-0084 - PR #15 merged as `1fa4ad7`, deployed and verified: `main` clean,
-CI green, host at `0016`, 45 cities still 2 `live` / 1 `onboarding` / 42 `planned`. Before it AG-0082 brought
-the repository, the hosted database and the plan back into agreement - the seed now carries all 45 directory
-cities, and the checkpoint, migration and deployment statements in `README.md`, `ROADMAP.md` and
-`CHECKPOINTS.md` were corrected to what is actually true. No product behaviour changed by either slice)
+Updated: 2026-12-09, 12:45 EST (AG-0085 - `RELAY_AUTOMATION_PLAN.md` written: who sees what, every
+signal and whether anything consumes it, the earned-automation ladder with measured gates, and the
+six-slice sequence. Documentation only - no code, migration, route or schema changed. It also records two
+places where `OPERATOR_DESK.md` and the code disagree: a recheck has no row on the desk, and the "gone"
+answer promises alternatives the build does not send. AG-0084 before it merged PR #15 as `1fa4ad7` and
+verified the deploy at `0016`)
+
+## Latest state (2026-12-09, AG-0085) - the relay, the desk and earned automation are on one map
+
+`RELAY_AUTOMATION_PLAN.md` is the document that was missing: the four existing plans each own a piece, and
+none of them said how an operator's manual step becomes a rule, or what evidence permits it. It records
+the three loops and the one number each must move, the full signal inventory with its consumers, the
+consolidated gap list (G1-G19, P0/P1/P2), a four-rung ladder (manual, drafted, auto-ask, auto-relay) whose
+gates are counted from `lead_events` and `shop_offers` rather than felt, demotion rules including the
+shop's own off switch, and a six-slice sequence. Nothing in it is built and no code changed.
+
+Two discrepancies were found while auditing and are written into it as G2 and G3: `recheck_requested_at`
+is never read by `desk.py` or `relay.py`, so the "warmest thing in the funnel" has no row on Today even
+though `OPERATOR_DESK.md` says it is sorted first; and the shop's "gone" choice tells the shop the driver
+"gets the closest alternatives" when no route, page or email produces them.
+
+**Decisions still needed from Sam, unchanged by this slice:** SMTP credentials and `EMAIL_REPLY_TO`,
+the first owner account, the gate numbers in §5.2, whether rung 3 should ever auto-quote without a
+person, and the provincial tax table.
 
 ## Latest state (2026-12-09, AG-0084) - the reconciliation is merged, deployed and verified
 

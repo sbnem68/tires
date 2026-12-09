@@ -167,7 +167,8 @@ offering it, so nobody taps into silence.
 Still missing, in the order they matter: an alternatives page for a "gone" answer, a per-shop page that shows its listing, its receipt and its link
 in one place, a demand signal on the shop's own page ("11 drivers wanted this size and you had no
 price"), and a scheduler for the Monday run. None of them needs a new rule; they need a screen or a
-link.
+link. `RELAY_AUTOMATION_PLAN.md` schedules all four, and settles the one thing this runbook leaves open:
+when a shop's own record of answering earns it an ask sent without a person.
 
 ## The Monday receipt - the reason a shop stays
 

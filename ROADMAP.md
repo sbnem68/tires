@@ -1543,6 +1543,10 @@ appears (D3, no call tracking), a repeat customer looks like a new one (no custo
 
 ### 12d. Suggested order
 
+> The ordering below is grouped by actor. The sequenced version - which of these to build first, and in
+> what order so each slice makes the next one useful - is `RELAY_AUTOMATION_PLAN.md` §8. Where the two
+> disagree on order, that document wins; nothing here is contradicted.
+
 1. ~~**A9**~~ — resolved in AG-0064 by Sam's answer and a direct measurement: the host reads Supabase,
    which is at `0012` and closed to anon.
 2. **D2** (email that actually sends) plus the error half of **A2**. A1 landed first, in AG-0063, because a

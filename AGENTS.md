@@ -107,5 +107,6 @@ Exact environment setup is in `WORKSPACE_STATE.md`.
 | `AGENT_PROGRESS.md` | Narrative history of completed work |
 | `CHECKPOINTS.md` | Checkpoint scope and acceptance |
 | `ROADMAP.md` | Canonical plan and change log |
+| `RELAY_AUTOMATION_PLAN.md` | How manual work becomes measured automation: the loops, the signals, the ladder, the sequence |
 | `plan.md` | Checklist of checkpoints and closed decisions |
 | `README.md` | Setup, architecture, test and seed documentation |
