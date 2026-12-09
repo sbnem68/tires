@@ -1,6 +1,9 @@
 # Tires4Today — Tire Match Intake System
 
-> For the canonical build plan, checkpoint order, approval gates, and approved scope changes, read [ROADMAP.md](./ROADMAP.md) before starting any work.
+> **Agents: read [AGENTS.md](./AGENTS.md) first.** Every interaction must be claimed and logged in
+> [AGENT_LOG.md](./AGENT_LOG.md) before and after the work; that log is the coordination record that
+> prevents duplicated effort. For the canonical build plan, checkpoint order, approval gates, and
+> approved scope changes, read [ROADMAP.md](./ROADMAP.md) before starting any work.
 
 ## Project purpose
 

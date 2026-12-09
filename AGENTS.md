@@ -1,0 +1,71 @@
+# AGENTS.md — read this first
+
+This repository is built by more than one agent across many sessions. Coordination is not optional:
+**every interaction must be recorded in [`AGENT_LOG.md`](AGENT_LOG.md), and every session must claim its
+scope before it starts.** That log is what stops duplicated work and stale assumptions.
+
+If you are an agent asked to take over, continue, fix, test or deploy this build, run the protocol
+below in order. Do not skip step 1 and do not skip step 6.
+
+## Protocol
+
+1. **Read.**
+   - `AGENT_LOG.md` — Status Snapshot, Active Claims, and the last three entries.
+   - `WORKSPACE_STATE.md` — environment, branch, approvals, blockers.
+   - `CHECKPOINTS.md` and `plan.md` — the checkpoint you may work in, and its acceptance criteria.
+   - `AGENT_PROGRESS.md` — long-form history of what is already built (avoid rebuilding it).
+   - `git log --oneline -15` and `git status` — what actually landed.
+2. **Check for collisions.** If an Active Claim covers the same files or checkpoint as your task, stop
+   and ask Sam rather than doing it twice. Overlapping work is the failure mode this repository has
+   already suffered from.
+3. **Verify authorisation.** Work only inside an approved checkpoint. Checkpoint 7 onward requires
+   Sam's explicit approval. Never deploy, never run migrations against a hosted database, never tag a
+   checkpoint, never force-push, and never put a secret in a file, a commit or chat.
+4. **Claim.** Add a row to Active Claims in `AGENT_LOG.md` with your scope, branch and start time.
+   Commit that claim on your working branch before the first substantive edit.
+5. **Work.** Stay inside the claimed scope. If the scope must grow, update the claim and say so in the
+   entry. Run the documented test commands in `README.md` and `WORKSPACE_STATE.md`. Record failures
+   exactly, including the by-design ones (the 13 three-city-seed failures and the 9 full-seed
+   failures are expected; do not "fix" them by changing tests or seeds).
+6. **Log.** Append an entry to `AGENT_LOG.md` using the template in that file, refresh the Status
+   Snapshot, and release your claim. Then run `python3 scripts/agent_log_check.py`.
+7. **Push.** Commit the work and the log entry together and push immediately. Finished, tested work is
+   never held locally — that is a standing instruction from Sam.
+8. **Enable the guard once per clone.** `git config core.hooksPath .githooks`. The pre-commit hook then
+   refuses any commit that stages build files without an `AGENT_LOG.md` update, and refuses any commit
+   while the log is malformed. `SKIP_AGENT_LOG=1 git commit ...` is the deliberate escape hatch; if you
+   use it, say why in the next log entry.
+
+## Non-negotiables
+
+- No analytics, tracking, cookies or session recording, in any form, in any environment.
+- Drivers never sign in. No customer contact details are collected before Checkpoint 7 is approved.
+- The public API is read-only except the approved admin routes; keep it that way.
+- Demo partner data stays behind `is_demo` and out of production (`APP_ENV=production`).
+- Secrets live in environment variables only.
+
+## Test commands
+
+```bash
+cd frontend && CI=true yarn test --watchAll=false     # unit
+cd frontend && CI=true yarn build                     # production build
+cd backend  && python -m pytest -n 0 -q               # backend, needs DATABASE_URL
+python3 tests/e2e/checkpoint2_browser.py              # browser, needs T4T_BASE_URL
+python3 scripts/agent_log_check.py                    # log contract
+git config core.hooksPath .githooks                   # enable the pre-commit guard, once per clone
+```
+
+Exact environment setup is in `WORKSPACE_STATE.md`.
+
+## Documents and their jobs
+
+| File | Job |
+|---|---|
+| `AGENTS.md` | This protocol |
+| `AGENT_LOG.md` | Mandatory append-only interaction log and claim board |
+| `WORKSPACE_STATE.md` | Current snapshot: branch, environment, approvals, blockers |
+| `AGENT_PROGRESS.md` | Narrative history of completed work |
+| `CHECKPOINTS.md` | Checkpoint scope and acceptance |
+| `ROADMAP.md` | Canonical plan and change log |
+| `plan.md` | Checklist of checkpoints and closed decisions |
+| `README.md` | Setup, architecture, test and seed documentation |

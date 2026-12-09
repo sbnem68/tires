@@ -1,0 +1,36 @@
+#!/bin/sh
+# Agent handoff guard. Enable once per clone:  git config core.hooksPath .githooks
+#
+# Blocks a commit when:
+#   1. AGENT_LOG.md breaks its own contract (python3 scripts/agent_log_check.py), or
+#   2. build code, tests, migrations or seeds are staged without a matching AGENT_LOG.md entry.
+#
+# Documentation-only commits that do not touch build paths are always allowed.
+# Escape hatch for an intentional exception: SKIP_AGENT_LOG=1 git commit ...
+
+if [ "${SKIP_AGENT_LOG}" = "1" ]; then
+  echo "agent-log guard skipped (SKIP_AGENT_LOG=1)"
+  exit 0
+fi
+
+staged=$(git diff --cached --name-only)
+
+if ! python3 scripts/agent_log_check.py --quiet; then
+  echo ""
+  echo "Commit blocked: AGENT_LOG.md does not satisfy the agent log contract."
+  echo "Fix the log, then retry. See AGENTS.md."
+  exit 1
+fi
+
+build_touched=$(printf '%s\n' "${staged}" | grep -E '^(backend/|frontend/src/|frontend/package\.json|tests/|scripts/|\.githooks/)' | grep -v 'scripts/agent_log_check.py' || true)
+
+if [ -n "${build_touched}" ] && ! printf '%s\n' "${staged}" | grep -q '^AGENT_LOG\.md$'; then
+  echo "Commit blocked: build files staged without an AGENT_LOG.md entry."
+  echo "Staged build paths:"
+  printf '%s\n' "${build_touched}" | sed 's/^/  /'
+  echo ""
+  echo "Append an entry (template in AGENT_LOG.md) before committing, or set SKIP_AGENT_LOG=1."
+  exit 1
+fi
+
+exit 0

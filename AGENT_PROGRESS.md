@@ -1,5 +1,11 @@
 # Agent Progress
 
+> **Coordination moved.** Every agent interaction must be claimed and recorded in
+> [`AGENT_LOG.md`](./AGENT_LOG.md), following the protocol in [`AGENTS.md`](./AGENTS.md). This file is
+> the long-form narrative of completed checkpoint work and is no longer the live handoff record — do
+> not treat it as current state. Update `AGENT_LOG.md` instead, then summarise here only if the
+> checkpoint history genuinely changed.
+
 Working branch: `checkpoint-3-vehicle-tire-size`, baseline `c05f0c7`. Never merge to `main` without Sam's approval.
 
 ## Current checkpoint
@@ -33,7 +39,8 @@ never hold finished work locally.
 ## Roadmap
 
 `ROADMAP.md` (added by Sam in `406893a`) is the canonical build plan, checkpoint order, approval-gate
-record and change log. Read it, `CHECKPOINTS.md`, this file, `README.md` and recent commits before any work.
+record and change log. Read it, `CHECKPOINTS.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`, this file, `README.md` and recent
+commits before any work, and log the session in `AGENT_LOG.md` when you finish.
 Sam's roadmap commit changed documentation only and is also saved on `backup/roadmap-20261124-110719`.
 
 ## Audit summary (starting point, commit `d8daf86`)

@@ -1,5 +1,8 @@
 # Tires4Today Workspace State
 
+> Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
+> environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
+
 Updated: 2026-12-08 (after the six commits were pushed to origin/main)
 
 ## Current baseline
@@ -14,7 +17,7 @@ Updated: 2026-12-08 (after the six commits were pushed to origin/main)
 - Latest migration head: `0003_active_offer_unique_index` (single head). No new migration was needed for Checkpoints 4 to 6.
 - Seed mode in use: local `python seed.py --review-cities-only --with-demo-offers` (Ottawa, Toronto, Hamilton plus the `is_demo` partner ABC Auto and four offers).
 - Known product gaps: the funnel ends at the price list with no request action (that is Checkpoint 7, not started); budget tiers start at "Under $400"; the city badge reads "Not open for requests yet" while demo prices are shown, because Ottawa is `onboarding` in the seed.
-- Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); no GitHub authentication, so no push; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; admin page is token-gated rather than account-based.
+- Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); **GitHub access is resolved** (GitHub CLI authenticated in the Perplexity cloud sandbox; `main` pushed 2026-12-08, see `AGENT_LOG.md` AG-0001) — pushes from a sandbox without `gh` still need Sam's token; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; admin page is token-gated rather than account-based.
 - Approved next action: build Checkpoint 7 (lead capture and operator alert) once Sam approves that checkpoint; or deploy once Railway access exists.
 - Prohibited next actions: starting Checkpoint 7 without approval, deploying, running migrations against Railway, modifying Railway settings, touching `asb1.up.railway.app` (unrelated application), force-push, reset, rebase.
 
