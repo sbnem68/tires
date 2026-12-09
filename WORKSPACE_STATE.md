@@ -3,7 +3,15 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 14:10 EST (AG-0092 - the shop's own journey walked end to end in one test and in a
+Updated: 2026-12-09, 14:20 EST (AG-0094 - the onboarded shop's prices page walked in a browser: confirm,
+small change, big jump, pause, add a size, all behaving. Two false sentences fixed on that page - the
+"showing to drivers" line no longer claims showing when nothing is confirmed this week, and the
+change-price helper now says a small change publishes itself while a big jump is checked. Front-end copy
+only, no migration. Backend 559 passed / 14 by-design, frontend 293 across 28 suites, build compiles.
+Still blocking a hosted walkthrough: no shop on the host has an email address, and the desk key is not in
+this session)
+
+Updated (previous): 2026-12-09, 14:10 EST (AG-0092 - the shop's own journey walked end to end in one test and in a
 browser, which found three silences: a shop's **first price never went live** (`has_live_price` read a
 stale `shop.offers`), a finished shop kept its "you haven't finished setting up" banner (the beats never
 wrote step 5), and an opening price carried no tire type so a driver filtering by type never matched it.

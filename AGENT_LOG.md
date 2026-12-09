@@ -72,7 +72,14 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 18:50 by AG-0093 (PR #19 **merged** as `991f811` on Sam's "merge is
+- Updated (UTC): 2026-12-09 19:20 by AG-0094 (the onboarded shop's prices page walked in a browser, hour
+  by hour: confirm, small change, big jump, pause, add a size. Two copy defects found there and fixed -
+  the page said "Your prices are showing to drivers" directly over cards marked "Hidden until you confirm
+  this price for this week", and the change-price helper promised review for every change when a change
+  inside `PRICE_SELF_PUBLISH_BAND` publishes itself. Two jest tests added, frontend **293 passed across
+  28 suites**, backend **559 passed / 14 by-design deselected**, build compiles. On
+  `fix/shop-page-honest-copy`, PR #20; front-end copy only, no migration)
+- Updated (previous, AG-0093) (PR #19 **merged** as `991f811` on Sam's "merge is
   approved" and deployed: the host serves the new bundle (it contains `shop-start-type`), `/api/health`
   reports `0018` with the database connected, a bogus shop token still answers its own 404 sentence, and
   the demo city still returns five results. The shop's first price now goes live. Still blocking a hosted
@@ -223,6 +230,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 | AG-0089 | Perplexity Computer `/root` | Slice A of `RELAY_AUTOMATION_PLAN.md`: the recheck row on the desk (`relay._recheck`, count, first in `next_action` precedence, `desk.today` section) and an honest "gone" answer (`relay._gone` with real alternatives from `routing.candidates`, the lead leaves the chase list, two copy lines corrected) | `build/slice-a` | 2026-12-09 18:20 | done, this commit |
 | AG-0090 | Perplexity Computer `/root` | The relay walked end to end in one test, plus a DB-backed email settings layer (`email_settings` model, migration `0018`, `email_settings.py`, `notifications.py` wired through it, three owner-only routes, `settings_test` kind, `/admin/settings` on the frontend) and `RELAY_WIRING_AUDIT.md` | `build/email-settings` | 2026-12-09 23:10 | done, this commit |
+| AG-0094 | Perplexity Computer `/root` | The onboarded shop's prices page walked in a browser (confirm, small change, big jump, pause, add a size) and its two dishonest copy lines corrected: the showing line no longer claims showing when nothing is confirmed this week, and the change-price helper now says a small change publishes itself while a big jump is checked | `fix/shop-page-honest-copy` | 2026-12-09 19:20 | done, this commit |
 
 ---
 
@@ -4666,4 +4674,67 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the mailbox
   at `/admin/settings`, then walk ask -> shop reply -> receipt there, which is the one hop that has never
   run against the deployed host; or hand this session the desk key and it can do the walkthrough itself
+- Snapshot updated: yes
+
+### AG-0094 — 2026-12-09 19:20 UTC — The onboarded shop's prices page, walked hour by hour, and two false sentences removed
+
+- Agent / session: Perplexity Computer `/root`, continuing Sam's standing instruction to "test the shops
+  experience fully from login and use as if it has been onboarded"
+- Branch / base / HEAD: `fix/shop-page-honest-copy`, cut from `main` at `4a9b829` (AG-0093)
+- Checkpoint / authorisation: CP7 build scope as approved. Front-end copy only; no migration, so a merge
+  deploys code only and leaves the hosted database at `0018`
+- Scope claimed: walk the prices page of a shop that has finished onboarding, the way a real owner uses
+  it once a week, and fix what the page says that is not true. No new features
+- Files changed: `frontend/src/pages/ShopPage.jsx` (the showing line, the change-price helper),
+  `frontend/src/pages/ShopPage.test.jsx` (+2 tests), `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `CI=false corepack yarn build`; `STATIC_DIR=... ADMIN_TOKEN=... NOTIFY_TRANSPORT=console
+  /tmp/py311/bin/python -m uvicorn server:app --port 8001` and a browser against `127.0.0.1:8001`; a
+  local shop created through the four beats and left to lapse; `CI=true corepack yarn test --watchAll=false`
+  (293 passed, 28 suites); the backend suite with the fourteen CI deselects (559 passed, 14 deselected);
+  `python3 scripts/agent_log_check.py`
+- Tests: frontend **293 passed across 28 suites** (291 before, +2). Backend **559 passed / 14 by-design
+  deselected**, unchanged - no backend file was touched. The two new tests are written against the
+  sentences, not the markup: one asserts the visibility line does *not* contain "Your prices are showing
+  to drivers" when `summary.live` is 0 and does contain "Nothing is showing to drivers right now", the
+  other asserts the change card does not contain "goes to us to check before it shows". The full backend
+  run needs the walkthrough shop deleted first: leftover `walk-%` shops broke 17 unrelated tests once
+  already, so the entry records the deletion as part of the run
+- What the walk actually showed, in order, on a shop named Barton Auto & Tire with two prices:
+  "Confirmed for this week." on a tile tap; "Price updated and showing to drivers." on a change from
+  $1,200 to $1,180 (inside the band, so it published itself); "Price updated. That is a big jump from
+  your last price, so we will check it before it shows." on a change to $1,900 (outside the band);
+  "Waiting for us to publish it." on the card afterwards, with "Nothing is showing to drivers right now."
+  in the header; "Taken off the site." on pause; and "Waiting for us to publish it." on a new size added
+  from the form (225/45R17, Continental, $720, all season), which lands in Drafts and paused under the
+  "2 of 4 prices used" listing counter. Every button did what it said. Nothing threw, nothing hung, and a
+  reload showed the same state, so the writes stick
+- Defects fixed:
+  1. The page rendered "Your prices are showing to drivers. This listing went live on the day you
+     confirmed your first price." whenever the shop was structurally visible - an address, a capacity, an
+     active status - even when `summary.live` was 0 and every card underneath said "Hidden until you
+     confirm this price for this week". Two facts, one sentence, and the sentence was the wrong one. It
+     now only claims showing when `summary.live > 0`, and otherwise says either "Nothing is showing to
+     drivers right now, because no price has been confirmed this week. One tap below brings them back."
+     (when there is something to tap) or "Nothing is showing to drivers right now."
+  2. The change-price helper read "A new price goes to us to check before it shows - the current price
+     stays up until then." That is true of a big jump and false of a small one: `intake` publishes a
+     change inside `PRICE_SELF_PUBLISH_BAND` immediately, so a shop was told its price would wait and
+     then watched it appear. It now reads "A small change goes up straight away. A big jump we check
+     first, because a misplaced decimal is a promise."
+- Decisions / approvals: the two facts are said separately rather than one sentence trying to cover both,
+  because "the shop exists" and "a price is up" are different questions and the page was answering the
+  first while asking the second. The big-jump behaviour itself is **not** changed - see the risk below
+- Blockers / risks: the big jump has a cost worth naming for Sam. A change outside the band sets the same
+  row to `draft`, so the shop loses its *live* price while the jump is reviewed: the header drops to
+  "0 of 3 prices are showing" and the tile reads "Waiting for us to publish it." until an operator
+  approves. That protects a driver from a misplaced decimal, and it also means one typo takes a shop off
+  the site for a day. Reported here, not changed, because the band and the draft-on-outside rule are
+  pinned behaviour with tests behind them and a fix is a product decision (a cap on the absolute change,
+  or keeping the old price live while the new one waits, are the two obvious ones). Unchanged and still
+  blocking a *hosted* walkthrough: no shop on the host has an email address, and the desk key is not in
+  this session
+- Next action: on the host, set one shop's email (`PATCH /api/admin/shops/{id}`) and configure the
+  mailbox at `/admin/settings`, then walk ask -> shop reply -> receipt there; or hand this session the
+  desk key and it will walk the hosted shop loop itself. The prices page, the onboarding beats and the
+  first price are now exercised end to end locally
 - Snapshot updated: yes
