@@ -1,0 +1,94 @@
+# The interface system — read before touching any public screen
+
+Written by AG-0068, the pass that rebuilt the driver surfaces (home, city, the six wizard steps and
+the offer deck) on 2026-12-09. It exists so the next agent extends this system instead of inventing a
+second one beside it. `design_guidelines.md` is the brand source of truth; this file records how that
+brand is actually implemented in `frontend/src`.
+
+## The one rule that outranks taste
+
+The copy rules in `design_guidelines.md` are binding: no invented numbers, no fake social proof, no
+testimonials, no stock photos, no prices quoted as if confirmed, no purple, no dark or saturated
+gradients. Every price on screen is one a shop stood behind. Availability is confirmed with the shop
+after the ask, never implied before it (see `ROADMAP.md` section 1a).
+
+## Tokens
+
+All public surfaces read from the custom properties defined in `frontend/src/index.css`:
+
+| Token | Use |
+|---|---|
+| `--t4t-ink` | Headings and the loudest text. Never pure black. |
+| `--t4t-slate` | Secondary text, labels, meta lines. |
+| `--t4t-hairline` | Every border on a public screen. One weight, one colour. |
+| `--t4t-surface` / `--t4t-surface-2` | Page surface and the recessed surface used for rails and receipts. |
+| `--t4t-cta` | The single action colour. Used for one button per screen and for the check marks. |
+| `--t4t-shadow-card` / `--t4t-shadow-lift` | Resting and hover shadow. Nothing heavier. |
+
+Primitives, all in `index.css`: `.t4t-btn-primary`, `.t4t-btn-secondary`, `.t4t-panel`, `.t4t-price`
+(tabular figures — every number on the site uses it), `.t4t-eyebrow`, `.t4t-hairline`,
+`.t4t-skeleton` with the `t4t-sheen` animation. A `prefers-reduced-motion` block turns the motion off;
+keep any new animation inside it.
+
+Do not add colours, shadows or radii inline when a token or primitive exists. If something genuinely
+new is needed, add it to `index.css` as a token so the next screen inherits it.
+
+## Layout
+
+- **Wizard**: a 12-column workspace. The step occupies `lg:col-span-9`, the summary rail
+  `lg:col-span-3`. The request step takes `lg:col-span-12` because it carries its own rail. The rail
+  repeats what the driver already answered and offers a way back to each answer (`goto-step`).
+- **The grid texture** appears only inside hero panels (`.t4t-panel`), never behind text a driver has
+  to read for more than a second.
+- **Type scale**: page headings `1.7rem`/`2rem` with `-0.025em` tracking; card titles `16px` bold;
+  body `15px`; meta `13px`; labels `11–12px` uppercase with wide tracking. More than five sizes on one
+  screen means something is wrong.
+
+## The offer deck
+
+- One offer per row. The all-in price sits opposite the title, right-aligned, so five offers compare
+  down one edge. It is the loudest object in the card.
+- Per-tire maths lives in a `<details>` labelled "About $X a tire", because a second big number beside
+  the real price reads as a second charge. Its body must keep the words "the whole job for N tires" and
+  "not a separate charge" — a test asserts both.
+- Photos render only when a shop actually sent some (`OfferPhotos` returns `null` otherwise); failed
+  images are dropped rather than shown as empty tiles.
+- The desk note ("we ring the shop, then reply") is written once below the deck, not per card.
+- On phones a sticky bar carries the cheapest number and the ask action.
+
+## The request step
+
+Contact method first, then only the field that method needs emphasised (the other is marked optional,
+never hidden, because the test harness fills both). The receipt names the frozen offer and its all-in
+price. "What happens next" sits beside the form on desktop and below the button on phones. The desk
+promise (`DESK_PROMISE`) is stated once, in the header, and must never promise stock, a booking or an
+appointment.
+
+## Test ids and copy that tests pin
+
+Changing these breaks the suite; changing the copy inside them needs the test changed in the same
+commit, which needs a reason:
+
+`contact-step`, `request-summary`, `request-summary-offer`, `request-summary-tires`,
+`request-summary-open`, `contact-desk-promise`, `submit-request`, `offer-card`, `offer-title`,
+`offer-price`, `offer-request`, `offer-badge-lowest`, `offer-per-tire`, `offer-includes`, `offer-city`,
+`offer-shop`, `offer-freshness`, `offer-desk-promise`, `results-sticky-bar`,
+`wizard-progress-label` (exactly `Step N of 6`), `wizard-summary`, `home-quick-cities`,
+`wheel-size-credit` (its previous element sibling must stay the widget div).
+
+## Commands that work in this repository
+
+```bash
+cd frontend
+corepack yarn@1.22.22 install --frozen-lockfile     # `yarn` is not on PATH in the sandbox
+CI=true npx craco test --watchAll=false              # 243 passing across 23 suites
+DISABLE_ESLINT_PLUGIN=true CI=false npx craco build  # `react-scripts build` cannot resolve @/index.css
+```
+
+`npm install` breaks the build (an `ajv` resolution failure). Use the corepack command above.
+
+## Checking your work
+
+Screenshot the real thing before you claim it looks right: home, city page, every wizard step and the
+offer deck at 1440 and 390. A screenshot taken mid-load or with a sticky header floating over the
+middle of the page is a capture artefact, not a bug — scroll first, then capture.

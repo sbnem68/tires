@@ -14,6 +14,9 @@ below in order. Do not skip step 1 and do not skip step 6.
    - `WORKSPACE_STATE.md` — environment, branch, approvals, blockers.
    - `CHECKPOINTS.md` and `plan.md` — the checkpoint you may work in, and its acceptance criteria.
    - `AGENT_PROGRESS.md` — long-form history of what is already built (avoid rebuilding it).
+   - `frontend/UI_SYSTEM.md` — the interface system: tokens, primitives, layout rules, the copy and test
+     ids the suite pins, and the build/test commands that actually work here. Read it before changing any
+     public screen.
    - `git log --oneline -15` and `git status` — what actually landed.
 2. **Check for collisions.** If an Active Claim covers the same files or checkpoint as your task, stop
    and ask Sam rather than doing it twice. Overlapping work is the failure mode this repository has
@@ -54,6 +57,11 @@ below in order. Do not skip step 1 and do not skip step 6.
 - The product model in `ROADMAP.md` section 1a is binding: the driver finds the tires first, the request
   is the gate, and availability is confirmed with the shop after the ask. Never write copy or build a
   screen that implies locked stock, a booking or a shop checkout before someone has checked.
+
+- Interface work follows `frontend/UI_SYSTEM.md` and the copy rules in `design_guidelines.md`. One
+  system, not one style per screen: a new colour, shadow, radius or type size goes into
+  `frontend/src/index.css` as a token first. Never invent a number, a testimonial, a statistic or a price
+  to make a screen feel fuller.
 
 - No analytics, tracking, cookies or session recording, in any form, in any environment.
 - Drivers never sign in. No customer contact details are collected before Checkpoint 7 is approved.

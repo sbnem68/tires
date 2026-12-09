@@ -8,6 +8,21 @@
 
 Working branch: `checkpoint-3-vehicle-tire-size`, baseline `c05f0c7`. Never merge to `main` without Sam's approval.
 
+## 2026-12-09 — AG-0068, the interface pass
+
+Sam asked for a ~30% polish of the public interfaces, holding driver conversion and making a shop that
+looks at the product feel it could work. The surfaces were rebuilt on one system rather than restyled
+screen by screen: tokens and primitives in `index.css` (ink, slate, hairline, two surfaces, one CTA, one
+price style with tabular figures, a skeleton, a global reduced-motion block), a home page that states the
+promise beside a receipt of what the all-in price includes, a 12-column wizard with a summary rail that
+keeps every answered question visible and editable, an offer deck of one row per offer with the price
+opposite the title, and a request step that leads with how to reach the driver and shows a receipt of the
+frozen offer. The rules a later agent must follow now live in `frontend/UI_SYSTEM.md`.
+
+Merged as PR #8 (`68073a6`) with Sam's approval, deployed to `t4.up.railway.app`, and verified against the
+live bundle rather than assumed from a green build. 243 of 243 frontend tests, build compiles, no backend
+change.
+
 ## Current checkpoint
 
 Checkpoint 3 — Vehicle and tire size, explicitly authorized by Sam on 2026-11-24: “Start Checkpoint 3 with

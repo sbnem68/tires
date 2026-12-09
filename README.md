@@ -122,6 +122,8 @@ uvicorn server:app --port 8001 --reload
 
 # frontend (second terminal)
 cd frontend
+# the sandbox has no `yarn` on PATH; use `corepack yarn@1.22.22 <command>`
+# build with `npx craco build` (react-scripts build cannot resolve the @/index.css alias)
 yarn install
 yarn start                        # http://localhost:3000
 ```

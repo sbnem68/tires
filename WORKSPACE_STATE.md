@@ -3,14 +3,14 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 11:00 EST (AG-0066 - the funnel, the public-forms ceiling, test CI, A9 answered and
-measured, and a fifteen-minute uptime probe that retries through a redeploy; see `AGENT_LOG.md` AG-0066 for
-the newest entry and its Status Snapshot for the one-screen version of this file and the build-order list)
+Updated: 2026-12-09, 09:10 EST (AG-0068 - the interface pass: one design system across home, city,
+wizard and the offer deck, merged as PR #8 and deployed; see `AGENT_LOG.md` AG-0068 for the entry and its
+Status Snapshot for the one-screen version of this file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
+- Current main HEAD: `68073a6` (AG-0068, the PR #8 merge). Before it: the AG-0063 commit (on top of AG-0062's `03185c4`, AG-0061's `8f90507` and
   AG-0060's documentation verification on top of AG-0059's `29a6d8f`;
   before it AG-0057's listing clarity, AG-0056's RLS migration `0012`, AG-0055's sign-in hardening,
   AG-0054's one sign-in for the six admin screens, AG-0049's documentation sync, AG-0048's named admin
@@ -27,7 +27,38 @@ the newest entry and its Status Snapshot for the one-screen version of this file
   (Checkpoint 7 close-out), `e5b1b64` (log rules). Recovery merge: `db315c0` (PR #7, squash).
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
-- Latest push (2026-12-09): `main` at https://github.com/sbnem68/tires, `f4f9e4a` (AG-0066), verified 0 ahead / 0 behind `origin/main`. Every slice from AG-0054 to AG-0066 was pushed with its own `AGENT_LOG.md` entry and its own commit, and the `Tests` workflow from AG-0063 is green on each of the last three pushes (backend, frontend and log jobs).
+- Latest push (2026-12-09): `main` at https://github.com/sbnem68/tires, `68073a6` (AG-0068 - the interface
+  pass, merged from `polish/ui-30` as PR #8), verified 0 ahead / 0 behind `origin/main`. **This push is
+  deployed**: both Railway services rebuilt, the host is serving bundle `main.fa8982fa.js`, and the wizard
+  was walked on the live host afterwards. Every slice from AG-0054 to AG-0066 was pushed with its own `AGENT_LOG.md` entry and its own commit, and the `Tests` workflow from AG-0063 is green on each of the last three pushes (backend, frontend and log jobs).
+- Latest slice (2026-12-09, AG-0068): the public interfaces, rebuilt as one system. `index.css` now carries
+  the tokens and primitives (ink/slate/hairline surfaces, one CTA, one price style with tabular figures, a
+  skeleton, reduced motion); home states the promise beside a receipt of what the all-in price includes;
+  the wizard became a 12-column workspace with a summary rail that keeps every answered question visible
+  and editable; the offer deck became one offer per row with the all-in price opposite the title, per-tire
+  maths in a disclosure, and one desk note under the deck instead of five; the request step leads with the
+  contact method and shows a receipt naming the frozen offer. 243 of 243 frontend tests pass, the build
+  compiles, and the deploy was verified against the live bundle. The interface rules a next agent must
+  follow are written down in `frontend/UI_SYSTEM.md` - read it before designing anything new
+- Latest slice (2026-12-09, AG-0072): documentation only. `ONBOARDING_SHOPS.md` plans the shop's first ten
+  minutes as a sale: two questions about their own numbers, then the live desk card rendered from their own
+  first price, then the weekly ritual and the reminder switch, then a real request preview and their own
+  arithmetic. Built on Ziglar (ask, serve, smallest yes) and Hormozi's value equation, with the honest risk
+  reversal already in the code - $45 a set / $22.50 a pair, owed only when a driver installs
+  (`visits.record(came=True)`). Explicit rails against looking like a job board, and against invented
+  numbers, fake scarcity or testimonials. Build items: `Shop.onboarding_step`, `avg_set_cents`,
+  `wanted_sets_week`, and a preview mode that reuses `offers.serialize_public_offer` so the card cannot drift
+  from the real one. The deck offer page is settled as the wizard's offer deck (no separate route), used on
+  three surfaces. Log checker: 72 entries
+- Latest slice (2026-12-09, AG-0069 to AG-0071): documentation only, nothing deployed and no product code
+  touched. `PROPOSAL_SHOP_NUDGES.md` plans the shop nudge scheduler: an on/off reminder switch
+  (`shops.nudge_opt_in`, default on), one deep link per email to `#shop-needing` plus a one-tap
+  "confirm all four", and the two gates that currently stop a shop's update reaching a driver (a changed
+  price goes to draft, and an `onboarding` shop cannot show prices at all). Section 10 takes the seven
+  decisions, including a +/-30% self-publish band, automatic activation on the first live price, cutting
+  the Wednesday reminder for a `request_waiting` trigger, and adding `EMAIL_REPLY_TO` because `EMAIL_FROM`
+  is `no-reply@tires4today.ca` while the receipt asks shops to reply. Blocked on SMTP (D2). The deck-offer
+  page item is recorded as outstanding, not shipped. Log checker: 71 entries
 - Latest slices (2026-12-09, AG-0064 to AG-0066): A9 answered by Sam and then measured - the live host reads
   Supabase, and that project is at `0012` with RLS on for 17 of 18 tables, zero policies, and the anon key
   refused with `42501` on `leads`, `shops`, `quotes`, `installs` and `admin_users`. Then

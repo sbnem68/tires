@@ -72,121 +72,50 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 16:55 by AG-0067 (a documentation audit: `WORKSPACE_STATE.md` still called
-  AG-0063 the latest slice while three later entries existed, and `AGENT_PROGRESS.md` stopped there too.
-  Both now carry the A9 closure and the uptime probe. Times are indicative - treat the sequence of
-  entries, not the clock, as the order)
-- Branch / HEAD: `main` at AG-0066's commit `f4f9e4a`, verified identical to `origin/main` before this
+- Updated (UTC): 2026-12-09 16:20 by AG-0072 (documentation only: the shop onboarding plan, and the
+  deck-page question settled as the offer-deck card rather than a missing route)
+- Branch / HEAD: `main` at `68073a6` (the PR #8 merge), verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
-  deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
-  offer photographs end to end. CP8 is governed by the binding product model in `ROADMAP.md` section 1a.
-  CP9 is not opened as a checkpoint; AG-0029, AG-0030, AG-0033, AG-0034 and AG-0035 built the shop
-  side, the receipt routine and the operator's day Sam asked for in this thread, AG-0037 built the
-  one-tap shop reply, AG-0038 made a recorded confirmation draw and send its own quote, AG-0039 gave
-  the driver one tap to ask for an aged price to be checked again, AG-0040 appraised the
-  shop-onboarding list in `PROPOSAL_SHOP_RELAY.md`, AG-0041 put the vehicle on the shop's ask,
-  AG-0042 put the meaning of "all-in" there, AG-0043 let the yes carry a time, AG-0044 says how
-  much notice a shop needs - as a sentence, enforced nowhere - AG-0045 says who answers and how fast,
-  at the two moments a driver is deciding whether to phone the shop instead, AG-0046 records the one
-  thing that was never recorded: whether the booked driver came, AG-0047 closes the route from
-  "signed" to "visible to drivers" - capacity at signing, the shop's link on an operator screen, and
-  the reason a shop's prices are not showing - and AG-0048 replaces the one shared admin token with
-  named accounts, so access can be given and taken one person at a time and the recorded actions carry
-  a name
-- Public API: read-only except the approved admin routes, five named exceptions
-  (`POST /api/public/leads`, `POST /api/public/interest`, `POST /api/public/quotes/{token}/accept`,
-  `POST /api/public/shop-reply/{token}/answer`, `POST /api/public/quotes/{token}/recheck`) and the shop
-  routes under `/api/shop/{token}`, which
-  can only touch that one shop's own offers. All are asserted by name in
-  `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
-  must not be able to answer for a shop
-- CI: `.github/workflows/tests.yml` (AG-0063) green on every push since, and `.github/workflows/uptime.yml`
-  (AG-0065, retuned in AG-0066) green on its last dispatch. Neither deploys anything nor needs a secret
-- Test state (local, run again by AG-0063 after the funnel, the public ceiling and the requirements fix):
-  frontend 243 of 243 across 23 suites; backend 436 pass / the same 14 by-design failures, and 436
-  passed / 14 deselected when the CI selection is simulated. Re-run from an empty database by AG-0060:
-  frontend 239 of 239 across 22 suites; backend 422 pass /
-  14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
-  architecture-endpoint test, and 5 in `test_checkpoint1` including
-  `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
-  empty database in this session: `alembic upgrade head`, `seed.py --review-cities-only
-  --with-demo-offers`, which reproduces the documented 357/14 baseline at the parent commit
-- Migration head: `0012_rls_public_tables` everywhere that matters. Measured on Supabase project
-  `yhvnhzkwbvbfpozofjnw` by AG-0064: `alembic_version` = `0012`, 17 of 18 public tables have
-  `rowsecurity` on (`alembic_version` off, deliberately), zero policies, every table owned by
-  `postgres` (which bypasses RLS, so the app works), and the anon key is refused with `42501` on
-  `leads`, `shops`, `quotes`, `installs` and `admin_users`. A9 is closed in the safe direction
-- Migration head (before AG-0056): `0011_scheduler_role` locally (single head, applied to the local test database only).
-  Supabase was reported as `0004`; AG-0052 measured it directly and it is at `0010`, so `0005`-`0010` are
-  applied there. AG-0041 to AG-0043 added no
-  migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
-  and AG-0045 added none either: the notice is one constant, the promise is one sentence, AG-0046
-  adds none because `installs` already existed - it simply had no way to be written - and AG-0047 adds
-  none because `shops.install_capacity_per_day` and `shops.intake_token` already existed
-- Deployment: unchanged - one Railway service built from the repository `Dockerfile`, auto-deploying on
-  every push to `main`; `t4.up.railway.app` last reported `0004` to the last agent that could read it.
-  Nothing in AG-0029 to AG-0047 was
-  deployed
+  deliverables built. AG-0068 is interface work inside that approved scope: it changed no product rule,
+  added no route, no migration and no new claim about stock or availability. CP9 is not opened as a
+  checkpoint; see AG-0029 onward for the shop side, the receipt routine and the operator's day
+- Merge authority: Sam approved the merge of PR #8 in this thread on 2026-12-09 13:27 UTC ("approved"),
+  after reviewing the PR, its screenshots and the 243/243 run. That approval covers this merge only
+- Public API: unchanged by AG-0068 - read-only except the five named POSTs and the `/api/shop/{token}`
+  routes, exactly as recorded above
+- CI: `.github/workflows/tests.yml` (AG-0063) and `.github/workflows/uptime.yml` (AG-0065, retuned in
+  AG-0066) both green on the PR #8 merge commit's checks; silently still true unless someone breaks it
+- Test state (local, re-run by AG-0068 after the last interface edit): frontend 243 of 243 across 23
+  suites; `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build` compiles. Backend untouched by this
+  slice; the last backend run stands at AG-0063 (436 passed / 14 by-design failures)
+- Interface state: the public surfaces are now one system - tokens and primitives in
+  `frontend/src/index.css`, documented for the next agent in `frontend/UI_SYSTEM.md`. The wizard is a
+  12-column workspace (9/3, the request step 12), the offer deck is one offer per row with the all-in
+  price opposite the title, and the request step puts contact method first. Test ids and the copy the
+  tests pin did not change
+- Deployment: live. Pushing `68073a6` to `main` rebuilt both Railway services (project `15718152` /
+  `ed1599d8`); check-runs for the merge commit went `pending` -> `success`, the host served a 502 for
+  about fifteen seconds during the restart, then 200. `t4.up.railway.app` now serves bundle
+  `main.fa8982fa.js`, which contains the new copy. Verified by walking the wizard on the live host at
+  1440 and 390, not only by the build going green
+- Migration head: `0012_rls_public_tables` everywhere that matters (measured by AG-0064). AG-0068 added
+  no migration
 - Data state (Supabase preview, project `yvhnhzkwbvbfpozofjnw`): unchanged since AG-0028 - 28 cities,
-  hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each. The
-  local test database carries the three-city seed plus the four `abc-auto` demo offers
-- Where the build stands (Sam's order of 2026-12-09, item by item - this is the authoritative
-  checklist; update it in place, do not re-derive it):
-  1. **Came / did not come on the shop's receipt** - DONE (AG-0046, `0aa9024`). One recording per booked
-     lead; `came` creates the install and the referral, `did not come` closes the lead as lost; the
-     receipt carries `visits` and a show rate.
-  1b. **A shop can be signed and actually become visible** - DONE (AG-0047). Signing sets installs per
-     day (default 4), `PATCH /api/admin/shops/{id}` sets capacity / status / receipt email, the new
-     `/admin/shops` screen hands out and rotates each shop's link, and every hidden shop says why.
-  2. **Admin accounts instead of one shared `ADMIN_TOKEN`** - DONE (AG-0048). A named account gets a
-     token shown once and stored as a hash; owner can add and revoke, operator works the desk; the
-     shared token keeps working only until the first owner exists; the person's name lands on the
-     quote, the booking and the recorded visit. One sign-in now covers all six screens (AG-0054): the
-     gate verifies the token against `GET /api/admin/me` before a screen renders, the tab holds it so a
-     refresh does not lose a shift, and Accounts is owner-only in both the nav and the API. Sign-in
-     failures are now counted per caller (8 in 5 minutes, AG-0055), a role can be changed without
-     reissuing the token, and a `scheduler` account can be made from the Accounts screen so the Monday
-     workflow can be armed without a shell.
-  3. **A Monday scheduler for the receipt run** - DONE (AG-0051). `.github/workflows/monday-receipts.yml`
-     fires at 13:00 UTC on Mondays, reads what is due, then sends, and fails the job when a send fails. It
-     signs in as a `scheduler` account (migration `0011`), which the admin API refuses on every route
-     except the two receipt ones. Inert until `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` are set, and send
-     nothing in production until SMTP is configured.
-  4. **RLS on Supabase** - WRITTEN AND PROVED, NOT YET APPLIED (AG-0056, AG-0058). Migration `0012`
-     enables RLS on the 17 application tables in `public` with no policies, which is default deny, and
-     was proved on the local database: the owner sees rows a granted stranger cannot, and the downgrade
-     turns all 17 off again. Supabase is still at `0010` with all 18 tables open, so one
-     `alembic upgrade head` with that project's credentials closes it. AG-0052 measured the count: 18
-     tables, and the remediation SQL the snapshot once described did not exist until now.
-  4c. **The log checker's exit code** - MEASURED AND CORRECTED (AG-0060). AG-0059 recorded that
-     `scripts/agent_log_check.py` "prints a violation but exits zero". It does not: it returns 1 on any
-     contract violation and 0 only when clean (`sys.exit(main())`, `main()` returns 1 when `errors` is
-     non-empty). What AG-0059 saw was a real failure that was pushed anyway. The gate was red at `29a6d8f`
-     for one reason: `AG-0022` carried every required field except `Files changed`. AG-0060 restored that
-     one factual line from the commit it describes (`92f53df` touches `backend/scenario_open_city.py` and
-     `AGENT_LOG.md`) without touching AG-0022's prose, and the checker now reports `OK`. Rule 4 says
-     entries are append-only; a missing required field is the one case a later entry cannot supply, so it
-     is recorded here as the deliberate exception rather than done quietly.
-  4b. **Two tires or four, said once** - DONE (AG-0057). The count is the fact and the shop's word for it
-     ("pair", "set of 4") only ever sits beside the number: a chip on each offer card, "all-in for 4
-     tires" on the price line, the count in the heading, in the request summary, on the receipt after
-     sending, in the driver's confirmation and in both lines of the shop's message. The per-tire figure
-     moved into a disclosure that says it is a guide for comparing, not a second charge.
-  5. **SMS** - NOT STARTED, and blocked outside code: Twilio, Canadian A2P registration and a stop
-     policy. Deliberately not built, with reasons in AG-0042: an exclusions editor and a deposit.
-  Ops work that is not a build item but blocks a real driver tomorrow: SMTP is console-only (no email
-  actually sends in production) and every hosted shop is still `is_demo`. Migrations `0005`-`0009` are
-  still unapplied on Supabase.
-- The old off-list question, answered and now closed: recording came / did not come was the last item in
-  `PROPOSAL_SHOP_RELAY.md`; it is built. The shop onboarding route it belonged to is built too.
-- Blocked: Wheel-Size domain authorisation; real partner offer data; Railway CLI sign-in from this
-  sandbox; SMTP being unset here, so every shop email goes to the console transport; no scheduler, so
-  the Monday run is a click; this sandbox's
-  `yarn` absence (the frontend suite runs through `npx craco` after `npm install --legacy-peer-deps`,
-  and `ajv@8` must be installed locally for the build)
-- Working rule: push every completed, tested change immediately
+  hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each
+- Where the build stands: the item-by-item list Sam set on 2026-12-09 lives in `WORKSPACE_STATE.md` and in
+  AG-0046 onward. AG-0068 moved none of those items; it made the surfaces those items describe legible
+- Open item closed (AG-0071): the two gates and the other five open questions are now decided in section
+  10 of `PROPOSAL_SHOP_NUDGES.md`, each with its reason, so the next agent implements rather than
+  re-litigates. Nothing sends until SMTP (D2) is set and a reply-to mailbox exists
+- Deck offer page (AG-0072): Sam has now described it as the page that will be "given out a lot" and used
+  as the familiar in shop onboarding, which matches the offer deck inside the wizard that AG-0068 rebuilt.
+  No separate `/deck` route is planned; the deck card becomes one component used on three surfaces (driver
+  deck, onboarding preview, shop page)
+- Known open item from this slice: the Wheel-Size.com widget still paints its own "not authorized for
+  this domain" panel wherever the host is not registered with the vendor. The failure path around it is
+  graceful, but the panel itself can only be removed in the vendor account
 
 ## Active Claims
 
@@ -213,6 +142,11 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0065 | Perplexity Computer `/root` | Uptime probe workflow (A2 uptime half): health, frontend root, public config and locations every 15 minutes, red on failure | `main` | 2026-12-09 16:20 | done, this commit |
 | AG-0066 | Perplexity Computer `/root` | Uptime probe retries three times, fifteen seconds apart, so a redeploy's brief 502 does not read as an outage; verified against a live dispatch | `main` | 2026-12-09 16:40 | done, this commit |
 | AG-0067 | Perplexity Computer `/root` | Documentation audit after Sam asked whether the logs and repository are current: `WORKSPACE_STATE.md` brought to AG-0066, `AGENT_PROGRESS.md` given the AG-0064-to-0066 narrative | `main` | 2026-12-09 16:55 | done, this commit |
+| AG-0068 | Perplexity Computer `/root` | Interface pass on the public driver surfaces: design tokens and primitives in `index.css`, home, city hero, shell, sections, wizard layout and summary rail, vehicle and preferences steps, offer deck, request step, size-widget states; merged to `main` and deployed | `main` | 2026-12-09 13:05 | done, PR #8, this commit |
+| AG-0069 | Perplexity Computer `/root` | Proposal only: the shop nudge scheduler and the slot/pair upsell - `PROPOSAL_SHOP_NUDGES.md`; also records the deck-offer-page item as outstanding | `docs/agent-log-ag-0068` | 2026-12-09 14:55 | done, this commit |
+| AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
+| AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
+| AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
 
 ---
 
@@ -3281,4 +3215,271 @@ seconds; a real outage outlives twenty.
   `ROADMAP.md` section 12
 - Next action: D2 once the SMTP environment variables exist in Railway; in the meantime nothing in this
   slice blocks another agent
+- Snapshot updated: yes
+
+### AG-0068 — 2026-12-09 14:10 UTC — The interface pass: one system across home, city, wizard and the offer deck
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "spend a little time going over the user interfaces, polishing it up by 30% keeping user experience and conversion... also work on the deck offer page as well in same manner"
+- Branch / base / HEAD: `polish/ui-30` from `d86b9ce`, merged to `main` as `68073a6` (PR #8); ended at this entry's commit
+- Checkpoint / authorisation: interface work inside the already-approved CP3-CP8 public surfaces. No new
+  route, no new claim, no migration, no API change. Sam approved the merge and the deploy in this thread
+- Scope claimed: the public frontend only - `index.css`, `HomePage`, `CityHero`, `PageShell`, `Sections`,
+  `TireMatchPage`, `VehicleTireStep`, `PreferencesStep`, `OffersResults`, `ContactStep`, `OfferPhotos`,
+  `WheelSizeWidget`, one reducer case in `tireMatchWizard.js`. Left the backend, the admin screens, the
+  shop and driver quote pages, and every test file untouched
+- Files changed: 13 frontend files (+804 / -335), plus this entry, the snapshot and `frontend/UI_SYSTEM.md`
+
+**What actually changed, and why**
+
+- **One system replaces four dialects.** `index.css` now defines `--t4t-ink`, `--t4t-slate`,
+  `--t4t-hairline`, `--t4t-surface(-2)`, `--t4t-cta`, two shadows, and the primitives
+  `.t4t-btn-primary`, `.t4t-btn-secondary`, `.t4t-panel`, `.t4t-price`, `.t4t-eyebrow`, `.t4t-hairline`,
+  `.t4t-skeleton`. Reduced motion is honoured globally. Nothing here is a new colour family - it is the
+  winter-daylight palette in `design_guidelines.md`, implemented once
+- **Home** carries the promise and the receipt side by side ("one price, all of this included") instead
+  of a paragraph that has to be believed, plus inline city shortcuts. **City** and the shell got a
+  hairline hero panel, a sticky blurred header and a four-column footer
+- **The wizard** was 672px of centred column in a 1440px viewport. It is now a 12-column workspace:
+  the step at 9, a rail at 3 that repeats city, need, size, priority, budget and timing with a way back
+  to each answer (`goto-step`). The request step takes the full width because it carries its own rail.
+  This is the change most likely to lift completion: the driver can see what they already answered
+  without walking back through six screens
+- **The offer deck** was five tall cards repeating the same three paragraphs. It is now one offer per
+  row, the all-in price opposite the title so five offers compare down a single edge, per-tire maths in
+  a labelled `<details>`, the desk note written once under the deck, photos only when a shop sent them,
+  and a sticky bar on phones carrying the cheapest number and the ask action
+- **The request step** shows a receipt naming the frozen offer and its price, puts contact method first
+  with the chosen channel's field emphasised (the other marked optional, not hidden - the harness fills
+  both), and moves "what happens next" beside the form on desktop
+- **The size widget** got a skeleton while loading, a graceful failure line, and dropped the vendor's
+  empty 168px hole from the layout
+
+- Commands run: `corepack yarn@1.22.22 install --frozen-lockfile` (ok);
+  `CI=true npx craco test --watchAll=false` (23 suites, 243 passed) after every edit round;
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build` (compiled); `node audit/w2shot.mjs` and
+  `node audit/live.mjs` for Playwright screenshots at 1440 and 390; `gh pr create`, `gh pr merge 8
+  --merge --delete-branch`; `curl` against the live host to confirm the served bundle changed
+- Tests: frontend 243 of 243 across 23 suites, build compiles. Backend not run - no backend file was
+  touched. Seven test failures found mid-slice were mine, not the suite's: the progress label had been
+  changed to `Step 6 of 6 · Request`, which a test pins to exactly `Step 6 of 6`; fixed by moving the
+  step name to its own element rather than by weakening the test
+- Deploy verified, not assumed: check-runs for `68073a6` went pending -> success on both Railway
+  services, the host 502'd for about fifteen seconds mid-restart, then served bundle `main.fa8982fa.js`
+  containing the new copy, and the wizard was walked on the live host at 1440 and 390
+- Decisions / approvals: (a) Sam approved the merge in this thread on 2026-12-09 13:27 UTC; the merge to
+  `main` auto-deploys, so it was not done until that approval existed. (b) The deck's per-tire figure
+  stayed, but inside a disclosure: it is how drivers compare, and it reads as a second charge when it
+  sits beside the real price. (c) Photos are omitted rather than placeheld when a shop sent none -
+  a grey box reads as a broken page. (d) No copy was invented; every string is either existing product
+  language or a plain restatement of the all-in model
+- Blockers / risks: the Wheel-Size.com widget still paints its own "not authorized for this domain"
+  panel on hosts not registered with the vendor (sandbox and preview both are not). The wrapper degrades
+  gracefully around it, but the panel itself needs the vendor account. Second risk, for the next agent:
+  the deck and request step now carry copy the tests pin, so `frontend/UI_SYSTEM.md` lists those ids and
+  strings and must be updated with any deliberate change
+- Next action: read `frontend/UI_SYSTEM.md` before the next interface change; if "the deck offer page"
+  meant a page other than the offers deck (there is no `/deck` route in this repository), get Sam to
+  name it first
+- Snapshot updated: yes
+
+### AG-0069 — 2026-12-09 14:55 UTC — The shop nudge scheduler, planned against what already exists
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "lets work on email notification
+  scheduler that each location can be emailed when onboarded which allows for quick update of the 4
+  slots... be sure to also take conversion to upsells for more items than the 2 pairs / 2 sets in this...
+  lets plan and make this top intuitive. lets see also if any work related to this is currently
+  upgradable or if it is even a good edge to have", and "note the deck offer page work to be done in logs
+  later"
+- Branch / base / HEAD: `docs/agent-log-ag-0068` from `68073a6`, on top of AG-0068's documentation commit
+- Checkpoint / authorisation: proposal only. No code, no route, no migration, no email sent, nothing
+  deployed. Implementation needs Sam's answers to the five decisions in section 9 of the proposal, and
+  CP7-onward rules apply
+- Scope claimed: one new document, `PROPOSAL_SHOP_NUDGES.md`, plus this entry, the claim row and the
+  snapshot. Application code deliberately untouched
+- Files changed: `PROPOSAL_SHOP_NUDGES.md` (new), `AGENT_LOG.md`
+
+**What the investigation found**
+
+- **Nothing emails a shop when it is onboarded.** `prospects.convert` creates the shop as `onboarding` and
+  nothing else; the link only appears on the operator screen. A shop can be signed, invisible and
+  unbothered indefinitely
+- **The weekly receipt already tells the shop to open its link and never includes it.** `receipt_text`
+  (`receipt.py:247`) prints "open your own link"; the URL is built in `admin_api._intake_url` and never
+  reaches the email. One-line fix, larger effect than any new email
+- **Most of the machinery is upgradeable rather than new**: `intake.slot_capacity` already accounts 2
+  pairs + 2 sets and already carries an upsell sentence; `offers.FRESHNESS_WINDOW_DAYS` already defines
+  what a stale price is; `receipt.receipts_due`/`run_receipts` already implement due/skip-with-reason and
+  idempotent sending; `monday-receipts.yml` is already a clock; `scheduler` already exists in
+  `SCHEDULER_PATHS`. The proposal reuses all five rather than building a second scheduler
+- **The blocker is D2, not design.** With SMTP unset, `notifications.transport_name()` is `none` in
+  production and every message is recorded as skipped, so no nudge system sends anything until that is
+  armed
+- **The real demand data already exists**: `lead.tire_size_normalized` is indexed, so "the sizes drivers
+  in this city asked for that you do not list" needs no tracking and no new analytics
+- **Verdict recorded in the document**: the nudge is the edge because supply freshness is the whole
+  product claim and nothing currently protects it; the paid slot upsell is weak until there is traffic,
+  and the 4-slot limit is a product constraint before it is a revenue lever
+
+- Commands run: `grep`/`sed` over `backend/` (`notifications.py`, `intake.py`, `receipt.py`,
+  `shop_api.py`, `shop_reply.py`, `routing.py`, `models.py`, `admin_api.py`, `prospects.py`,
+  `offers.py`), `.github/workflows/monday-receipts.yml`, `ROADMAP.md` section 12, and `ShopPage.jsx`;
+  `python3 scripts/agent_log_check.py`
+- Tests: none run - no executable file changed. The last suite state stands at AG-0068 (frontend 243 of
+  243; backend untouched by that slice, last run at AG-0063)
+- Decisions / approvals: none taken. Five decisions are put to Sam in the document: concierge versus paid
+  extra slots, Monday-only versus adding a Wednesday reminder, the sender name, STOP handling, and
+  confirming demo shops are excluded
+- Blockers / risks: SMTP (D2) gates the whole idea; email without a working link is worse than no email;
+  every extra listing slot raises the chance of a stale price, which is the failure the nudge exists to
+  prevent; and a rotated shop link silently kills links already sitting in inboxes (`ROADMAP.md` S3)
+- Next action: Sam answers section 9, then P0 (SMTP proven, the link added to the receipt) lands before P1
+  is started. Separately, the deck-offer-page ambiguity is now recorded in the snapshot as outstanding
+  work rather than as something shipped
+- Snapshot updated: yes
+
+### AG-0070 — 2026-12-09 15:25 UTC — The nudge plan, revised: one switch, one link, and the two gates behind it
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "use your best judgement with
+  conversion of shops by value they feel is clearly evident of the feature. lets make it so it is easy to
+  link in from email that we will setup automations for that allow them to stay on top of wanting to
+  change the 4 offers if they feel that it is easier somthing that can be toggled on and give an
+  infrequent link in email to update offers that will appear for users(drivers/buyers)... lets update the
+  plan and push to repository for any other agents"
+- Branch / base / HEAD: `docs/agent-log-ag-0068`, on top of AG-0069
+- Checkpoint / authorisation: proposal still. No code, no route, no migration, no email
+- Scope claimed: `PROPOSAL_SHOP_NUDGES.md` revision two, plus this entry, the claim row and the snapshot
+- Files changed: `PROPOSAL_SHOP_NUDGES.md`, `AGENT_LOG.md`
+
+**What revision two settled without asking** (Sam delegated the judgement call)
+
+- **The switch is on/off, not a cadence menu.** `shops.nudge_opt_in`, default true, on the shop page and
+  reachable by one tap from every email footer (`/shop/{token}/quiet`, with "turn them back on" on the
+  same page). Infrequency is enforced by the system - one nudge per shop per 7 days, only when a database
+  condition holds - because a frequency picker is a settings screen and settings screens are not second
+  nature. The switch never stops the Monday numbers email; that is a report of requests, not marketing
+- **One deep link, and it already has a landing place.** `/shop/{token}#shop-needing` exists today
+  (`ShopPage.jsx:391`) and the page already lists needing-a-tap offers first. One new button finishes the
+  job: "These are still right - confirm all four", one route, skipping drafts and paused offers
+- **Conversion is chased through visible value, not price.** Every email leads with the two numbers the
+  shop page already computes: how many of its prices are showing, and how many requests it received last
+  week (`receipt.week_numbers`). A new shop's honest number is "0 of 4 showing"
+- **Nothing is sold.** Concierge extra slots stay free and every request for more is logged, so the
+  pricing question gets answered by evidence later. The honest upsells remain pair-to-set-of-four and
+  filling empty slots from real per-city demand
+
+**The finding that matters more than any email, and was not in revision one**
+
+A shop's update cannot reach a driver today, for two reasons that are both deliberate and both in the way:
+
+1. `intake.confirm_offer` sends any changed price to `status=draft` ("sent for publishing",
+   `intake.py:330-342`), so it waits for an operator.
+2. `public_offers_query` refuses any offer from a shop whose `status != "active"` (`offers.py:365`), and
+   `prospects.convert` creates the shop as `onboarding`. A shop with four perfect prices can still be
+   invisible.
+
+Proposed, and put to Sam as two of the five decisions: a `PRICE_SELF_PUBLISH_BAND = 0.30` so a shop's own
+repricing inside a band publishes immediately and anything wilder holds for review; and activation on the
+first fresh confirmed price plus install capacity plus an address, so the first week is not silent. The
+sequence now carries a P0.5 "close the loop" phase between SMTP and the nudge module, because emails that
+end in a queue are worse than no emails.
+
+- Commands run: `grep`/`sed` over `backend/intake.py`, `backend/offers.py`, `backend/shop_api.py`,
+  `frontend/src/pages/ShopPage.jsx`; `python3 scripts/agent_log_check.py`
+- Tests: none run - no executable file changed
+- Decisions / approvals: five decisions still with Sam in section 10; the publish band and the activation
+  rule are new to that list and are the two that unblock the loop
+- Blockers / risks: SMTP (D2) still gates every send; a self-publish band is a real trust decision about
+  a signed shop's own number; the anchor `#shop-needing` is only a deep link once the page scrolls to it
+- Next action: on Sam's answers, P0 then P0.5 then P1. Nothing here is built
+- Snapshot updated: yes
+
+### AG-0071 — 2026-12-09 15:50 UTC — The plan takes its own decisions
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "do what you think is best for the
+  plan and make sure it is logged and updated in the repository"
+- Branch / base / HEAD: `docs/agent-log-ag-0068`, on top of AG-0070
+- Checkpoint / authorisation: still a proposal. No code, no route, no migration, no email sent
+- Scope claimed: `PROPOSAL_SHOP_NUDGES.md` revision three, plus this entry, the claim row and the snapshot
+- Files changed: `PROPOSAL_SHOP_NUDGES.md`, `AGENT_LOG.md`
+
+**The seven decisions, taken rather than asked** (each is in section 10 with its reason)
+
+1. Publish band in: a shop's own change inside ±30% of its last confirmed price goes live stamped
+   `confirmed_via="intake"`; outside the band it holds for review. Operator keeps unpublish and gets a
+   seven-day list of self-published prices.
+2. Activation automatic once: `onboarding -> active` on one fresh confirmed price, `install_capacity_per_day
+   > 0`, and an address. Recorded on the offer and shown on the operator screen, never silently.
+3. No Wednesday nag. A second weekly email fires only for `request_waiting` - a driver is waiting and the
+   shop's price for that size has lapsed. The honest reason for a second email is a person, not a calendar.
+4. One sender, one reply address. Automated mail goes out as `Tires4Today`; and because `EMAIL_FROM`
+   defaults to `no-reply@tires4today.ca` while the receipt says "reply to this email", the build adds
+   `EMAIL_REPLY_TO` and sets it on every message. Today a shop that replies is writing to nobody.
+5. STOP is handled by the one-tap quiet link, which is instant and needs no mailbox; a STOP reply is
+   honoured by hand and logged as `suppressed` until inbound parsing exists.
+6. Demo shops excluded in code and asserted in a test.
+7. Nothing is sold. Concierge extra slots stay free and every request for more is logged.
+
+- Commands run: `grep`/`sed` over `backend/settings.py`, `backend/notifications.py`, `backend/shop_reply.py`,
+  `backend/routing.py`; `python3 scripts/agent_log_check.py`
+- Tests: none run - no executable file changed
+- Decisions / approvals: the seven above are product decisions by delegation. What remains is a credential,
+  not a question: SMTP in Railway (D2) and the reply-to mailbox, then Sam's approval to start at P0
+- Blockers / risks: the ±30% band trusts a signed shop with its own number, which is why the operator keeps
+  unpublish and sees the self-published list; `request_waiting` depends on the lead's unanswered state,
+  so it must read `routing.record_answer`'s own definition rather than invent a second one
+- Next action: on SMTP plus approval, P0 (receipt link) then P0.5 (close the loop) then P1
+- Snapshot updated: yes
+
+### AG-0072 — 2026-12-09 16:20 UTC — The shop onboarding, planned as a sale rather than a form
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "first lets make sure the plan for the
+  onboarding for shops is simple and effective. use zig ziglar how to sell and hermozi's 100 million dollar
+  offers to influence what the onboard makes the shop feel... not too much like a job board or available
+  board... instead a tool partner with too much overflow... he is only charging me for the things i actually
+  will use"
+- Branch / base / HEAD: `docs/agent-log-ag-0068`, on top of AG-0071
+- Checkpoint / authorisation: documentation only. No code, no route, no migration
+- Scope claimed: `ONBOARDING_SHOPS.md` (new), pointers from `PROPOSAL_SHOP_NUDGES.md`, plus this entry, the
+  claim row and the snapshot
+- Files changed: `ONBOARDING_SHOPS.md` (new), `PROPOSAL_SHOP_NUDGES.md`, `AGENT_LOG.md`
+
+**What the document says**
+
+- **The test every screen passes:** would this look out of place on Kijiji? If yes, it is wrong. The line
+  the shop should be able to repeat to its own staff: "we do not give you a place to advertise, we bring you
+  drivers who already know the price and already want the size"
+- **Ziglar, applied rather than quoted:** ask the shop two numbers before telling it anything, sell the
+  driver's trust rather than "exposure", and make the smallest yes available - put the first price in while
+  on the phone
+- **Hormozi's value equation, honestly:** the value sits in low effort and low time delay, so beats 2 and 3
+  are where it is felt; and the risk reversal is not a promise but a fact already in the code - the fee is
+  $45 a set / $22.50 a pair, owed only at `visits.record(came=True)`, so the shop pays only when a driver
+  actually installs
+- **Four beats, ten minutes:** their numbers, then the live desk card rendered from their own first price,
+  then the weekly ritual and the switch, then a real request preview and their own arithmetic back to them
+- **The job-board comparison as a table**, with the two true differentiators - one shop per request, and pay
+  when they show up - rather than adjectives
+- **The deck offer page is the recurring familiar** (onboarding beat 2, every weekly email, the driver's
+  choice, the counter), so it is one component driven by `serialize_public_offer`, and a mock preview would
+  be a lie the first time a shop compared them
+- **Rails in writing:** no invented driver counts, no fake scarcity, no testimonials, no competitor pricing
+  claims, no countdown, no promise of volume. Real scarcity is stated as a limit we impose on ourselves
+- **Build list and measurement:** `onboarding_step` so a half-finished onboarding resumes; median minutes to
+  first price, shops with four prices in seven days, drop-off per beat, first-request answer rate, and a
+  price still live in week three
+
+**The deck-page question is settled as far as planning needs.** Sam's description - the page that gets
+"given out a lot" and used as the familiar in onboarding - matches the offer deck inside the wizard that
+AG-0068 rebuilt. No separate route is planned, and the snapshot says so instead of carrying the ambiguity.
+
+- Commands run: `grep`/`sed` over `backend/visits.py` (fee semantics), `backend/offers.py`
+  (`serialize_public_offer`), `frontend/src/components/site/OffersResults.jsx` (card copy and test ids);
+  `python3 scripts/agent_log_check.py`
+- Tests: none run - no executable file changed
+- Decisions / approvals: naming proposal only ("the desk card", Sam's call); the fee framing is a fact read
+  from `Shop.referral_fee_*` and `visits.record`, not a new promise
+- Blockers / risks: beat 3 is only honest after P0.5 (confirm-all, publish band) exists; a live preview must
+  use the real serializer or it will drift; new columns `avg_set_cents` and `wanted_sets_week` are the only
+  schema change
+- Next action: on SMTP and Sam's approval, P0 then P0.5, then the four beats. Nothing here is built
 - Snapshot updated: yes
