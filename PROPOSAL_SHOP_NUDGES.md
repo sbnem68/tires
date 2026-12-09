@@ -5,7 +5,9 @@ so the 4 slots are quick to update, making it second nature for them to keep off
 maxed. Take conversion to upsells beyond the 2 pairs / 2 sets into this. Plan it, make it top intuitive,
 and tell me whether any of this is already upgradeable or even a good edge."*
 
-Nothing here is built. This is a plan and an honest verdict, not a deploy.
+Nothing here is built. This is a plan and an honest verdict, not a deploy. The first ten minutes the shop
+spends with us are planned separately, in `ONBOARDING_SHOPS.md`; this document is what keeps the promise
+alive after week one.
 
 Revision two, after Sam's steer: the switch is on/off and reminders are infrequent by construction, the
 link from every email lands on a page that can finish the job in one tap, the update a shop makes must
@@ -320,6 +322,7 @@ system and being a table of rows that says `skipped`. That should be fixed befor
 | P0.5 | **Close the loop**: `confirm-all`, `quiet` link, `PRICE_SELF_PUBLISH_BAND`, activation on first live price, `EMAIL_REPLY_TO` | S–M | decided in section 10 |
 | P1 | `nudges.py`, `shops.nudge_opt_in`, `shop_nudges` table, two scheduler routes, daily workflow, `onboarded` + `first_price_missing` + `weekly_confirm` | M | P0, P0.5 |
 | P2 | `request_waiting` + `dormant`; empty-slot nudge with real demand counts; `#offer-{id}` anchors | S–M | P1 |
+| P2.5 | `ONBOARDING_SHOPS.md`: the four beats, the live desk-card preview, `onboarding_step` | S–M | P0.5 |
 | P3 | Driver-side pair → set-of-four line, only where the shop has both prices | S | none |
 | P4 | Paid extra slots — explicitly not this build; revisit only with evidence | M | traffic, Sam's call |
 
@@ -380,7 +383,9 @@ and confirmation of the reply-to mailbox. Nothing sends until both exist.
 
 ## 11. What this document does not do
 
-It does not add a checkpoint, a route, a migration or an email. `AGENTS.md` requires Sam's approval before
+It does not add a checkpoint, a route, a migration or an email. The onboarding itself - the ten minutes that
+make the first four prices happen - is `ONBOARDING_SHOPS.md`, and it depends on P0.5 here, because teaching a
+weekly ritual that ends in an operator queue would be worse than not teaching it. `AGENTS.md` requires Sam's approval before
 Checkpoint 7 onward work, and this is a proposal inside that rule. Section 10 settles the product
 questions, so what remains is one credential (SMTP) and one approval to start at P0. The single change
 worth making regardless of anything else is P0's second item: putting the shop's link into the receipt that

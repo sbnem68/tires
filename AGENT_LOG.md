@@ -72,8 +72,8 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 15:50 by AG-0071 (proposal revision three: the seven decisions taken in
-  section 10, the Wednesday nag replaced by `request_waiting`, `EMAIL_REPLY_TO` added)
+- Updated (UTC): 2026-12-09 16:20 by AG-0072 (documentation only: the shop onboarding plan, and the
+  deck-page question settled as the offer-deck card rather than a missing route)
 - Branch / HEAD: `main` at `68073a6` (the PR #8 merge), verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
@@ -109,9 +109,10 @@ Updated by the most recent entry. Keep to one screen.
 - Open item closed (AG-0071): the two gates and the other five open questions are now decided in section
   10 of `PROPOSAL_SHOP_NUDGES.md`, each with its reason, so the next agent implements rather than
   re-litigates. Nothing sends until SMTP (D2) is set and a reply-to mailbox exists
-- Open item recorded, deliberately not built (AG-0069): "the deck offer page" is still ambiguous. There is
-  no `/deck` route in this repository, so AG-0068 rebuilt the offer deck inside the wizard. If Sam meant a
-  separate page, it is unstarted work, not a shipped one
+- Deck offer page (AG-0072): Sam has now described it as the page that will be "given out a lot" and used
+  as the familiar in shop onboarding, which matches the offer deck inside the wizard that AG-0068 rebuilt.
+  No separate `/deck` route is planned; the deck card becomes one component used on three surfaces (driver
+  deck, onboarding preview, shop page)
 - Known open item from this slice: the Wheel-Size.com widget still paints its own "not authorized for
   this domain" panel wherever the host is not registered with the vendor. The failure path around it is
   graceful, but the panel itself can only be removed in the vendor account
@@ -145,6 +146,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0069 | Perplexity Computer `/root` | Proposal only: the shop nudge scheduler and the slot/pair upsell - `PROPOSAL_SHOP_NUDGES.md`; also records the deck-offer-page item as outstanding | `docs/agent-log-ag-0068` | 2026-12-09 14:55 | done, this commit |
 | AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
 | AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
+| AG-0072 | Perplexity Computer `/root` | Documentation only: `ONBOARDING_SHOPS.md` - the first ten minutes for a shop, built on Ziglar and Hormozi, with the desk card as the recurring familiar and the pay-on-install fee as the risk reversal | `docs/agent-log-ag-0068` | 2026-12-09 16:20 | done, this commit |
 
 ---
 
@@ -3426,4 +3428,58 @@ end in a queue are worse than no emails.
   unpublish and sees the self-published list; `request_waiting` depends on the lead's unanswered state,
   so it must read `routing.record_answer`'s own definition rather than invent a second one
 - Next action: on SMTP plus approval, P0 (receipt link) then P0.5 (close the loop) then P1
+- Snapshot updated: yes
+
+### AG-0072 — 2026-12-09 16:20 UTC — The shop onboarding, planned as a sale rather than a form
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "first lets make sure the plan for the
+  onboarding for shops is simple and effective. use zig ziglar how to sell and hermozi's 100 million dollar
+  offers to influence what the onboard makes the shop feel... not too much like a job board or available
+  board... instead a tool partner with too much overflow... he is only charging me for the things i actually
+  will use"
+- Branch / base / HEAD: `docs/agent-log-ag-0068`, on top of AG-0071
+- Checkpoint / authorisation: documentation only. No code, no route, no migration
+- Scope claimed: `ONBOARDING_SHOPS.md` (new), pointers from `PROPOSAL_SHOP_NUDGES.md`, plus this entry, the
+  claim row and the snapshot
+- Files changed: `ONBOARDING_SHOPS.md` (new), `PROPOSAL_SHOP_NUDGES.md`, `AGENT_LOG.md`
+
+**What the document says**
+
+- **The test every screen passes:** would this look out of place on Kijiji? If yes, it is wrong. The line
+  the shop should be able to repeat to its own staff: "we do not give you a place to advertise, we bring you
+  drivers who already know the price and already want the size"
+- **Ziglar, applied rather than quoted:** ask the shop two numbers before telling it anything, sell the
+  driver's trust rather than "exposure", and make the smallest yes available - put the first price in while
+  on the phone
+- **Hormozi's value equation, honestly:** the value sits in low effort and low time delay, so beats 2 and 3
+  are where it is felt; and the risk reversal is not a promise but a fact already in the code - the fee is
+  $45 a set / $22.50 a pair, owed only at `visits.record(came=True)`, so the shop pays only when a driver
+  actually installs
+- **Four beats, ten minutes:** their numbers, then the live desk card rendered from their own first price,
+  then the weekly ritual and the switch, then a real request preview and their own arithmetic back to them
+- **The job-board comparison as a table**, with the two true differentiators - one shop per request, and pay
+  when they show up - rather than adjectives
+- **The deck offer page is the recurring familiar** (onboarding beat 2, every weekly email, the driver's
+  choice, the counter), so it is one component driven by `serialize_public_offer`, and a mock preview would
+  be a lie the first time a shop compared them
+- **Rails in writing:** no invented driver counts, no fake scarcity, no testimonials, no competitor pricing
+  claims, no countdown, no promise of volume. Real scarcity is stated as a limit we impose on ourselves
+- **Build list and measurement:** `onboarding_step` so a half-finished onboarding resumes; median minutes to
+  first price, shops with four prices in seven days, drop-off per beat, first-request answer rate, and a
+  price still live in week three
+
+**The deck-page question is settled as far as planning needs.** Sam's description - the page that gets
+"given out a lot" and used as the familiar in onboarding - matches the offer deck inside the wizard that
+AG-0068 rebuilt. No separate route is planned, and the snapshot says so instead of carrying the ambiguity.
+
+- Commands run: `grep`/`sed` over `backend/visits.py` (fee semantics), `backend/offers.py`
+  (`serialize_public_offer`), `frontend/src/components/site/OffersResults.jsx` (card copy and test ids);
+  `python3 scripts/agent_log_check.py`
+- Tests: none run - no executable file changed
+- Decisions / approvals: naming proposal only ("the desk card", Sam's call); the fee framing is a fact read
+  from `Shop.referral_fee_*` and `visits.record`, not a new promise
+- Blockers / risks: beat 3 is only honest after P0.5 (confirm-all, publish band) exists; a live preview must
+  use the real serializer or it will drift; new columns `avg_set_cents` and `wanted_sets_week` are the only
+  schema change
+- Next action: on SMTP and Sam's approval, P0 then P0.5, then the four beats. Nothing here is built
 - Snapshot updated: yes

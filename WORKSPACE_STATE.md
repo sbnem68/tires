@@ -40,6 +40,16 @@ Status Snapshot for the one-screen version of this file)
   contact method and shows a receipt naming the frozen offer. 243 of 243 frontend tests pass, the build
   compiles, and the deploy was verified against the live bundle. The interface rules a next agent must
   follow are written down in `frontend/UI_SYSTEM.md` - read it before designing anything new
+- Latest slice (2026-12-09, AG-0072): documentation only. `ONBOARDING_SHOPS.md` plans the shop's first ten
+  minutes as a sale: two questions about their own numbers, then the live desk card rendered from their own
+  first price, then the weekly ritual and the reminder switch, then a real request preview and their own
+  arithmetic. Built on Ziglar (ask, serve, smallest yes) and Hormozi's value equation, with the honest risk
+  reversal already in the code - $45 a set / $22.50 a pair, owed only when a driver installs
+  (`visits.record(came=True)`). Explicit rails against looking like a job board, and against invented
+  numbers, fake scarcity or testimonials. Build items: `Shop.onboarding_step`, `avg_set_cents`,
+  `wanted_sets_week`, and a preview mode that reuses `offers.serialize_public_offer` so the card cannot drift
+  from the real one. The deck offer page is settled as the wizard's offer deck (no separate route), used on
+  three surfaces. Log checker: 72 entries
 - Latest slice (2026-12-09, AG-0069 to AG-0071): documentation only, nothing deployed and no product code
   touched. `PROPOSAL_SHOP_NUDGES.md` plans the shop nudge scheduler: an on/off reminder switch
   (`shops.nudge_opt_in`, default on), one deep link per email to `#shop-needing` plus a one-tap
