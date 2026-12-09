@@ -657,3 +657,19 @@ outright (`ResolutionImpossible`); nothing in `backend/` imported any of it.
 
 Still open from the same list: A9 (which database the host reads), D2 (SMTP), A2 (uptime watching),
 A3 (lead paging and export), D1 (a real partner).
+
+## AG-0064 to AG-0066 - A9 answered, and something finally watches the host (2026-12-09)
+
+Sam confirmed that `t4.up.railway.app` reads the Supabase project, which turned the largest open question in
+the build from a worry into a measurement. The project was read directly: it is at `0012`, RLS is on for 17
+of 18 public tables with `alembic_version` deliberately off, there are zero policies, every table is owned
+by `postgres` (which bypasses RLS, so the app works), and the anon key is refused with `42501` on `leads`,
+`shops`, `quotes`, `installs` and `admin_users`. The earlier note that it sat at `0010` with everything open
+was stale, and it had the risk backwards: the live copy was never the abandoned one. The assumption worth
+remembering is that this works because the app connects as the owner - pointing `DATABASE_URL` at a
+non-owner role would return zero rows silently rather than failing.
+
+`.github/workflows/uptime.yml` then put a clock on `/api/health`, the frontend root, the public config and the
+locations list every fifteen minutes. Its first manual run went red on a 502 that was the service restarting
+for the very deploy that added the workflow; each check now retries three times before it is called a
+failure, because a redeploy lasts seconds and a real outage does not.

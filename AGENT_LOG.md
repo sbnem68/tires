@@ -72,10 +72,11 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 16:40 by AG-0066 (the uptime probe retries through a redeploy, after its first
-  live run correctly caught a deploy-time 502 and would have cried wolf on every push. Times are
-  indicative - treat the sequence of entries, not the clock, as the order)
-- Branch / HEAD: `main` at AG-0065's commit `644f2f8`, verified identical to `origin/main` before this
+- Updated (UTC): 2026-12-09 16:55 by AG-0067 (a documentation audit: `WORKSPACE_STATE.md` still called
+  AG-0063 the latest slice while three later entries existed, and `AGENT_PROGRESS.md` stopped there too.
+  Both now carry the A9 closure and the uptime probe. Times are indicative - treat the sequence of
+  entries, not the clock, as the order)
+- Branch / HEAD: `main` at AG-0066's commit `f4f9e4a`, verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
@@ -101,6 +102,8 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
+- CI: `.github/workflows/tests.yml` (AG-0063) green on every push since, and `.github/workflows/uptime.yml`
+  (AG-0065, retuned in AG-0066) green on its last dispatch. Neither deploys anything nor needs a secret
 - Test state (local, run again by AG-0063 after the funnel, the public ceiling and the requirements fix):
   frontend 243 of 243 across 23 suites; backend 436 pass / the same 14 by-design failures, and 436
   passed / 14 deselected when the CI selection is simulated. Re-run from an empty database by AG-0060:
@@ -209,6 +212,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0064 | Perplexity Computer `/root` | A9 resolved and measured: the host reads Supabase; that database is at `0012` with RLS on, zero policies and no anon grants. Documentation corrected in three places | `main` | 2026-12-09 15:55 | done, this commit |
 | AG-0065 | Perplexity Computer `/root` | Uptime probe workflow (A2 uptime half): health, frontend root, public config and locations every 15 minutes, red on failure | `main` | 2026-12-09 16:20 | done, this commit |
 | AG-0066 | Perplexity Computer `/root` | Uptime probe retries three times, fifteen seconds apart, so a redeploy's brief 502 does not read as an outage; verified against a live dispatch | `main` | 2026-12-09 16:40 | done, this commit |
+| AG-0067 | Perplexity Computer `/root` | Documentation audit after Sam asked whether the logs and repository are current: `WORKSPACE_STATE.md` brought to AG-0066, `AGENT_PROGRESS.md` given the AG-0064-to-0066 narrative | `main` | 2026-12-09 16:55 | done, this commit |
 
 ---
 
@@ -3236,4 +3240,45 @@ seconds; a real outage outlives twenty.
 - Blockers / risks: unchanged. SMTP (D2) is still the next item and still needs credentials. The error
   sink half of A2 remains open
 - Next action: D2 (SMTP credentials from Sam), then A3 (lead paging and CSV export)
+- Snapshot updated: yes
+
+### AG-0067 — 2026-12-09 16:55 UTC — The audit Sam asked for, and the one document that had drifted
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "are logs upto date and repository"
+- Branch / base / HEAD: `main` from `f4f9e4a`, verified 0 ahead / 0 behind `origin/main` before this entry
+- Checkpoint / authorisation: none opened. Documentation only: two files, no product code, no migration
+- Scope claimed: `WORKSPACE_STATE.md`, `AGENT_PROGRESS.md`, this entry and the snapshot. Nothing else was
+  changed, and nothing was found wrong in `README.md`, `ROADMAP.md`, `CHECKPOINTS.md` or `plan.md`
+- Files changed: `WORKSPACE_STATE.md` (header, latest push, latest slice, one ordering label),
+  `AGENT_PROGRESS.md` (one section for AG-0064 to AG-0066), `AGENT_LOG.md`
+
+**What the audit found**
+
+- Clean and in sync: `git status -sb` -> `## main...origin/main` with no entries, and `git log` shows
+  `f4f9e4a`, `644f2f8`, `4ffffcd`, `ad81a32` all pushed
+- The gate passes: `python3 scripts/agent_log_check.py` -> `OK: 66 entries, newest AG-0066, 0 warning(s)`
+- `AGENT_LOG.md` is current by construction - it was written with each slice - and its snapshot describes
+  the funnel numbers, the Supabase measurement and the uptime probe
+- **One real drift**: `WORKSPACE_STATE.md` still said "Updated ... AG-0063" and called AG-0063 the latest
+  slice, and `AGENT_PROGRESS.md` stopped at AG-0063. Three entries had landed since (AG-0064 the A9
+  measurement, AG-0065 the uptime workflow, AG-0066 its retry). Both documents now carry them, including
+  the A9 facts and the deploy-window 502, because those are the two things a next agent would otherwise
+  re-derive
+- Deliberately not done: `AGENT_PROGRESS.md` was not given three entries, one per id. It is the long-form
+  narrative; one section for a three-entry stretch is what its job justifies, and the granular record is
+  `AGENT_LOG.md`
+
+- Commands run: `git fetch origin`, `git status -sb`, `git log --oneline -4`, `grep` for the newest `AG-`
+  id in each document, `python3 scripts/agent_log_check.py`
+- Tests: none run and none needed - no executable file changed. The last full run stands at AG-0063
+  (backend 436 pass / 14 by-design failures, frontend 243 of 243 across 23 suites, build compiles), and
+  the `Tests` workflow has been green on each of the three pushes since
+- Decisions / approvals: (a) Correct the drift rather than report it, because a snapshot that names the
+  wrong latest slice is the exact failure AG-0060 existed to fix, and repeating it a week later would be
+  careless. (b) Keep the entry counts honest: 67 now, and the checker agrees
+- Blockers / risks: none new. The same open items: SMTP (D2) needs credentials set in Railway rather than
+  sent through chat, the error sink half of A2 is still open, and A3/A7/A8/D1/D3 remain as listed in
+  `ROADMAP.md` section 12
+- Next action: D2 once the SMTP environment variables exist in Railway; in the meantime nothing in this
+  slice blocks another agent
 - Snapshot updated: yes

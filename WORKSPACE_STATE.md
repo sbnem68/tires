@@ -3,10 +3,9 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 10:05 EST (AG-0063 - the conversion funnel built and counted per lead, the two public
-forms put behind one ceiling, the test suite moved into CI, and `requirements.txt` made installable again;
-see `AGENT_LOG.md` AG-0063 for the newest entry and its Status Snapshot for the one-screen version of this
-file and the build-order list)
+Updated: 2026-12-09, 11:00 EST (AG-0066 - the funnel, the public-forms ceiling, test CI, A9 answered and
+measured, and a fifteen-minute uptime probe that retries through a redeploy; see `AGENT_LOG.md` AG-0066 for
+the newest entry and its Status Snapshot for the one-screen version of this file and the build-order list)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
@@ -28,8 +27,14 @@ file and the build-order list)
   (Checkpoint 7 close-out), `e5b1b64` (log rules). Recovery merge: `db315c0` (PR #7, squash).
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
-- Latest push (2026-12-09): `main` at https://github.com/sbnem68/tires through AG-0059's `29a6d8f`, with AG-0060's commit on top. Before AG-0060 the clone was 0 ahead / 0 behind `origin/main`, so every slice from AG-0054 to AG-0059 was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest slice (2026-12-09, AG-0063): measurement and guardrails. `backend/metrics.py` plus
+- Latest push (2026-12-09): `main` at https://github.com/sbnem68/tires, `f4f9e4a` (AG-0066), verified 0 ahead / 0 behind `origin/main`. Every slice from AG-0054 to AG-0066 was pushed with its own `AGENT_LOG.md` entry and its own commit, and the `Tests` workflow from AG-0063 is green on each of the last three pushes (backend, frontend and log jobs).
+- Latest slices (2026-12-09, AG-0064 to AG-0066): A9 answered by Sam and then measured - the live host reads
+  Supabase, and that project is at `0012` with RLS on for 17 of 18 tables, zero policies, and the anon key
+  refused with `42501` on `leads`, `shops`, `quotes`, `installs` and `admin_users`. Then
+  `.github/workflows/uptime.yml` probes the host every fifteen minutes (health with its migration revision,
+  the frontend root, public config and locations), retrying three times fifteen seconds apart so the 502 a
+  redeploy produces does not read as an outage - its first live run caught exactly that. Before them,
+  AG-0063: measurement and guardrails. `backend/metrics.py` plus
   `GET /api/admin/metrics` count a cohort of requests through eight stages (requests, asked, responded,
   confirmed, quoted, accepted, booked, came), each rate against the stage immediately before it, `null`
   where a denominator is empty, demo rows excluded by default, and rows that skip a step reported in
@@ -42,7 +47,7 @@ file and the build-order list)
   `grpcio-status >= 1.75`, the pin was `1.71.2`) and made the documented install step fail for everyone.
   Measured: backend 436 passed / 14 by-design failures (436 passed with those 14 deselected), frontend 243
   of 243 across 23 suites, build compiles
-- Previous slice (2026-12-09, AG-0060): verification, not new product. Both suites were re-run from an empty
+- Earlier slice (2026-12-09, AG-0060): verification, not new product. Both suites were re-run from an empty
   database (`alembic upgrade head`, three-city seed with demo offers): backend 422 passed / 14 by-design
   failures, frontend 239 of 239 across 22 suites, production build compiles - the same numbers AG-0057
   recorded, reproduced rather than inherited. A live server confirmed the sign-in contract from AG-0054 and
