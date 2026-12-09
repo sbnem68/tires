@@ -323,9 +323,23 @@ async def create_quote(lead_id: UUID, request: Request, session: Session = Depen
     return state
 
 
+@router.post("/quotes/{quote_id}/send")
+async def send_quote_link(quote_id: UUID, session: Session = Depends(get_session)):
+    """Email the driver their quote link. Returns the link for the operator to read out if it fails."""
+    quote = session.get(quote_rules.Quote, quote_id)
+    if quote is None:
+        raise HTTPException(status_code=404, detail="Quote not found")
+    try:
+        result = quote_rules.send_link(session, quote)
+    except quote_rules.QuoteError as exc:
+        _quote_error(exc)
+    session.commit()
+    return result
+
+
 @router.post("/quotes/{quote_id}/accept")
 async def accept_quote(quote_id: UUID, request: Request, session: Session = Depends(get_session)):
-    """Record that the driver accepted the quote. The public API stays read-only."""
+    """Record that the driver accepted the quote, on the operator's word."""
     quote = session.get(quote_rules.Quote, quote_id)
     if quote is None:
         raise HTTPException(status_code=404, detail="Quote not found")

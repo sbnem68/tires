@@ -1,13 +1,14 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import LeadQuotePanel from "@/components/admin/LeadQuotePanel";
-import { adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote } from "@/lib/leadsApi";
+import { adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminSendQuoteLink } from "@/lib/leadsApi";
 
 jest.mock("@/lib/leadsApi", () => ({
   adminGetQuote: jest.fn(),
   adminCreateQuote: jest.fn(),
   adminAcceptQuote: jest.fn(),
   adminBookLead: jest.fn(),
+  adminSendQuoteLink: jest.fn(),
 }));
 
 const QUOTE = {
@@ -41,6 +42,7 @@ const state = (over = {}) => ({
   can_quote: true,
   current_quote: QUOTE,
   quotes: [QUOTE],
+  link: "/q/token",
   booking_blocked: "The driver has not accepted the quote yet.",
   can_book: false,
   quote_ttl_hours: 72,
@@ -198,4 +200,37 @@ test("an earlier quote is listed once a replacement exists", async () => {
   const history = container.querySelector('[data-testid="admin-quote-history"]');
   expect(history.textContent).toContain("Earlier quote replaced");
   expect(history.textContent).toContain("$520.00");
+});
+
+test("the operator can email the driver the link, and sees where it went", async () => {
+  adminSendQuoteLink.mockResolvedValue({
+    delivery: { to: "dana@example.com", subject: "Your quote", transport: "console", ok: true, error: null },
+  });
+  await render();
+  expect(container.querySelector('[data-testid="admin-quote-link"]').textContent).toContain("/q/token");
+  await click('[data-testid="admin-quote-send-link"]');
+  expect(adminSendQuoteLink).toHaveBeenCalledWith("secret", "quote-1");
+  expect(container.querySelector('[data-testid="admin-quote-delivery"]').textContent)
+    .toContain("Sent to dana@example.com");
+});
+
+test("when email cannot be sent the link is still on screen to read out", async () => {
+  adminSendQuoteLink.mockResolvedValue({
+    delivery: { to: "", subject: "", transport: "console", ok: false, error: "no email address on file" },
+  });
+  await render();
+  await click('[data-testid="admin-quote-send-link"]');
+  expect(container.querySelector('[data-testid="admin-quote-delivery"]').textContent)
+    .toContain("no email address on file");
+  expect(container.querySelector('[data-testid="admin-quote-delivery"]').textContent)
+    .toContain("Read the link out");
+  expect(container.querySelector('[data-testid="admin-quote-link"]')).not.toBeNull();
+});
+
+test("an accepted quote offers no send button at all", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    current_quote: { ...QUOTE, status: "accepted" }, can_book: true, booking_blocked: null,
+  }));
+  await render();
+  expect(container.querySelector('[data-testid="admin-quote-send-link"]')).toBeNull();
 });

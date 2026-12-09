@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote } from "@/lib/leadsApi";
+import { adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminSendQuoteLink } from "@/lib/leadsApi";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -38,6 +38,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   const [price, setPrice] = useState("");
   const [appointment, setAppointment] = useState("");
   const [note, setNote] = useState("");
+  const [delivery, setDelivery] = useState(null);
 
   const load = useCallback(async () => {
     if (!token || !leadId) return;
@@ -81,6 +82,11 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
     if (appointment) body.appointment_at = appointment;
     await adminCreateQuote(token, leadId, body);
     setNote("");
+  });
+
+  const sendLink = () => run(async () => {
+    const result = await adminSendQuoteLink(token, current.id);
+    setDelivery(result?.delivery || null);
   });
 
   if (!token) return null;
@@ -130,10 +136,41 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
             Sent {when(current.sent_at)} · expires {when(current.expires_at)}
           </p>
 
+          {current.status === "sent" && (
+            <div className="mt-2 grid gap-2" data-testid="admin-quote-notify">
+              <button
+                type="button"
+                className="t4t-btn-primary t4t-focus"
+                onClick={sendLink}
+                disabled={busy}
+                data-testid="admin-quote-send-link"
+              >
+                Email the driver the link
+              </button>
+              {state?.link && (
+                <div className="break-all rounded border bg-background p-2 text-xs" data-testid="admin-quote-link">
+                  {state.link}
+                </div>
+              )}
+              {delivery && (
+                <p className={delivery.ok ? "text-xs text-muted-foreground" : "text-xs font-medium text-destructive"}
+                   data-testid="admin-quote-delivery">
+                  {delivery.ok
+                    ? `Sent to ${delivery.to}.`
+                    : `Not sent: ${delivery.error}. Read the link out instead.`}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                It goes to the address the driver already gave. Nothing new is collected, and the email
+                says the shop confirmed the set and the price - never that anything is held or booked.
+              </p>
+            </div>
+          )}
+
           {current.status === "sent" && !booked && (
             <button
               type="button"
-              className="t4t-btn-primary t4t-focus mt-2"
+              className="t4t-focus mt-2 rounded-lg border px-3 py-2 text-sm"
               onClick={() => run(() => adminAcceptQuote(token, current.id, {}))}
               disabled={busy}
               data-testid="admin-quote-accept"

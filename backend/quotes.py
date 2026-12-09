@@ -341,6 +341,8 @@ def book(session: Session, lead: Lead, body: Optional[dict] = None) -> dict:
 
 def state(session: Session, lead: Lead) -> dict:
     """The quote and booking half of the operator screen: what exists, and what still blocks."""
+    import notifications
+
     expire_stale(session, lead)
     rows = session.scalars(
         select(Quote).where(Quote.lead_id == lead.id)
@@ -369,6 +371,45 @@ def state(session: Session, lead: Lead) -> dict:
 # The token in the link is the only credential: 24 random bytes, unguessable, and it grants nothing
 # but this one quote. The public payload therefore carries what a driver needs to decide - the set,
 # the all-in price, the shop and where it is - and nothing about the pipeline behind it.
+
+def send_link(session: Session, quote: Quote) -> dict:
+    """Email the driver their quote link.
+
+    The token is the credential, so the link is returned to the operator and never written to the
+    event trail. A delivery failure is recorded and reported instead of raised: the operator still has
+    the link and can read it out, and a bounced email must not make the quote look unsent when it is
+    the only copy of the price.
+    """
+    import notifications
+
+    lead = session.get(Lead, quote.lead_id)
+    if lead is None:
+        raise QuoteError("Lead not found.", 404)
+    expire_stale(session, lead)
+    if quote.status == "expired":
+        raise QuoteError("This quote has expired. Create a fresh one before sending it.", 409)
+    if quote.status == "superseded":
+        raise QuoteError("This quote was replaced. Send the current one.", 409)
+    if quote.status == "accepted":
+        raise QuoteError("The driver has already accepted this quote.", 409)
+
+    shop = session.get(Shop, quote.shop_id)
+    city = session.get(City, lead.requested_city_id)
+    shop_name = shop.name if shop else "the shop"
+    delivery = notifications.send_driver_quote(
+        lead, quote, shop_name, city.name if city else "",
+        city.timezone if city and city.timezone else "America/Toronto")
+
+    if quote.status == "draft":
+        quote.status = "sent"
+    quote.sent_at = quote.sent_at or _now()
+    _event(session, lead, "quote_sent", actor="operator", payload={
+        "quote_id": str(quote.id), "channel": "email", "transport": delivery.get("transport"),
+        "delivered": bool(delivery.get("ok")), "error": delivery.get("error")})
+    session.flush()
+    return {"quote": serialize(quote), "link": notifications.quote_link(quote),
+            "delivery": {k: delivery.get(k) for k in ("to", "subject", "transport", "ok", "error")}}
+
 
 def by_token(session: Session, token: str) -> Quote:
     token = (token or "").strip()

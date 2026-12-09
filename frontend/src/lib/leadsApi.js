@@ -49,6 +49,12 @@ export const adminGetQuote = (token, id) =>
 export const adminCreateQuote = (token, id, body = {}) =>
   axios.post(`${API}/admin/leads/${id}/quote`, body, admin(token)).then((r) => r.data);
 
+// The driver notification. It emails the link to the address the driver already gave; it collects
+// nothing new, it promises nothing the shop has not confirmed, and it returns the link for the
+// operator to read out when email is not available.
+export const adminSendQuoteLink = (token, quoteId) =>
+  axios.post(`${API}/admin/quotes/${quoteId}/send`, {}, admin(token)).then((r) => r.data);
+
 export const adminAcceptQuote = (token, quoteId, body = {}) =>
   axios.post(`${API}/admin/quotes/${quoteId}/accept`, body, admin(token)).then((r) => r.data);
 

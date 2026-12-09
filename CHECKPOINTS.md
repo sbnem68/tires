@@ -328,17 +328,24 @@ acceptance; booking after confirmation; lead status tracking.
   superseded quote, records the event with actor `driver`, and books nothing. Copy is governed by
   section 1a: the shop confirmed the set and the price, nothing is paid, and the driver pays the shop
   in person. No hold, no booking and no checkout is ever implied.
+- The notification that carries the link: `POST /api/admin/quotes/{quote_id}/send` emails the driver at
+  the address they already gave - no new contact detail is collected for it - with the set, the price,
+  the appointment and the link, in the city's own timezone. Email only; SMS stays parked. The link is a
+  credential, so it is returned to the operator and never logged or written to the event trail, and a
+  failed delivery is shown as a failure with the link still on screen to read out. The send is recorded
+  with its channel, transport and outcome, and it neither accepts the quote nor messages the shop.
 
 **Not built**
-- No driver notification when a quote is sent: the operator has to hand over the link. Nothing after the
-  booking either (install, commission, referral fee).
+- No SMS: a driver who gave only a mobile number gets the link read out rather than a text.
+- Nothing after the booking (install, commission, referral fee).
 - Any publishing or driver contact from this checkpoint's actions: a confirmation opens the gate, it
   does not message anyone.
 
 **Verification (local, after the fifth slice, 2026-12-09)**
 - Backend 212 passed, 14 by-design failures unchanged by name and count (the same set as before this
-  checkpoint's slices). New: 35 availability tests, 22 quote/booking tests, 9 driver-link tests.
-- Frontend 109 of 109 across 11 suites (10 quote panel tests and 7 driver-page tests among them);
+  checkpoint's slices). New: 35 availability tests, 22 quote/booking tests, 9 driver-link tests, 11
+  notification tests.
+- Frontend 112 of 112 across 11 suites (13 quote panel tests and 7 driver-page tests among them);
   production build compiles.
 
 **Held:** tag, deployment, migrations against any hosted database.

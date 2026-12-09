@@ -67,6 +67,10 @@ def test_every_api_route_is_read_only():
                             # Token-gated; a quote needs a shop's confirmation and a booking needs an
                             # accepted, unexpired quote, so neither can conjure a promise on its own.
                             "/api/admin/leads/{lead_id}/quote", "/api/admin/quotes/{quote_id}/accept",
+                            # Checkpoint 8 follow-on: the driver notification. It emails the link to
+                            # the lead already on file; it collects no new contact detail and its body
+                            # names no promise beyond the shop's confirmation.
+                            "/api/admin/quotes/{quote_id}/send",
                             "/api/admin/leads/{lead_id}/booking",
                             # Checkpoint 8: the driver accepting their own quote. The token is the
                             # only credential, and the route can only move one sent quote to
@@ -123,13 +127,15 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
         "/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
         "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/booking",
         "/api/admin/leads/{lead_id}/quote", "/api/admin/quotes/{quote_id}/accept",
+        "/api/admin/quotes/{quote_id}/send",
     ], admin
     # The admin lead routes that write are the ones that record a conversation: ask, the answer,
     # the quote drawn from it, the driver's acceptance, and the booking. All sit behind the token.
     # Reading a lead stays read-only.
     recording = {"/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
                  "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/quote",
-                 "/api/admin/quotes/{quote_id}/accept", "/api/admin/leads/{lead_id}/booking"}
+                 "/api/admin/quotes/{quote_id}/accept", "/api/admin/quotes/{quote_id}/send",
+                 "/api/admin/leads/{lead_id}/booking"}
     for route in intake_routes:
         if route.path.startswith("/api/admin/") and route.path not in recording:
             assert set(route.methods) <= READ_ONLY_METHODS, f"{route.path} must stay read-only"

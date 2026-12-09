@@ -72,26 +72,27 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 03:56 by AG-0015
-- Branch / HEAD: `main` at this entry's commit (`8eda7a8` when the slice started)
+- Updated (UTC): 2026-12-09 04:05 by AG-0016
+- Branch / HEAD: `main` at this entry's commit (`f4e616f` when the slice started)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions and now includes real coming-soon interest;
   CP8 approved 2026-12-08 and all five of its deliverables built: prospects, the availability
   conversation, its operator panel, the quote (72-hour expiry) with the booking behind an accepted
-  quote, and now the driver's own quote page at `/q/{token}` with the driver acceptance. Lead status
-  runs `new` -> `matched` -> `quoted` -> `booked`. CP8 is governed by the binding product model in
-  `ROADMAP.md` section 1a
+  quote, the driver's own page at `/q/{token}` with the driver acceptance, and the email that carries
+  that link to the driver. Lead status runs `new` -> `matched` -> `quoted` -> `booked`. CP8 is
+  governed by the binding product model in `ROADMAP.md` section 1a
 - Public API: read-only except the approved admin routes and one named exception,
   `POST /api/public/quotes/{token}/accept`, approved 2026-12-09 and asserted in
   `tests/test_checkpoint2_no_writes.py`
-- Test state (local, last full run): frontend 109 of 109 (11 suites); backend 212 pass / 14 by-design
+- Test state (local, last full run): frontend 112 of 112 (11 suites); backend 223 pass / 14 by-design
   failures (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production
   build compiles
 - Deployment: the Railway preview serves the frontend but has no working database - `/api/health` is
   503 "Database unavailable or not migrated" and `/api/public/locations` is 500
-- Approved next action: Sam reviews the driver quote page. Nothing sends the link to the driver yet -
-  that is the next gap - and the install/referral-fee part of the cycle is still unbuilt. Separately,
+- Approved next action: Sam reviews the driver notification. Email is the only channel: with the console
+  transport nothing reaches a real driver, and production falls back to the operator reading the link
+  out. The install/referral-fee part of the cycle is still unbuilt and needs Sam's approval. Separately,
   fix the preview database
 - Blocked: live `DATABASE_URL` on Railway; Wheel-Size domain authorisation; real partner offer data
 - Working rule: push every completed, tested change immediately
@@ -103,7 +104,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| — | — | No active claims (AG-0015 released its claim when it pushed) | — | — | — |
+| — | — | No active claims (AG-0016 released its claim when it pushed) | — | — | — |
 
 ---
 
@@ -728,4 +729,57 @@ write `none` rather than leaving a field blank.
 - Next action: Sam reviews the driver quote page. The next build is the driver notification - getting
   the link to the driver without collecting a new contact detail - or, if Sam prefers, the install and
   referral-fee part of the cycle, which is still unbuilt. Neither starts without Sam's word
+- Snapshot updated: yes
+
+### AG-0016 — 2026-12-09 — Checkpoint 8 follow-on: the driver is sent their quote link
+
+- Agent / session: Perplexity Computer, continuing the same session as AG-0010 to AG-0015
+- Branch / base / HEAD: `main` from `f4e616f` (AG-0015), ends at this entry's commit, pushed with it
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08. Sam said "next" on 2026-12-09 after
+  AG-0015 listed the driver notification first among the two remaining gaps, so this is that slice. It
+  adds no public route and changes no product promise. No deployment, no migration against a hosted
+  database, no tag
+- Scope claimed: the notification that carries the quote link to the driver, the operator action that
+  sends it, the tests for both, and the records. Deliberately left alone: the install and referral-fee
+  cycle, SMS (still not implemented, per the Checkpoint 7 email-first decision), pricing, the public
+  quote page itself, and the Railway environment
+- Files changed: `backend/notifications.py` (`quote_link`, `driver_quote_text`, `send_driver_quote`,
+  `_when`); `backend/quotes.py` (`send_link`, and the link added to the operator's quote state);
+  `backend/admin_api.py` (`POST /api/admin/quotes/{quote_id}/send`, plus an accept docstring that still
+  claimed the public API was read-only); `backend/tests/test_checkpoint8_quote_notify.py` (new, 11
+  tests); `backend/tests/test_checkpoint2_no_writes.py` (the new admin route named in all three guard
+  lists); `frontend/src/lib/leadsApi.js` (`adminSendQuoteLink`);
+  `frontend/src/components/admin/LeadQuotePanel.jsx` (the send button, the link, the delivery result)
+  and its test (3 new); `ROADMAP.md`, `CHECKPOINTS.md`, `plan.md`, `WORKSPACE_STATE.md`, this file
+- Commands run: `python -m pytest -n 0 -q` -> 223 passed, 14 by design; `CI=true yarn test
+  --watchAll=false` -> 112 passed across 11 suites; `CI=true yarn build` -> compiles;
+  `python3 scripts/agent_log_check.py`; `git commit`; `git push origin main`
+- Tests: 11 new backend tests. They cover: the link emailed to the address already on file with the
+  price, shop, size and vehicle in the body; the times rendered in the city's own zone (9:30 am EST, no
+  UTC anywhere a driver reads); no locked, reserved, held, booked, deposit or checkout claim in the
+  wording, with the real sentences asserted; the send recorded as an operator event with channel,
+  transport and delivery outcome and with the token absent from the payload; a lead with no email
+  returning a clear refusal while still handing the operator the link; an expired, superseded or already
+  accepted quote each refused and nothing sent; the route 401 without the token and 404 for an unknown
+  quote; and sending not accepting the quote, not booking it and not messaging the shop. 3 new frontend
+  tests: the link shown and the send button posting the quote id with the recipient reported back; the
+  refusal shown with the link still on screen to read out; and an accepted quote offering no send button
+- Decisions / approvals: the notification goes only to the address the driver gave at request time, so
+  no new contact detail is collected for it; it is email-only, because SMS was parked at Checkpoint 7
+  and bringing it forward would need a provider and its own approval; the message is built from the
+  shop's confirmation and says the price holds until the expiry, that accepting is not a payment, and
+  that the driver pays the shop - the same rules as the page, in the same words; the link is a
+  credential, so it is returned to the operator and never written into the event trail or the logs, and
+  a delivery failure is recorded and shown rather than raised, because a bounced email must not make a
+  quote look unsent when the operator can still read the link out; times are shown in the city's own
+  zone and never UTC or the server's; and the send sits behind the token like every other admin route,
+  with the guard test naming it rather than accepting a wildcard
+- Blockers / risks: with `NOTIFY_TRANSPORT=console` (the default outside production) the message is
+  logged and kept in the outbox, so nothing has been emailed to a real driver by this work and nothing
+  will be until an SMTP host and credentials are set. In production the transport is `none`, so the
+  operator sees the link and reads it out - the honest fallback, not a silent failure. There is still no
+  SMS, so a driver who gave only a mobile number gets a read-out rather than a text
+- Next action: Sam reviews this. The remaining built gap in the cycle is the install and referral-fee
+  part (`installs`, commission), which belongs to a later checkpoint and needs Sam's approval to start;
+  separately, the preview database and the Supabase project at migration `0002` are both still untouched
 - Snapshot updated: yes

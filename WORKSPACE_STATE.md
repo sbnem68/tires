@@ -3,13 +3,14 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 22:56 EST (Checkpoint 8, all five slices; see `AGENT_LOG.md` AG-0015 for the
+Updated: 2026-12-09, 23:05 EST (Checkpoint 8 plus the driver notification; see `AGENT_LOG.md` AG-0016 for the
 newest entry and its Status Snapshot for the one-screen version of this file)
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
 - Current branch: `main`
-- Current main HEAD: the AG-0015 commit (Checkpoint 8, the driver's quote page). Earlier: `8eda7a8`
+- Current main HEAD: the AG-0016 commit (Checkpoint 8, the driver notification). Earlier: `f4e616f`
+  (the driver's quote page), `8eda7a8`
   (quote and booking), `f9d1d0c`
   (workspace-snapshot rule in `AGENTS.md`), `88e0093` (Checkpoint 8, operator screen), `d05c884`
   (availability conversation), `1a24584` (product model), `ba44dc5` (prospect status + sign shop),
@@ -18,7 +19,12 @@ newest entry and its Status Snapshot for the one-screen version of this file)
 - Latest verified checkpoint: Checkpoints 0, 1, 3, 4, 5 and 6 approved by Sam on 2026-12-08 ("i approve all logical changes"). Checkpoint 2 remains approved for development only. Checkpoint 7 is approved 2026-12-08, conditional on the flow staying logical and high-converting for the driver and on keeping shop onboarding in view ("approved as long as it is logical and high converting to the user(driver)... onboarding of the shops is where the revenue and reason for the flow comes"). No tags were created.
 - Latest recovery action: PR #7 merged. History-only merge commit `065ed1a` (`-s ours`) accepted by Sam. Backup branch `backup/main-before-rebaseline-20261208` (`d49df04`) and recovery branch `recovery/rebaseline-main-from-checkpoint-2` (`065ed1a`) both kept.
 - Latest push (2026-12-08 22:42 EST): `main` pushed to https://github.com/sbnem68/tires through `88e0093`. Local `main` and `origin/main` are identical (0 ahead, 0 behind). Every slice this session was pushed with its own `AGENT_LOG.md` entry and its own commit.
-- Latest build action (2026-12-09): Checkpoint 8, fifth slice - the driver's own quote at `/q/{token}`:
+- Latest build action (2026-12-09): the driver notification - `POST /api/admin/quotes/{quote_id}/send`
+  emails the quote link to the address the lead already gave, in the city's own timezone, built from
+  the shop's confirmation; the link is a credential, so it is shown to the operator and never logged or
+  recorded; a failed delivery is reported with the link still on screen. 11 backend tests, 3 frontend
+  tests. Email only - SMTP is unset here, so the console transport logs and nothing reaches a real
+  driver. Before it, the fifth slice - the driver's own quote at `/q/{token}`:
   a read-only public view whose payload is an allow-list (no contact detail, no pipeline field), and the
   driver acceptance, the one approved public write, `POST /api/public/quotes/{token}/accept`. It is
   idempotent, refuses an expired or superseded quote, records the event as the driver's, and books
@@ -32,23 +38,23 @@ newest entry and its Status Snapshot for the one-screen version of this file)
   to hold agreed offers before launch (`d05c884`); and the operator panel on `/admin/leads` (`88e0093`).
   Earlier the same day: the product model recorded as binding and the driver copy moved from
   "confirmed offers" to "available offers" (`1a24584`).
-- Latest test status (local, 2026-12-09 after the driver-page slice): frontend 109 of 109 across 11
-  suites; backend 212 pass and the same 14 by-design failures on the three-city seed plus demo offers
+- Latest test status (local, 2026-12-09 after the notification slice): frontend 112 of 112 across 11
+  suites; backend 223 pass and the same 14 by-design failures on the three-city seed plus demo offers
   (9 full-28-city directory tests in `test_checkpoint0`, 4 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`, and the staging architecture-endpoint test); production build
   compiles. Never "fix" a by-design failure by changing the test or the seed.
 - Latest migration head: `0003_active_offer_unique_index` (single head). No new migration was needed for Checkpoints 4 to 6.
 - Seed mode in use: local `python seed.py --review-cities-only --with-demo-offers` (Ottawa, Toronto, Hamilton plus the `is_demo` partner ABC Auto and four offers).
-- Known product gaps: nothing sends the driver their quote link - the page exists and the operator has
-  to hand over the URL, which is the next gap; there is no driver notification when a quote is sent; the install and commission part of the
-  cycle (`installs`, referral fee) is still unbuilt and belongs to a later checkpoint; real shops hold
+- Known product gaps: the quote link is emailed only, so a driver who gave just a mobile number has it
+  read out rather than texted - SMS needs a provider and its own approval; the install and commission
+  part of the cycle (`installs`, referral fee) is still unbuilt and belongs to a later checkpoint; real shops hold
   no agreed offers locally, so the first real availability conversation needs one signed shop's prices
   imported; budget tiers start at "Under $400"; the city badge reads "Not open for requests yet" while
   demo prices are shown, because Ottawa is `onboarding` in the seed.
 - Known blockers: no Railway access (credential request declined, dashboard logged out, preview domain returns Railway 404); **GitHub access is resolved** (GitHub CLI authenticated in the Perplexity cloud sandbox; `main` pushed 2026-12-08, see `AGENT_LOG.md` AG-0001) — pushes from a sandbox without `gh` still need Sam's token; Wheel-Size widget shows "Domain Not Authorized" and its selection events are undocumented, so widget selection is not captured; no real partner data; admin page is token-gated rather than account-based.
-- Approved next action: Sam reviews the driver quote page. The next build is either the driver
-  notification (getting the link to the driver without collecting a new contact detail) or the
-  install/referral-fee part of the cycle; neither starts without Sam's word. Separately, the live
+- Approved next action: Sam reviews the driver notification. The only built gap left in the cycle is the
+  install/referral-fee part, which needs Sam's approval to start; SMS needs a provider and its own
+  approval. Separately, the live
   preview needs `DATABASE_URL` set in the Railway environment before any driver can get past the first
   screen, and the Supabase project is still at migration `0002` with no connection string in this
   sandbox.

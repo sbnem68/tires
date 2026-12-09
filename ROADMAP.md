@@ -493,8 +493,11 @@ allow-list that carries no contact detail and no pipeline field, and the page is
 `POST /api/public/quotes/{token}/accept` is the single approved exception to a read-only public API: it
 moves one `sent` quote to `accepted`, is idempotent, refuses an expired or superseded quote, and books
 nothing. Following section 1a, the page never implies a hold, a booking or a checkout: the shop
-confirmed the set and the price, nothing has been paid, and the driver pays the shop in person. No
-driver notification exists yet, so the operator hands over the link.
+confirmed the set and the price, nothing has been paid, and the driver pays the shop in person. The
+notification that carries the link is email-only and goes to the address the driver already gave: the
+message is built from the shop's confirmation, renders times in the city's own zone, quotes the link but
+never logs or stores it in the event trail, and treats a failed delivery as a reason to read the link out
+rather than a reason to claim it was sent. SMS remains unbuilt.
 
 **Two gates, not one.** Checkpoint 8 made the difference explicit: `offers.evaluate_offer` asks
 whether a signed partner may hold an agreed price, while `for_public=True` - used by the public

@@ -1,4 +1,4 @@
-"""Checkpoint 7 notifications: the driver confirmation and the operator alert.
+"""Driver and operator notifications: the request confirmation, the operator alert, and the quote.
 
 Email first, as approved. SMS stays pluggable for later and is not implemented here.
 
@@ -18,6 +18,8 @@ import logging
 import os
 import smtplib
 from email.message import EmailMessage
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from datetime import timezone
 from typing import Optional
 
 import settings
@@ -116,6 +118,79 @@ def operator_alert_text(lead, city_name: str, need_label: str) -> str:
         lines.append(f"Notes: {lead.notes}")
     lines += ["", f"Dashboard: {dashboard_link(lead.id)}"]
     return "\n".join(lines)
+
+
+def quote_link(quote) -> str:
+    """The driver's quote page. The token is the credential, so this URL is never logged or stored."""
+    base = public_app_url()
+    path = f"/q/{quote.public_token}"
+    return f"{base}{path}" if base else path
+
+
+def _when(moment, tz_name: str) -> str:
+    """A date a driver reads: "Friday, December 11 at 9:30 am EST".
+
+    Times are shown in the city's own zone, never UTC and never the server's: a driver reading "9:30 am"
+    has to be able to trust it. Locale-independent so it does not depend on the host's locale data.
+    """
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)  # stamps are stored as UTC
+    try:
+        moment = moment.astimezone(ZoneInfo(tz_name or "America/Toronto"))
+    except (ZoneInfoNotFoundError, ValueError):
+        pass
+    hour = moment.hour % 12 or 12
+    suffix = "am" if moment.hour < 12 else "pm"
+    label = (moment.tzname() or "").strip()
+    return f"{moment:%A, %B} {moment.day} at {hour}:{moment.minute:02d} {suffix}" + (
+        f" {label}" if label and label not in ("UTC", "GMT") else "")
+
+
+def driver_quote_text(lead, quote, shop_name: str, city_name: str,
+                      tz_name: str = "America/Toronto") -> str:
+    """The approved wording for the quote. Only what the shop confirmed, and no promise beyond it.
+
+    Per ROADMAP section 1a the page is the offer and the shop has confirmed it: the price holds for 72
+    hours, nothing is paid, and accepting tells us to expect the driver. The copy never says locked,
+    reserved or booked, because the shop still fits the tires when the driver arrives.
+    """
+    price = f"${quote.price_all_in_cents / 100:,.2f}"
+    vehicle = vehicle_summary(lead)
+    lines = [
+        f"Hi {lead.first_name},",
+        "",
+        f"{shop_name} has confirmed this set at this price"
+        + (f" for your {vehicle}" if vehicle else "") + ":",
+        "",
+        f"- {quote.tire_count} tires, {quote.brand}, {quote.tire_size}, {quote.condition}",
+        f"- {price} all in, fitted",
+    ]
+    if quote.appointment_at:
+        lines.append(f"- Appointment you asked for: {_when(quote.appointment_at, tz_name)}")
+    lines += [
+        "",
+        "Open your quote to see the shop, its address and the price:",
+        quote_link(quote),
+        "",
+        f"The price holds until {_when(quote.expires_at, tz_name)}. Accepting tells us you're coming; it "
+        "isn't a payment and it isn't a checkout. You pay the shop when you're there.",
+        "",
+        f"Any questions, call {shop_name} directly. Reply to this message if you'd like a different time.",
+        "",
+        "— Sam, Tires4Today",
+    ]
+    return "\n".join(lines)
+
+
+def send_driver_quote(lead, quote, shop_name: str, city_name: str,
+                      tz_name: str = "America/Toronto") -> dict:
+    """Emails the quote link. A lead with no email gets a clear refusal, not a silent no-op."""
+    if not lead.email:
+        return {"to": "", "subject": "", "transport": transport_name(), "ok": False,
+                "error": "no email address on file"}
+    body = driver_quote_text(lead, quote, shop_name, city_name, tz_name)
+    subject = f"Your quote from {shop_name} — {quote.brand} {quote.tire_size}"
+    return _send(lead.email, subject, body)
 
 
 def _send(to_address: str, subject: str, body: str) -> dict:
