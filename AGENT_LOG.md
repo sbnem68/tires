@@ -72,9 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 08:10 by AG-0049 (documentation sync; this sandbox's clock reported 07:55
-  for AG-0048 after 09:05 for AG-0047, so treat the sequence of entries, not the times, as the order)
-- Branch / HEAD: `main` at AG-0049's commit (its parent is AG-0048's commit `8479be6`)
+- Updated (UTC): 2026-12-09 08:20 by AG-0050 (the Wheel-Size credit demoted from a headline to a 14px
+  line; the free-tier terms forbid removing it. Times are indicative - treat the sequence of entries,
+  not the clock, as the order)
+- Branch / HEAD: `main` at AG-0050's commit (its parent is AG-0049's commit `9c81b2a`)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -99,7 +100,7 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0048): frontend 219 of 219 across 19 suites; backend 396 pass /
+- Test state (local, last full run, AG-0050): frontend 220 of 220 across 19 suites; backend 396 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
@@ -2375,4 +2376,44 @@ read the "Half-written" block before you touch code.
 - Deployment: none
 - Next action: item 3 in this log's numbering - the Monday scheduler, as a trigger for the already
   idempotent `POST /api/admin/receipts/run`
+- Snapshot updated: yes
+
+### AG-0050 — 2026-12-09 08:20 UTC — The Wheel-Size credit stays; the headline goes
+
+- Agent / session: Perplexity Computer `/root`, this thread. Sam asked to keep the credit to Wheel-Size
+  but "remove or reduce the chances of users linking out to that site", naming the wheel-size.com link
+- Branch / base / HEAD: `main` from `9c81b2a` (AG-0049), ended at this entry's commit
+- Checkpoint / authorisation: CP3, approved 2026-12-08. Sam asked for this change directly, which
+  supersedes the byte-exact snippet that CP3 recorded as the approved markup - recorded here rather than
+  quietly, because that snippet is what a later reader would otherwise treat as binding
+- Scope claimed: the attribution line in the Wheel-Size component and its test. Deliberately left alone:
+  the vendor script, the uuid and widget config, the manual-entry field, and every other step
+- Files changed: `frontend/src/components/site/WheelSizeWidget.jsx`,
+  `frontend/src/components/site/WheelSizeWidget.test.js`, `ROADMAP.md`, `AGENT_LOG.md`
+- Commands run: `npm install --legacy-peer-deps --no-audit --no-fund` (1544 packages);
+  `CI=true npx craco test --watchAll=false --testPathPattern "WheelSizeWidget"` (4 of 4);
+  `CI=true npx craco test --watchAll=false` (220 of 220, 19 suites); `git checkout -- frontend/yarn.lock`
+  to drop the lockfile churn npm caused
+- Tests: 219 -> 220 frontend, all passing. The new test holds what the terms require: a standard anchor,
+  no `rel`, 14px or larger (`text-sm`), immediately after the widget, not inside a heading, not hidden
+- Decisions / approvals: (a) The link cannot be removed or visually suppressed on the free tier. The
+  [terms](https://services.wheel-size.com/terms-of-usage/) make a visible attribution link mandatory
+  (section 3.1: clearly visible, beside the widget, minimum 14px, standard anchor, no `nofollow`) and
+  treat hiding or de-emphasising the attribution as a violation with suspension and domain blacklisting
+  as the stated consequence. (b) So the change is a demotion, not a removal: the `<h3>` wrapper became a
+  plain 14px credit line directly beneath the widget, reading "Size data by Wheel-Size.com". The anchor
+  text, `href` and `title` are byte-identical to the approved snippet, so the credit is kept exactly as
+  the vendor requires and just stops shouting. (c) A true removal is a commercial choice, not a code
+  change: the Professional plan ($399/year) lists the attribution link as "Not Required" and adds
+  white-label. If Sam buys it, the anchor can become plain text or disappear. (d) I did not intercept
+  the click, add a "you are leaving" interstitial, or wrap it in a button. Sections 3.2 and 5.2 treat any
+  technique that circumvents the attribution requirement as a serious violation, and a trap on their
+  required link reads that way. (e) The widget's own "Unlock More Insights at Wheel-Size.com" button is
+  rendered inside the vendor's DOM and is explicitly untouchable
+- Blockers / risks: the widget still shows "Domain Not Authorized" on hosts the vendor has not approved,
+  so this is verified by tests and inspection, not against the live widget. Two free-tier conditions also
+  bear on step 3 as a whole: the widget may not sit behind authentication or on a private page, and free
+  templates may not contain navigation elements - both are true today (the wizard is public and the
+  widget holds only the finder) and both should be rechecked at deployment
+- Next action: the Monday scheduler, built in this same session as AG-0051
 - Snapshot updated: yes

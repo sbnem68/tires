@@ -45,10 +45,14 @@ export default function WheelSizeWidget() {
   return (
     <section aria-labelledby="ws-heading" data-testid="wheel-size-widget" className="rounded-xl border p-4">
       <p id="ws-heading" className="mb-2 text-sm font-semibold">Not sure of your size? Look it up</p>
-      <h3>
-        <a title="Wheel fitment and tire size guide and knowledge base" href="https://www.wheel-size.com">Wheel-Size.com</a>
-      </h3>
       <div id="ws-widget-1e474a"></div>
+      {/* Free-tier attribution: the link must stay visible, within reach of the widget, at 14px or
+          larger and without rel="nofollow". It is a plain credit line rather than a headline so the
+          page's own manual-entry path stays the obvious next step, not a link off the site. */}
+      <p data-testid="wheel-size-credit" className="mt-2 text-sm">
+        Size data by{" "}
+        <a title="Wheel fitment and tire size guide and knowledge base" href="https://www.wheel-size.com">Wheel-Size.com</a>
+      </p>
       {failed && (
         <p role="status" data-testid="wheel-size-unavailable" className="mt-2 text-sm text-muted-foreground">
           The size lookup could not load. You can still type your tire size below.
