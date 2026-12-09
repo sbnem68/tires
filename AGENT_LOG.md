@@ -110,7 +110,6 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0029 | Perplexity Computer (`/root`) | Email-first driver contact (backend `leads.py`, `notifications.py`, `models.py`, migration `0005`, `frontend/src/lib/contact.js`, `ContactStep.jsx`, `TireMatchPage.jsx`, `tireMatchWizard.js`) and the shop intake slice (`backend/intake.py`, `shop_api.py`, admin routes in `admin_api.py`, `offers.py` freshness, `frontend/src/pages/ShopPage.jsx`, `lib/shopApi.js`, `App.js`). Not touching: routing/relay logic, quotes, photos, deployment | `main` | 2026-12-09 05:26 | Building |
 | AG-0019 | Perplexity Computer (`/root`) | The driver-facing picture strip (`frontend/src/components/site/OfferPhotos.jsx`, `OffersResults.jsx`, `QuotePage.jsx`), the operator uploader (`frontend/src/components/admin/OfferPhotoPanel.jsx`, `AdminOffersPage.jsx`, `frontend/src/lib/offersApi.js`), and demo photographs in `backend/scenario_open_city.py`. Not touching: `backend/photos.py`, the photo migration, the public photo route, object storage | `main` | 2026-12-09 06:40 | Building - claim row written after the code it covers (recorded honestly in AG-0019) |
 
 ---
