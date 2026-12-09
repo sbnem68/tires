@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session, joinedload
 
 import intake
 import routing
-from models import City, Lead, Shop, ShopOffer
+from models import City, Lead, Quote, Shop, ShopOffer
 
 # A shop that has not answered in this long is worth a second nudge. Short enough that the driver is
 # still deciding, long enough not to nag a counter that is serving somebody.
@@ -42,6 +42,15 @@ CHASE_AFTER_MINUTES = 90
 ROTATION_DAYS = 7
 
 URGENCY_ORDER = {"today": 0, "tomorrow": 1, "this_week": 2, "next_week": 3, "flexible": 4}
+
+# A lead that is finished with, for the purposes of "is there work to do". A recheck on a booked or lost
+# lead is not work, and neither is a "gone" on one.
+CLOSED_STATUSES = ("booked", "completed", "lost")
+
+# How many alternatives a "gone" answer is worth putting in front of a person. Three is what fits on a
+# desk card and what a driver can be offered in one message; more is a search, which is what the funnel
+# already was.
+GONE_ALTERNATIVES = 3
 
 MAX_ITEMS = 100
 
@@ -58,6 +67,22 @@ def _minutes(moment: Optional[datetime], now: datetime) -> Optional[int]:
     if moment is None:
         return None
     return max(0, int((now - moment).total_seconds() // 60))
+
+
+def _aware(value) -> Optional[datetime]:
+    """A timestamp as a timezone-aware datetime, from a column or from a JSON payload.
+
+    `shop_confirmation` is JSON, so its `recorded_at` comes back as a string. Both shapes reach the
+    lists below and both mean the same moment, so the tolerance lives here rather than at every use.
+    """
+    if value is None:
+        return None
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
 
 
 def recent_turns(session: Session, city_id, now: Optional[datetime] = None) -> dict:
@@ -170,7 +195,133 @@ def _waiting(session: Session, city: Optional[City], now: datetime) -> tuple[lis
     return workable, blocked
 
 
-def _awaiting_shop(session: Session, city: Optional[City], now: datetime) -> list[dict]:
+def _recheck(session: Session, city: Optional[City], now: datetime) -> list[dict]:
+    """Drivers who asked us to make a price true again, and nobody has answered them yet.
+
+    The quote page offers this tap once a price is more than a day old: the driver is telling us they
+    are still interested and that the number we sent is no longer trustworthy. That is the warmest
+    signal in the funnel and, until this existed, it landed in a column nobody read - the email went
+    out and the request had nowhere to live.
+
+    "Answered" means one of three things happened after the request: the shop confirmed again, a fresh
+    quote went out, or the driver accepted. Anything else is still open and sorts above everything.
+    """
+    q = (
+        select(Lead)
+        .options(joinedload(Lead.requested_city))
+        .where(Lead.recheck_requested_at.is_not(None), Lead.status.notin_(CLOSED_STATUSES))
+        .order_by(Lead.recheck_requested_at)
+        .limit(MAX_ITEMS)
+    )
+    if city is not None:
+        q = q.where(Lead.requested_city_id == city.id)
+    leads = list(session.scalars(q).unique().all())
+    if not leads:
+        return []
+
+    # One query for every quote these leads have, newest last, rather than one per lead.
+    quotes: dict = {}
+    for quote in session.scalars(
+        select(Quote).where(Quote.lead_id.in_([lead.id for lead in leads]))
+        .order_by(Quote.created_at)
+    ).all():
+        quotes[quote.lead_id] = quote
+
+    shops = {}
+    shop_ids = {lead.assigned_shop_id for lead in leads if lead.assigned_shop_id}
+    if shop_ids:
+        shops = {shop.id: shop for shop in session.scalars(select(Shop).where(Shop.id.in_(shop_ids)))}
+
+    out = []
+    for lead in leads:
+        requested = _aware(lead.recheck_requested_at)
+        confirmed = _aware(lead.shop_confirmed_at)
+        quote = quotes.get(lead.id)
+        sent = _aware(quote.sent_at) if quote is not None else None
+        accepted = _aware(quote.accepted_at) if quote is not None else None
+        if any(moment is not None and moment > requested for moment in (confirmed, sent, accepted)):
+            continue  # answered: a fresh answer, a fresh quote, or an acceptance
+        shop = shops.get(lead.assigned_shop_id)
+        out.append({
+            "lead_id": str(lead.id),
+            "reference": _reference(lead),
+            "city": lead.requested_city.name if lead.requested_city else None,
+            "tire_size": lead.tire_size,
+            "need": lead.need_type,
+            "shop_id": str(shop.id) if shop else None,
+            "shop_name": shop.name if shop else None,
+            "shop_phone": shop.phone if shop else None,
+            "price_all_in_cents": quote.price_all_in_cents if quote is not None else None,
+            "quote_status": quote.status if quote is not None else None,
+            "requested_at": requested.isoformat() if requested else None,
+            # Counted from the request, not from the check: how long the driver has been waiting on us
+            # is the number that decides whether we deserve the second chance they just offered.
+            "waiting_minutes": _minutes(requested, now),
+            "why_now": ("the driver asked for a fresh check and is still waiting"
+                        if _minutes(requested, now) is not None else "fresh check requested"),
+        })
+    return out
+
+
+def _gone(session: Session, city: Optional[City], now: datetime) -> list[dict]:
+    """A shop said it cannot do this one, with what to offer instead.
+
+    The shop's "gone" answer used to record the outcome and nothing else: the lead kept its assignment,
+    the chase list kept asking a shop that had already said no, and the driver's confirmation email
+    promised "the closest alternatives" that no code produced. `routing.candidates` already ranks every
+    active offer in the city, so the alternatives existed - they were simply never attached to the
+    answer. This attaches them, excluding the shop that said no, and takes the lead off the chase list.
+    """
+    q = (
+        select(Lead)
+        .options(joinedload(Lead.requested_city))
+        .where(Lead.assigned_shop_id.is_not(None), Lead.shop_confirmed_at.is_(None),
+               Lead.status.in_(("new", "matched")))
+        .order_by(Lead.created_at)
+        .limit(MAX_ITEMS)
+    )
+    if city is not None:
+        q = q.where(Lead.requested_city_id == city.id)
+    leads = [lead for lead in session.scalars(q).unique().all()
+             if (lead.shop_confirmation or {}).get("outcome") == "unavailable"]
+    if not leads:
+        return []
+
+    shop_ids = {lead.assigned_shop_id for lead in leads}
+    shops = {shop.id: shop for shop in session.scalars(select(Shop).where(Shop.id.in_(shop_ids)))}
+    out = []
+    for lead in leads:
+        shop = shops.get(lead.assigned_shop_id)
+        pool = routing.candidates(session, lead)
+        said_no = str(lead.assigned_shop_id)
+        # The shop that just said no is not an alternative. Exact matches first, then near misses - the
+        # operator's judgement about "close enough" is the same one `routing.candidates` already encodes.
+        matches = [c for c in pool.get("matches", []) if c["shop_id"] != said_no]
+        near = [c for c in pool.get("near_misses", []) if c["shop_id"] != said_no]
+        answered_at = _aware((lead.shop_confirmation or {}).get("recorded_at"))
+        out.append({
+            "lead_id": str(lead.id),
+            "reference": _reference(lead),
+            "city": lead.requested_city.name if lead.requested_city else None,
+            "tire_size": pool.get("tire_size") or lead.tire_size,
+            "need": lead.need_type,
+            "need_label": pool.get("need_label"),
+            "gone_shop_id": said_no,
+            "gone_shop_name": shop.name if shop else None,
+            "answer_note": (lead.shop_confirmation or {}).get("note"),
+            "answered_at": answered_at.isoformat() if answered_at else None,
+            "waiting_minutes": _minutes(answered_at, now),
+            "alternatives": (matches or near)[:GONE_ALTERNATIVES],
+            "exact": bool(matches),
+            "why_now": ("the shop said gone - offer the closest thing we can actually confirm"
+                        if (matches or near) else
+                        "the shop said gone and nothing else is priced: this is a shop call"),
+        })
+    return out
+
+
+def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
+                   skip: set = frozenset()) -> list[dict]:
     """Asked, not answered. The chase list - and the reason a driver waits instead of leaving."""
     q = (
         select(Lead)
@@ -182,7 +333,9 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime) -> lis
     )
     if city is not None:
         q = q.where(Lead.requested_city_id == city.id)
-    leads = list(session.scalars(q).unique().all())
+    # A lead whose shop already answered "gone" is not waiting on anybody: it left this list the moment
+    # the answer came in, which is what stops the desk chasing a shop that has said no.
+    leads = [lead for lead in session.scalars(q).unique().all() if lead.id not in skip]
     # One query for the shops rather than one per lead: at three hundred shops and a day of requests
     # that difference is the page loading or not.
     shop_ids = {lead.assigned_shop_id for lead in leads}
@@ -224,11 +377,16 @@ def queue(session: Session, city_slug: Optional[str] = None) -> dict:
         raise routing.RoutingError("That city is not in the directory.", 404)
 
     waiting, blocked = _waiting(session, city, now)
-    awaiting = _awaiting_shop(session, city, now)
+    recheck = _recheck(session, city, now)
+    gone = _gone(session, city, now)
+    awaiting = _awaiting_shop(session, city, now,
+                              skip={uuid.UUID(item["lead_id"]) for item in gone})
     nudge = _nudge(session, city)
 
     chases = [item for item in awaiting if item["chase"]]
     counts = {
+        "recheck": len(recheck),
+        "gone": len(gone),
         "waiting": len(waiting),
         "no_offer": len(blocked),
         "awaiting_shop": len(awaiting),
@@ -236,7 +394,17 @@ def queue(session: Session, city_slug: Optional[str] = None) -> dict:
         "nudge": len(nudge),
     }
 
-    if chases:
+    # A fresh check sorts first, above the chase list, because it is the only item on this screen where
+    # the driver has already been given a price and has come back to say it still matters. Everything
+    # below it is us waiting on someone else.
+    if recheck:
+        first = recheck[0]
+        waited = first["waiting_minutes"]
+        next_action = (f"Re-check {first['reference']}"
+                       + (f" at {first['tire_size']}" if first["tire_size"] else "")
+                       + (f" for {first['shop_name']}" if first["shop_name"] else "")
+                       + (f": the driver asked {waited} minutes ago." if waited is not None else "."))
+    elif chases:
         next_action = (f"Call {chases[0]['shop_name']} about {chases[0]['reference']}: "
                        f"asked {chases[0]['waiting_minutes']} minutes ago and no answer.")
     elif waiting:
@@ -249,6 +417,11 @@ def queue(session: Session, city_slug: Optional[str] = None) -> dict:
         next_action = "Everything asked is still fresh. Nothing to chase yet."
     elif nudge:
         next_action = f"Send this week's link to {nudge[0]['name']} before its prices fall off the site."
+    elif gone:
+        first = gone[0]
+        alternative = first["alternatives"][0]["shop_name"] if first["alternatives"] else None
+        next_action = (f"{first['gone_shop_name'] or 'The shop'} cannot do {first['reference']}"
+                       + (f". Offer {alternative}." if alternative else ". Nothing else is priced - call a shop."))
     elif blocked:
         next_action = f"No shop can answer {blocked[0]['reference']} yet. This is the next shop call."
     else:
@@ -260,6 +433,8 @@ def queue(session: Session, city_slug: Optional[str] = None) -> dict:
         "checked_at": now.isoformat(),
         "counts": counts,
         "next_action": next_action,
+        "recheck": recheck,
+        "gone": gone,
         "waiting": waiting,
         "no_offer": blocked,
         "awaiting_shop": awaiting,

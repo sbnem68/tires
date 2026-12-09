@@ -885,6 +885,39 @@ Any agent who discovers a necessary scope change, upgrade, or deviation must:
 
 Do not silently expand scope. Do not mark a change approved without Sam's confirmation.
 
+### 2026-12-09 — The warmest signal gets a row, and "gone" gets an answer (AG-0089)
+
+- Checkpoint: 9 (the desk) and the relay plan, Slice A of `RELAY_AUTOMATION_PLAN.md`
+- Type: Scope continuation of AG-0085's plan; the two defects are G2 and G3 in that plan's defect table
+- Proposed by: Sam, in the working thread: "check the full plan for the admin dashboards and interaction
+  with the users (drivers) and the shops ... make sure login is seamless", with the standing authority
+  "if you discover pieces that can be added to elevate it, application is approved", then "Start slice A:
+  put the recheck row on the desk and an honest gone answer"
+- Reason: two promises the build made to itself in writing and did not keep. `OPERATOR_DESK.md` says a
+  recheck "is the warmest thing in the funnel short of an acceptance - so call the shop before anything
+  else in the queue"; `recheck_requested_at` was read only by the quote page and the lead panel, and the
+  queue could not select it, so the email arrived and the request had nowhere to live. In the other
+  direction, the shop's reply page told the shop "the driver gets the closest alternatives" and the
+  driver's confirmation email said "we'll send the closest alternatives" - and nothing produced them
+  while the chase list kept ringing a shop that had already said no.
+- Impact: no migration, no route shape change, no seed change. `relay._recheck()` selects leads whose
+  request has not been answered by a newer confirmation, a newer sent quote or an acceptance, and returns
+  the reference, set, shop, price and minutes waited; `relay._gone()` turns a recorded "unavailable"
+  answer into a desk row carrying up to three real alternatives from `routing.candidates` with the shop
+  that said no filtered out, and `_awaiting_shop` now skips those leads so nobody chases a shop that has
+  answered. `queue()` gains `recheck` and `gone` counts and lists, and a recheck now outranks the chase
+  list in `next_action`; `desk.today()` carries both, counts them, and gives them the headline ahead of
+  receipts. Frontend: a "Asked for a fresh check" section and a "The shop said gone" section on
+  `AdminDeskPage`, with the alternatives, their prices and one link to act on each, plus two count tiles.
+  The two copy lines were corrected to what one operator can actually keep: the shop is told "We stop
+  asking about this one. No reply needed.", and the driver is told we will "come back with the closest
+  alternatives we can confirm".
+- Verified: backend 539 passed / 14 by-design failures locally against PostgreSQL 18 with the CI
+  deselects (17 new tests in `tests/test_checkpoint9_desk_recheck.py` and
+  `tests/test_checkpoint9_desk_gone.py`); frontend 282 passed across 27 suites; production build compiles.
+  The no-writes contract is unchanged - no route was added.
+- Status: on `build/slice-a`, awaiting PR review and merge. Merging deploys, as always.
+
 ### 2026-12-09 — The way in is an email, not a password (AG-0086)
 
 - Checkpoint: 12 (who works the desk), continuation of AG-0048/AG-0054/AG-0055

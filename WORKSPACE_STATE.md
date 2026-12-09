@@ -3,11 +3,44 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 12:50 EST (AG-0088 - PR #16 merged as `ca1e8c9` on Sam's "Merge it now". The access
+Updated: 2026-12-09, 18:40 EST (AG-0089 - Slice A of `RELAY_AUTOMATION_PLAN.md`. The recheck now has
+its own row at the top of Today and a "gone" answer now carries real alternatives; no migration, no route
+added, nothing deployed. On `build/slice-a`, awaiting review)
+
+Updated (previous): 2026-12-09, 12:50 EST (AG-0088 - PR #16 merged as `ca1e8c9` on Sam's "Merge it now". The access
 portal is **deployed**: the host reports `migration_revision: "0017"`, `/access` serves 200, and
 `/api/access/state` answers `can_email: false, transport: console, accounts: 0, desk_open: false`. One
 sentence corrected so an unissued token is told apart from a spent one. The portal cannot actually email
 until SMTP is set, and there are still no owner accounts - `ADMIN_TOKEN` is the only key)
+
+## Latest state (2026-12-09, AG-0089) - the warmest signal has a row, and "gone" has an answer
+
+Two promises the build made in writing and did not keep, closed on `build/slice-a`.
+
+- **The recheck row.** `quotes.request_recheck` stamps `lead.recheck_requested_at`, emails the desk, and
+  until now the request lived nowhere an operator looks: the queue selected `status == "new"` with no
+  shop assigned, and a recheck lead is already quoted. `relay._recheck()` now selects it while the
+  request is unanswered (no newer confirmation, no newer sent quote, no acceptance), returns the set, the
+  shop, the price and the minutes the driver has waited, and the queue puts it first - `counts["recheck"]`,
+  a `recheck` list, `next_action` ahead of the chase list, and the desk headline above receipts.
+- **The gone answer.** The shop was told "the driver gets the closest alternatives" and the driver was
+  told "we'll send the closest alternatives", and no code produced any, while the chase list kept ringing
+  a shop that had answered. `relay._gone()` now attaches up to three real alternatives from
+  `routing.candidates` (exact matches first, the shop that said no excluded), `_awaiting_shop` skips those
+  leads so nothing is chased twice, and both sentences were rewritten: the shop reads "We stop asking
+  about this one. No reply needed." and the driver reads "we'll come back with the closest alternatives we
+  can confirm". When nothing else in the city is priced, the row says that and the work is a call.
+- **Screens.** `AdminDeskPage` gained "Asked for a fresh check" and "The shop said gone" sections, two
+  count tiles, and one link per row that opens the lead to act; the gone row lists the alternatives with
+  prices and the reason each is a near miss.
+
+**Measured locally.** PostgreSQL 18.7 at `0017`, backend `539 passed, 14 deselected` with the exact CI
+deselect list (17 new tests), frontend `282 passed across 27 suites`, `yarn build` compiles. No route was
+added, so `tests/test_checkpoint2_no_writes.py` is untouched.
+
+**Not done, on purpose.** Nothing is merged, so the host is unchanged; the driver's quote page still shows
+no alternatives of its own - the promise is kept through one operator action on the desk, which is what
+the copy now says.
 
 ## Latest state (2026-12-09, AG-0088) - the portal is live, and the build's last blocker is a mailbox
 

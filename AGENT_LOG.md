@@ -72,14 +72,22 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 17:50 by AG-0088 (PR #16 **merged** as `ca1e8c9` on Sam's explicit "Merge it
+- Updated (UTC): 2026-12-09 22:40 by AG-0089 (Slice A of `RELAY_AUTOMATION_PLAN.md` on `build/slice-a`:
+  the recheck has a row at the top of Today (`relay._recheck`, ordered ahead of the chase list) and a
+  "gone" answer now carries up to three real alternatives from `routing.candidates` with the shop that
+  said no excluded (`relay._gone`), takes the lead off the chase list, and two copy lines were corrected to
+  what one operator action keeps. No migration, no route added, nothing deployed. Backend 539 passed / 14
+  by-design, frontend 282 across 27 suites, build compiles. **Awaiting Sam's word to merge.**)
+- Updated (previous, AG-0088): 2026-12-09 17:50 (PR #16 **merged** as `ca1e8c9` on Sam's explicit "Merge it
   now"; the hosted database is at `0017`, `/api/access/state` answers `can_email: false`,
   `transport: console`, `accounts: 0`, `/access` serves 200, and an unknown token now gets its own
   sentence. `main` at this commit. AG-0086 before it built the access portal: an emailed,
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
-- Branch / HEAD: `main` at this commit, on top of `ca1e8c9` (PR #16 merge) and `a6f639a` (AG-0085), which
+- Branch / HEAD: `build/slice-a` at this commit, cut from `191ecdc` on `main` (AG-0088's snapshot commit,
+  on top of `d0e5804` and `ca1e8c9`, the PR #16 merge). `main` is unchanged by this slice
+- Branch / HEAD (previous): `main` at AG-0088's commit, on top of `ca1e8c9` (PR #16 merge) and `a6f639a` (AG-0085), which
   sits on `1fa4ad7` (the PR #15 merge, carrying `64cd583` AG-0082 and `df3da85` AG-0083) and `d8844ca`
   (AG-0084). The `build/access-portal` branch is deleted; the hosted database is at `0017`. Before it `88d3fb8` (AG-0081), `62a2d92` (AG-0080),
   `fc965d5` (PR #14 merge), `8927dd0` (AG-0077 docs). The reconciliation branch is deleted
@@ -107,7 +115,11 @@ Updated by the most recent entry. Keep to one screen.
 - CI: green on `fc965d5`, `028e53b` and `1fa4ad7` (backend, frontend and log jobs). PR #15 was red on its first
   push - a renamed test lost its deselect entry (AG-0083) - and green after the fix.
   `.github/workflows/shop-nudges.yml` is daily at 13:00 UTC, dry unless dispatched to send
-- Test state (`main` at this commit, AG-0088): backend **522 passed / 14 by-design failures** (the named
+- Test state (`build/slice-a`, AG-0089): backend **539 passed / 14 by-design failures** (the same named
+  checkpoint0/1 set, untouched) with the CI deselect list against PostgreSQL 18.7; 17 of those tests are new
+  (`tests/test_checkpoint9_desk_recheck.py`, `tests/test_checkpoint9_desk_gone.py`). Frontend **282 of 282
+  across 27 suites**; production build compiles. CI for this branch runs once the PR exists
+- Test state (`main` at AG-0088's commit): backend **522 passed / 14 by-design failures** (the named
   checkpoint0/1 set, untouched) run locally against PostgreSQL 18.7 with the CI deselect list; frontend
   **279 of 279 across 27 suites**; production build compiles. CI: green on `e001c4d`, `dd568d2` and
   `6ee003d` before the merge, and **green on `main` at `d0e5804`** after it (backend, frontend and log)
@@ -121,8 +133,9 @@ Updated by the most recent entry. Keep to one screen.
   defines the same 45 cities, so a fresh environment reproduces production
 - Outstanding: `RELAY_AUTOMATION_PLAN.md` §9 lists the six decisions only Sam can take (SMTP and
   `EMAIL_REPLY_TO`, the first owner account, the §5.2 gate numbers, whether rung 3 ever auto-quotes, the
-  tax table, post-install feedback). Two code defects are scheduled there as slice A: a recheck has no row
-  on the desk, and a "gone" answer promises alternatives that are never sent
+  tax table, post-install feedback). Slice A (AG-0089) closed the two code defects on that list: the
+  recheck now has a row at the top of Today, and a "gone" answer now carries real alternatives and an
+  honest sentence. Slices B to F are still plan only
 - Outstanding: **SMTP, which is now the only thing between the deployed portal and a working sign-in** -
   `/access` is live and answers honestly (`can_email: false`, console transport) until `SMTP_*` and
   `EMAIL_REPLY_TO` are set; then the first owner account, because `accounts: 0` means the shared token is
@@ -174,6 +187,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
 | AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
+| AG-0089 | Perplexity Computer `/root` | Slice A of `RELAY_AUTOMATION_PLAN.md`: the recheck row on the desk (`relay._recheck`, count, first in `next_action` precedence, `desk.today` section) and an honest "gone" answer (`relay._gone` with real alternatives from `routing.candidates`, the lead leaves the chase list, two copy lines corrected) | `build/slice-a` | 2026-12-09 18:20 | done, this commit |
 
 ---
 
@@ -4346,4 +4360,77 @@ distinct because a person who half-copied a link should not go looking for who u
   first owner account (`cd backend && python -m adminauth --name "Name" --role owner --email you@example.com`),
   then open `/access`, type that address and confirm the emailed link opens `/admin/desk`. After that,
   `RELAY_AUTOMATION_PLAN.md` slice A
+- Snapshot updated: yes
+
+### AG-0089 — 2026-12-09 22:40 UTC — Slice A: the recheck row on the desk, and an honest "gone" answer
+
+- Agent / session: Perplexity Computer `/root`, this thread, on Sam's "Start slice A: put the recheck row on
+  the desk and an honest gone answer". Standing authority from the same thread: "if you discover pieces that
+  can be added to elevate it, application is approved"
+- Branch / base / HEAD: `build/slice-a` from `191ecdc` (main), ended at this commit. Nothing merged, nothing
+  deployed, no migration run
+- Checkpoint / authorisation: checkpoint 9 (the desk) plus `RELAY_AUTOMATION_PLAN.md` Slice A, which AG-0085
+  recorded and Sam approved by asking for it by name. The two defects are G2 and G3 in that plan's table
+- Scope claimed: `backend/relay.py`, `backend/desk.py`, `backend/shop_reply.py`, `backend/notifications.py`
+  (one sentence), two new backend test files, `frontend/src/pages/AdminDeskPage.jsx` and its test, and the
+  documents that described the old behaviour. Deliberately left alone: `routing.py`'s ranking (reused, not
+  rewritten), `tests/test_checkpoint2_no_writes.py` (no route was added), the quote page (the driver still
+  sees no alternatives of their own - that is Slice D), the schema (no migration), and the seed
+- Files changed: `backend/relay.py` (`_aware`, `CLOSED_STATUSES`, `GONE_ALTERNATIVES`, `_recheck`,
+  `_gone`, `_awaiting_shop(..., skip=...)`, two counts, two list keys, recheck first and gone third in
+  `next_action`), `backend/desk.py` (two counts, two lists, recheck and gone ahead of receipts in the
+  headline), `backend/shop_reply.py` (one hint), `backend/notifications.py` (one driver sentence),
+  `backend/tests/test_checkpoint9_desk_recheck.py` (new, 11 tests),
+  `backend/tests/test_checkpoint9_desk_gone.py` (new, 9 tests), `frontend/src/pages/AdminDeskPage.jsx`
+  (two sections, two count tiles), `frontend/src/pages/AdminDeskPage.test.jsx` (+3 tests, fixture), plus
+  `ROADMAP.md`, `WORKSPACE_STATE.md`, `RELAY_AUTOMATION_PLAN.md`, `OPERATOR_DESK.md`, `README.md` and this
+  log
+
+**G2, the recheck row.** `quotes.request_recheck` stamps `lead.recheck_requested_at`, writes the event and
+emails the desk. Until today the field was read only by the quote page and the lead panel: `relay._waiting`
+selects `status == "new"` with no shop assigned, and a recheck lead is already quoted, so the warmest
+signal in the funnel appeared on no list an operator works from. `relay._recheck()` is a third list: leads
+with a request that has not been answered by a newer confirmation, a newer sent quote or an acceptance,
+carrying the reference, the set, the shop, the price and the minutes the driver has waited. It leads
+`next_action` ("Re-check T4T-4870 at 205/55R16 for Mountain Tire Centre: the driver asked 540 minutes
+ago."), it is the first section on `Today`, and it owns the headline. The tests pin the three ways it
+leaves - a fresh quote, a second confirmation, a booking - because a row that stays after the work is done
+teaches the operator to ignore the section.
+
+**G3, the honest gone.** The shop's page said "the driver gets the closest alternatives" and the driver's
+confirmation email said "we'll send the closest alternatives", and no code produced any: the answer was
+recorded, the lead kept its assignment, and the chase list rang a shop that had already said no.
+`relay._gone()` reuses `routing.candidates` - already ranked, already aware of sizes and near misses - and
+returns up to three alternatives with the shop that said no filtered out, exact matches first. The desk row
+names the shop that said no, its note, the minutes since, and each alternative with its price and the
+reason it is a near miss; one link opens the lead to ask the next shop. `_awaiting_shop` takes a `skip`
+set so those leads leave the chase list the moment the answer lands. When nothing else in the city is
+priced the row says so and the work is a call - the honest answer, not an invented list. Both copy lines
+were rewritten to what one operator action keeps: the shop reads "We stop asking about this one. No reply
+needed." and the driver reads "we'll come back with the closest alternatives we can confirm".
+
+- Commands run: `python3 -m pytest -n 0 -q tests/test_checkpoint9_desk_recheck.py tests/test_checkpoint9_desk_gone.py`
+  (11 + 9 passed after two fixes below), the full backend suite with the fourteen CI deselects,
+  `CI=true corepack yarn test --watchAll=false`, `CI=false corepack yarn build`,
+  `python3 scripts/agent_log_check.py`, `git push`
+- Tests: **backend 539 passed / 14 deselected** (522 before this slice, +17), the fourteen deselects being
+  the named checkpoint0/1 set and unchanged; **frontend 282 passed across 27 suites** (279 before, +3);
+  `yarn build` compiles. `tests/test_checkpoint2_no_writes.py` untouched and passing, because no route was
+  added. Two failures were found and fixed while writing the tests: `shop_confirmation` stores
+  `recorded_at` as a JSON string, so `_aware` now parses strings as well as datetimes; and the desk headline
+  fell through to the receipts sentence when a gone row existed, which would have printed "No driver is
+  waiting" with a driver on the screen - gone now outranks receipts there
+- Decisions / approvals: Sam's instruction, taken literally - one slice, the two defects, nothing else.
+  No schema change, so no migration and no deployment risk beyond the usual merge. The driver's quote page
+  was left without alternatives on purpose: the promise is kept through one operator action, and the copy
+  now says exactly that, which is cheaper and more honest than a page that cannot quote. Automation of the
+  next ask remains gated on §5.2, untouched
+- Blockers / risks: the branch is unshipped, so the host still runs the old desk. The gone row's
+  alternatives are only as good as the offers: a city with one priced shop produces an empty list and a
+  call, which is stated rather than hidden. `_gone` and `_recheck` each add one query per queue read, both
+  bounded by `MAX_ITEMS`. A lead whose shop answered "gone" and then had a *second* shop confirm needs
+  nothing from this slice, but a lead that answers "alternative" (a near miss, recorded as
+  `shop_confirmation`) is still not on the desk - that is G-something in the plan, not this slice
+- Next action: open the PR against `main`, watch CI (backend, frontend, log), then ask Sam for the word to
+  merge - merging deploys, and this slice needs no migration
 - Snapshot updated: yes
