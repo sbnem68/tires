@@ -142,8 +142,9 @@ newest entry and its Status Snapshot for the one-screen version of this file and
   south demo shop has listed a used set since AG-0026. `scripts/agent_log_check.py` reports one
   pre-existing problem, AG-0022 missing its `Files changed` field; it is left uncorrected because the
   log is append-only.
-- Latest migration head: `0010_admin_users` locally (the `admin_users` table, applied to the local test
-  database only; never run against a hosted database). The migration does not carry a token from the
+- Latest migration head: `0011_scheduler_role` locally (widens the `admin_users` role check so a
+  `scheduler` account can exist; applied to the local test database only; never run against a hosted
+  database). Before it, `0010_admin_users`. The migration does not carry a token from the
   old world into the new one - the shared `ADMIN_TOKEN` keeps working until the first owner account
   exists, so the first owner is created with it and the env var can then be removed. Before it,
   `0009_lead_recheck_requested` and `0008_lead_ask_reply_token` locally (one nullable, unique column on `leads`;
@@ -194,7 +195,10 @@ newest entry and its Status Snapshot for the one-screen version of this file and
   paused, demo, already sent); `POST /api/admin/receipts/run` is a dry run unless `?confirm=true`, and
   then sends each due shop once and stamps `shops.receipt_sent_at` only on success, so a failed send
   leaves the shop due. Demo shops and non-`active` shops are never emailed. 9 new backend tests; the
-  runbook section is in `OPERATOR_DESK.md`.
+  runbook section is in `OPERATOR_DESK.md`. Since AG-0051 it also has a clock:
+  `.github/workflows/monday-receipts.yml` calls the same two routes at 13:00 UTC on Mondays as a
+  `scheduler` account (7 new backend tests), inert until `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` are set
+  and, in production, still dependent on SMTP being configured.
 - Operator desk (AG-0030, local only): `OPERATOR_DESK.md` is the runbook. `GET /api/admin/relay/queue`
   returns the chase list, the waiting requests with their three best shops and a turn count, and the
   shops to nudge, in one read-only response; the shop's page shows how much of its listing is used and

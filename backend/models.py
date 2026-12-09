@@ -519,7 +519,10 @@ class Quote(Base, Timestamps):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
-ADMIN_ROLES = ("owner", "operator")
+# `scheduler` is a machine, not a person: it may start the weekly receipt run and read what is due, and
+# nothing else. Keeping it a role rather than a second shared secret means it is revoked like anyone
+# else, and a leaked cron credential cannot read a lead or hand out access.
+ADMIN_ROLES = ("owner", "operator", "scheduler")
 
 
 class AdminUser(Base, Timestamps):

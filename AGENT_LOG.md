@@ -72,10 +72,10 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 08:20 by AG-0050 (the Wheel-Size credit demoted from a headline to a 14px
-  line; the free-tier terms forbid removing it. Times are indicative - treat the sequence of entries,
-  not the clock, as the order)
-- Branch / HEAD: `main` at AG-0050's commit (its parent is AG-0049's commit `9c81b2a`)
+- Updated (UTC): 2026-12-09 08:45 by AG-0051 (the Monday receipt run now has a trigger and a
+  least-privilege `scheduler` role. Times are indicative - treat the sequence of entries, not the clock,
+  as the order)
+- Branch / HEAD: `main` at AG-0051's commit (its parent is AG-0050's commit `9c148c3`)
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
   2026-12-08; CP7 approved 2026-12-08 with conditions; CP8 approved 2026-12-08 with all five of its
   deliverables built, plus the driver's page at `/q/{token}`, the email that carries the link, and
@@ -100,13 +100,13 @@ Updated by the most recent entry. Keep to one screen.
   can only touch that one shop's own offers. All are asserted by name in
   `tests/test_checkpoint2_no_writes.py`. The shop-reply GET is deliberately read-only: a mail scanner
   must not be able to answer for a shop
-- Test state (local, last full run, AG-0050): frontend 220 of 220 across 19 suites; backend 396 pass /
+- Test state (local, last full run, AG-0051): frontend 220 of 220 across 19 suites; backend 403 pass /
   14 by-design failures (9 full-28-city directory tests in `test_checkpoint0` including the staging
   architecture-endpoint test, and 5 in `test_checkpoint1` including
   `test_no_public_write_endpoints_exist`); production build compiles. The suite was rebuilt from an
   empty database in this session: `alembic upgrade head`, `seed.py --review-cities-only
   --with-demo-offers`, which reproduces the documented 357/14 baseline at the parent commit
-- Migration head: `0010_admin_users` locally (single head, applied to the local test database only).
+- Migration head: `0011_scheduler_role` locally (single head, applied to the local test database only).
   Supabase is still at `0004` and has not been migrated; `0005`-`0010` are unapplied there. AG-0041 to AG-0043 added no
   migration - the shop's time rides inside the existing `leads.shop_confirmation` JSON, and AG-0044
   and AG-0045 added none either: the notice is one constant, the promise is one sentence, AG-0046
@@ -130,9 +130,11 @@ Updated by the most recent entry. Keep to one screen.
      token shown once and stored as a hash; owner can add and revoke, operator works the desk; the
      shared token keeps working only until the first owner exists; the person's name lands on the
      quote, the booking and the recorded visit.
-  3. **A Monday scheduler for the receipt run** - NOT STARTED. Today the weekly run is a click on
-     `/admin/desk`; `POST /api/admin/receipts/run` is idempotent (`receipt_sent_at`), so this is a
-     trigger, not new logic.
+  3. **A Monday scheduler for the receipt run** - DONE (AG-0051). `.github/workflows/monday-receipts.yml`
+     fires at 13:00 UTC on Mondays, reads what is due, then sends, and fails the job when a send fails. It
+     signs in as a `scheduler` account (migration `0011`), which the admin API refuses on every route
+     except the two receipt ones. Inert until `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` are set, and send
+     nothing in production until SMTP is configured.
   4. **RLS on Supabase** - NOT STARTED. 17 tables have RLS disabled; backend-only access today. The
      remediation SQL exists but has deliberately not been applied; it needs Sam's eyes first.
   5. **SMS** - NOT STARTED, and blocked outside code: Twilio, Canadian A2P registration and a stop
@@ -2416,4 +2418,58 @@ read the "Half-written" block before you touch code.
   templates may not contain navigation elements - both are true today (the wizard is public and the
   widget holds only the finder) and both should be rechecked at deployment
 - Next action: the Monday scheduler, built in this same session as AG-0051
+- Snapshot updated: yes
+
+### AG-0051 — 2026-12-09 08:45 UTC — The Monday run stops being a click
+
+- Agent / session: Perplexity Computer `/root`, this thread, continuing from AG-0050. Sam asked to
+  "resolve and build / correct" item 3 after the verification of the build state
+- Branch / base / HEAD: `main` from `9c148c3` (AG-0050), ended at this entry's commit
+- Checkpoint / authorisation: CP7 conditions plus Sam's standing approval of the build order in the
+  Status Snapshot. Sam asked for this item by name; nothing about leads, offers, shops or quotes changed
+- Scope claimed: a trigger for the already idempotent `POST /api/admin/receipts/run`, and the smallest
+  credential that can pull it. Deliberately left alone: the receipt logic and its wording, the desk, the
+  dry-run default, RLS (item 4) and SMS (item 5)
+- Files changed: `.github/workflows/monday-receipts.yml` (new), `backend/models.py` (`ADMIN_ROLES`),
+  `backend/alembic/versions/0011_scheduler_role.py` (new), `backend/admin_api.py` (`SCHEDULER_PATHS`,
+  the gate inside `require_admin`), `backend/adminauth.py` (role list in the refusal sentence),
+  `backend/tests/test_checkpoint9_receipt_scheduler.py` (new, 7 tests), `OPERATOR_DESK.md`,
+  `WORKSPACE_STATE.md`, `AGENT_LOG.md`
+- Commands run: provisioned PostgreSQL 18 in this sandbox (none was installed) and rebuilt the documented
+  baseline before touching anything - `alembic upgrade head`, `seed.py --review-cities-only
+  --with-demo-offers`, `python -m pytest -n 0 -q` -> 396 pass / 14 by-design failures, exactly the number
+  the snapshot claims; `alembic upgrade head` (`0010` -> `0011`); the new file alone (7 pass); the full
+  suite again (403 pass, same 14); the workflow exercised end to end against a throwaway `receipts_demo`
+  database with a real uvicorn server - first run due 1 / sent 1, second run due 0 / sent 0, a run with
+  `NOTIFY_TRANSPORT=none` exits 1 and leaves the shop due, and a run with no secrets set fails on the
+  first step with the sentence that names both missing secrets
+- Tests: backend 396 -> 403 pass, 14 by-design failures unchanged. The new tests hold: the machine can
+  read what is due and start the run; a scheduled send stamps the shop and the second run sends nothing;
+  the same token gets 403 on leads, desk, accounts, shops and prospects; it cannot create an account; a
+  revoke stops it on the very next request; an operator is untouched by the gate; and a role called
+  anything but owner, operator or scheduler is refused
+- Decisions / approvals: (a) The trigger is GitHub Actions, not Railway cron, because deployment is not
+  authorised and there is no Railway service behind `t4.up.railway.app`; the workflow is inert until two
+  repository secrets exist, and it says so on the first step instead of failing obscurely. (b) The
+  credential is a new `scheduler` role rather than an operator account. An operator can read every lead
+  and change every shop; an unattended cron holding that is a worse deal than the shared token AG-0048
+  removed. The role is a check constraint of its own (migration `0011`), and the gate is a two-path
+  allow-list inside `require_admin`, so the narrowing is in one place and one test file. (c) 13:00 UTC on
+  Mondays: 08:00 Toronto in winter, 09:00 in summer, with a line in the workflow saying so, because a
+  hard-coded UTC hour drifts against the thing it is named after. (d) `concurrency: monday-receipts`
+  with no cancellation, so a manual dispatch and the clock cannot interleave; the endpoint's own
+  `receipt_sent_at` stamp covers the rest, and a residual same-second race between two separate runners
+  is possible in theory and not worth a job table. (e) A failed send fails the job on purpose - the shop
+  stays due for the next run, but a red run is how anybody notices the mail server is down. (f) The
+  scheduled run sends; a manual dispatch defaults to a dry run
+- Blockers / risks: the run is armed but not live. `NOTIFY_TRANSPORT` defaults to `console` on staging
+  and `none` in production, so a scheduled run against production today would fail loudly and send
+  nothing until SMTP is configured; that is the same blocker the desk has, now visible on a Monday.
+  `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` must be added before the clock does anything. Creating the
+  account needs a database to write to: `python -m adminauth --name "Monday receipts" --role scheduler`
+  from `backend/` against the deployed `DATABASE_URL`, and the token is shown once. This sandbox's
+  workflow file has not run on GitHub's runners - the step scripts were executed locally against a real
+  server, which is the same shell, not the same runner
+- Next action: item 4, RLS on Supabase, or the listing-clarity slice Sam asked for in this thread
+  (pair versus set, per-tire estimate, a confirmation in the relay) - whichever Sam names first
 - Snapshot updated: yes

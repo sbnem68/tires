@@ -33,7 +33,13 @@ import routing
 import visits as visit_rules
 
 
-def require_admin(authorization: str = Header(default=""),
+# The only two paths a `scheduler` account may reach. The Monday run needs both: one to see what is due
+# and one to send it. Any other admin route is closed to it, so an unattended credential that leaks can
+# start a receipt run and cannot read a lead, change a shop or hand out access.
+SCHEDULER_PATHS = frozenset({"/api/admin/receipts/due", "/api/admin/receipts/run"})
+
+
+def require_admin(request: Request, authorization: str = Header(default=""),
                   session: Session = Depends(get_session)) -> adminauth.Who:
     """Who is making this request. An account token first, then the bootstrap shared token.
 
@@ -44,6 +50,10 @@ def require_admin(authorization: str = Header(default=""),
     who = adminauth.who_from_token(session, supplied) if supplied else None
     if who is None:
         raise HTTPException(status_code=401, detail="Admin token required")
+    if who.role == "scheduler" and request.url.path.rstrip("/") not in SCHEDULER_PATHS:
+        # 403, not 401: the credential is real, it is simply not allowed to be here.
+        raise HTTPException(status_code=403,
+                            detail="This account can only start the receipt run.")
     return who
 
 

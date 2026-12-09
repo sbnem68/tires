@@ -1,0 +1,119 @@
+# The Monday receipt run, started by a clock instead of by somebody remembering.
+#
+# The logic already existed: POST /api/admin/receipts/run is idempotent because a successful send
+# stamps shops.receipt_sent_at, so running it twice in one week sends nothing the second time. What was
+# missing was a trigger. This workflow is the trigger and nothing else - it holds one narrow credential
+# (a `scheduler` account, which the admin API refuses on every route except these two) and no business
+# logic, so the runbook still lives in backend/receipt.py.
+#
+# Two repository secrets arm it:
+#   ADMIN_BASE_URL     e.g. https://t4t.up.railway.app   (no trailing slash)
+#   SCHEDULER_TOKEN    the token printed once by: python -m adminauth --name "Monday receipts" \
+#                                                      --role scheduler
+# Until both exist the workflow stops at the first step with a sentence rather than a stack trace.
+name: Monday receipts
+
+on:
+  schedule:
+    # 13:00 UTC Monday. That is 08:00 in Toronto in winter and 09:00 in summer, which is the Monday
+    # morning the receipts are written for; a store that adjusts for the season moves this line.
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Actually send. Leave false to preview who is due."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A second run must never overlap a first one: the endpoint is idempotent, but two overlapping runs
+# could each read the due list before either stamps a shop.
+concurrency:
+  group: monday-receipts
+  cancel-in-progress: false
+
+jobs:
+  receipts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: ${{ secrets.ADMIN_BASE_URL }}
+      TOKEN: ${{ secrets.SCHEDULER_TOKEN }}
+    steps:
+      - name: Check the run is armed
+        run: |
+          set -eu
+          missing=""
+          [ -n "${BASE_URL}" ] || missing="${missing} ADMIN_BASE_URL"
+          [ -n "${TOKEN}" ] || missing="${missing} SCHEDULER_TOKEN"
+          if [ -n "${missing}" ]; then
+            echo "::error::The Monday run is not armed: missing repository secret(s):${missing}"
+            echo "Create the account with 'python -m adminauth --name \"Monday receipts\" --role scheduler'" \
+                 "from backend/ and store the printed token as SCHEDULER_TOKEN; store the app's URL as ADMIN_BASE_URL." >&2
+            exit 1
+          fi
+          echo "BASE_URL=${BASE_URL%/}" >> "$GITHUB_ENV"
+
+      - name: Who is due, and who is not
+        run: |
+          set -eu
+          code=$(curl -sS -o due.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/receipts/due" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::Could not read the due list (HTTP ${code})."
+            cat due.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os
+          body = json.load(open("due.json"))
+          due, skipped = body.get("due", []), body.get("skipped", [])
+          print(f"Due: {len(due)}   Skipped: {len(skipped)}")
+          for row in due:
+              print(f"  DUE     {row['shop_name']} ({row['city']}) - {row['summary']}")
+          for row in skipped:
+              print(f"  skipped {row['shop_name']} - {row['reason']}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"## Monday receipts\n\nDue: **{len(due)}**, skipped: {len(skipped)}\n\n")
+              for row in due:
+                  summary.write(f"- {row['shop_name']} ({row['city']}) - {row['summary']}\n")
+              for row in skipped:
+                  summary.write(f"- skipped: {row['shop_name']} - {row['reason']}\n")
+          PY
+
+      - name: Send
+        # The clock sends; a manual dispatch sends only when asked to.
+        if: github.event_name == 'schedule' || inputs.confirm
+        run: |
+          set -eu
+          code=$(curl -sS -o sent.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/receipts/run?confirm=true" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::The run was refused (HTTP ${code})."
+            cat sent.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os, sys
+          body = json.load(open("sent.json"))
+          sent, failed = body.get("sent", []), body.get("failed", [])
+          print(f"Sent: {len(sent)}   Failed: {len(failed)}")
+          for row in sent:
+              print(f"  sent   {row['shop_name']} ({row['transport']})")
+          for row in failed:
+              print(f"  FAILED {row['shop_name']} - {row.get('error')}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"\nSent: **{len(sent)}**, failed: **{len(failed)}**\n")
+              for row in failed:
+                  summary.write(f"- failed: {row['shop_name']} - {row.get('error')}\n")
+          # A failed send leaves the shop due, so the next run retries it. Fail the job anyway: a
+          # red run is how anybody notices that the mail server is not sending.
+          if failed:
+              sys.exit(1)
+          PY

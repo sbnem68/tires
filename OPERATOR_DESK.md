@@ -198,9 +198,43 @@ week can never go out twice. A delivery that fails leaves that shop due, so the 
 which is the behaviour you want when a mail server hiccups, and the reason the stamp is written only
 after the send succeeds.
 
-The run sends nothing to a demo shop and nothing to a shop that is not `active`. Between those two
-rules, and the one-per-week stamp, the run is safe to leave on a schedule later without a second
-opinion.
+The run sends nothing to a demo shop and nothing to a shop that is not `active`.
+
+### The clock that now starts it (AG-0051)
+
+`.github/workflows/monday-receipts.yml` runs the same two calls at 13:00 UTC every Monday - 08:00 in
+Toronto in winter, 09:00 in summer - so the Monday morning the receipt is written for no longer depends
+on somebody remembering. It is a trigger and nothing else: the wording, the rules and the stamp are all
+still in `backend/receipt.py`. If the schedule and this page ever disagree, `receipt.py` is right.
+
+Arming it, once, takes two repository secrets:
+
+- `ADMIN_BASE_URL` - the app's public address, no trailing slash (for example `https://t4t.up.railway.app`).
+- `SCHEDULER_TOKEN` - from a machine account that can do one thing. Create it against the deployed
+  database, from `backend/`:
+
+  ```
+  python -m adminauth --name "Monday receipts" --role scheduler
+  ```
+
+  The token is printed once and is not recoverable, so put it straight into the secret. The `scheduler`
+  role is not an operator: the admin API answers it on `/api/admin/receipts/due` and
+  `/api/admin/receipts/run`, and refuses it with a 403 everywhere else, including the accounts screen.
+  Revoke it from `/admin/accounts` like any other account if it ever leaks - the next request stops.
+
+Until both secrets exist the workflow stops at its first step and names the missing one, so a
+half-armed schedule is a red run with a sentence, not a mystery.
+
+What a run reports, and what to do with it:
+
+- The first step lists who is due and who was skipped, with the reason, into the job summary. Read it
+  the way you would read the desk: a shop skipped for "no email address" is a phone call, not a bug.
+- A send that fails fails the job. The shop stays due, so next Monday retries it, and the red run is how
+  anybody notices the mail server is down. **In production that failure is the expected state today**,
+  because `NOTIFY_TRANSPORT` defaults to `none` there and no `SMTP_*` values are set: the run will say so
+  in the failure line rather than pretend a receipt went out.
+- A manual dispatch from the Actions tab defaults to a dry run. Tick `confirm` to send on any other day,
+  which is what to do if a Monday is missed.
 
 ## What a full city looks like
 

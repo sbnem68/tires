@@ -86,7 +86,7 @@ def create(session: Session, name: str, role: str = "operator", email: Optional[
     if not name:
         raise AdminAuthError("An account needs a name.")
     if role not in ADMIN_ROLES:
-        raise AdminAuthError("Role must be owner or operator.")
+        raise AdminAuthError(f"Role must be one of: {', '.join(ADMIN_ROLES)}.")
     email = (email or "").strip() or None
     if email and ("@" not in email or " " in email or len(email) > 200):
         raise AdminAuthError("That does not look like an email address.")
