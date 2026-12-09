@@ -72,8 +72,8 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 15:25 by AG-0070 (proposal revision two: the on/off switch, the deep link,
-  `confirm-all`, and the two gates that stop a shop's update reaching a driver)
+- Updated (UTC): 2026-12-09 15:50 by AG-0071 (proposal revision three: the seven decisions taken in
+  section 10, the Wednesday nag replaced by `request_waiting`, `EMAIL_REPLY_TO` added)
 - Branch / HEAD: `main` at `68073a6` (the PR #8 merge), verified identical to `origin/main` before this
   entry's commit; this entry's commit is the new HEAD
 - Checkpoint status: CP0, CP1 approved; CP2 approved for development only; CP3-CP6 approved
@@ -106,9 +106,9 @@ Updated by the most recent entry. Keep to one screen.
   hamilton and toronto `live`, ottawa `onboarding`, four demo shops with ten active offers each
 - Where the build stands: the item-by-item list Sam set on 2026-12-09 lives in `WORKSPACE_STATE.md` and in
   AG-0046 onward. AG-0068 moved none of those items; it made the surfaces those items describe legible
-- Open item sharpened (AG-0070): the proposal now states that the email-to-driver loop cannot be closed
-  without two decisions - whether a shop's own price change inside +/-30% publishes without review, and
-  whether a shop activates on its first live price. Both are Sam's call, both are recorded in section 10
+- Open item closed (AG-0071): the two gates and the other five open questions are now decided in section
+  10 of `PROPOSAL_SHOP_NUDGES.md`, each with its reason, so the next agent implements rather than
+  re-litigates. Nothing sends until SMTP (D2) is set and a reply-to mailbox exists
 - Open item recorded, deliberately not built (AG-0069): "the deck offer page" is still ambiguous. There is
   no `/deck` route in this repository, so AG-0068 rebuilt the offer deck inside the wizard. If Sam meant a
   separate page, it is unstarted work, not a shipped one
@@ -144,6 +144,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0068 | Perplexity Computer `/root` | Interface pass on the public driver surfaces: design tokens and primitives in `index.css`, home, city hero, shell, sections, wizard layout and summary rail, vehicle and preferences steps, offer deck, request step, size-widget states; merged to `main` and deployed | `main` | 2026-12-09 13:05 | done, PR #8, this commit |
 | AG-0069 | Perplexity Computer `/root` | Proposal only: the shop nudge scheduler and the slot/pair upsell - `PROPOSAL_SHOP_NUDGES.md`; also records the deck-offer-page item as outstanding | `docs/agent-log-ag-0068` | 2026-12-09 14:55 | done, this commit |
 | AG-0070 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision two - the on/off switch, the email deep link, `confirm-all`, and the two gates (publish, activation) that stop an update reaching a driver | `docs/agent-log-ag-0068` | 2026-12-09 15:25 | done, this commit |
+| AG-0071 | Perplexity Computer `/root` | Proposal only: `PROPOSAL_SHOP_NUDGES.md` revision three - section 10 becomes seven taken decisions, the Wednesday reminder is cut for a `request_waiting` trigger, and `EMAIL_REPLY_TO` is added because the receipt tells shops to reply to a no-reply address | `docs/agent-log-ag-0068` | 2026-12-09 15:50 | done, this commit |
 
 ---
 
@@ -3388,4 +3389,41 @@ end in a queue are worse than no emails.
 - Blockers / risks: SMTP (D2) still gates every send; a self-publish band is a real trust decision about
   a signed shop's own number; the anchor `#shop-needing` is only a deep link once the page scrolls to it
 - Next action: on Sam's answers, P0 then P0.5 then P1. Nothing here is built
+- Snapshot updated: yes
+
+### AG-0071 — 2026-12-09 15:50 UTC — The plan takes its own decisions
+
+- Agent / session: Perplexity Computer `/root`, this thread, answering "do what you think is best for the
+  plan and make sure it is logged and updated in the repository"
+- Branch / base / HEAD: `docs/agent-log-ag-0068`, on top of AG-0070
+- Checkpoint / authorisation: still a proposal. No code, no route, no migration, no email sent
+- Scope claimed: `PROPOSAL_SHOP_NUDGES.md` revision three, plus this entry, the claim row and the snapshot
+- Files changed: `PROPOSAL_SHOP_NUDGES.md`, `AGENT_LOG.md`
+
+**The seven decisions, taken rather than asked** (each is in section 10 with its reason)
+
+1. Publish band in: a shop's own change inside ±30% of its last confirmed price goes live stamped
+   `confirmed_via="intake"`; outside the band it holds for review. Operator keeps unpublish and gets a
+   seven-day list of self-published prices.
+2. Activation automatic once: `onboarding -> active` on one fresh confirmed price, `install_capacity_per_day
+   > 0`, and an address. Recorded on the offer and shown on the operator screen, never silently.
+3. No Wednesday nag. A second weekly email fires only for `request_waiting` - a driver is waiting and the
+   shop's price for that size has lapsed. The honest reason for a second email is a person, not a calendar.
+4. One sender, one reply address. Automated mail goes out as `Tires4Today`; and because `EMAIL_FROM`
+   defaults to `no-reply@tires4today.ca` while the receipt says "reply to this email", the build adds
+   `EMAIL_REPLY_TO` and sets it on every message. Today a shop that replies is writing to nobody.
+5. STOP is handled by the one-tap quiet link, which is instant and needs no mailbox; a STOP reply is
+   honoured by hand and logged as `suppressed` until inbound parsing exists.
+6. Demo shops excluded in code and asserted in a test.
+7. Nothing is sold. Concierge extra slots stay free and every request for more is logged.
+
+- Commands run: `grep`/`sed` over `backend/settings.py`, `backend/notifications.py`, `backend/shop_reply.py`,
+  `backend/routing.py`; `python3 scripts/agent_log_check.py`
+- Tests: none run - no executable file changed
+- Decisions / approvals: the seven above are product decisions by delegation. What remains is a credential,
+  not a question: SMTP in Railway (D2) and the reply-to mailbox, then Sam's approval to start at P0
+- Blockers / risks: the ±30% band trusts a signed shop with its own number, which is why the operator keeps
+  unpublish and sees the self-published list; `request_waiting` depends on the lead's unanswered state,
+  so it must read `routing.record_answer`'s own definition rather than invent a second one
+- Next action: on SMTP plus approval, P0 (receipt link) then P0.5 (close the loop) then P1
 - Snapshot updated: yes

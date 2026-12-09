@@ -40,6 +40,15 @@ Status Snapshot for the one-screen version of this file)
   contact method and shows a receipt naming the frozen offer. 243 of 243 frontend tests pass, the build
   compiles, and the deploy was verified against the live bundle. The interface rules a next agent must
   follow are written down in `frontend/UI_SYSTEM.md` - read it before designing anything new
+- Latest slice (2026-12-09, AG-0069 to AG-0071): documentation only, nothing deployed and no product code
+  touched. `PROPOSAL_SHOP_NUDGES.md` plans the shop nudge scheduler: an on/off reminder switch
+  (`shops.nudge_opt_in`, default on), one deep link per email to `#shop-needing` plus a one-tap
+  "confirm all four", and the two gates that currently stop a shop's update reaching a driver (a changed
+  price goes to draft, and an `onboarding` shop cannot show prices at all). Section 10 takes the seven
+  decisions, including a +/-30% self-publish band, automatic activation on the first live price, cutting
+  the Wednesday reminder for a `request_waiting` trigger, and adding `EMAIL_REPLY_TO` because `EMAIL_FROM`
+  is `no-reply@tires4today.ca` while the receipt asks shops to reply. Blocked on SMTP (D2). The deck-offer
+  page item is recorded as outstanding, not shipped. Log checker: 71 entries
 - Latest slices (2026-12-09, AG-0064 to AG-0066): A9 answered by Sam and then measured - the live host reads
   Supabase, and that project is at `0012` with RLS on for 17 of 18 tables, zero policies, and the anon key
   refused with `42501` on `leads`, `shops`, `quotes`, `installs` and `admin_users`. Then
