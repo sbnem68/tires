@@ -78,6 +78,29 @@ one-time link.
   would be true of the desk and false here, and one screen saying both is how a shop stops believing
   either.
 
+## The walkthrough shop
+
+A demo shop cannot test this flow, because every router and every reminder skips a shop flagged `is_demo`.
+So there is one non-demo shop that exists only to be walked:
+
+```bash
+cd backend
+python seed.py --review-cities-only --with-demo-offers --with-test-shop
+```
+
+It is `test-shop-hamilton`, onboarding, non-demo, with an address, a phone and a sets-a-day figure, and a
+link of its own minted on creation. Two deliberate choices:
+
+- **Its email is blank.** The first thing it is meant to do is open its own page and fill that line in, which
+  is the card this document is about. Until it does, every reminder skips it with "no email address" - the
+  shop can see that by opening the page, not by being told.
+- **The seed never prints its link.** The token is the shop's whole credential; run it on a host and the
+  output is kept somewhere. The operator copies the link from Admin -> Shops, which is where a shop gets it
+  anyway. Re-running never rotates it, because a rotation would break a link someone already has.
+
+Re-running is safe. The shop is left alone until someone opens it, so delete it if it stops being useful -
+it is staging data, not a partner.
+
 ## Where the code is
 
 | Piece | File |

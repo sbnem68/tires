@@ -3,6 +3,14 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 15:05 EST (20:05 UTC, AG-0113 - **a shop that can actually be walked.** Every router
+and every reminder skips a demo shop, so the four demo partners can never prove the hub works.
+`seed.py --with-test-shop` creates one non-demo staging shop, `test-shop-hamilton` - onboarding, with an
+address, a phone, a sets-a-day figure and a link minted at creation - and never prints its token. Its email
+is blank on purpose: filling that line in on its own page is the first thing the hub is for. Backend
+**573 passed / 14 by-design**, frontend **306 across 29 suites**. PR **#27 merged** (`d30216d`); the hub PR
+is now **#29** into `main`, with this as its third commit. Not yet run against the hosted database.
+
 Updated: 2026-12-10, 14:35 EST (19:35 UTC, AG-0112 - **the hub card was walked in a browser and corrected.**
 Three defects the tests could not see: the "Check or change" control wrapped under its own text, the closed
 card repeated the visibility sentence already printed above it instead of naming the line to fix, and the
@@ -377,19 +385,18 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-10, AG-0112): `main` at `8e4f91f` - #24 (RLS `0019` plus the guard test) and #26
+- Current branch (2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
   (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. Two PRs are
   open and stacked: **#27** `fix/host-is-not-delivery` (one line - `can_deliver()` required a password, so
   the probe stops claiming delivery the page denies) and `feature/shop-hub` on top of it, which is this
-  slice and carries AG-0111 and AG-0112 (the second commit is the browser-found corrections, kept as a new
-  entry because the log is append only). The stack exists only because log ids must stay sequential: #27
-  writes AG-0110, so those entries are AG-0111 and AG-0112. Merge #27 first, then retarget the second PR
-  to `main`
-- Test state now (AG-0112): backend **570 passed / 14 by-design failed** (the documented 9 in
+  slice and carries AG-0111, AG-0112 and AG-0113 (the second commit is the browser-found corrections and
+  the third is the walkthrough shop, each kept as its own entry because the log is append only). The stack
+  existed only because log ids must stay sequential: #27 wrote AG-0110, so those entries are AG-0111 onward
+- Test state now (AG-0113): backend **573 passed / 14 by-design failed** (the documented 9 in
   `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
   the three-city preview plus demo offers), frontend **306 passed across 29 suites**, `CI=true yarn build`
-  compiles. Delete any local `walk-%` or `qa-%` shop before the backend run or the non-demo shop test fails with the
-  rest. Reseed with `python seed.py --review-cities-only --with-demo-offers` if the local database has been
+  compiles. Delete any local `walk-%`, `qa-%` or `test-shop-hamilton` row before the backend run or the non-demo shop
+  test fails with the rest. Reseed with `python seed.py --review-cities-only --with-demo-offers` if the local database has been
   emptied The frontend
   commands that work are in `frontend/UI_SYSTEM.md`: `CI=true npx craco test --watchAll=false` and
   `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`

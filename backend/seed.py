@@ -285,12 +285,78 @@ def seed_demo_offers(session: Session) -> dict:
     return {"shop": DEMO_SHOP["slug"], "offers": len(DEMO_OFFERS)}
 
 
+# A non-demo shop that exists for one reason: so a real notification can be walked end to end to the hub.
+# It starts where a real shop starts - onboarding, no email, no prices - because the first thing it is meant
+# to do is open its own page and fill the lines in. Its email stays blank on purpose: a blank one is what
+# makes the hub's details card the first thing that has to be used.
+TEST_SHOP = {
+    "slug": "test-shop-hamilton",
+    "name": "Test shop (Hamilton)",
+    "city_slug": "hamilton",
+    "status": "onboarding",
+    "is_demo": False,
+    "address": "1 James St N",
+    "phone": "905 555 0100",
+    "sells_used_tires": True,
+    "install_capacity_per_day": 4,
+    "nudge_opt_in": True,
+    "notes": "Walkthrough shop for the hub and the reminders. Not a partner, not demo-flagged, so the "
+             "nudge rules treat it the way they treat a real shop. Safe to re-run; safe to leave.",
+}
+
+
+def seed_test_shop(session: Session) -> dict:
+    """One non-demo staging shop with a link, idempotent, and no email until the shop gives one.
+
+    Idempotent by slug: re-running never creates a second shop and never rotates the link, because a
+    rotation would silently break the link someone had been given. Rotating is the admin route's job.
+    """
+    import settings
+
+    if settings.is_production():
+        raise RuntimeError("Refusing to seed a walkthrough shop outside staging or development.")
+
+    import intake
+    from models import Shop
+
+    city = session.scalars(select(City).where(City.slug == TEST_SHOP["city_slug"])).one_or_none()
+    if city is None:
+        raise RuntimeError("The walkthrough shop's city is not seeded; run the location seed first.")
+
+    values = {k: v for k, v in TEST_SHOP.items() if k != "city_slug"}
+    stmt = insert(Shop).values(city_id=city.id, **values)
+    shop_id = session.execute(stmt.on_conflict_do_update(
+        index_elements=["slug"],
+        set_={"name": values["name"], "status": values["status"], "is_demo": False,
+              "address": values["address"], "phone": values["phone"],
+              "sells_used_tires": values["sells_used_tires"],
+              "install_capacity_per_day": values["install_capacity_per_day"],
+              "nudge_opt_in": values["nudge_opt_in"], "notes": values["notes"],
+              "updated_at": func.now()},
+    ).returning(Shop.id)).scalar_one()
+
+    shop = session.get(Shop, shop_id)
+    minted = False
+    if not shop.intake_token:
+        intake.issue_token(session, shop)
+        minted = True
+    session.flush()
+    # The link is not printed: it is the shop's whole credential, and a seed usually runs somewhere its
+    # output is kept. The operator copies it from Admin -> Shops, which is where a shop gets it anyway.
+    return {"shop": TEST_SHOP["slug"], "token_minted": minted}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed the location directory.")
     parser.add_argument(
         "--review-cities-only",
         action="store_true",
         help="Seed only Ottawa, Toronto and Hamilton for the Replit preview.",
+    )
+    parser.add_argument(
+        "--with-test-shop",
+        action="store_true",
+        help="Also seed one non-demo walkthrough shop with its own link (staging/development only).",
     )
     parser.add_argument(
         "--with-demo-offers",
@@ -307,6 +373,7 @@ def main() -> None:
         else:
             totals = seed_locations(s)
         demo = seed_demo_offers(s) if args.with_demo_offers else None
+        test_shop = seed_test_shop(s) if args.with_test_shop else None
         s.commit()
     if args.review_cities_only:
         print("Restricted preview city seed complete.")
@@ -314,6 +381,9 @@ def main() -> None:
         print("Seed complete:", totals)
     if demo:
         print("Demo partner seeded:", demo)
+    if test_shop:
+        print("Walkthrough shop seeded:", test_shop)
+        print("Its link is on Admin -> Shops; it stays blank on email until the shop fills it in there.")
 
 
 if __name__ == "__main__":

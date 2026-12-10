@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 20:05 by AG-0113 (**a shop that can actually be walked into existence.** Every router and every reminder skips a demo shop, so the four demo partners can never prove the hub works: `seed.py --with-test-shop` now creates one non-demo staging shop, `test-shop-hamilton`, onboarding, with an address, a phone, a sets-a-day figure and a link minted at creation. Its email is blank on purpose - filling that line in on its own page is the first thing the hub is for - and the seed never prints the token, because the link is the shop's whole credential and a seed's output is usually kept. Verified on a local build: the page opened with the details card open and the line "There is no email on file, so the one message a week has nowhere to go", saving an address moved the preview's reason for that shop from `no email address` to `nothing waiting on this shop`. PR **#27 merged** as `d30216d`; the hub PR was auto-closed with its base branch and reopened as **#29** into `main`. Backend **573 passed / 14 by-design**, frontend **306 across 29 suites**. Still missing: an SMTP app password, and a run of this seed against the hosted database)
 - Updated (UTC): 2026-12-10 19:35 by AG-0112 (**the hub card was walked in a browser and corrected.** Three defects the tests could not see: the "Check or change" control wrapped under its own text, the card line repeated the visibility sentence instead of saying what the shop could do, and the "Saved" confirmation disappeared because saving reloads the page state and unmounts the card - the message is now handed to the page's notice, which survives the reload. A blank phone number no longer opens the form, because a missing phone hides nothing (requests reach the shop through us); the field stays editable under "Check or change". Branch `feature/shop-hub`, stacked on the still-unmerged #27. Backend **570 passed / 14 by-design**, frontend **306 across 29 suites**, build compiles. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 18:58 by AG-0111 (**the shop's details now live on the page the shop already opens.** `GET /api/shop/<token>` carries `profile`, and `ShopPage.jsx` renders a "Your shop details" card directly above the price sections - closed to one line when nothing is missing, open with the reason when a line is what hides every price, posting only the fields that changed to the endpoint the wizard already used. `main` is `8e4f91f`; this is a PR on `feature/shop-hub`, stacked on #27 because it writes the next log id. PR **#27** (`can_deliver` honesty, one line) is green and **still unmerged** - merging it deploys, and that was not authorised. Backend **570 passed / 14 by-design**, frontend **305 across 29 suites**, build compiles. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 17:58 by AG-0107 (**the merged frontend is confirmed live.** The Railway host
@@ -334,7 +335,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0088 | Perplexity Computer `/root` | PR #16 merged and the deploy measured at `0017`; a follow-up copy fix so an unknown token is told apart from a spent one, with a test. No schema, route shape or seed change | `main` | 2026-12-09 17:50 | in this commit |
 | AG-0111 | Perplexity Computer `/root` | The shop hub, slice one: the details the shop can now fix on the page it already opens - `intake.shop_view` carries `profile`, an inline `DetailsCard` in `ShopPage.jsx` above the prices, `docs/SHOP_HUB.md`, 2 backend + 4 frontend tests | `feature/shop-hub` | 2026-12-10 18:58 | in this commit |
 | AG-0112 | Perplexity Computer `/root` | Correction to AG-0111, same slice: three defects a browser found on the hub card (a wrapping toggle, a repeated visibility sentence, and a "Saved" confirmation that vanished when the card reloaded) fixed, plus a blank phone number no longer opening the form because it blocks nothing | `feature/shop-hub` | 2026-12-10 19:35 | in this commit |
-| AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
+
+| AG-0113 | Perplexity Computer `/root` | The walkthrough shop: `seed.py --with-test-shop` creates one non-demo staging shop (`test-shop-hamilton`) with its own link and a blank email, idempotent and never rotating the token; 3 tests; `docs/SHOP_HUB.md` and `README.md` say why a demo shop cannot stand in | `feature/shop-hub` | 2026-12-10 20:05 | in this commit || AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
 | AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 | AG-0089 | Perplexity Computer `/root` | Slice A of `RELAY_AUTOMATION_PLAN.md`: the recheck row on the desk (`relay._recheck`, count, first in `next_action` precedence, `desk.today` section) and an honest "gone" answer (`relay._gone` with real alternatives from `routing.candidates`, the lead leaves the chase list, two copy lines corrected) | `build/slice-a` | 2026-12-09 18:20 | done, this commit |
@@ -5572,3 +5574,61 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: Sam's word on merging #27, then retarget #28 at `main`; separately, decide tokens for the demo
   shops or stand up a fifth non-demo test shop so one real notification can be walked to the hub
+
+### AG-0113 — 2026-12-10 15:05 EST (20:05 UTC) — A shop that can actually be walked, because demo ones cannot
+
+- Agent / session: Perplexity Computer `/root`, on Sam's answer to "how should one real notification be
+  tested end to end": a **fifth non-demo test shop**, rather than tokens on the four demo shops
+- Branch / base / HEAD: `feature/shop-hub`, third commit. Deliberately the same branch as AG-0111/0112:
+  the log ids have to stay sequential over `main`, which ends at AG-0110, and that PR is unmerged, so a
+  separate branch would either collide on AG-0111 or carry the hub commits twice
+- Checkpoint / authorisation: CP7 -> shop surfaces. Sam named this option himself; the merge of #27 was
+  authorised in the same answer and is recorded below
+- Scope claimed: one seed flag, one shop definition, three tests, two documents. No route, no migration, no
+  change to the shop's page
+- The problem this solves, exactly: `nudges._reachable` skips `is_demo` shops, `access.request_shop` filters
+  them out, and the public query hides them. The four demo partners therefore cannot receive a reminder and
+  cannot demonstrate the flow the hub exists for. A fifth shop had to be real
+- What changed:
+  - `backend/seed.py` - `TEST_SHOP` and `seed_test_shop()`, behind `--with-test-shop`. Staging or
+    development only, like the demo seed. Idempotent by slug, and it mints the token **only when the shop
+    has none**, so a re-run never rotates a link someone was already given; rotating stays the admin route's
+    job. It prints the shop's slug and whether a token was minted - never the token, because the link is the
+    shop's whole credential and a seed's output is usually kept somewhere
+  - `backend/tests/test_walkthrough_shop.py` - 3 tests
+  - `docs/SHOP_HUB.md` - a "walkthrough shop" section: why a demo shop cannot stand in, why the email is
+    blank, why the link is not printed
+  - `README.md` - the seed command with its two flags
+- The two deliberate choices: **status `onboarding`**, because that is where a partner starts and the page
+  then shows the honest "no price can show yet" line the card exists to fix; and **no email**, because the
+  first thing the shop is meant to do is fill that line in on its own page
+- Files changed: `backend/seed.py`, `backend/tests/test_walkthrough_shop.py`, `docs/SHOP_HUB.md`,
+  `README.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `python seed.py --review-cities-only --with-demo-offers --with-test-shop` twice;
+  `pytest tests/test_walkthrough_shop.py -q`; full `pytest -n 2 --dist loadscope -q`;
+  `curl /api/shop/<token>`; `curl -H "Authorization: Bearer …" /api/admin/nudges/due`;
+  `python3 scripts/agent_log_check.py`
+- Tests: `test_walkthrough_shop.py` **3 passed**; full backend **573 passed / 14 by-design** (570 before,
+  3 new, baseline otherwise unchanged); frontend untouched this commit
+- New tests pin: the shop is non-demo, onboarding, has an address, a phone, a capacity and a working link,
+  and its email is blank; re-seeding neither duplicates the row nor rotates the token; the reminder preview
+  lists it with the reason "no email address", and filling that email in on the page removes that reason -
+  which is the walk, in one test
+- Verified on a local build, end to end: the page opened with the details card **open** and the line "There
+  is no email on file, so the one message a week has nowhere to go"; saving an address and an email gave
+  "Saved. The shop is onboarding, so no price can show yet."; and `/api/admin/nudges/due` then listed the
+  shop as skipped for "nothing waiting on this shop" instead of "no email address"
+- Local database kept at the documented seed: the walkthrough row was deleted again after the walk, so the
+  suite still reads 14 by-design failures rather than 15. Anyone who seeds the walkthrough shop locally has
+  to delete it before running the backend suite - recorded in `WORKSPACE_STATE.md`
+- Decisions / approvals: **#27 merged** as `d30216d` on Sam's "Merge #27 now". Its branch was deleted, which
+  auto-closed #28; the same commit range was reopened as **#29** into `main` (no rebase needed - the hub
+  branch already contained #27's commit and merged cleanly)
+- Blockers / risks: this seed has **not been run against the hosted database**. There is no admin route that
+  creates a shop, no database credential in this session and no Supabase connector connected, so creating
+  the row on the host needs one of: Sam running the command where `DATABASE_URL` is set, or a credential.
+  Until then the fifth shop exists only locally. The reminder also waits for its real first trigger - a shop
+  with no price yet hears nothing until two days have passed, so the first live notification is not instant
+- Snapshot updated: yes
+- Next action: run the seed against the hosted database, open the shop's link from Admin -> Shops, fill the
+  email in on the page, and watch `/api/admin/nudges/due` change its reason for that shop
