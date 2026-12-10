@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 19:30 by AG-0114 (**the fifth shop now exists on the hosted database, and the host is one merge behind it.** The Supabase connector was connected this session, so `test-shop-hamilton` was written straight into the hosted project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, an address, a phone, capacity 4, `nudge_opt_in`, a blank email and a 32-character url-safe link minted at creation - under `on conflict (slug) do nothing`, so a re-run adds nothing and rotates nothing. The token was never printed. Verified on the host, not locally: `GET /api/shop/<token>` returns 200 for the shop, `GET /shop/<token>` returns 200, `/api/health` is `0019`, `environment: "staging"`, `email` console-only. What that does **not** prove is the walk: the response has no `profile` key, so the host still serves `main` and the details card from **#29** is not deployed - the hosted row is necessary but not sufficient until #29 merges. Also corrects AG-0113: the host reports `staging`, so the seed's production guard was never the obstacle, the missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`). Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 20:05 by AG-0113 (**a shop that can actually be walked into existence.** Every router and every reminder skips a demo shop, so the four demo partners can never prove the hub works: `seed.py --with-test-shop` now creates one non-demo staging shop, `test-shop-hamilton`, onboarding, with an address, a phone, a sets-a-day figure and a link minted at creation. Its email is blank on purpose - filling that line in on its own page is the first thing the hub is for - and the seed never prints the token, because the link is the shop's whole credential and a seed's output is usually kept. Verified on a local build: the page opened with the details card open and the line "There is no email on file, so the one message a week has nowhere to go", saving an address moved the preview's reason for that shop from `no email address` to `nothing waiting on this shop`. PR **#27 merged** as `d30216d`; the hub PR was auto-closed with its base branch and reopened as **#29** into `main`. Backend **573 passed / 14 by-design**, frontend **306 across 29 suites**. Still missing: an SMTP app password, and a run of this seed against the hosted database)
 - Updated (UTC): 2026-12-10 19:35 by AG-0112 (**the hub card was walked in a browser and corrected.** Three defects the tests could not see: the "Check or change" control wrapped under its own text, the card line repeated the visibility sentence instead of saying what the shop could do, and the "Saved" confirmation disappeared because saving reloads the page state and unmounts the card - the message is now handed to the page's notice, which survives the reload. A blank phone number no longer opens the form, because a missing phone hides nothing (requests reach the shop through us); the field stays editable under "Check or change". Branch `feature/shop-hub`, stacked on the still-unmerged #27. Backend **570 passed / 14 by-design**, frontend **306 across 29 suites**, build compiles. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 18:58 by AG-0111 (**the shop's details now live on the page the shop already opens.** `GET /api/shop/<token>` carries `profile`, and `ShopPage.jsx` renders a "Your shop details" card directly above the price sections - closed to one line when nothing is missing, open with the reason when a line is what hides every price, posting only the fields that changed to the endpoint the wizard already used. `main` is `8e4f91f`; this is a PR on `feature/shop-hub`, stacked on #27 because it writes the next log id. PR **#27** (`can_deliver` honesty, one line) is green and **still unmerged** - merging it deploys, and that was not authorised. Backend **570 passed / 14 by-design**, frontend **305 across 29 suites**, build compiles. Still missing: an SMTP app password)
@@ -336,7 +337,9 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0111 | Perplexity Computer `/root` | The shop hub, slice one: the details the shop can now fix on the page it already opens - `intake.shop_view` carries `profile`, an inline `DetailsCard` in `ShopPage.jsx` above the prices, `docs/SHOP_HUB.md`, 2 backend + 4 frontend tests | `feature/shop-hub` | 2026-12-10 18:58 | in this commit |
 | AG-0112 | Perplexity Computer `/root` | Correction to AG-0111, same slice: three defects a browser found on the hub card (a wrapping toggle, a repeated visibility sentence, and a "Saved" confirmation that vanished when the card reloaded) fixed, plus a blank phone number no longer opening the form because it blocks nothing | `feature/shop-hub` | 2026-12-10 19:35 | in this commit |
 
-| AG-0113 | Perplexity Computer `/root` | The walkthrough shop: `seed.py --with-test-shop` creates one non-demo staging shop (`test-shop-hamilton`) with its own link and a blank email, idempotent and never rotating the token; 3 tests; `docs/SHOP_HUB.md` and `README.md` say why a demo shop cannot stand in | `feature/shop-hub` | 2026-12-10 20:05 | in this commit || AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
+| AG-0113 | Perplexity Computer `/root` | The walkthrough shop: `seed.py --with-test-shop` creates one non-demo staging shop (`test-shop-hamilton`) with its own link and a blank email, idempotent and never rotating the token; 3 tests; `docs/SHOP_HUB.md` and `README.md` say why a demo shop cannot stand in | `feature/shop-hub` | 2026-12-10 20:05 | in this commit |
+| AG-0114 | Perplexity Computer `/root` | The walkthrough shop on the hosted database: `test-shop-hamilton` written into the Supabase project with SQL matching `TEST_SHOP` (non-demo, onboarding, address, phone, capacity 4, blank email, 32-char link), idempotent by slug and never rotating the token; verified through `/api/shop/<token>` on the host; documents only, no code | `feature/shop-hub` | 2026-12-10 19:30 | done, this commit |
+| AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
 | AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
 | AG-0089 | Perplexity Computer `/root` | Slice A of `RELAY_AUTOMATION_PLAN.md`: the recheck row on the desk (`relay._recheck`, count, first in `next_action` precedence, `desk.today` section) and an honest "gone" answer (`relay._gone` with real alternatives from `routing.candidates`, the lead leaves the chase list, two copy lines corrected) | `build/slice-a` | 2026-12-09 18:20 | done, this commit |
@@ -5632,3 +5635,71 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: run the seed against the hosted database, open the shop's link from Admin -> Shops, fill the
   email in on the page, and watch `/api/admin/nudges/due` change its reason for that shop
+
+### AG-0114 — 2026-12-10 14:30 EST (19:30 UTC) — The fifth shop is on the host, and the host is one merge behind it
+
+- Agent / session: Perplexity Computer `/root`. Sam asked how the fifth shop should get created on the
+  hosted database and offered a credential; when it turned out neither the secure form nor the
+  credential-injecting wrapper can carry a Postgres password, Sam answered "use your best logic, only after
+  reviewing the entire repository first and knowing what direction of the project is and maintaining its
+  integrity and value to the users in all realms". That answer authorised a decision, not a merge and not
+  a deploy
+- Branch / base / HEAD: `feature/shop-hub`, fourth commit, deliberately the same branch as AG-0111/0112/0113
+  so the log ids stay sequential over `main` (which ends at AG-0110) and the next slice does not carry the
+  hub commits twice
+- Checkpoint / authorisation: CP7 -> shop surfaces, and the hub work behind PR **#29**. Nothing here is
+  approved for production, and nothing here is a merge. The write was to the hosted database's **staging
+  environment** (`/api/health` reports `environment: "staging"`), which is what the seed itself allows
+- Scope claimed: one row on the hosted database, one log entry, one snapshot refresh. No file, route,
+  migration, seed or schema change, and no token written anywhere in this repository
+- What was done, exactly:
+  - The Supabase connector was connected in this session, so the hosted project
+    (`yhvnhzkwbvbfpozofjnw`, `sbnem68's Project`, us-east-1) was reachable without a connection string.
+    `seed.py --with-test-shop` was **not** run: it reads `DATABASE_URL`, and no session here holds it
+  - The row was written with SQL that matches `TEST_SHOP` field for field - slug `test-shop-hamilton`,
+    name `Test shop (Hamilton)`, city `hamilton`, status `onboarding`, `is_demo` false, `1 James St N`,
+    `905 555 0100`, `sells_used_tires` true, `install_capacity_per_day` 4, `nudge_opt_in` true, the notes
+    string verbatim, `email` NULL, `intake_issued_at` `now()`
+  - The link was minted to the same shape `intake.issue_token` produces: `translate(encode(gen_random_bytes(24),
+    'base64'), '+/', '-_')`, which is 32 url-safe characters from 24 bytes, the same as `token_urlsafe(24)`.
+    It is unique by `uq_shops_intake_token` and was **never printed** - not in this entry, not to Sam. The
+    operator copies it from Admin -> Shops, which is where a shop gets it anyway
+  - `on conflict (slug) do nothing`, which is the seed's own contract: a second run adds no row and rotates
+    no token. Deleting it stays one statement: `delete from public.shops where slug = 'test-shop-hamilton'`
+- Verified on the host, with real output (no suite was run):
+  - `select` on `shops`: **1** non-demo row and **4** demo rows. The row matches every `TEST_SHOP` value,
+    `email` is null, `onboarding_step` 0, the token is 32 characters and matches `^[A-Za-z0-9_-]{32}$`,
+    issued `2026-12-10 19:23 UTC`
+  - `curl https://t4.up.railway.app/api/shop/<token>` -> **HTTP 200**, name `Test shop (Hamilton)`, city
+    Hamilton, address `1 James St N`, phone `905 555 0100`, capacity 4, `visibility.showing` false with
+    "The shop is onboarding, so no price can show yet.", `summary.total` 0, `week.asked` 0
+  - `curl https://t4.up.railway.app/shop/<token>` -> **HTTP 200** (the app shell)
+  - `curl /api/health` -> `0019`, `database: connected`, `environment: "staging"`,
+    `email: {transport: "console", delivers: false}`
+- What this does **not** prove, and it matters: the shop payload has **no `profile` key**, so the host is
+  still serving `main` and the details card from **#29** is not deployed. A shop opening its link today
+  reaches the old page, not the card. The hosted row was necessary and is now done; it is not sufficient
+  for the walk. The walk needs #29 merged and deployed - Sam's decision, not this session's
+- Correction to AG-0113, stated plainly: that entry, and this session's first advice to Sam, both said the
+  seed would refuse on the host because `APP_ENV` defaults to `production`. It does not. `/api/health`
+  reports `environment: "staging"`, so `python seed.py --with-test-shop` in a Railway shell would have been
+  allowed. The production guard was never the obstacle; the missing `DATABASE_URL` was. The SQL route
+  reached the same row that the seed would have written
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. Nothing in `backend/` or `frontend/`
+- Commands run: the SQL above through the connected Supabase project; `curl /api/health`;
+  `curl /api/shop/<token>`; `curl /shop/<token>`; `python3 scripts/agent_log_check.py`
+- Tests: **not run**, and this commit says so. The backend suite needs `DATABASE_URL`, which this session
+  does not have; the frontend suite needs `node_modules`, which this clone does not have; and no code
+  changed, so the 573 / 14 by-design and 306-across-29-suite baselines are neither confirmed nor moved by
+  this commit
+- Blockers / risks: mail is still `console` only and the first real notification cannot leave until an
+  SMTP app password exists; the deployed host predates the card; the row is staging data and is meant to be
+  deleted when it stops being useful
+- Decisions / approvals: Sam said "use your best logic" once the two credential routes were shown to be
+  dead ends, so this session chose the SQL write over waiting for a connection string, and chose to record
+  it rather than leave `WORKSPACE_STATE.md` claiming the host had never been touched. No merge, no deploy,
+  no migration and no code change was authorised or made. #29 remains Sam's decision
+- Snapshot updated: yes
+- Next action: Sam decides on **#29**. Merging it deploys the card; then open the shop's link from
+  Admin -> Shops, fill the email in on the card, and watch `/api/admin/nudges/due` move that shop from
+  `no email address` to `nothing waiting on this shop`

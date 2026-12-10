@@ -3,13 +3,25 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-10, 15:05 EST (20:05 UTC, AG-0113 - **a shop that can actually be walked.** Every router
+Updated: 2026-12-10, 14:30 EST (19:30 UTC, AG-0114 - **the fifth shop is on the host, and the host is one
+merge behind it.** The Supabase connector was connected, so `test-shop-hamilton` was written into the hosted
+project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, address, phone, capacity 4,
+`nudge_opt_in`, blank email, a 32-character url-safe link minted at creation - under
+`on conflict (slug) do nothing`, so a re-run adds nothing and rotates nothing. The token was never printed;
+copy the link from Admin -> Shops. Verified on the host: `/api/shop/<token>` **200**, `/shop/<token>` **200**,
+`/api/health` `0019`, `environment: "staging"`, `email` console-only. **The walk is still not possible**: the
+payload has no `profile` key, so the host serves `main` and the card from **#29** is not deployed. Also
+corrects AG-0113 - the host reports `staging`, so the seed's production guard was never the blocker, the
+missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`).
+Next action: Sam decides on **#29**.
+
+Updated: 2026-12-10, 15:05 EST (20:05 UTC, AG-0113, superseded by AG-0114 on the host - **a shop that can actually be walked.** Every router
 and every reminder skips a demo shop, so the four demo partners can never prove the hub works.
 `seed.py --with-test-shop` creates one non-demo staging shop, `test-shop-hamilton` - onboarding, with an
 address, a phone, a sets-a-day figure and a link minted at creation - and never prints its token. Its email
 is blank on purpose: filling that line in on its own page is the first thing the hub is for. Backend
 **573 passed / 14 by-design**, frontend **306 across 29 suites**. PR **#27 merged** (`d30216d`); the hub PR
-is now **#29** into `main`, with this as its third commit. Not yet run against the hosted database.
+is now **#29** into `main`, with this as its third commit. Run against the hosted database by AG-0114.
 
 Updated: 2026-12-10, 14:35 EST (19:35 UTC, AG-0112 - **the hub card was walked in a browser and corrected.**
 Three defects the tests could not see: the "Check or change" control wrapped under its own text, the closed
