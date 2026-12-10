@@ -181,6 +181,20 @@ def test_a_real_send_is_described_as_an_email(client, session):
     assert email["emailed"] is True
 
 
+def test_an_earlier_quotes_send_is_not_reported_as_this_one(client, session):
+    """A lead can carry several quotes. A successful send of a superseded one must not make this
+    quote's page claim an email that was never about it."""
+    lead, shop = make_confirmed_lead(session)
+    older = make_quote(session, lead, shop, status="superseded")
+    session.add(LeadEvent(lead_id=lead.id, event_type="quote_sent", actor="operator",
+                          payload={"quote_id": str(older.id), "channel": "email",
+                                   "transport": "smtp", "delivered": True}))
+    session.flush()
+    current = make_quote(session, lead, shop)
+    email = view(client, current).json()["email"]
+    assert email["emailed"] is False
+
+
 def test_a_lead_with_no_email_says_so_and_cannot_resend(client, session):
     lead, shop = make_confirmed_lead(session, email=None)
     quote = make_quote(session, lead, shop)
