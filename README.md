@@ -124,6 +124,9 @@ cp .env.example .env              # then set DATABASE_URL
 pip install -r requirements.txt
 alembic upgrade head              # create / update the schema
 python seed.py                    # seed the location directory (safe to rerun)
+python seed.py --review-cities-only --with-demo-offers --with-test-shop
+                                  # the three-city preview plus the demo partner and one
+                                  # non-demo walkthrough shop (staging/development only)
 uvicorn server:app --port 8001 --reload
 
 # frontend (second terminal)

@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Loader2, Lock, Plus } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import { formatPrice } from "@/lib/offers";
-import { addOffer, confirmAllOffers, confirmOffer, getShop, pauseOffer, setQuiet, shopProblem } from "@/lib/shopApi";
+import { addOffer, confirmAllOffers, confirmOffer, getShop, pauseOffer, saveProfile, setQuiet, shopProblem } from "@/lib/shopApi";
 
 /**
  * The shop's own page, opened from the private link we email them (Checkpoint 9).
@@ -15,6 +15,13 @@ import { addOffer, confirmAllOffers, confirmOffer, getShop, pauseOffer, setQuiet
  *
  * Nothing here is a booking, an order or a payment: the shop is telling us what it sells, and we
  * show it to drivers only after the operator has published it.
+ *
+ * This page is the base, not a copy of an email. A shop should be able to open it cold, on any day,
+ * and find everything: the prices that need a tap, the ones showing, the details we hold, and the
+ * week's numbers. So the one thing that used to live elsewhere - the four details that decide
+ * whether any price can show - is edited here, beside the prices it unblocks. An email that says
+ * "your address is missing" sends someone here to fix it; it never asks them to reply with the
+ * answer, because a reply is a second place to look.
  */
 
 const STATE_STYLES = {
@@ -136,6 +143,170 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
         </div>
       )}
     </article>
+  );
+}
+
+/**
+ * The four lines we hold about the shop, editable where they matter.
+ *
+ * Two of them decide whether a driver can see anything at all: with no address the listing cannot
+ * go live, and with no installs-a-day figure every price is hidden. Before this, the page said so
+ * and the fix lived one screen away, behind a banner, in a wizard with four beats. A shop standing
+ * behind a counter does not walk four beats to correct one number.
+ *
+ * Closed when nothing is missing, so the weekly page stays about prices. Open, and saying which
+ * line is the reason, when something is - that is the one case where a shop needs a form more than
+ * it needs a list.
+ */
+const DETAIL_FIELDS = [
+  { key: "email", label: "The email for the one message a week", type: "email", placeholder: "shop@example.com" },
+  { key: "address", label: "Address a driver is sent to", type: "text", placeholder: "123 Main St W" },
+  { key: "phone", label: "Phone a driver should call", type: "tel", placeholder: "905 555 0100" },
+  { key: "contact_name", label: "Who to ask for", type: "text", placeholder: "Dev" },
+  { key: "capacity", label: "Sets you can take on a normal day", type: "capacity", placeholder: "4" },
+];
+
+function missingLine(profile) {
+  if (!profile) return "";
+  if (!profile.has_capacity) {
+    return "The sets you can take on a normal day is blank, and that is the line holding your prices back. One number fixes it.";
+  }
+  if (!profile.has_address) {
+    return "The address a driver is sent to is blank, and that is the line keeping your listing off the site. One line fixes it.";
+  }
+  // A phone number is worth having and is not a gate: requests reach the shop through us. A blank one
+  // stays editable under "Check or change" and is never the reason the form opens - the same rule the
+  // nudges follow, that a screen does not ask about a non-problem.
+  if (!profile.has_email) return "There is no email on file, so the one message a week has nowhere to go.";
+  return "";
+}
+
+const fieldsFrom = (profile) => (profile ? {
+  email: profile.email || "",
+  address: profile.address || "",
+  phone: profile.phone || "",
+  contact_name: profile.contact_name || "",
+  capacity: profile.capacity ?? "",
+} : null);
+
+function DetailsCard({ token, profile, onSaved }) {
+  const line = missingLine(profile);
+  // Open from the first render when a line is the reason nothing shows: that is the visit where the
+  // shop needs the form, not the list.
+  const [open, setOpen] = useState(Boolean(line));
+  const [form, setForm] = useState(() => fieldsFrom(profile));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  const start = () => {
+    setForm(fieldsFrom(profile));
+    setProblem("");
+  };
+
+  const toggle = () => {
+    if (!open) start();
+    setOpen((current) => !current);
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!form) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      // Only what differs is sent: the rest keeps what we already had, so a shop correcting one
+      // line never rewrites the others with a stale copy of the page.
+      const edits = {};
+      DETAIL_FIELDS.forEach(({ key }) => {
+        const before = key === "capacity" ? profile?.capacity ?? "" : profile?.[key] || "";
+        if (String(form[key]).trim() !== String(before).trim()) {
+          edits[key] = key === "capacity"
+            ? (String(form[key]).trim() === "" ? null : Number(form[key]))
+            : String(form[key]).trim();
+        }
+      });
+      if (Object.keys(edits).length === 0) {
+        setOpen(false);
+        return;
+      }
+      const result = await saveProfile(token, edits);
+      // The page reloads to show the new state, which unmounts this card - so the confirmation is
+      // handed to the page's own notice rather than kept here where it would be thrown away.
+      onSaved(result?.visibility?.showing === false && result.visibility.reason
+        ? `Saved. ${result.visibility.reason}`
+        : "Saved. This is what we hold about your shop.");
+    } catch (error) {
+      setProblem(shopProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mt-4 rounded-2xl border bg-card p-4" data-testid="shop-details">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-heading text-lg font-semibold">Your shop details</h2>
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="shop-details-line">
+            {line || "What we hold about your shop: where a driver is sent, how to reach you, and how many sets you can take in a day."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={toggle}
+          className="t4t-focus min-h-[44px] shrink-0 rounded-xl border bg-card px-4 text-sm font-medium"
+          data-testid="shop-details-toggle"
+        >
+          {open ? "Close" : line ? "Fill this in" : "Check or change"}
+        </button>
+      </div>
+
+      {open && form && (
+        <form onSubmit={submit} className="mt-4" data-testid="shop-details-form">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {DETAIL_FIELDS.map(({ key, label, type, placeholder }) => (
+              <label key={key} className={`block text-sm font-medium ${key === "capacity" || key === "address" ? "sm:col-span-2" : ""}`}>
+                {label}
+                <input
+                  className="t4t-focus mt-1 min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+                  type={type === "capacity" ? "text" : type}
+                  inputMode={type === "capacity" ? "numeric" : undefined}
+                  value={form[key]}
+                  onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                  placeholder={placeholder}
+                  data-testid={`shop-details-${key}`}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Editing one line leaves the rest as they are. Prices are separate and stay exactly where
+            you confirmed them.
+          </p>
+          {problem && (
+            <p className="mt-3 text-sm font-medium text-red-600" role="alert" data-testid="shop-details-problem">{problem}</p>
+          )}
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <button
+              type="submit"
+              disabled={busy}
+              className="t4t-btn-primary t4t-focus min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60"
+              data-testid="shop-details-save"
+            >
+              {busy ? "Saving…" : "Save these details"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="t4t-focus min-h-[44px] rounded-xl border bg-card px-4 text-sm font-medium"
+            >
+              Close
+            </button>
+          </div>
+        </form>
+      )}
+
+    </section>
   );
 }
 
@@ -477,6 +648,15 @@ export default function ShopPage() {
                 {notice}
               </p>
             )}
+
+            {/* The details sit with the prices, not on a screen of their own: the two lines that
+                decide whether anything shows are the same two lines a shop comes here to act on,
+                and the fix should not be a walk away. */}
+            <DetailsCard
+              token={token}
+              profile={view.profile}
+              onSaved={(message) => { setNotice(message); load(); }}
+            />
 
             {needing.length > 0 && (
               <section className="mt-6" aria-labelledby="shop-needing">

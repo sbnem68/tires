@@ -3,6 +3,43 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 14:30 EST (19:30 UTC, AG-0114 - **the fifth shop is on the host, and the host is one
+merge behind it.** The Supabase connector was connected, so `test-shop-hamilton` was written into the hosted
+project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, address, phone, capacity 4,
+`nudge_opt_in`, blank email, a 32-character url-safe link minted at creation - under
+`on conflict (slug) do nothing`, so a re-run adds nothing and rotates nothing. The token was never printed;
+copy the link from Admin -> Shops. Verified on the host: `/api/shop/<token>` **200**, `/shop/<token>` **200**,
+`/api/health` `0019`, `environment: "staging"`, `email` console-only. **The walk is still not possible**: the
+payload has no `profile` key, so the host serves `main` and the card from **#29** is not deployed. Also
+corrects AG-0113 - the host reports `staging`, so the seed's production guard was never the blocker, the
+missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`).
+Next action: Sam decides on **#29**.
+
+Updated: 2026-12-10, 15:05 EST (20:05 UTC, AG-0113, superseded by AG-0114 on the host - **a shop that can actually be walked.** Every router
+and every reminder skips a demo shop, so the four demo partners can never prove the hub works.
+`seed.py --with-test-shop` creates one non-demo staging shop, `test-shop-hamilton` - onboarding, with an
+address, a phone, a sets-a-day figure and a link minted at creation - and never prints its token. Its email
+is blank on purpose: filling that line in on its own page is the first thing the hub is for. Backend
+**573 passed / 14 by-design**, frontend **306 across 29 suites**. PR **#27 merged** (`d30216d`); the hub PR
+is now **#29** into `main`, with this as its third commit. Run against the hosted database by AG-0114.
+
+Updated: 2026-12-10, 14:35 EST (19:35 UTC, AG-0112 - **the hub card was walked in a browser and corrected.**
+Three defects the tests could not see: the "Check or change" control wrapped under its own text, the closed
+card repeated the visibility sentence already printed above it instead of naming the line to fix, and the
+"Saved" confirmation vanished because saving reloads the view and unloads the card - the message now goes to
+the page's notice, which stays. A blank phone number no longer opens the form, because a missing phone hides
+nothing; the field is still editable under "Check or change". Branch `feature/shop-hub`, stacked on the
+still-unmerged #27. Backend **570 passed / 14 by-design**, frontend **306 across 29 suites**, build compiles.
+
+Updated: 2026-12-10, 13:58 EST (18:58 UTC, AG-0111 - **the shop's details now live on the page the shop
+already opens.** `GET /api/shop/<token>` carries `profile`, and `ShopPage.jsx` renders a "Your shop details"
+card directly above the price sections: closed to one line when nothing is missing, open with the specific
+sentence when a line is what hides every price, posting only the fields that changed to the same endpoint
+the wizard already uses. `docs/SHOP_HUB.md` makes the principle binding - no email may carry the only copy
+of anything; the hub is the base and a notification only points at it. Backend **570 passed / 14 by-design**,
+frontend **305 across 29 suites**, build compiles. Two PRs open and stacked: **#27** (`can_deliver` honesty,
+one line) and this slice on top of it.
+
 Updated: 2026-12-10, 12:55 EST (17:55 UTC, AG-0105 - **PR #23 and #22 are merged and on `main`.** `main`
 is `cf7d1ac`: the access portal now commits its writes (a link, its email row and any desk session survive
 the request that made them), and the public site carries the two entry points - a "Shops and desk staff"
@@ -360,14 +397,21 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-10, AG-0110): `main` at `8e4f91f` - #24 (RLS `0019` plus the guard test) and #26
-  (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. The only
-  other branch is `fix/host-is-not-delivery`, this slice's one-line honesty fix. #25 was auto-closed when
-  #24's branch was deleted and is superseded by #26
-- Test state now (AG-0110): backend **568 passed / 14 by-design failed** (the documented 9 in
+- Current branch (2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
+  (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. Two PRs are
+  open and stacked: **#27** `fix/host-is-not-delivery` (one line - `can_deliver()` required a password, so
+  the probe stops claiming delivery the page denies) and `feature/shop-hub` on top of it, which is this
+  slice and carries AG-0111, AG-0112 and AG-0113 (the second commit is the browser-found corrections and
+  the third is the walkthrough shop, each kept as its own entry because the log is append only). The stack
+  existed only because log ids must stay sequential: #27 wrote AG-0110, so those entries are AG-0111 onward
+- Test state now (AG-0113): backend **573 passed / 14 by-design failed** (the documented 9 in
   `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
-  the three-city preview plus demo offers), frontend **301 passed across 29 suites**, `CI=true yarn build`
-  compiles. Delete any local `walk-%` shop before the backend run or 17 unrelated tests fail
+  the three-city preview plus demo offers), frontend **306 passed across 29 suites**, `CI=true yarn build`
+  compiles. Delete any local `walk-%`, `qa-%` or `test-shop-hamilton` row before the backend run or the non-demo shop
+  test fails with the rest. Reseed with `python seed.py --review-cities-only --with-demo-offers` if the local database has been
+  emptied The frontend
+  commands that work are in `frontend/UI_SYSTEM.md`: `CI=true npx craco test --watchAll=false` and
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
 - Deploy state now: the host serves `main.71a56baf.js`, `GET /api/health` reports `0018` with the database
   connected, and the deployed code carries the 20% / $25 / $300 self-publish band (AG-0096, AG-0097)
 - Still the one live blocker: **no shop on the host has an email address**, so `routing.send_alert`

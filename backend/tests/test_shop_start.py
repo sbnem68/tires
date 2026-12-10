@@ -300,3 +300,45 @@ def test_opening_the_link_moves_the_step_to_started_but_never_past_the_numbers(c
     client.post(f"/api/shop/{token}/profile", json={"contact_name": "Dev"})
     session.refresh(shop)
     assert shop.onboarding_step == 1
+
+
+# --------------------------------------------------------------------------- the details on the prices page
+
+def test_the_prices_page_carries_the_details_so_they_can_be_fixed_where_they_are_read(client, session):
+    # The case the inline card exists for: the shop opens its page, reads that nothing shows, and the
+    # blank line is right there. Before this, the one endpoint the page read did not carry the details
+    # at all, so the fix lived on a screen the shop had to know to visit.
+    shop = make_shop(session, address=None, capacity=None)
+    make_offer(session, shop)
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    view = client.get(f"/api/shop/{token}").json()
+    assert view["profile"]["has_address"] is False
+    assert view["profile"]["has_capacity"] is False
+    assert view["profile"]["email"] == "shop@example.com"
+    assert view["visibility"]["showing"] is False
+
+    response = client.post(f"/api/shop/{token}/profile", json={"address": "99 King St E", "capacity": 3})
+    assert response.status_code == 200, response.text
+
+    after = client.get(f"/api/shop/{token}").json()
+    assert after["profile"]["has_address"] is True
+    assert after["profile"]["capacity"] == 3
+    assert after["profile"]["address"] == "99 King St E"
+    assert after["visibility"]["showing"] is True
+
+
+def test_the_prices_page_never_carries_a_detail_of_another_shop(client, session):
+    # The page reads one shop from one token; the details dict comes from that same row, so a link
+    # cannot be used to look at, or edit, a neighbour's address or phone number.
+    mine = make_shop(session, address="1 Mine Rd", phone="9055550111")
+    other = make_shop(session, address="2 Their Rd", phone="9055550222")
+    token = intake.issue_token(session, mine)
+    session.flush()
+
+    view = client.get(f"/api/shop/{token}").json()
+    assert view["profile"]["address"] == "1 Mine Rd"
+    assert view["profile"]["phone"] == "9055550111"
+    assert other.address not in str(view)
+    assert other.phone not in str(view)
