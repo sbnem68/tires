@@ -302,6 +302,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0116 | Perplexity Computer `/root` | ROADMAP §12e slice 2: the quote page tells the driver we emailed them and offers a token-scoped resend. `backend/quotes.py`, `backend/public_api.py`, `backend/tests/test_checkpoint8_quote_resend.py`, `test_checkpoint2_no_writes.py` public-writer list, `frontend/src/pages/QuotePage.jsx`, `frontend/src/lib/quoteApi.js`, `QuotePage.test.jsx`, and the state/log documents. No migration, no deploy | `feat/quote-email-resend` | 2026-12-10 23:35 | in progress |
 | AG-0049 | Perplexity Computer `/root` | documentation sync after AG-0048: `README.md` and `AGENTS.md` now describe named accounts, verified the repo state end to end | `main` | 2026-12-09 08:05 | done, pushed with its entry |
 | AG-0050 | Perplexity Computer `/root` | Wheel-Size attribution demoted from `h3` to a 14px credit line; component and its test | `main` | 2026-12-09 08:15 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0051 | Perplexity Computer `/root` | Monday receipt scheduler: workflow, `scheduler` role, migration `0011`, gate in `require_admin`, 7 tests | `main` | 2026-12-09 08:30 | done, pushed with its entry (row recorded late - see AG-0053) |
