@@ -72,7 +72,12 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-10 18:05 by AG-0102 (the access portal wrote nothing: `access_api` never
+- Updated (UTC): 2026-12-10 19:20 by AG-0103 (both PRs are open with CI green and neither is merged:
+  **#22** `feature/home-signin-links` at `942d010` and **#23** `fix/access-writes-commit` at `c35fc4f`,
+  `Tests` success on both. `main` is still `3d77eee`, so the host is unchanged and still cannot keep a
+  sign-in link. Merging #23 needs no migration; merging #22 puts the shop and desk doors on the landing
+  page. Still missing on the host: SMTP, and an email on any shop)
+- Updated (previous, AG-0102): 2026-12-10 18:05 by AG-0102 (the access portal wrote nothing: `access_api` never
   committed, so every minted link, its email row and any session were rolled back when the request
   closed - `access_links` stayed empty on the host while the answer said "check the log". Fixed with
   three commits and one test that fails without them. The first owner account now exists (Sam,
@@ -5107,3 +5112,27 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: merge #23 (no schema change, so no migration runs), then set SMTP and one shop's email on
   the host and walk a real link sign-in from `/access?mode=desk`
+
+### AG-0103 — 2026-12-10 14:20 EST — Both doors are open on paper, CI agrees, and nothing is merged
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "make sure to update the logs and repository as
+  you finish"
+- Branch / base / HEAD: `fix/access-writes-commit` at `c35fc4f` (AG-0102), `feature/home-signin-links` at
+  `942d010` (AG-0101). `main` still `3d77eee`
+- Checkpoint / authorisation: CP7 build scope. This entry records CI outcomes only; it changes no code
+- Scope claimed: read the two branches' check results and write them down
+- Files changed: `AGENT_LOG.md` (this entry and the snapshot)
+- Commands run: `GET /repos/sbnem68/tires/actions/runs` polled until the `fix/access-writes-commit` run
+  finished; `GET /repos/sbnem68/tires/pulls?state=open`
+- Tests: GitHub Actions `Tests` - **success** on `c35fc4f` (PR #23) and **success** on `942d010`
+  (PR #22). Locally, AG-0102's numbers stand: `test_access_portal.py` 12 passed, full backend 534/42
+  with the same 42 failing on an untouched tree, frontend 299 across 29 suites
+- Open PRs: **#22** homepage entry links, **#23** the access-writes commit fix. Nothing else is open
+- Decisions / approvals: none taken here. Merging is Sam's call under the repo's per-merge rule, and
+  merging deploys
+- Blockers / risks: unchanged from AG-0102 - no SMTP on the host (`transport: console`), no email on any
+  of the 4 shops, 6 tables still without RLS. The `Shop nudges` workflow on `main` is still red from
+  2026-12-10 09:47 EST and predates both branches
+- Snapshot updated: yes
+- Next action: on Sam's word, merge #23 then #22, and set SMTP plus one shop email so a link can
+  actually arrive
