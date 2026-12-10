@@ -115,6 +115,15 @@ def pause_offer(token: str, offer_id: str, body: Optional[dict] = Body(default=N
     return result
 
 
+@router.post("/{token}/offers/{offer_id}/restore")
+def restore_offer(token: str, offer_id: str, session: Session = Depends(get_session)):
+    """'Put it back.' Undo a take-down; the price returns to whatever its confirmation supports."""
+    shop = _shop(token, session)
+    result = _wrap(intake.restore_offer, session, shop, offer_id)
+    session.commit()
+    return result
+
+
 @router.post("/{token}/offers/confirm-all")
 def confirm_all_offers(token: str, session: Session = Depends(get_session)):
     """The weekly ritual in one tap: every active price that needs a tap, confirmed at once."""

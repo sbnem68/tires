@@ -1,3 +1,25 @@
+Updated: 2026-12-10, 18:36 EST (23:36 UTC, AG-0124 - **the nine shop-page defects are fixed, worst first, and
+both dead ends now have an undo that cannot publish more than a price earned.** Read on the goal rather than the
+list: what a driver sees has to be true before anything is convenient, and a shop left without a next step stops
+keeping its prices true. The preview shows a confirmation date only for `live`/`expiring` prices and otherwise says
+why in that price's own words; a draft can be corrected (it goes back to the desk, still a draft) and taken down;
+a taken-down price has "Put it back" - and a price that was never published returns to the desk's queue, not the
+site, so a take-down and undo cannot publish a price no person read. A price's action answers inside its own card
+and closes the change panel, replacing a confirmation that rendered 393px above the viewport. The summary says "3
+prices are showing to drivers" with no denominator over waiting and taken-down prices, and an empty shop reads "No
+prices yet" with what to do. One status sentence instead of two before the demand card; a blank size gets
+blank-size words with the message under its own field; the setup nudge reads "Step 2 of 4 ... Done: ..." from
+`frontend/src/lib/shopSteps.js`, shared with the wizard; placeholders are package examples one shade lighter than
+typed text; "That price is off the site."; the photo badge is a small chip inside its 44px target; no orphaned
+"tap". Frontend **348 passed across 32 suites** (`CI=true npx craco test --watchAll=false`, 8 new, one existing
+test updated deliberately for the inline confirmation). Backend **6 tests written and not run**: there is no
+PostgreSQL here and `DATABASE_URL` is unset, so `backend/tests/test_shop_defect_repairs_ag0124.py` is the one
+unmeasured part of the slice - run it where a database exists before trusting it. New route: `POST
+/api/shop/{token}/offers/{offer_id}/restore`. The page has not been re-walked at 390px since these changes. `main`
+still `8674e30`; nothing merged, nothing deployed, Supabase untouched. Next action: run that backend test file with
+`DATABASE_URL` set, then re-walk `/shop/<token>` at 390px against `test-shop-hamilton`, then take the AG-0123 patch
+items (desk stage roll-up; the quote reveal gate as an explicit product decision).
+
 Updated: 2026-12-10, 18:04 EST (23:04 UTC, AG-0123 - **nothing was built this turn: the open shop defects and
 Sam's pasted upgrade patch are now on record, each with a risk read, so the next agent resumes rather than
 re-deriving.** The nine shop defects stand as AG-0121 measured them, worst first - the driver preview saying
@@ -907,7 +929,7 @@ Nothing here is merged. These are what stand between `review/ag-0116` and `main`
   are dealt with - the `previewOffer` `confirmed_at` stamp, a browser walk of the four-slot shop page
   against `test-shop-hamilton`, and the still-unobserved `/api/admin/nudges/due`. Then read `ROADMAP.md`
   section 1a, which binds every driver-facing screen, and continue with the next action named in the
-  newest `AGENT_LOG.md` entry, which at handoff is: put one shop's email on the host
+  newest `AGENT_LOG.md` entry, which at the AG-0124 handoff is: run `backend/tests/test_shop_defect_repairs_ag0124.py` where a database exists, then re-walk the shop page at 390px. Earlier, still open: put one shop's email on the host
   (`PATCH /api/admin/shops/{id}`), configure the mailbox at `/admin/settings`, and walk ask -> shop reply
   -> receipt there
 - Do not re-review the four-slot patch from scratch: AG-0117 carries the congruence argument, the two CI

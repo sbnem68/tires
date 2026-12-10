@@ -604,10 +604,32 @@ def _apply(offer: ShopOffer, values: dict) -> None:
 def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] = None) -> dict:
     """'Still this price.' Re-confirming an active offer is the weekly heartbeat."""
     offer = _own_offer(session, shop, offer_id)
-    if offer.status == "draft":
-        raise IntakeError("This price has not been published yet. We'll confirm it with you first.", 409)
     body = body if isinstance(body, dict) else {}
     price = body.get("price_all_in")
+    if offer.status == "draft":
+        # A price waiting for the desk can still be wrong. Without this, a typo typed on the shop's
+        # phone had no way out: "Still this price" is refused on a draft, and the page hid "Change
+        # price" with it, so the shop's only options were to wait for a shop we would publish wrong,
+        # or to take the price down and lose the slot (AG-0124).
+        if price in (None, ""):
+            raise IntakeError("This price has not been published yet. We'll confirm it with you first.", 409)
+        new_cents = _cents(price)
+        if new_cents <= 0:
+            raise IntakeError("That price does not look like a number.", 422)
+        if new_cents == offer.price_all_in_cents:
+            return {"offer": serialize_offer(offer), "went_live": False,
+                    "message": "That is already the price on this one. We'll check it before it shows."}
+        values = values_from_body(body, offer)
+        _validate(session, shop, values)
+        if values["package_type"] != offer.package_type:
+            _check_capacity(session, shop, values["package_type"], ignore=offer)
+        _apply(offer, values)
+        offer.status = "draft"
+        offer.confirmed_at = None
+        offer.confirmed_via = None
+        session.flush()
+        return {"offer": serialize_offer(offer), "went_live": False,
+                "message": "Corrected. We'll check the new price before it shows."}
     if price not in (None, ""):
         new_cents = _cents(price)
         if new_cents <= 0:
@@ -688,7 +710,41 @@ def pause_offer(session: Session, shop: Shop, offer_id, reason: Optional[str] = 
     offer.status = "inactive"
     offer.availability_note = _clean(reason, 200) or offer.availability_note
     session.flush()
-    return {"offer": serialize_offer(offer), "message": "Taken off the site."}
+    # One price came down, not the listing: the sentence names the price so a shop with three other
+    # prices showing does not read that the whole page is off the site (AG-0124).
+    return {"offer": serialize_offer(offer), "message": "That price is off the site."}
+
+
+def restore_offer(session: Session, shop: Shop, offer_id) -> dict:
+    """'Put it back.' Undo a take-down, and say honestly whether drivers see it again.
+
+    A mis-tap on "We don't have this" used to be permanent from the shop's side: the taken-down card
+    offered only the driver preview. Restoring never publishes more than the price already earned -
+    a price still confirmed this week shows again at once, one that lapsed comes back to the list and
+    needs the weekly tap like any other, and one that never published returns to the desk's queue.
+    """
+    offer = _own_offer(session, shop, offer_id)
+    if offer.status == "active":
+        return {"offer": serialize_offer(offer), "went_live": False,
+                "message": "This one is already on your list."}
+    if offer.confirmed_at is None:
+        # Never published, so there is no price of the shop's to put back on the site: a price waiting
+        # for the desk that the shop took down returns to the queue, never to the live list. Without
+        # this, "We don't have this" followed by "Put it back" would publish a price no person read.
+        offer.status = "draft"
+        session.flush()
+        return {"offer": serialize_offer(offer), "went_live": False,
+                "message": "Back with us to check. It shows once we publish it."}
+    offer.status = "active"
+    session.flush()
+    went_live = offer_rules.maybe_activate(session, shop)
+    if offer_state(offer) in ("live", "expiring"):
+        message = "Back on the site." if not went_live else \
+            "Back on the site, and your prices are showing to drivers now."
+    else:
+        message = "Back on your list. Confirm it this week and drivers see it again."
+    session.flush()
+    return {"offer": serialize_offer(offer), "went_live": went_live, "message": message}
 
 
 def add_offer(session: Session, shop: Shop, body: dict) -> dict:

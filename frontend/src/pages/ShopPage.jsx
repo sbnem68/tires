@@ -3,7 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Lock, Plus } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import ShopSlots, { firstEmptySlot } from "@/components/shop/ShopSlots";
-import { confirmAllOffers, confirmOffer, getShop, pauseOffer, saveProfile, setQuiet, shopProblem } from "@/lib/shopApi";
+import { SHOP_STEPS } from "@/lib/shopSteps";
+import { confirmAllOffers, confirmOffer, getShop, pauseOffer, restoreOffer, saveProfile, setQuiet, shopProblem } from "@/lib/shopApi";
 
 /**
  * The shop's own page, opened from the private link we email them (Checkpoint 9).
@@ -261,15 +262,17 @@ export default function ShopPage() {
 
   useEffect(() => load(), [load]);
 
+  // A price's own action answers beside that price, not at the top of the page: the confirmation
+  // used to render 393px above the viewport while the change panel stayed open, so the tap looked
+  // ignored (AG-0124). The message is returned to the card that asked; page-level actions (the
+  // weekly tap, the details form, reminders) keep the notice under the summary.
   const act = async (offer, fn, price) => {
     setBusyId(offer.id);
     setNotice("");
     try {
       const result = await fn(token, offer.id, price);
-      setNotice(result.message || "");
       load();
-    } catch (error) {
-      setNotice(shopProblem(error));
+      return result.message || "";
     } finally {
       setBusyId("");
     }
@@ -308,6 +311,9 @@ export default function ShopPage() {
   const capacity = view?.capacity;
   const week = view?.week;
   const demand = view?.demand || [];
+  // What a driver can actually see, never the number of rows the shop has: a price waiting for the
+  // desk or taken down is not showing to anyone, and "1 of 4" counted them as if it were (AG-0124).
+  const showing = view?.visibility && view.visibility.showing === false ? 0 : (summary?.live || 0);
 
   return (
     <div className="min-h-screen bg-background" data-testid="shop-page">
@@ -346,8 +352,17 @@ export default function ShopPage() {
                 data-testid="shop-start-banner"
               >
                 <span>
-                  You haven’t finished setting up. Four short steps — your numbers, your first price, the
-                  week, and what lands in your inbox.
+                  {(() => {
+                    // Four steps is only true before the first is done. Say where the shop is and
+                    // which steps are behind it, so a shop that is nearly there is not told to start
+                    // (AG-0124).
+                    const at = Math.min(Math.max(shop.onboarding_step || 1, 1), SHOP_STEPS.length);
+                    const current = SHOP_STEPS.find((item) => item.step === at) || SHOP_STEPS[0];
+                    const done = SHOP_STEPS.filter((item) => item.step < at).map((item) => item.title);
+                    return `You haven’t finished setting up. Step ${at} of ${SHOP_STEPS.length}: ${current.title}.${
+                      done.length ? ` Done: ${done.join(", ")}.` : ""
+                    }`;
+                  })()}
                 </span>
                 <ArrowRight className="ml-3 h-4 w-4 shrink-0" />
               </Link>
@@ -355,11 +370,18 @@ export default function ShopPage() {
 
             <section className="mt-4 rounded-2xl border bg-card p-4" data-testid="shop-summary">
               <p className="text-sm">
-                <strong data-testid="shop-summary-live">
-                  {view.visibility && view.visibility.showing === false ? 0 : summary.live}
-                </strong> of{" "}
-                <strong data-testid="shop-summary-total">{summary.total}</strong> prices are showing to
-                drivers{view.visibility && view.visibility.showing === false ? " yet" : ""}.
+                {summary.total === 0 ? (
+                  <span data-testid="shop-summary-empty">
+                    No prices yet. Add your first pair or set of four below — one price is all it takes
+                    to be on the site.
+                  </span>
+                ) : (
+                  <>
+                    <strong data-testid="shop-summary-live">{showing}</strong>{" "}
+                    {showing === 1 ? "price is" : "prices are"} showing to drivers
+                    {view.visibility && view.visibility.showing === false ? " yet" : ""}.
+                  </>
+                )}
                 {summary.needs_confirmation > 0 && (
                   <>
                     {" "}
@@ -405,7 +427,10 @@ export default function ShopPage() {
                   </p>
                 </div>
               )}
-              {view.visibility && view.visibility.showing && summary.live > 0 && (
+              {/* One status sentence, not two: a just-saved price used to stack its "showing to
+                  drivers now" confirmation on top of this line, roughly 200px of the same claim
+                  before the demand card the page exists to show (AG-0124). */}
+              {!notice && view.visibility && view.visibility.showing && summary.live > 0 && (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-visibility">
                   {view.visibility.went_live_at
                     ? "Your prices are showing to drivers. This listing went live on the day you confirmed your first price."
@@ -485,6 +510,7 @@ export default function ShopPage() {
               busyId={busyId}
               onConfirm={(item, price) => act(item, confirmOffer, price)}
               onPause={(item) => act(item, pauseOffer)}
+              onRestore={(item) => act(item, restoreOffer)}
               onReload={load}
               onNotice={setNotice}
               openSlot={openSlot}
@@ -494,7 +520,7 @@ export default function ShopPage() {
             <section className="mt-8 rounded-2xl border bg-card p-4" data-testid="shop-settings">
               <div className="flex items-center justify-between gap-3 rounded-xl border p-3">
                 <div>
-                  <p className="text-sm font-medium">Remind me when a price needs a tap</p>
+                  <p className="text-sm font-medium [text-wrap:pretty]">Remind me when a price needs a tap</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     At most once a week, and only when something is actually about to stop showing.
                   </p>

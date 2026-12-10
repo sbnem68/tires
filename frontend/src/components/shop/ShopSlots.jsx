@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, ImagePlus, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { Camera, CheckCircle2, ImagePlus, Loader2, Plus, RotateCcw, Sparkles, X } from "lucide-react";
 import { OfferCard as DriverCard } from "@/components/site/OffersResults";
 import { formatPrice } from "@/lib/offers";
 import {
@@ -49,7 +49,10 @@ const TIRE_TYPES = [
   { value: "summer", label: "Summer" },
 ];
 
-const INPUT = "t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base";
+// Placeholders are examples, never values: a lighter grey keeps "205/55R16" from reading as a size
+// already entered, and stops a prefilled-looking "$390" from looking like a price on the price
+// (AG-0124).
+const INPUT = "t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base placeholder:text-muted-foreground/60";
 const BTN_SECONDARY = "t4t-focus inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold";
 
 /**
@@ -59,8 +62,12 @@ const BTN_SECONDARY = "t4t-focus inline-flex min-h-[48px] items-center justify-c
  * card's trust line is absent and `DriverPreview` says why underneath, instead of stamping "Confirmed
  * by the shop today" on a price nobody has confirmed yet (AG-0119).
  */
-export function previewOffer({ packageType, size, brand, brandTier, condition, cents, shop, photos = [], confirmedAt = null }) {
+export function previewOffer({ packageType, size, brand, brandTier, condition, cents, shop, photos = [], confirmedAt = null, state = null }) {
   const tires = PACKAGE_COPY[packageType]?.tires || 4;
+  // Only a price drivers can actually see may show a confirmation date. The date itself can be real
+  // while the state is not - a price waiting for the desk, or one taken down, still carries the
+  // stamp of when it was written - so the state decides, not the timestamp (AG-0124).
+  const carriesDate = state === "live" || state === "expiring";
   return {
     id: "preview",
     package_type: packageType,
@@ -78,12 +85,20 @@ export function previewOffer({ packageType, size, brand, brandTier, condition, c
     shop_key: "preview",
     city_name: shop?.city || "",
     preview: true,
-    freshness: confirmedAt ? { confirmed_at: confirmedAt } : {},
+    freshness: carriesDate && confirmedAt ? { confirmed_at: confirmedAt } : {},
     photos,
   };
 }
 
-function DriverPreview({ offer, testId }) {
+/** Why the card has no trust line, in the words of the state the price is actually in. */
+const noDateLine = (state) => {
+  if (state === "paused") return "This price is off the site, so drivers see nothing from it.";
+  if (state === "draft") return "Drivers do not see this price until we publish it.";
+  if (state === "unconfirmed") return "This price is not showing this week, so no driver sees it until it is confirmed.";
+  return "A driver’s card carries the date the shop last confirmed the price. This price has no date yet, so drivers do not see it until it is saved and confirmed.";
+};
+
+function DriverPreview({ offer, testId, state = null }) {
   const dated = Boolean(offer?.freshness?.confirmed_at);
   return (
     <div className="mt-3" data-testid={testId}>
@@ -100,8 +115,7 @@ function DriverPreview({ offer, testId }) {
       </div>
       {offer?.preview && !dated && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid={`${testId}-no-date`}>
-          A driver’s card carries the date the shop last confirmed the price. This price has no date
-          yet, so drivers do not see it until it is saved and confirmed.
+          {noDateLine(state)}
         </p>
       )}
     </div>
@@ -186,20 +200,42 @@ async function uploadAll(token, offerId, files, onProgress) {
 
 // --------------------------------------------------------------------------- a filled slot
 
-function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPause, onChanged }) {
+function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPause, onRestore, onChanged }) {
   const [price, setPrice] = useState("");
   const [showPrice, setShowPrice] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [uploading, setUploading] = useState("");
   const [photoProblem, setPhotoProblem] = useState("");
+  const [result, setResult] = useState("");
+  const [resultProblem, setResultProblem] = useState("");
   const needsTap = offer.needs_confirmation;
   // A draft waits for a person and a taken-down price is out of the list: neither can be confirmed
   // from here, and the backend never republishes a paused price, so offering the button would be a
   // control that visibly does nothing (AG-0119).
   const canConfirm = offer.state !== "draft" && offer.state !== "paused";
-  const canPause = offer.state === "live" || offer.state === "expiring" || offer.state === "unconfirmed";
+  // Both of those can still be wrong, though. A draft's typo is corrected here and goes back to the
+  // desk; a taken-down price can be put back. Neither action publishes more than the price already
+  // earned (AG-0124).
+  const canEdit = canConfirm || offer.state === "draft";
+  const canPause = canConfirm || offer.state === "draft";
+  const canRestore = offer.state === "paused";
   const max = rules?.maximum ?? 11;
   const list = photos || [];
+
+  /** One place for what an action said, shown beside the price it is about rather than at the top,
+   *  and one place that closes the change panel when the change landed (AG-0124). */
+  const run = async (fn) => {
+    setResult("");
+    setResultProblem("");
+    try {
+      const message = await fn();
+      setResult(message);
+      setPrice("");
+      setShowPrice(false);
+    } catch (error) {
+      setResultProblem(shopProblem(error));
+    }
+  };
 
   const addPhotos = async (files) => {
     setPhotoProblem("");
@@ -252,10 +288,12 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
       </p>
 
       <div className="mt-3 grid gap-2 sm:flex sm:flex-row">
-        {canConfirm && (
+        {/* A draft cannot be confirmed, but a price typed into its panel still needs a control that
+            sends the correction back to the desk (AG-0124). */}
+        {(canConfirm || (offer.state === "draft" && Boolean(price))) && (
           <button
             type="button"
-            onClick={() => onConfirm(offer, price)}
+            onClick={() => run(() => onConfirm(offer, price))}
             disabled={busy}
             className={`t4t-focus inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${
               needsTap || price ? "t4t-btn-primary" : "border bg-card"
@@ -266,7 +304,7 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
             {price ? "Send new price" : "Still this price"}
           </button>
         )}
-        {canConfirm && (
+        {canEdit && (
           <button
             type="button"
             onClick={() => setShowPrice((current) => !current)}
@@ -279,7 +317,7 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
         {canPause && (
           <button
             type="button"
-            onClick={() => onPause(offer)}
+            onClick={() => run(() => onPause(offer))}
             disabled={busy}
             className="t4t-focus inline-flex min-h-[48px] items-center justify-center rounded-xl border bg-card px-4 text-sm font-medium text-muted-foreground disabled:opacity-60"
             data-testid={`shop-offer-pause-${offer.id}`}
@@ -287,9 +325,31 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
             We don’t have this
           </button>
         )}
+        {canRestore && (
+          <button
+            type="button"
+            onClick={() => run(() => onRestore(offer))}
+            disabled={busy}
+            className="t4t-focus inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold disabled:opacity-60"
+            data-testid={`shop-offer-restore-${offer.id}`}
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RotateCcw className="h-4 w-4" aria-hidden="true" />}
+            Put it back
+          </button>
+        )}
       </div>
 
-      {showPrice && canConfirm && (
+      {(result || resultProblem) && (
+        <p
+          role={resultProblem ? "alert" : "status"}
+          className={`mt-2 rounded-xl border p-2 text-sm font-medium ${resultProblem ? "border-red-200 bg-red-50 text-red-700" : "bg-card"}`}
+          data-testid={`shop-offer-result-${offer.id}`}
+        >
+          {resultProblem || result}
+        </p>
+      )}
+
+      {showPrice && canEdit && (
         <div className="mt-3">
           <label htmlFor={`price-${offer.id}`} className="mb-1 block text-xs font-semibold">
             New all-in price for this {offer.package_label.toLowerCase()} (fitted, taxes included)
@@ -299,13 +359,14 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
             inputMode="decimal"
             value={price}
             onChange={(event) => setPrice(event.target.value)}
-            placeholder={formatPrice(offer.price_all_in_cents)}
+            placeholder={PACKAGE_COPY[offer.package_type]?.example || "$420"}
             className={INPUT}
             data-testid={`shop-offer-price-input-${offer.id}`}
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Most changes go up straight away. One big enough to look like a misplaced decimal waits
-            for a person to check it first.
+            {offer.state === "draft"
+              ? "This one has not been published yet. A correction goes back to us to check before it shows."
+              : "Most changes go up straight away. One big enough to look like a misplaced decimal waits for a person to check it first."}
           </p>
         </div>
       )}
@@ -323,15 +384,19 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
                 />
                 {offer.state !== "paused" && (
                   // 44px, the same tap target as the rest of the page: a thumb on a phone at a
-                  // counter is not a mouse (AG-0120).
+                  // counter is not a mouse (AG-0120). The visible chip is smaller than the target,
+                  // so the badge marks the corner instead of covering a quarter of the picture
+                  // (AG-0124).
                   <button
                     type="button"
                     onClick={() => removePhoto(photo)}
-                    className="t4t-focus absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center rounded-full border bg-card shadow-sm"
+                    className="t4t-focus absolute -right-1 -top-1 flex h-11 w-11 items-center justify-center rounded-full"
                     aria-label={`Remove picture ${index + 1}`}
                     data-testid={`shop-offer-photo-remove-${photo.id}`}
                   >
-                    <X className="h-4 w-4" aria-hidden="true" />
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full border bg-card shadow-sm">
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                   </button>
                 )}
               </li>
@@ -360,10 +425,11 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
       {showPreview && (
         <DriverPreview
           testId={`shop-offer-preview-${offer.id}`}
+          state={offer.state}
           offer={previewOffer({
             packageType: offer.package_type, size: offer.tire_size, brand: offer.brand,
             brandTier: offer.brand_tier, condition: offer.condition, cents: offer.price_all_in_cents,
-            shop, photos: list, confirmedAt: offer.confirmed_at,
+            shop, photos: list, confirmedAt: offer.confirmed_at, state: offer.state,
           })}
         />
       )}
@@ -413,6 +479,7 @@ function EmptySlot({ token, packageType, number, open, prefill, onOpen, onClose,
   const submit = async (event) => {
     event.preventDefault();
     setProblem("");
+    if (!form.tire_size.trim()) { setProblem("Add the tire size. It is on the sidewall, like 205/55R16."); return; }
     if (!size) { setProblem("That tire size does not look right. It is on the sidewall, like 205/55R16."); return; }
     if (!form.brand.trim()) { setProblem("Add the brand, like Michelin or Nokian."); return; }
     if (!cents) { setProblem("Add the all-in price: tires, fitting, balancing, disposal and taxes."); return; }
@@ -516,6 +583,14 @@ function EmptySlot({ token, packageType, number, open, prefill, onOpen, onClose,
           <input value={form.price_all_in} onChange={(event) => set("price_all_in", event.target.value)} inputMode="decimal" placeholder={copy.example} className={`${INPUT} mt-1`} data-testid={`${testId}-price`} />
         </label>
       </div>
+      {/* The message sits with the four details it is about, not at the bottom of a form that is
+          400px longer on a phone: the shop should not have to hunt for why the save did not work
+          (AG-0124). It still clears on the first keystroke, like every other message here. */}
+      {problem && (
+        <p className="mt-2 text-sm font-medium text-red-600" role="alert" data-testid={`${testId}-problem`}>
+          {problem}
+        </p>
+      )}
       {usedNeedsFlag && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid={`${testId}-used-note`}>
           Saving a used set also marks your shop as one that sells used tires.
@@ -559,8 +634,6 @@ function EmptySlot({ token, packageType, number, open, prefill, onOpen, onClose,
         </p>
       )}
 
-      {problem && <p className="mt-3 text-sm font-medium text-red-600" role="alert" data-testid={`${testId}-problem`}>{problem}</p>}
-
       <button type="submit" disabled={Boolean(busy)} className="t4t-btn-primary t4t-focus mt-4 w-full disabled:opacity-60" data-testid={`${testId}-save`}>
         {busy || "Save this price"}
       </button>
@@ -576,7 +649,7 @@ const holding = (offers, packageType) => offers
   .sort((a, b) => Number(b.needs_confirmation) - Number(a.needs_confirmation));
 
 export default function ShopSlots({
-  token, view, busyId, onConfirm, onPause, onReload, onNotice, openSlot, setOpenSlot,
+  token, view, busyId, onConfirm, onPause, onRestore, onReload, onNotice, openSlot, setOpenSlot,
 }) {
   const offers = view.offers || [];
   const capacity = view.capacity;
@@ -618,6 +691,7 @@ export default function ShopSlots({
                   busy={busyId === offer.id}
                   onConfirm={onConfirm}
                   onPause={onPause}
+                  onRestore={onRestore}
                   onChanged={(message) => { onNotice(message); onReload(); }}
                 />
               ))}
@@ -668,6 +742,7 @@ export default function ShopSlots({
                 busy={busyId === offer.id}
                 onConfirm={onConfirm}
                 onPause={onPause}
+                onRestore={onRestore}
                 onChanged={(message) => { onNotice(message); onReload(); }}
               />
             ))}

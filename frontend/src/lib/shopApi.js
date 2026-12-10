@@ -44,6 +44,12 @@ export const pauseOffer = (token, offerId, reason) =>
     .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/pause`, reason ? { reason } : {})
     .then((response) => response.data);
 
+/** "Put it back." Undoes a take-down; what drivers see depends on the price's own confirmation. */
+export const restoreOffer = (token, offerId) =>
+  axios
+    .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/restore`)
+    .then((response) => response.data);
+
 export const addOffer = (token, body) =>
   axios.post(`${base(token)}/offers`, body).then((response) => response.data);
 
