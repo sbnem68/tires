@@ -3,6 +3,22 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 16:45 EST (21:45 UTC, AG-0118 - **the builder's handoff document is read.** It adds
+seven browser-pass defects on the review branch (an empty slot keeps its stale validation message; a 24px
+photo remove target; draft and paused prices say "Drivers see these on your price" when they do not; a
+taken-down price still shows "Still this price" and "Change price" although re-confirming never republishes
+it; the summary prints "well-known brand" before a brand is typed; "1 need a tap" should be "1 needs a
+tap"; and the `/hamilton` hero says "Booked only once the shop confirms", which is forbidden copy on a live
+page). It also records that **Phase 2 and Phase 3 are approved and not started** - Phase 2 is email-first
+contact with an options-table email and opt-in Twilio texts honouring STOP, Phase 3 is a vision model
+reading a shop's photos to pre-fill an empty slot, hooked at `EmptySlot` or on upload - and that
+`scripts/live_check_shop_slots.py` reads `SUPABASE_POOLER_URL` and **must always roll back**, because a
+committed test price on `test-shop-hamilton` would publish to real Hamilton drivers. One item for Sam: a
+GitHub token was pasted into chat and an SSH key displayed during the build, so both should be revoked.
+AG-0117's account of the builder's fifteenth by-design failure is corrected here - its cause is open, and
+CI's 14 is the measurement. Next action: fix the preview/draft/paused price-honesty items as one change,
+then walk the page at 390px.
+
 Updated: 2026-12-10, 16:25 EST (21:25 UTC, AG-0117 - **the review is finished; the merge is not.** The review
 branch `review/ag-0116` (`edd93ba`, draft PR #30) is congruent with the build and carries real value, and the
 argument is written down in `AGENT_LOG.md` AG-0117 so it does not have to be made twice. In short: the patch
@@ -787,6 +803,23 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
   intends to keep: still unknown from this sandbox, and changing any Railway setting is prohibited
 - Deployment authorisation: still not approved by Sam for production traffic. The staging host is
   reachable and is being treated here as staging, not as a launch
+
+## Open items on the review branch (AG-0117, AG-0118)
+
+Nothing here is merged. These are what stand between `review/ag-0116` and `main`.
+
+- Price honesty, one subject, fix together: `previewOffer` stamps `freshness.confirmed_at` to now; a draft
+  price's photo line promises drivers will see photos that are not shown; a paused price repeats it; a
+  taken-down price offers "Still this price" and "Change price" although re-confirming never republishes it
+- Unwalked: the 506-line `ShopPage.jsx` rewrite has never been opened in a browser. Walk `/shop/<token>` at
+  390px against `test-shop-hamilton`
+- Small, listed in AG-0118: stale validation message in an empty slot, 24px photo remove target, the
+  "well-known brand" summary before a brand exists, "1 need a tap this week"
+- Outside this branch: the `/hamilton` hero says "Booked only once the shop confirms", which the copy rules
+  forbid. Pre-existing on a live page, needs its own slice
+- Not observed on any host: `/api/admin/nudges/due`, and mail cannot leave until an SMTP app password is set
+  in `/admin/settings`
+- For Sam: revoke the GitHub token pasted into the builder's chat and delete the SSH key generated there
 
 ## Handoff
 - What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, then this

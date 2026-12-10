@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 21:45 by AG-0118 (**the builder's handoff document is read, and what it adds is on record.** Seven small browser-pass defects it names are now in the log, three of them the same subject as the `previewOffer` finding - a price claiming more than the shop has said. Phase 2 (email-first, options-table email, opt-in Twilio texts) and Phase 3 (vision model reading a shop's photos) are **approved and not started**, and were not written down here before. One security item for Sam: a GitHub token was pasted into chat and an SSH key displayed during the build, so both should be revoked. Also corrects AG-0117's account of the builder's fifteenth by-design failure - its cause is open; CI's 14 is the measurement. CI on the documentation commit `d62640e` is green. `main` is still `8674e30`)
 - Updated (UTC): 2026-12-10 21:25 by AG-0117 (**the review of the four-slot page is finished and its verdict is on record.** Congruent with the build: it applies per file rather than in one piece (the drift is line offsets and the two log files), every symbol it needs already exists on `main`, the only allow-list change is 11 lines covering the two photo paths, `OfferCard` is exported and reused rather than forked, and `DetailsCard` from #29 survives. It creates value in the direction `ROADMAP.md` section 1a names. Measured on CI, not claimed: run `48647639804` green on all three jobs, backend **584 passed / 14 by-design**, frontend **322 across 30 suites**; the patch's own 583/15 was one off, toward more coverage. Follow-up run `48648059354` on `edd93ba` is green too. **Still a draft PR, and the three things to fix before merge are named in AG-0117**: `previewOffer` stamps `freshness.confirmed_at` to now, the 506-line `ShopPage.jsx` rewrite has never been seen in a browser, and `/api/admin/nudges/due` is still unobserved on the host. `main` remains `8674e30`; nothing merged, nothing deployed)
 - Updated (UTC): 2026-12-10 21:20 by AG-0116 (**the four-slot shop page, received as a patch and put on a review branch.** A separate Emergent session built "shops first" Phase 1 on top of `66bf05e` and could not push, so it handed the work over as `handoff/AG-0115/ag-0115.patch`. It arrives here renumbered to AG-0116 because `main` already carries an AG-0115, with `handoff/`, `test_reports/iteration_5.json` and the extra `plan/plan.md` left out, and it is pushed as a branch for CI, not merged. What it contains: the shop page as four labelled slots (2 pairs + 2 sets of 4) where an empty slot asks size, brand, new/used and the all-in price and previews the real driver card; shop-token photo routes (`/api/shop/{token}/offers/{id}/photos`, stored as bytes in `offer_photos`) so a shop photographs its own set from its phone; `intake.demand_gaps` drawing real lead counts for sizes this shop has no price for; "Still right? Confirm all" in the status card; the staging bar drawn only in a tab holding a desk session; and a driver arriving from a city page no longer asked "Which city?". Backend **584 passed / 14 by-design**, frontend **322 across 30 suites**, log contract clean, all three green on run `48647639804`)
 - Updated (UTC): 2026-12-10 19:40 by AG-0115 (**#29 is merged and the card is live on the host.** `main` is `66bf05e`; Railway redeployed, and during the restart `/api/health` answered 502 before returning 200 with `0019`, `environment: "staging"` and the console mailbox. The deployed bundle moved from `main.0f2dd6b0.js` to `main.32e0fdbb.js` and carries "Your shop details", "There is no email on file" and "Check or change", so the card is the shipped build and not a cached one. `GET /api/shop/<token>` now carries `profile` with `has_email` false, `has_address` and `has_phone` true, capacity 4. The save path was walked on the host, through the same `POST /profile` the card posts to: an email returned 200 and flipped `has_email` true and the step 0 -> 1, clearing it returned 200 and `has_email` false, and the step was set back to 0 by SQL so the row is exactly as AG-0114 created it. **Not observed**: `/api/admin/nudges/due` needs an admin token this session does not hold, so the reason moving from `no email address` to `nothing waiting on this shop` is asserted by the code path and its three tests, not seen on the host. Still missing: an SMTP app password)
@@ -342,6 +343,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | AG-0113 | Perplexity Computer `/root` | The walkthrough shop: `seed.py --with-test-shop` creates one non-demo staging shop (`test-shop-hamilton`) with its own link and a blank email, idempotent and never rotating the token; 3 tests; `docs/SHOP_HUB.md` and `README.md` say why a demo shop cannot stand in | `feature/shop-hub` | 2026-12-10 20:05 | in this commit |
 | AG-0114 | Perplexity Computer `/root` | The walkthrough shop on the hosted database: `test-shop-hamilton` written into the Supabase project with SQL matching `TEST_SHOP` (non-demo, onboarding, address, phone, capacity 4, blank email, 32-char link), idempotent by slug and never rotating the token; verified through `/api/shop/<token>` on the host; documents only, no code | `feature/shop-hub` | 2026-12-10 19:30 | done, this commit |
+| AG-0118 | Perplexity Computer `/root` | Read the builder's handoff document and record what it adds: seven browser-pass defects, the Phase 2/3 approved scope, the live-check rollback contract, a token/SSH-key exposure for Sam, and a correction to AG-0117; documents only | `review/ag-0116` | 2026-12-10 21:45 | in this commit |
 | AG-0117 | Perplexity Computer `/root` | The review verdict on the four-slot patch: congruence argument, measured CI numbers, and the three open defects, so the review is not re-run; `AGENT_LOG.md` and `WORKSPACE_STATE.md` only | `review/ag-0116` | 2026-12-10 21:25 | in this commit |
 | AG-0116 | Perplexity Computer `/root` (patch built by Emergent E1 `/app`) | "Shops first" Phase 1 applied on `8674e30` for review: four-slot `ShopSlots.jsx`, shop-token photo routes over the existing `offer_photos` table, `intake.demand_gaps`, desk-only staging bar, city carried into the wizard; renumbered from the handoff's AG-0115, artifacts excluded | `review/ag-0116` | 2026-12-10 21:20 | in this commit |
 | AG-0115 | Perplexity Computer `/root` | #29 merged as `66bf05e` on Sam's "ok begin the merge" and deployed; verified on the host that `profile` is in `/api/shop/<token>`, that the shipped bundle carries the card's copy, and that a save through `POST /profile` flips `has_email` and back, with the row restored to as-created; documents only after the merge | `main` | 2026-12-10 19:40 | done, this commit |
@@ -5924,3 +5926,71 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: Sam decides on PR #30. If it proceeds, fix `previewOffer`'s `confirmed_at` first, then walk
   `/shop/<token>` against `test-shop-hamilton` in a browser. If it does not, the branch can be closed with no
   loss beyond the two deprecated directories named in AG-0116
+
+### AG-0118 — 2026-12-10 16:45 EST (21:45 UTC) — The builder's handoff document, read for what it adds
+
+- Agent / session: Perplexity Computer `/root`, on Sam pasting the Emergent handoff document ("here is a
+  markdown to include for fyi"). The document is `handoff/AG-0115/HANDOFF.md` from the builder's package,
+  which AG-0116 deliberately left out of the repository. This entry records only what it adds beyond
+  AG-0116 and AG-0117, so those two do not have to be reopened
+- Branch / base / HEAD: `review/ag-0116`, on `8674e30`. Documents only; no source touched
+- Checkpoint / authorisation: CP7. Same standing as AG-0117: review, not merge
+- Scope claimed: read the document against the branch and the log, record the items it names that the
+  repository did not already know, and correct one attribution in AG-0117. No code changes
+- **New: seven small browser-pass defects, already found and not yet fixed.** The document's own
+  `iteration_5.json` represents 12 of 13 groups passing, and it lists the rest. These are real and specific,
+  so they are recorded here rather than in a heredoc somewhere:
+  1. An empty slot keeps its validation message after a field changes - clear `problem` on any edit
+  2. The photo remove button is 24px, under the 44px tap target the rest of the page holds
+  3. A draft or paused price says "Drivers see these on your price" when they do not - draft should read
+     "once it shows", paused should say nothing about drivers. This is the same class of untruth as the
+     `previewOffer` `confirmed_at` finding in AG-0117, and it is the one that matters most for section 1a
+  4. A taken-down price still offers "Still this price" and "Change price", and re-confirming never
+     republishes a paused price, so the button visibly does nothing
+  5. The default-details summary prints "well-known brand" before any brand is typed; it should appear only
+     once a brand exists
+  6. "1 need a tap this week" should read "1 needs a tap"
+  7. Outside this patch: the `/hamilton` hero trust line says "Booked only once the shop confirms", and
+     "booked" is language the copy rules forbid. Pre-existing on a live page, so it belongs in its own slice
+- **New: a security item, and it needs Sam.** The document records that during the build a GitHub token was
+  pasted into chat and an SSH key was generated and displayed in chat at Sam's request. Neither reached the
+  repository or the package and neither was used, which is the only reason this is not an incident. Both
+  should still be treated as exposed: revoke the token and remove the key on GitHub. `AGENTS.md` says a
+  secret never goes in a file, a commit or chat; this is what that rule is for, and the check has to be
+  Sam's because only he can see the account
+- **Correction to AG-0117.** It states that the builder's fifteenth by-design failure was its local
+  `test-shop-hamilton` row. The document gives a different account: its 15 are identical to its own
+  pre-change baseline of 572/15, and it says the fifteenth predates the session. Both stories explain a
+  local 15, and this session cannot tell which is true without that machine. What is certain is the
+  measurement: CI on `2ae0d54` returned **584 passed, 14 deselected**, and 14 is what `AGENTS.md`
+  documents. The cause of the builder's extra failure is therefore open, not settled - AG-0117's phrasing
+  over-claimed and this is the correction of record
+- **New: Phase 2 and Phase 3 are approved and not started**, and the document records the shape of both. So
+  the next session plans from an approved scope rather than re-scoping: Phase 2 is email-first contact
+  (phone optional), one email holding a table of every matching option with no shop names or addresses and a
+  "Book this through us" button per row, opt-in Twilio texts honouring STOP, and shop identity hidden until
+  a booking is confirmed. Phase 3 is a vision model reading the shop's photos to pre-fill an empty slot. The
+  named hook for Phase 3 is `EmptySlot` after photos are picked, or a backend job on upload. Neither is
+  recorded anywhere in this repository, which is why it is here
+- **New: the live check's contract.** `scripts/live_check_shop_slots.py` reads `SUPABASE_POOLER_URL` from the
+  environment and always rolls back, because a committed test price on `test-shop-hamilton` would go live to
+  real Hamilton drivers the moment it is confirmed. That rollback is a correctness requirement, not a
+  convenience: anyone who changes that script to commit is publishing a price to drivers. The value of the
+  secret stays out of the repository and out of chat
+- What the document does not change: the verdict in AG-0117 stands. Nothing in it contradicts the congruence
+  argument, the two green CI runs, or the three things named before merge. Items 3 and 6 above are cheap and
+  belong with the `previewOffer` fix rather than after it
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `python3 scripts/agent_log_check.py`, `gh run view 48649159526 --json jobs`
+- Tests: none run. CI on the documentation commit `d62640e` is green on all three jobs (run `48649159526`),
+  so AG-0117 did not break the log contract
+- Blockers / risks: the seven defects are the builder's findings, reported and not reproduced here - a
+  browser walk is what would confirm them, and that walk is still the missing step. The security item depends
+  on Sam acting, and until he does the exposure is real
+- Decisions / approvals: the handoff directory stays out of the repository, unchanged from AG-0116. The
+  document is read, not committed: a copy of a package that describes a patch is a copy that drifts
+- Snapshot updated: yes
+- Next action: on `review/ag-0116`, fix the `previewOffer` `confirmed_at` stamp and items 3, 4 and 6 above
+  together - they are all one subject, a price claiming more than the shop has said - then walk
+  `/shop/<token>` at 390px against `test-shop-hamilton`. Separately, Sam revokes the pasted token and the
+  generated SSH key
