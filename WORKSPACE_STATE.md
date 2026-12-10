@@ -3,14 +3,28 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-09, 15:35 EST (AG-0099 - PR triage on Sam's "merge only those pr that are in scope". One PR
+Updated: 2026-12-10, 13:05 EST (AG-0102 - the access portal was writing nothing. `db.get_session` closes
+without committing and `/api/access/*` never called `session.commit()`, so every minted link, its email
+row and any admin session were rolled back when the request closed: on the host `POST
+/api/access/admin` answered "check the log" while `access_links` stayed at 0 rows, and a token-authenticated
+`GET /api/admin/me` left `admin_users.last_seen_at` null. Fixed in three places plus a regression test that
+runs the route on its own session and reads the row back on another connection. Separately, the first owner
+account now exists on the host (Sam, atireok@gmail.com, role `owner`, created directly in Supabase), so
+`/api/access/state` answers `accounts: 1, desk_open: true`, that account's token is the way into `/admin`,
+and the shared `ADMIN_TOKEN` bootstrap window is closed unless `ADMIN_ALLOW_SHARED_TOKEN` is set. Two PRs are
+open and neither is merged: **#22** (AG-0101, entry links on the landing page and footer, frontend 299 tests
+across 29 suites) and **#23** (AG-0102, this fix, backend `access_portal` 12 passed, full suite 534/42 the
+same 42 that fail on an untouched tree here). `main` has not moved: `3d77eee`. Still missing for a real
+sign-in on the host: SMTP (`can_email: false`, transport `console`) and an email on any of the 4 shops)
+
+Updated (previous, AG-0099): 2026-12-09, 15:35 EST (AG-0099 - PR triage on Sam's "merge only those pr that are in scope". One PR
 was open, #4, and it was closed rather than merged: 135 commits behind, the old offers shape, and its
 premise already true on `main`, so merging it would move backwards. **No PR and no branch but `main` is
 open.** `ROADMAP.md` gained §12e, the next three slices in order: make one hosted shop reachable (set an
 email, configure the mailbox, walk ask -> reply -> receipt), give the quote page its "we emailed you" and
 resend, then a paste-a-list intake for shops. No code changed, nothing deployed)
 
-Updated (previous): 2026-12-09, 14:40 EST (AG-0097 - PR #21 **merged** as `2f18a5d` and deployed: the host serves
+Updated (previous, AG-0097): 2026-12-09, 14:40 EST (AG-0097 - PR #21 **merged** as `2f18a5d` and deployed: the host serves
 `main.71a56baf.js` with the new change-price copy, so the self-publish band there is 20% with a $25 floor
 and a $300 ceiling (AG-0096). `/api/health` reports `0018`. Main is at this commit. Still blocking a hosted
 walkthrough: no shop on the host has an email address, and the desk key is not in this session)
@@ -56,6 +70,36 @@ portal is **deployed**: the host reports `migration_revision: "0017"`, `/access`
 `/api/access/state` answers `can_email: false, transport: console, accounts: 0, desk_open: false`. One
 sentence corrected so an unissued token is told apart from a spent one. The portal cannot actually email
 until SMTP is set, and there are still no owner accounts - `ADMIN_TOKEN` is the only key)
+
+## Latest state (2026-12-10, AG-0102) - the portal answers, and the answer was the only thing it made
+
+Three things came out of finishing the first owner account, and only the first was the plan.
+
+- **The sign-in portal wrote nothing.** `POST /api/access/admin` and `/shop` answered 200 with the
+  "preview: check the log" sentence, `POST /api/access/verify` answered 200 and set a cookie, and none of
+  it survived the request: `access_links` was still empty on the host and `admin_users.last_seen_at` was
+  still null. `db.get_session` closes the session without committing, and `access_api` never committed -
+  every other router does. Three commits and one test later, a link outlives the request that minted it,
+  which is the whole premise of an emailed link.
+- **The band on the landing page points at that portal.** `feature/home-signin-links` (PR **#22**) adds
+  "Shops and desk staff" under Locations with two pills, a footer nav item on every page, and
+  `?mode=shop|desk` so `/access` opens on the side the visitor already chose. The desk tab says plainly
+  when a deployment has no desk account instead of offering a door that cannot open.
+- **The first owner exists on the host.** Sam (`atireok@gmail.com`, role `owner`) created directly in
+  Supabase, verified against `/api/admin/me` on the live host. That closes the bootstrap window: the
+  shared `ADMIN_TOKEN` no longer signs anyone in there unless `ADMIN_ALLOW_SHARED_TOKEN` is set.
+
+**Measured.** Local PostgreSQL 18.7 at `0018` with `python -m seed`: `test_access_portal.py` 12 passed;
+full backend 534 passed / 42 failed, and the same 42 fail on the unmodified tree in this environment
+(local-data assumptions in older suites), so the change adds one pass and no failures. Frontend 299 passed
+across 29 suites; `craco build` compiles. Hosted project read directly: 1 admin account, 0 access links,
+6 tables with RLS still off (`access_links`, `admin_sessions`, `email_settings`, `email_messages`,
+`shop_nudges`, `alembic_version`) because `0012` predates them.
+
+**Still blocking a real sign-in.** `can_email: false` with transport `console`, so a link lands in the
+server log rather than an inbox, and all four shops have a null email so `/api/access/shop` has nowhere to
+send. Set SMTP in `/admin/settings` and give one shop an address, then walk
+`/access?mode=shop` -> link -> signed in.
 
 ## Latest state (2026-12-09, AG-0090) - the relay has one test, and the mailbox has a screen
 

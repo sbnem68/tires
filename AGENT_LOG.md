@@ -72,7 +72,15 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-09 20:45 by AG-0100 (one sentence of AG-0099 corrected: `ROADMAP.md` §12e said
+- Updated (UTC): 2026-12-10 18:05 by AG-0102 (the access portal wrote nothing: `access_api` never
+  committed, so every minted link, its email row and any session were rolled back when the request
+  closed - `access_links` stayed empty on the host while the answer said "check the log". Fixed with
+  three commits and one test that fails without them. The first owner account now exists (Sam,
+  atireok@gmail.com) directly in the hosted database, so `/api/access/state` reports `accounts: 1,
+  desk_open: true` and the shared `ADMIN_TOKEN` bootstrap window is closed. Two PRs open: **#22** the
+  landing-page entry links (frontend 299 / 29 suites) and **#23** this fix. Nothing merged, nothing
+  deployed; SMTP and every shop's email are still missing)
+- Updated (previous, AG-0100) (one sentence of AG-0099 corrected: `ROADMAP.md` §12e said
   "`main` is at `939da50`", which stopped being true the moment it was pushed. It now says which commit
   the text was written against. No code, nothing deployed; AG-0099's triage and §12e stand)
 - Updated (previous, AG-0099) (Sam: "merge only those pr that are in scope of the project (Sam: "merge only those pr that are in scope of the project
@@ -155,9 +163,9 @@ Updated by the most recent entry. Keep to one screen.
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
-- Branch / HEAD: `main` at `2aa23e1` (AG-0097), level with `origin/main`. PRs #19, #20 and #21 are merged;
-  their branches are deleted and no other branch exists on the remote except #4's stale
-  `hamilton-demo-offers` state in the PR itself
+- Branch / HEAD: `main` at `3d77eee`, untouched by AG-0101 and AG-0102. Two branches are on the remote
+  and neither is merged: `feature/home-signin-links` (AG-0101, PR **#22**) and `fix/access-writes-commit`
+  (AG-0102, PR **#23**). PRs #19, #20 and #21 are merged; #4 was closed by AG-0099
 - Branch / HEAD (previous): `build/email-settings`, cut from `main` at `b130905` (the PR #17 merge of AG-0089)
 - Branch / HEAD (previous): `build/slice-a` at this commit, cut from `191ecdc` on `main` (AG-0088's snapshot commit,
   on top of `d0e5804` and `ca1e8c9`, the PR #16 merge). `main` is unchanged by this slice
@@ -280,6 +288,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0097 | Perplexity Computer `/root` | PR #21 merged and the deploy verified: the served bundle carries the new change-price copy and none of the old, health `0018` | `main` | 2026-12-09 19:40 | done, this commit |
 | AG-0098 | Perplexity Computer `/root` | Documentation sync so the next agent reads truth: the snapshot's Branch/HEAD, Test state and Migration head bullets refreshed to AG-0097, and `WORKSPACE_STATE.md`'s current baseline and handoff head rewritten. No code, no tests re-run | `main` | 2026-12-09 20:05 | done, this commit |
 | AG-0099 | Perplexity Computer `/root` | Triage of the open pull requests: #4 closed as superseded rather than merged (reasoning in its comment), no PR left open; `ROADMAP.md` §11 merge rule, §12 measurement refresh, §12b note, §12d progress and new §12e with the next three slices | `main` | 2026-12-09 20:35 | done, this commit |
+| AG-0101 | Perplexity Computer `/root` | The two entry points into `/access` on the public site: a band under Locations on the landing page, a footer nav on every page, the `?mode=` deep links into the portal, and the tests that pin them | `feature/home-signin-links` | 2026-12-10 12:20 | done, PR #22, CI green |
+| AG-0102 | Perplexity Computer `/root` | The `/api/access` routes never committed, so a minted link, its email row and any session vanished with the request; three commits, one regression test, the first owner account on the host, and both state documents | `fix/access-writes-commit` | 2026-12-10 13:05 | done, PR #23 |
 
 ---
 
@@ -5010,3 +5020,90 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: unchanged - make one hosted shop reachable (set an email, configure the mailbox, walk ask
   -> reply -> receipt), or the quote-page resend if that walk stays blocked
 - Snapshot updated: yes
+
+### AG-0101 — 2026-12-10 12:20 EST — The landing page gets both doors, and `/access` opens on the side you came from
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "i need the entry route links on the main page
+  for both admin or shop login. make sure it is done in a smart way and allows for the sign in link
+  method that i believe is in the builds logs"
+- Branch / base / HEAD: `feature/home-signin-links`, cut from `main` at `3d77eee`; two commits
+  (`4555ce1`, `942d010`). PR **#22**, open, CI `Tests` green on `942d010`
+- Checkpoint / authorisation: CP7 build scope. Sam asked for the entry links; opening the PR was approved
+  in this session before it was created
+- Scope claimed: the two entry points and the deep link behind them. No backend change, no migration
+- Files changed: `frontend/src/pages/HomePage.jsx` (the band under Locations), `frontend/src/components/
+  site/PageShell.jsx` (footer nav), `frontend/src/pages/AccessPage.jsx` (`?mode=`, tab/URL sync, and a
+  sentence for a deployment with no desk account), `frontend/src/constants/testIds/home.js`,
+  `frontend/src/pages/AccessPage.test.jsx` (+4 tests), `frontend/src/pages/HomePage.test.jsx` (new)
+- Commands run: `CI=true npx craco test --watchAll=false` (295, then 299 after the follow-up commit),
+  `CI=false npx craco build` (compiles), and the built bundle walked in headless Chrome at 1440x900 and
+  390x844 - the band, the footer nav, and `/access?mode=shop` opening on "A shop"
+- Tests: frontend **299 passed across 29 suites**; build compiles. Backend untouched in this slice
+- Why `/access` and not a new page: the portal is the only thing that mints or spends a link (AG-0086,
+  migration `0017`), so the entry points cannot drift away from the method. `?mode=shop` removes the one
+  question a shop that tapped "Shop sign-in" has already answered; switching tabs rewrites the URL so a
+  copied link carries the choice
+- Decisions: quiet styling (dashed hairline, surface-2) so the band reads as somebody else's door and not
+  a fourth thing for a driver to click; a footer copy on every page because a shop owner lands on a city
+  or quote page more often than the home page; no extra fetch on the public landing page to decide
+  whether to show the links, because the landing page has none today
+- Blockers / risks: the band advertises a door whose links did not persist on the host until AG-0102.
+  Merge #23 before, or with, #22 - the copy is only honest once a link survives its own request
+- Decisions / approvals: land this as its own branch and PR rather than pushing to `main`, because the
+  repo's merge rule (AG-0099) needs Sam's word per merge and merging deploys. The PR was opened only
+  after Sam chose "Open the PR" in this session
+- Snapshot updated: yes
+- Next action: review #22 and #23 together, then merge both
+
+### AG-0102 — 2026-12-10 13:05 EST — The portal wrote nothing: a link was minted, emailed, and rolled back
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "for 1: the first owner account email was
+  stated as atireok@gmail.com" and "make sure to update the logs and repository as you finish"
+- Branch / base / HEAD: `fix/access-writes-commit`, cut from `main` at `3d77eee`. PR **#23**, open
+- Checkpoint / authorisation: CP7 build scope. Sam named the first owner's address and asked for the
+  repository and logs to be updated as the work finished, which is what this slice does
+- Scope claimed: make the four `/api/access` routes commit their writes, add the test that would have
+  caught it, record the first owner account on the host, and update the two state documents
+- Files changed: `backend/access_api.py` (three commits and the docstring that explains why),
+  `backend/tests/test_access_portal.py` (one new test), `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- How it was found: after creating the first owner directly in the hosted database,
+  `POST /api/access/admin` answered 200 with the "preview: check the log" sentence and `access_links`
+  stayed at **0 rows**; a token-authenticated `GET /api/admin/me` also left `admin_users.last_seen_at`
+  null. `db.get_session` closes the session without committing, and every other router commits its own
+  writes (`admin_api` has 20+ explicit `session.commit()` calls). `access_api` had none, so the portal
+  answered politely and threw the link away - including `admin_sessions`, which is why a link that did
+  arrive would have signed nobody in
+- Commands run: `alembic upgrade head` against a fresh local PostgreSQL 18.7, `python -m seed`,
+  `python -m pytest tests/test_access_portal.py -n 0` (11 before the test, 12 after),
+  `python -m pytest -q` on the full backend suite twice - once with the fix and once with it stashed
+- Tests: `tests/test_access_portal.py` **12 passed**. Full backend **534 passed / 42 failed** with the
+  fix and **533 / 42** without it: the same 42 fail on the untouched tree in this environment, so they
+  are local-data failures (restricted-seed and empty-database assumptions in older checkpoint suites),
+  not this change. The one extra pass is the new test. Frontend **299 / 29 suites**
+- The regression test: `test_a_minted_link_outlives_the_request_that_made_it` runs the route on its own
+  `SessionLocal` - as production does - and reads `access_links` back on a different connection. Without
+  the commits it fails with "the request answered but wrote no link", which is exactly the state the
+  host was in
+- First owner account, created out of band: `admin_users` now has one row - Sam, atireok@gmail.com,
+  role `owner`, created by `perplexity-bootstrap`. The host answers `/api/access/state` with
+  `accounts: 1, desk_open: true`, and `/api/admin/me` with that account's token returns
+  `legacy: false, can_manage_accounts: true`. The token was handed over separately; per rule 9 it is not
+  in this file
+- Consequence to remember: the bootstrap window is now closed. The shared `ADMIN_TOKEN` stops working on
+  the host unless `ADMIN_ALLOW_SHARED_TOKEN` is set, and with `can_email: false` the account token is the
+  only way in until SMTP exists
+- Blockers / risks: no SMTP on the host (`transport: console`, so a link goes to the server log); all
+  four shops still have a null email, so `POST /api/access/shop` has nowhere to send; six tables still
+  have RLS disabled - `access_links`, `admin_sessions`, `admin_sessions`' neighbour `email_settings`,
+  `email_messages`, `shop_nudges` and `alembic_version` - because migration `0012` covered the older
+  tables and missed the newer ones. `access_links` holds sign-in tokens and `admin_sessions` holds live
+  sessions, so a `0019` is worth doing before either table carries real traffic
+- Also observed, not touched: the `Shop nudges` workflow on `main` has been failing since 2026-12-10
+  09:47 EST, before this session's changes
+- Decisions / approvals: commit in the routes rather than in `db.get_session`, because a commit in the
+  dependency would silently change every router that already commits (`admin_api`, `public_api`,
+  `shop_api`) and would hide a missing commit instead of making it visible. On a refused verify the
+  route deliberately commits nothing, so a spent or half-copied link leaves the row as it was
+- Snapshot updated: yes
+- Next action: merge #23 (no schema change, so no migration runs), then set SMTP and one shop's email on
+  the host and walk a real link sign-in from `/access?mode=desk`

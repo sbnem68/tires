@@ -17,6 +17,11 @@ with two devices can produce, and the ceiling means an unauthenticated endpoint 
 stranger's inbox. The counter is incremented on every attempt rather than only failures, because here a
 "successful" attempt is itself the cost.
 
+**Nothing here is left uncommitted.** `db.get_session` closes the session without committing, because
+every other router commits its own writes. This one did not, so a link was minted, emailed, and then
+rolled back with the request: the answer said "check the log" and `access_links` stayed empty, which made
+the whole portal a polite no-op in production. Each write below commits before it answers.
+
 **Spending a link is counted per failure.** A token is 24 random bytes, so guessing is not realistic; a
 person pasting a link that half-copied is. Ten bad tokens in ten minutes buys a wait, and a good token
 clears it - the same shape as the admin token gate, for the same reason.
@@ -73,7 +78,11 @@ def request_admin_link(request: Request, body: dict = Body(...),
                        session: Session = Depends(get_session)):
     """Ask for a desk sign-in link. The response is the same for every address."""
     _guard_request(request, "access-admin")
-    return access.request_admin(session, _body_email(body), str(request.base_url))
+    answer = access.request_admin(session, _body_email(body), str(request.base_url))
+    # The link row and the email record are the whole point of the request; without this the answer
+    # above describes something that no longer exists by the time it is read.
+    session.commit()
+    return answer
 
 
 @router.post("/shop")
@@ -81,7 +90,11 @@ def request_shop_link(request: Request, body: dict = Body(...),
                       session: Session = Depends(get_session)):
     """Ask for a shop's page link again. Nothing new is created: the link already exists."""
     _guard_request(request, "access-shop")
-    return access.request_shop(session, _body_email(body), str(request.base_url))
+    answer = access.request_shop(session, _body_email(body), str(request.base_url))
+    # No link is created here, but the message record is, and "was this shop sent its link, and when"
+    # has to have an answer tomorrow.
+    session.commit()
+    return answer
 
 
 @router.post("/verify")
@@ -99,6 +112,11 @@ def verify_link(request: Request, body: dict = Body(...),
         result = access.confirm(session, token if isinstance(token, str) else "")
     except access.AccessError as error:
         verify_attempts.fail(key)
+        # A refusal commits nothing, so the row keeps its state: still valid until it expires, still
+        # refused to anyone else.
         raise HTTPException(status_code=error.status_code, detail=error.message)
     verify_attempts.clear(key)
+    # The session this hands back is a row in `admin_sessions`. Uncommitted, it would be a token that
+    # never existed - the person would be signed out on the next request, holding a dead string.
+    session.commit()
     return result

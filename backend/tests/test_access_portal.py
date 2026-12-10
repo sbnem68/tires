@@ -267,3 +267,58 @@ def test_a_revoked_account_cannot_use_its_link(client, session):
     # The link is spent even though it was refused, so it cannot be retried after an un-revoke.
     session.refresh(link)
     assert link.used_at is not None
+
+
+def test_a_minted_link_outlives_the_request_that_made_it(monkeypatch):
+    """The row a link request writes has to survive the request.
+
+    Every other test here shares one session with the route, so a link that is flushed and never
+    committed still reads back inside the test - and the portal looked healthy while production wrote
+    nothing at all: `/api/access/state` said `desk_open: true`, the answer said "check the log", and
+    `access_links` stayed empty because `get_session` closes without committing.
+
+    So this one does what production does: a route with its own session, and an eye on the table from a
+    different connection afterwards.
+    """
+    from db import SessionLocal, get_session as real_get_session
+
+    monkeypatch.setenv("ADMIN_TOKEN", SHARED)
+    monkeypatch.setenv("APP_ENV", "staging")
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    monkeypatch.delenv("PUBLIC_APP_URL", raising=False)
+
+    address = f"owner-{uuid.uuid4().hex[:8]}@tires4today.ca"
+    setup = SessionLocal()
+    try:
+        user, _token = adminauth.create(setup, "Portal Persistence", "owner", email=address,
+                                       created_by="test")
+        setup.commit()
+        user_id = user.id
+    finally:
+        setup.close()
+
+    server.app.dependency_overrides[get_session] = real_get_session
+    try:
+        client = TestClient(server.app, base_url="https://desk.test")
+        assert client.post("/api/access/admin", json={"email": address}).status_code == 200
+    finally:
+        server.app.dependency_overrides.clear()
+
+    check = SessionLocal()
+    try:
+        links = check.scalars(select(AccessLink).where(AccessLink.email == address)).all()
+        # One row, because the answer promised a link. A rolled-back insert is the failure this catches.
+        assert len(links) == 1, "the request answered but wrote no link"
+        assert links[0].used_at is None
+    finally:
+        # Committed rows outlive the test unless they are removed here, and a leftover owner would
+        # make `accounts` non-zero for the tests that run after this one.
+        for link in check.scalars(select(AccessLink).where(AccessLink.email == address)).all():
+            check.delete(link)
+        for message in check.scalars(select(EmailMessage).where(EmailMessage.to_address == address)).all():
+            check.delete(message)
+        user = check.get(AdminUser, user_id)
+        if user is not None:
+            check.delete(user)
+        check.commit()
+        check.close()
