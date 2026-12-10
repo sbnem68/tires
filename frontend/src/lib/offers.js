@@ -37,6 +37,14 @@ export const freshnessLine = (offer) => {
 export const PACKAGE_TIRES = { pair: 2, set_of_4: 4 };
 export const PACKAGE_WORD = { pair: "a pair", set_of_4: "a set of four" };
 
+/**
+ * The neighbourhood a driver is shown in place of the shop's name. The public API sends `shop_area`
+ * (a subarea or the city) and never the name, so the card can say roughly where without ever
+ * identifying the shop before a price and time are accepted.
+ */
+export const shopArea = (offer) => offer?.shop_area || offer?.city_name || "your city";
+export const shopAreaLabel = (offer) => `Partner shop in ${shopArea(offer)}`;
+
 export const tireCountFor = (packageType) => PACKAGE_TIRES[packageType] || null;
 
 /** "2 tires" / "4 tires", for chips, receipts and headings. */
@@ -58,7 +66,7 @@ export const fourForLine = (pairOffer, setOffers = []) => {
   if (!pairOffer || pairOffer.package_type !== "pair") return null;
   const match = (setOffers || []).find((set) =>
     set?.package_type === "set_of_4" &&
-    set.shop_name === pairOffer.shop_name &&
+    (set.shop_key ? set.shop_key === pairOffer.shop_key : set.shop_name === pairOffer.shop_name) &&
     set.brand === pairOffer.brand &&
     set.condition === pairOffer.condition &&
     set.tire_size === pairOffer.tire_size

@@ -1,3 +1,21 @@
+Updated: 2026-12-10, 18:05 EST (23:05 UTC, AG-0122 - **the driver side is finished to meet the shop side,
+walked at 390px, and the seven things that walk broke are fixed.** The wizard is five steps (City, Need, Size,
+Prices, Request): saving a size opens the prices in one tap, "I don't know my size" takes year/make/model and
+hands the car straight to the request as a four-step path, and the preferences step and travel radius are gone -
+budget is a results filter, timing is asked with the request. Public offers now carry `shop_area` and `shop_key`
+and never the shop's name, so a driver reads "Partner shop in Hamilton" until a price and a time are accepted;
+the shop's "See it as a driver does" preview renders that same exported card, so the two sides cannot drift.
+Seven defects found by walking `/tire-match?city=hamilton` at 390px against the same local `test-shop-hamilton`
+data: "confirms this a pair" in the ask note; "1 offers" and a different question on the phone bar than on the
+card above it; the bar fixed over the footer, hiding the last line of the page (now sticky, clear at maximum
+scroll); 34px and 38px tap targets (now 44px); "Step 5 of 5" on a path that never offers the prices screen (now
+"Step 4 of 4" and "Back to your car"); budget chips reading "$600-$800" while filtering as a ceiling of $800
+(now "Under $800" everywhere, including `BUDGET_LABELS` on the desk); and a focus ring on a heading that read as
+an empty field. Frontend **340 passed across 32 suites**, backend **586 passed / 14 by-design**, build compiles.
+**The nine shop-page defects from AG-0121 are still open and are now written up in AG-0122 with an intended
+approach for each** - item 1 (the driver preview claiming a confirmation on a price drivers cannot see) is the
+next action. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched.
+
 Updated: 2026-12-10, 17:40 EST (22:40 UTC, AG-0121 - **the 390px walk is done and the page is not ready on a
 phone.** Walked against `test-shop-hamilton` on a local stack (the host serves `main`, which has none of this
 code): a fresh shop, an empty slot, a saved first price, two prices waiting for the desk, a taken-down price,

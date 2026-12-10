@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 23:05 by AG-0122 (**the driver side is finished to meet the shop side, walked at 390px, and the seven things the walk broke are fixed.** The driver wizard now goes City, Need, Size, Prices, Request: the size step saves and opens the prices in one tap, "I don't know my size" swaps in year/make/model and hands the car straight to the request, the preferences step and the travel radius are gone (budget is a results filter, timing is asked with the request), the public offers carry a `shop_area` and a `shop_key` but never the shop's name - a driver sees "Partner shop in Hamilton" until a price and a time are accepted - and the shop's "See it as a driver does" preview renders that same exported card. The 390px walk found seven things: the ask note read "confirms this a pair"; the phone bar said "1 offers" and asked a different question than the card above it; the bar was fixed over the footer, so the last line of the page could never be read (now sticky, measured clear at maximum scroll); chips were 34px and 38px (now 44px); the car path advertised "Step 5 of 5" for a prices screen it never offered (now four steps, and "Back to your car"); "$600-$800" filtered as a ceiling, so a $390 price still showed (every cap now says "Under", and `BUDGET_LABELS` says it too); and the focused heading drew a box that read as an empty field. Frontend **340 across 32 suites**, backend **586 passed / 14 by-design**, build compiles. **Not done: the nine shop-page defects from AG-0121** - they are listed in this entry with the approach for each, item 1 (a preview claiming a confirmation on a price drivers cannot see) first. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 22:40 by AG-0121 (**the 390px walk is done; the layout holds and nine things break.** Walked against `test-shop-hamilton` on a local stack because the host serves `main`, which has none of this code: a fresh shop, an empty slot, a saved first price, two prices waiting for the desk, a taken-down price, and the driver preview from each. `scrollWidth` stayed 390 in every state, nothing clipped, no contrast failure, and every control is 44px or taller except the 28px wordmark link. Worst defect: the driver preview says "Confirmed by the shop today" for a price that is waiting for the desk and for one that is taken down - a confirmation claim on a price drivers cannot see, the AG-0119 defect one level up. Then two dead ends: a taken-down price cannot be republished and a waiting price has no "Change price", so a mis-tap or a typo is unfixable from the shop's side. A mid-page "Still this price" renders its confirmation 393px above the viewport and leaves the change panel open. "1 of 4 prices are showing to drivers" is a plural verb over a denominator that counts waiting and taken-down prices, and an empty shop reads "0 of 0". Two identical status cards sit before the demand card, an empty size answers "does not look right ... like 205/55R16" 400px from its field, the setup nudge never shows progress, and two placeholders read as filled values. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 22:05 by AG-0120 (**the browser pass's small repairs are done, and the copy rule now holds on the city hero.** The photo remove control is 44px with an 80px thumbnail behind it; an empty slot's message clears on the first edit and returns on the next save if it is still true; and the `/hamilton` hero reads "Checked with the shop before you decide" instead of "Booked only once the shop confirms". Sweeping `frontend/src` for `book`/`booking` leaves the desk's own quote-and-booking panel and one negated line on the landing page ("You are not booked until the shop confirms a time"), which claims no booking. Frontend **331 passed across 31 suites** (three new, one new suite), build compiles. Mail and texts are unchanged and cannot be changed here: `/api/health` on the host still reports `email: console / delivers false`, and no SMS code exists in the repository at all - Phase 2's Twilio work plus its three credentials are the unblock. `main` still `8674e30`; nothing merged, nothing deployed)
 - Updated (UTC): 2026-12-10 21:50 by AG-0119 (**the preview no longer invents a confirmation date, and the shop page no longer claims what a price is not doing.** `previewOffer` carries only a price's real `confirmed_at`; an empty slot's preview has none, so the card shows no trust line and one sentence underneath says why, while a filled slot passes the price's own date and keeps the real "Confirmed by the shop ..." line. `photoLine` speaks per state - a draft says drivers see the photos once the price shows, a taken-down price says nothing about drivers - and a taken-down price no longer offers "Still this price" or "Change price", since re-confirming never republishes a paused offer. The weekly tap is now "1 needs a tap". Frontend **328 passed across 30 suites** (six new), build compiles; backend not run (no `DATABASE_URL`, no backend file changed). Still open: the stale empty-slot validation message, the 24px photo remove target, the tier summary before a brand is typed, the `/hamilton` "Booked only once the shop confirms" line, and the browser walk itself. `main` is still `8674e30`; nothing merged, nothing deployed)
@@ -364,6 +365,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0099 | Perplexity Computer `/root` | Triage of the open pull requests: #4 closed as superseded rather than merged (reasoning in its comment), no PR left open; `ROADMAP.md` §11 merge rule, §12 measurement refresh, §12b note, §12d progress and new §12e with the next three slices | `main` | 2026-12-09 20:35 | done, this commit |
 | AG-0101 | Perplexity Computer `/root` | The two entry points into `/access` on the public site: a band under Locations on the landing page, a footer nav on every page, the `?mode=` deep links into the portal, and the tests that pin them | `feature/home-signin-links` | 2026-12-10 12:20 | done, PR #22, CI green |
 | AG-0102 | Perplexity Computer `/root` | The `/api/access` routes never committed, so a minted link, its email row and any session vanished with the request; three commits, one regression test, the first owner account on the host, and both state documents | `fix/access-writes-commit` | 2026-12-10 13:05 | done, PR #23 |
+| AG-0122 | Perplexity Computer `/root` | Driver side finished to meet the shop side (5-step wizard, one tap size -> prices, shop name withheld until the ask, preview renders the same card) and the seven fixes from a 390px driver walk; the nine AG-0121 shop-page defects are written up with an approach each, none fixed here | `review/ag-0116` | 2026-12-10 23:05 | done, this commit |
 
 ---
 
@@ -6172,4 +6174,131 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: fix item 1 (no confirmation claim on a price drivers cannot see), then items 2 and 3, which are
   the two dead ends a shop can actually hit; re-walk at 390px after, and open the page once in Safari before
   merge
+- Snapshot updated: yes
+
+### AG-0122 — 2026-12-10 18:05 EST (23:05 UTC) — The driver side, built to meet the shop side, walked at 390px, and the seven things the walk broke
+
+- Agent / session: Perplexity Computer `/root`, on Sam's ask - "work on the drivers side so that the two can be
+  synced and work well in unison ... make sure it is logged in repository for the next agents what you are about
+  to fix"
+- Branch / base / HEAD: `review/ag-0116`, from `d281036`, at this entry's commit
+- Checkpoint / authorisation: CP7 (driver wizard, shop surfaces). The driver-side patch was Sam's own; the fixes
+  below came out of a 390px browser walk of that patch on a local stack, which is what this session was asked to
+  do before handing it back. Nothing merged, nothing deployed, no migration run against a hosted database
+- Scope claimed: the driver wizard end to end at 390px (`/tire-match?city=hamilton` against the same local
+  `test-shop-hamilton` data AG-0121 walked), plus the parity plumbing that keeps the shop's "See it as a driver
+  does" preview identical to the real card. Left alone: every shop-page fix from AG-0121 (they are listed at the
+  bottom so the next agent starts from the list, not from the walk), the desk, and the hosted database
+
+**What the driver side now does**, all of it in the working tree this session inherited:
+
+1. **One tap from size to prices.** The size step is a single field with an inline "Tire size" error under it (it
+   scrolls to the field and clears on the first valid value); submitting saves the size and opens the prices
+   immediately. "I don't know my size" swaps the same step for year/make/model and hands the car straight to the
+   request, because there is no size to price against.
+2. **The shop has no name until the ask.** `serialize_public_offer` sends `shop_area` (subarea, else city) and
+   `shop_key`, and never the shop's name, so every card reads "Partner shop in Hamilton". The name appears only
+   once a price and a time are accepted. `shopKey` is what the pair-to-set-of-four line matches on, so the same
+   shop can still be recognised across two of its own prices without being named.
+3. **Two questions folded away.** The preferences step is gone (`PreferencesStep.jsx` deleted) and the travel
+   radius with it: budget is a filter on the results screen, timing is asked once on the request step, and the
+   wizard is five steps - City, Need, Size, Prices, Request - with the city pre-filled from the city page.
+4. **Three prices up front.** The deck shows three cards, then "Show N other options"; each card can carry one
+   plain reason drawn from real data only ("Lowest price", "Best match", "Soonest fit").
+5. **The shop's preview and the driver's card are the same card.** `shop_view` now sends `subarea`, the preview
+   passes `shop_area`/`shop_key` through `previewOffer`, and `ShopSlots` renders the exported `OfferCard`, so a
+   shop checking a price sees exactly what a driver sees, including the area line.
+
+**What the 390px walk found, and what this commit fixes.** The wizard's geometry holds - `scrollWidth` stayed 390
+on every step, nothing crossed the edge, and the primary buttons are 48px - but seven things were wrong:
+
+1. **The ask note read "A person confirms this a pair with the shop"** on a pair card ("this a set of four" on a
+   set). Now "A person confirms these tires with the shop before you drive anywhere", which is true of both
+   packages and needs no plural rule.
+2. **The phone bar said "1 offers · from $390"** and asked a different question than the card directly above it
+   ("Check the lowest for me" vs "Check it's still there for me"). It now counts one offer and uses the card's
+   words, so the two CTAs are one action with one name.
+3. **The bar sat on top of the footer.** It was `fixed inset-x-0 bottom-0`, so at maximum scroll the last line of
+   the page ("Made in Hamilton, Ontario.") could never be read. It is now `sticky bottom-0` inside the results
+   section: it still hugs the bottom of the viewport while the results are on screen, and it scrolls away with
+   them before the footer arrives. Measured after the change: at maximum scroll the bar's bottom edge is -158px
+   and the footer's last line sits at 824px, fully visible.
+4. **Chips were 34px and the timing chips 38px** - the two controls a driver actually taps on a phone. Both are
+   `min-h-11` (44px) now, with the same look.
+5. **The "I don't know my size" path claimed a step it never offered.** It went 3 -> 5 and read "Step 5 of 5" with
+   all five segments filled, although no prices screen was ever shown, and its back button said "Back to prices"
+   while returning to the car. That path now reads four steps - City, Need, Your car, Request - and the back
+   button says "Back to your car". The 5-step spine is unchanged for everyone with a size.
+6. **Budget chips did not match what they filtered.** `$600–$800` is a ceiling in the code (`maxPriceCents`
+   80000), so a $390 price still showed under it, which reads as a broken filter. Every cap now says so: "Under
+   $600", "Under $800", "Under $1,000". `routing.BUDGET_LABELS` was changed with it, so the desk and the shop's
+   reply say "Budget: under $600" about the same answer.
+7. **The heading grew a box when the mode switched.** `VehicleTireStep` focuses the new `h1` for screen readers,
+   and the browser's own focus ring drew a rectangle tight around "Tell us your car" that read as an empty text
+   field. The heading now suppresses the UA ring; the focus and the announcement are unchanged.
+8. **The car path's back label** is covered by (5). Small honesty fix found on the way: the car path's progress
+   rail already said "Your car" rather than "Size", which is what made the mismatch visible.
+
+**Deliberately not changed.** Filling the optional email field while "Text me" is highlighted switches the
+channel to email, because the channel is inferred from what the driver gave (`effectiveContactMethod`) and a
+channel they did not tap is not a choice they made. It is defensible, it is pre-existing, and it is recorded here
+rather than "fixed" without a decision.
+
+**Still open - the nine shop-page defects from AG-0121, with the approach this session would take.** None of these
+was touched by this commit. They are queued here so the next agent does not re-walk the page to find them:
+
+1. **The driver preview claims a confirmation the price does not have** ("Confirmed by the shop today" on a price
+   waiting for the desk and on a taken-down one). Approach: make the preview's trust line a function of the
+   offer's state - draft/waiting and taken-down previews show the state sentence and no shield line. AG-0119
+   already did this for an empty slot; this is the same rule for a filled one.
+2. **A taken-down price has no way back, and a waiting price has no "Change price"**. Approach: give the
+   taken-down card a "Put it back" action that sets `status='active'` again with a fresh confirmation, and let a
+   waiting price be edited (the edit path already keeps a published price's change behind the desk).
+3. **"Still this price" mid-page confirms nothing visible** (the notice renders 393px above the viewport and the
+   change panel stays open). Approach: confirm in place - swap the card's own status line, close the panel, and
+   move focus to the card.
+4. **The count is wrong twice**: "1 of 4 prices are showing" (plural verb, and the denominator counts waiting and
+   taken-down prices) and "0 of 0" on an empty shop. Approach: count only what is showing, pluralise on the
+   number, and say something else entirely when the shop has no prices.
+5. **Two identical status cards** run ~200px before the demand card. Approach: keep the one that says what the
+   shop can do next and drop the duplicate.
+6. **An empty tire size answers with the wrong-value message 400px below its field.** Approach: the driver side
+   already has the pattern - the message sits under the field, says what is missing rather than what is wrong,
+   and the page scrolls to it.
+7. **The setup nudge never shows progress** ("Four short steps" after the first price is live). Approach: name
+   which of the four are done.
+8. **Placeholders read as filled values** (the change panel's placeholder equals the current price; the new-slot
+   examples look typed). Approach: prefix with "e.g." or drop the placeholder where a value already exists.
+9. **Small ones**: "Taken off the site." reads as the whole listing when one price was taken down; the 44px close
+   badge covers a corner of the 80px thumbnail; "tap" is orphaned on its own line.
+
+- Files changed: `frontend/src/lib/tireMatchWizard.js` (budget labels say "Under"), `frontend/src/lib/offers.js`
+  (`shopArea`/`shopAreaLabel`/`fourForLine`), `frontend/src/components/site/OffersResults.jsx` (ask-note wording,
+  sticky bar, 44px chips, reason badges, 3-then-more), `frontend/src/components/site/ContactStep.jsx` (timing
+  chips, back label on the car path), `frontend/src/components/site/VehicleTireStep.jsx` (focus ring, one-tap
+  submit, year/make/model mode), `frontend/src/pages/TireMatchPage.jsx` (5-step spine, 4-step car path),
+  `frontend/src/components/site/PreferencesStep.jsx` **deleted**, `frontend/src/components/shop/ShopSlots.jsx`
+  (`shop_area`/`shop_key` in the preview, area note), `backend/intake.py` (`subarea` on `shop_view`),
+  `backend/models.py`, `backend/offers.py`, `backend/public_api.py` (public offers carry `shop_area`/`shop_key`,
+  never the name), `backend/routing.py` (`BUDGET_LABELS`), and the tests named below
+- Tests: frontend **340 passed across 32 suites** - `CI=true REACT_APP_BACKEND_URL= npx craco test --watchAll=false`
+  (11 new: hidden-shop identity, reason badge, ask-note wording, phone bar count and wording, sticky-not-fixed,
+  three-then-more, one-more in the singular, budget chip labels, the 4-step car path and its back label, the shop
+  preview's area note). Build compiles (`npx craco build`). Backend ****586 passed, 14 deselected**** -
+  `DATABASE_URL=...tires_test APP_ENV=staging NOTIFY_TRANSPORT=console python -m pytest -n 0 -q` with the 14
+  by-design nodes from `.github/workflows/tests.yml` deselected; `seed.py --review-cities-only
+  --with-demo-offers` on a fresh `tires_test`
+- Commands run: `alembic upgrade head` on `tires_test`, `uvicorn server:app --port 8001`, `npx craco start` on
+  3000, `Emulation.setDeviceMetricsOverride` at 390x844 through the browser, the frontend and backend suites, the
+  build, `python3 scripts/agent_log_check.py`
+- Blockers / risks: the walk is Chrome device emulation, not a real phone - Safari's bars and its 100vh behaviour
+  are still unobserved. The "Show N other options" collapse and the reason badges are covered by unit tests but
+  were not seen on screen, because the local shop has one live price and a second active pair for the same size
+  would need a second shop. The nine shop defects are unchanged.
+- Decisions / approvals: none needed. Two design facts a next agent should not undo without asking: the shop's
+  name is withheld on the public results until a price and a time are accepted, and there is no preferences step
+  or travel radius any more - budget is a filter, timing is asked with the request.
+- Next action: take the AG-0121 list above from item 1 (no confirmation claim on a price drivers cannot see), then
+  2 and 3, re-walking `/shop/<token>` at 390px after each; the driver side needs no further work before the shop
+  page is fixed
 - Snapshot updated: yes

@@ -475,6 +475,9 @@ def shop_view(session: Session, shop: Shop) -> dict:
             "name": shop.name,
             "city": city.name if city else None,
             "city_slug": city.slug if city else None,
+            # The area a driver is shown in place of the name ("Partner shop in East Hamilton"), so the
+            # shop's own preview can say where without saying who (AG-0122). None means the city.
+            "subarea": shop.subarea.name if getattr(shop, "subarea", None) else None,
             "status": shop.status,
             "address": shop.address,
             "phone": shop.phone,

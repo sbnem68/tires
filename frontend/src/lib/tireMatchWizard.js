@@ -28,7 +28,7 @@ export const INITIAL_WIZARD_STATE = {
   winterNeedsNewTires: null,
   issueDescription: "",
   outcome: null,
-  vehicle: { tireSize: "", tireType: "any", saved: false },
+  vehicle: { tireSize: "", tireType: "any", saved: false, sizeUnknown: false, year: "", make: "", model: "" },
   preferences: { priority: "", budget: "", urgency: "" },
   // Checkpoint 7. Held in memory only: contact details are never written to localStorage.
   contact: { firstName: "", phone: "", email: "", method: "", consent: false, notes: "" },
@@ -44,11 +44,13 @@ export const PRIORITY_OPTIONS = [
   { value: "best_value", label: "Best value" },
 ];
 
+// Budget is a ceiling, not a band: every option with a cap is "anything up to this". The labels say
+// so, because a chip reading "$600-$800" that still shows a $390 price looks like a broken filter.
 export const BUDGET_OPTIONS = [
   { value: "under_400", label: "Under $400", maxPriceCents: 40000 },
-  { value: "400_600", label: "$400–$600", maxPriceCents: 60000 },
-  { value: "600_800", label: "$600–$800", maxPriceCents: 80000 },
-  { value: "800_1000", label: "$800–$1,000", maxPriceCents: 100000 },
+  { value: "400_600", label: "Under $600", maxPriceCents: 60000 },
+  { value: "600_800", label: "Under $800", maxPriceCents: 80000 },
+  { value: "800_1000", label: "Under $1,000", maxPriceCents: 100000 },
   { value: "over_1000", label: "Over $1,000", maxPriceCents: null },
   { value: "not_sure", label: "Not sure", maxPriceCents: null },
 ];
@@ -131,10 +133,19 @@ export const guessTireSize = (value = "") => {
 const readVehicle = (value) => {
   const field = (name, limit) => typeof value?.[name] === "string" ? value[name].slice(0, limit) : "";
   const tireSize = field("tireSize", 40);
+  const sizeUnknown = value?.sizeUnknown === true;
   return {
     tireSize,
     tireType: TIRE_TYPES.includes(value?.tireType) ? value.tireType : "any",
-    saved: value?.saved === true && Boolean(normalizeTireSize(tireSize)),
+    sizeUnknown,
+    year: field("year", 4),
+    make: field("make", 80),
+    model: field("model", 80),
+    // A "saved" size means a normalized size on hand; the "I don't know" path is saved once the
+    // driver has given a year, make and model instead.
+    saved: sizeUnknown
+      ? Boolean(field("year", 4) && field("make", 80) && field("model", 80))
+      : value?.saved === true && Boolean(normalizeTireSize(tireSize)),
   };
 };
 
@@ -148,10 +159,10 @@ const safeStorage = (providedStorage) => {
   }
 };
 
-// Steps 2-5 restore safely. Step 6 is never restored as itself: it asks for personal details, which
-// are never written to storage. A refresh while on step 6 lands back on the prices list with every
-// answer intact, so the driver only has to re-enter the contact form rather than start over.
-const validStep = (step) => (step >= 2 && step <= 6 ? Math.min(step, 5) : 1);
+// Steps 2-4 restore safely. Step 5 (the request) is never restored as itself: it asks for personal
+// details, which are never written to storage. A refresh while on step 5 lands back on the prices
+// list with every answer intact, so the driver only has to re-enter the contact form.
+const validStep = (step) => (step >= 2 && step <= 5 ? Math.min(step, 4) : 1);
 
 const readPreferences = (value) => ({
   priority: PRIORITY_OPTIONS.some((o) => o.value === value?.priority) ? value.priority : "",
@@ -315,6 +326,10 @@ export const canContinuePreferences = (state) => {
   return Boolean(p.priority && p.budget && p.urgency);
 };
 
+/** The "I don't know my size" path is ready once a year, make and model are all given. */
+export const canSaveVehicleLookup = (vehicle = {}) =>
+  Boolean(String(vehicle.year || "").trim() && String(vehicle.make || "").trim() && String(vehicle.model || "").trim());
+
 /** Budget bucket -> the cap sent to the public matcher. "Over $1,000" and "Not sure" send no cap. */
 export const maxPriceCentsFor = (budget) =>
   BUDGET_OPTIONS.find((option) => option.value === budget)?.maxPriceCents ?? null;
@@ -362,15 +377,31 @@ export const wizardReducer = (state, action) => {
     case "save-vehicle": {
       const tireSize = normalizeTireSize(state.vehicle.tireSize);
       return state.step === 3 && tireSize
-        ? { ...state, vehicle: { ...state.vehicle, tireSize, saved: true } }
+        ? { ...state, vehicle: { ...state.vehicle, tireSize, saved: true, sizeUnknown: false } }
         : state;
     }
+    // The "I don't know my size" path. Turning it on clears any half-typed size; turning it off
+    // returns to the size field. No dead end: the driver gives a vehicle instead and the desk
+    // confirms the size as part of the check.
+    case "set-size-unknown":
+      return state.step === 3
+        ? { ...state, vehicle: { ...state.vehicle, sizeUnknown: action.value === true, saved: false } }
+        : state;
+    case "set-vehicle-lookup":
+      return state.step === 3 && ["year", "make", "model"].includes(action.field)
+        ? { ...state, vehicle: readVehicle({ ...state.vehicle, [action.field]: action.value, saved: false }) }
+        : state;
     case "edit-vehicle":
       return state.step === 3 || state.step === 4 || state.step === 5
         ? { ...state, step: 3, vehicle: { ...state.vehicle, saved: false } }
         : state;
     case "continue-vehicle":
-      return state.step === 3 && state.vehicle.saved ? { ...state, step: 4 } : state;
+      // A known size opens the prices screen (step 4). The "don't know" path has no prices to show,
+      // so once the vehicle is given it goes straight to the request (step 5) with no offer chosen.
+      if (state.step !== 3 || !state.vehicle.saved) return state;
+      return state.vehicle.sizeUnknown
+        ? { ...state, step: 5, selectedOffer: null, request: { status: "idle", problem: null, confirmation: null } }
+        : { ...state, step: 4 };
     case "set-preference":
       return { ...state, preferences: { ...state.preferences, [action.field]: action.value } };
     case "continue-preferences":
@@ -379,33 +410,36 @@ export const wizardReducer = (state, action) => {
     // walking back through the wizard. The need itself changes, so the request records what they
     // accepted rather than what they first asked for.
     case "switch-package": {
-      if (state.step !== 5) return state;
+      if (state.step !== 4) return state;
       const other = state.need === "buy_2" ? "buy_4" : state.need === "buy_4" ? "buy_2" : null;
       return other ? { ...state, need: other, selectedOffer: null } : state;
     }
-    // Checkpoint 7: pick an offer (or none) and move to the request step.
+    // Pick an offer (or none) and move to the request step.
     case "request-offer":
-      return state.step === 5
-        ? { ...state, step: 6, selectedOffer: action.value || null, request: { status: "idle", problem: null, confirmation: null } }
+      return state.step === 4
+        ? { ...state, step: 5, selectedOffer: action.value || null, request: { status: "idle", problem: null, confirmation: null } }
         : state;
     case "set-contact-field":
-      return state.step === 6 && Object.hasOwn(INITIAL_WIZARD_STATE.contact, action.field)
+      return state.step === 5 && Object.hasOwn(INITIAL_WIZARD_STATE.contact, action.field)
         ? { ...state, contact: { ...state.contact, [action.field]: action.value } }
         : state;
     case "submit-start":
-      return state.step === 6 && canSubmitContact(state)
+      return state.step === 5 && canSubmitContact(state)
         ? { ...state, request: { status: "submitting", problem: null, confirmation: null } }
         : state;
     case "submit-success":
-      return state.step === 6
+      return state.step === 5
         ? { ...state, request: { status: "sent", problem: null, confirmation: action.value } }
         : state;
     case "submit-error":
-      return state.step === 6
+      return state.step === 5
         ? { ...state, request: { status: "error", problem: action.value || {}, confirmation: null } }
         : state;
     case "back-from-request":
-      return state.step === 6 && state.request.status !== "sent" ? { ...state, step: 5 } : state;
+      // Back from the request returns to the prices screen, except on the "don't know" path, which
+      // never saw prices and so returns to the size step.
+      if (state.step !== 5 || state.request.status === "sent") return state;
+      return { ...state, step: state.vehicle.sizeUnknown ? 3 : 4 };
     case "back":
       return { ...state, step: Math.max(1, state.step - 1), outcome: null };
     case "edit-need":
@@ -414,7 +448,7 @@ export const wizardReducer = (state, action) => {
     // wizard. It only ever moves backwards, so a half-filled step can never be skipped past.
     case "goto-step": {
       const target = Number(action.step);
-      if (!Number.isInteger(target) || target < 1 || target > 6 || target > state.step) return state;
+      if (!Number.isInteger(target) || target < 1 || target > 5 || target > state.step) return state;
       if (target === 3) return { ...state, step: 3, vehicle: { ...state.vehicle, saved: false }, outcome: null };
       return { ...state, step: target, outcome: null };
     }
@@ -431,7 +465,7 @@ export const wizardReducer = (state, action) => {
       if (state.step === 3 || state.step === 4) {
         const outcome = getNeedOutcome(state);
         return canContinueNeed(state) && entersVehicleStep(outcome)
-          ? { ...state, citySlug: action.value, outcome, step: state.step === 4 ? 4 : state.step }
+          ? { ...state, citySlug: action.value, outcome, step: state.step }
           : { ...state, citySlug: action.value, step: 2, outcome: null };
       }
       return { ...state, citySlug: action.value };

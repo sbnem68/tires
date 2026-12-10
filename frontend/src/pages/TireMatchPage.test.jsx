@@ -6,7 +6,6 @@ import { useSite } from "@/context/SiteContext";
 import TireMatchPage from "@/pages/TireMatchPage";
 import {
   canContinueNeed,
-  canContinuePreferences,
   createInitialWizardState,
   getNeedOutcome,
   INITIAL_WIZARD_STATE,
@@ -152,7 +151,6 @@ const renderWithRealClient = async (entry = "/tire-match") => {
 const completeBothSteps = async () => {
   await setValue('[data-testid="city-select"]', "ottawa");
   await setValue('[data-testid="postal-code-input"]', "K1A 0B1");
-  await setValue('[data-testid="travel-radius-select"]', "25");
   await click('[data-testid="continue-location"]');
   await click('[data-testid="need-option-repair"] input');
   await setValue('[data-testid="issue-description"]', "Slow leak in the front tire");
@@ -184,7 +182,7 @@ test("1. Step 1 loads with the city and location fields", async () => {
   await renderPage();
   expect(container.querySelector('[data-testid="location-step"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="step-heading"]').textContent).toBe("Which city are you in?");
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 1 of 6");
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 1 of 5");
 });
 
 test("2. City can be selected manually", async () => {
@@ -220,7 +218,7 @@ test("3b. A valid URL city wins over saved progress, and original attribution is
   await renderPage("/tire-match?city=ottawa");
 
   expect(container.querySelector('[data-testid="city-select"]').value).toBe("ottawa");
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 1 of 6");
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 1 of 5");
   expect(readWizardProgress()).toMatchObject({ citySlug: "ottawa", postalCode: "M5V 2T6", radius: "25", need: "buy_4" });
   expect(mockSelectCity).toHaveBeenCalledWith("ottawa");
 
@@ -305,17 +303,24 @@ test("4. Postal code is optional", async () => {
   expect(container.querySelector('[data-testid="need-step"]')).not.toBeNull();
 });
 
-test("5. Travel radius can be selected", async () => {
+test("5. The location step asks for a city and an optional postal code, and nothing else", async () => {
+  // The travel-radius question is gone: a radius was a number a driver had to guess before seeing a
+  // single price. The matcher now answers for the city, and the card names the area instead.
   await renderPage();
-  await setValue('[data-testid="travel-radius-select"]', "25");
-  expect(container.querySelector('[data-testid="travel-radius-select"]').value).toBe("25");
+  const step = container.querySelector('[data-testid="location-step"]');
+  expect(step.querySelector("#wizard-city")).not.toBeNull();
+  expect(step.querySelector('[data-testid="postal-code-input"]')).not.toBeNull();
+  expect(step.querySelector('[data-testid="travel-radius-select"]')).toBeNull();
+  expect(step.textContent).not.toMatch(/radius|km/i);
+  // Two fields only: the city is required, the postal code is not.
+  expect(step.querySelectorAll("select, input, textarea")).toHaveLength(2);
 });
 
 test("6. Step 2 loads after continuing from location", async () => {
   await renderPage();
   await goToNeedStep();
   expect(container.querySelector('[data-testid="step-heading"]').textContent).toBe("What do you need today?");
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 2 of 6");
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 2 of 5");
 });
 
 test("7. All five need options can be selected", async () => {
@@ -386,23 +391,21 @@ test("9. Back navigation keeps the user's selections", async () => {
   await renderPage();
   await setValue('[data-testid="city-select"]', "ottawa");
   await setValue('[data-testid="postal-code-input"]', "K1A 0B1");
-  await setValue('[data-testid="travel-radius-select"]', "25");
   await click('[data-testid="continue-location"]');
   await click('[data-testid="need-option-buy_4"] input');
   await click('[data-testid="wizard-back"]');
 
   expect(container.querySelector('[data-testid="city-select"]').value).toBe("ottawa");
   expect(container.querySelector('[data-testid="postal-code-input"]').value).toBe("K1A 0B1");
-  expect(container.querySelector('[data-testid="travel-radius-select"]').value).toBe("25");
   await click('[data-testid="continue-location"]');
   expect(container.querySelector('[data-testid="need-option-buy_4"] input').checked).toBe(true);
 });
 
 test("10. The progress indicator changes from step 1 to step 2", async () => {
   await renderPage();
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 1 of 6");
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 1 of 5");
   await goToNeedStep();
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 2 of 6");
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 2 of 5");
   expect(container.querySelector('[role="progressbar"]').getAttribute("aria-valuenow")).toBe("2");
 });
 
@@ -410,7 +413,6 @@ test("11. Partial progress is saved in local storage", async () => {
   await renderPage();
   await setValue('[data-testid="city-select"]', "hamilton");
   await setValue('[data-testid="postal-code-input"]', "L8P 1A1");
-  await setValue('[data-testid="travel-radius-select"]', "50");
   await click('[data-testid="continue-location"]');
 
   const saved = readWizardProgress();
@@ -419,7 +421,6 @@ test("11. Partial progress is saved in local storage", async () => {
     step: 2,
     citySlug: "hamilton",
     postalCode: "L8P 1A1",
-    radius: "50",
   });
 });
 
@@ -457,7 +458,7 @@ test("13. Saved progress is restored after a refresh", async () => {
     );
   });
 
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 2 of 6");
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 2 of 5");
   expect(container.querySelector('[data-testid="need-option-buy_2"] input').checked).toBe(true);
   expect(readWizardProgress().postalCode).toBe("M5V 2T6");
 });
@@ -563,7 +564,7 @@ test("Driver-facing wording contains no internal development language", async ()
   for (const need of ["buy_2", "unsure"]) {
     await click(`[data-testid="need-option-${need}"] input`);
     await click('[data-testid="continue-need"]');
-    expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 3 of 6");
+    expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 3 of 5");
     expect(container.textContent).toContain("What tire size do you need?");
     expect(container.textContent).not.toMatch(/checkpoint|not implemented|todo|not built|are built|outside/i);
     await click('[data-testid="wizard-back"]');
@@ -574,6 +575,7 @@ test("Driver-facing wording contains no internal development language", async ()
 });
 
 test("manual tire size can be corrected, normalized, saved and edited without vehicle details", async () => {
+  const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [] } });
   await renderPage();
   await goToNeedStep();
   await click('[data-testid="need-option-buy_2"] input');
@@ -584,14 +586,20 @@ test("manual tire size can be corrected, normalized, saved and edited without ve
   expect(document.activeElement.id).toBe("wizard-tire-size");
   await setValue("#wizard-tire-size", " 205 / 55 r16 ");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
+  await act(async () => { await Promise.resolve(); });
   expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "205/55R16", tireType: "any", saved: true });
-  await click('[data-testid="vehicle-saved"] button');
+  // One tap took the driver to the prices; the size stays editable from there.
+  expect(container.querySelector('[data-testid="wizard-results"]')).not.toBeNull();
+  await click('[data-testid="wizard-back-to-size"]');
   await setValue("#wizard-tire-size", "225/65R17");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
+  await act(async () => { await Promise.resolve(); });
   expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "225/65R17", saved: true });
+  get.mockRestore();
 });
 
 test("a tire size typed with the wrong spacing or separators is filled in rather than rejected", async () => {
+  const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [] } });
   await renderPage();
   await goToNeedStep();
   await click('[data-testid="need-option-buy_2"] input');
@@ -605,8 +613,11 @@ test("a tire size typed with the wrong spacing or separators is filled in rather
   expect(container.querySelector('[data-testid="tire-size-repair"]').textContent).toContain("225 65 17");
   expect(container.querySelector("#wizard-size-error")).toBeNull();
   await click('[data-testid="vehicle-step"] button[type="submit"]');
+  await act(async () => { await Promise.resolve(); });
   expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "225/65R17", saved: true });
-  expect(container.querySelector('[data-testid="vehicle-saved"]').textContent).toContain("225/65R17");
+  // The saved size is the one the prices screen is headed with.
+  expect(container.querySelector("#wizard-results-heading").textContent).toContain("225/65R17");
+  get.mockRestore();
 });
 
 test("a size that cannot be read is still refused, and nothing is invented for it", async () => {
@@ -661,90 +672,93 @@ const goToVehicleStep = async () => {
   await click('[data-testid="continue-need"]');
 };
 
-const goToPreferencesStep = async () => {
+// One tap: the size is saved and the prices open together. There is no preferences step any more -
+// the budget is a filter on the prices themselves, and the timing is asked with the request.
+const goToPrices = async () => {
   await goToVehicleStep();
   await setValue("#wizard-tire-size", "205/55R16");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
-  await click('[data-testid="continue-vehicle"]');
 };
 
-test("19. Saved tire size hands off to the preferences step, and all three answers are required", async () => {
-  await goToPreferencesStep();
-  expect(container.querySelector('[data-testid="preferences-step"]')).not.toBeNull();
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 4 of 6");
+test("19. A saved tire size opens the prices screen in one tap, with an optional budget filter", async () => {
+  const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [] } });
+  await goToPrices();
 
-  const next = container.querySelector('[data-testid="continue-preferences"]');
-  expect(next.disabled).toBe(true);
-
-  await click('[data-testid="priority-lowest_price"] input');
-  expect(next.disabled).toBe(true);
-  await click('[data-testid="budget-600_800"] input');
-  expect(next.disabled).toBe(true);
-  await click('[data-testid="urgency-this_week"] input');
-  expect(next.disabled).toBe(false);
+  expect(container.querySelector('[data-testid="wizard-results"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 4 of 5");
+  expect(container.querySelector('[data-testid="preferences-step"]')).toBeNull();
+  // Nothing to fill in: "Any" is the budget that was never asked, and the lookup carries no cap.
+  expect(container.querySelector('[data-testid="budget-chip-any"]').getAttribute("aria-pressed")).toBe("true");
+  const params = get.mock.calls[0][1].params;
+  expect(params).not.toHaveProperty("max_price");
+  get.mockRestore();
 });
 
-test("20. Preferences survive a refresh and back navigation keeps every answer", async () => {
-  await goToPreferencesStep();
-  await click('[data-testid="priority-best_value"] input');
-  await click('[data-testid="budget-under_400"] input');
-  await click('[data-testid="urgency-flexible"] input');
+test("20. A budget choice narrows the prices and survives a refresh", async () => {
+  const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [] } });
+  await goToPrices();
+  await click('[data-testid="budget-chip-600_800"]');
+  await act(async () => { await Promise.resolve(); });
 
-  expect(readWizardProgress().preferences).toEqual({
-    priority: "best_value", budget: "under_400", urgency: "flexible",
+  expect(readWizardProgress().preferences).toMatchObject({ budget: "600_800" });
+  expect(get.mock.calls.some(([, config]) => config.params.max_price === 800)).toBe(true);
+
+  // A refresh lands back on the prices with the same filter pressed.
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={["/tire-match"]}>
+        <TireMatchPage />
+      </MemoryRouter>,
+    );
   });
-
-  await click('[data-testid="wizard-back"]');
-  expect(container.querySelector('[data-testid="vehicle-step"]')).not.toBeNull();
-  await click('[data-testid="continue-vehicle"]');
-  expect(container.querySelector('[data-testid="priority-best_value"] input').checked).toBe(true);
+  expect(container.querySelector('[data-testid="wizard-results"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="budget-chip-600_800"]').getAttribute("aria-pressed")).toBe("true");
+  get.mockRestore();
 });
 
-test("21. Step 5 asks the matcher with the driver's size, need, budget cap and tire type", async () => {
+test("21. The prices screen asks the matcher with the driver's size, need, budget cap and tire type", async () => {
   const get = jest.spyOn(axios, "get").mockResolvedValue({
     data: {
       offers: [{
         id: "o1", package_type: "set_of_4", package_label: "Set of 4", brand: "Goodyear",
         brand_tier: "well_known", condition: "new", tire_size: "205/55R16", price_all_in_cents: 57000,
         currency: "CAD", includes: ["4 tires", "Mounting", "Balancing", "Disposal", "Taxes"],
-        shop_name: "ABC Auto", city_name: "Ottawa", availability_note: "Same-day", valid_until: "2027-04-08",
+        shop_area: "Ottawa", shop_key: "1", city_name: "Ottawa",
+        availability_note: "Same-day", valid_until: "2027-04-08",
       }],
     },
   });
-  await goToPreferencesStep();
-  await click('[data-testid="priority-lowest_price"] input');
-  await click('[data-testid="budget-600_800"] input');
-  await click('[data-testid="urgency-today"] input');
-  await click('[data-testid="continue-preferences"]');
+  await goToPrices();
+  await click('[data-testid="budget-chip-600_800"]');
+  await act(async () => { await Promise.resolve(); });
 
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 5 of 6");
-  expect(get).toHaveBeenCalledWith("/api/public/offers", expect.objectContaining({
-    params: { city: "ottawa", need: "buy_4_tires", size: "205/55R16", max_price: 800 },
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 4 of 5");
+  expect(get).toHaveBeenLastCalledWith("/api/public/offers", expect.objectContaining({
+    params: expect.objectContaining({ city: "ottawa", need: "buy_4_tires", size: "205/55R16", max_price: 800 }),
   }));
-  expect(container.querySelector('[data-testid="offer-card"]').textContent).toContain("$570");
-  expect(container.querySelector('[data-testid="offer-card"]').textContent).toContain("ABC Auto");
-  // Checkpoint 7 added the request action, but showing offers still sends nothing.
+  const card = container.querySelector('[data-testid="offer-card"]').textContent;
+  expect(card).toContain("$570");
+  // Where, not who: the shop's name is held back until a price and a time are accepted (AG-0122).
+  expect(card).toContain("Partner shop in Ottawa");
+  // Showing offers still writes nothing, but each card has its one request action.
   expect(container.querySelector('[data-testid="offer-card"] [data-testid="offer-request"]')).not.toBeNull();
-  expect(get).toHaveBeenCalledTimes(1);
   get.mockRestore();
 });
 
 test("22. A driver who does not know the tire type sends no tire_type filter, and no match shows the no-match state", async () => {
   const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [] } });
-  await goToPreferencesStep();
-  await click('[data-testid="priority-lowest_price"] input');
-  await click('[data-testid="budget-not_sure"] input');
-  await click('[data-testid="urgency-flexible"] input');
-  await click('[data-testid="continue-preferences"]');
+  await goToPrices();
 
   const params = get.mock.calls[0][1].params;
   expect(params).not.toHaveProperty("tire_type");
-  expect(params).not.toHaveProperty("max_price"); // "Not sure" sends no cap
+  expect(params).not.toHaveProperty("max_price"); // no budget chosen means no cap
   expect(container.querySelector('[data-testid="results-empty"]').textContent).toContain("No exact match for 205/55R16");
   get.mockRestore();
 });
 
-test("23. Preferences cannot be reached without a saved tire size, and the step-5 back action returns to step 4", () => {
+test("23. Prices are unreachable without a saved size, and the request step returns to them", () => {
   const state = { ...INITIAL_WIZARD_STATE, step: 3, citySlug: "ottawa", need: "buy_4", outcome: "vehicle_tire_size" };
   expect(wizardReducer(state, { type: "continue-vehicle" }).step).toBe(3);
 
@@ -752,13 +766,21 @@ test("23. Preferences cannot be reached without a saved tire size, and the step-
     { type: "continue-vehicle" });
   expect(saved.step).toBe(4);
 
-  const complete = { ...saved, preferences: { priority: "lowest_price", budget: "under_400", urgency: "today" } };
-  expect(wizardReducer(complete, { type: "continue-preferences" }).step).toBe(5);
-  expect(wizardReducer({ ...complete, step: 5 }, { type: "back" }).step).toBe(4);
+  const requested = wizardReducer(saved, { type: "request-offer", value: { id: "o1" } });
+  expect(requested.step).toBe(5);
+  expect(wizardReducer(requested, { type: "back-from-request" }).step).toBe(4);
   expect(maxPriceCentsFor("under_400")).toBe(40000);
   expect(maxPriceCentsFor("over_1000")).toBeNull();
-  expect(canContinuePreferences(complete)).toBe(true);
-  expect(canContinuePreferences({ ...complete, preferences: { priority: "lowest_price", budget: "", urgency: "today" } })).toBe(false);
+
+  // The "don't know my size" path has no prices to show, so it goes straight to the request with no
+  // offer chosen, and back returns to the car it described.
+  const lookup = {
+    ...state,
+    vehicle: { ...state.vehicle, sizeUnknown: true, year: "2018", make: "Honda", model: "Civic", saved: true },
+  };
+  const ask = wizardReducer(lookup, { type: "continue-vehicle" });
+  expect(ask).toMatchObject({ step: 5, selectedOffer: null });
+  expect(wizardReducer(ask, { type: "back-from-request" }).step).toBe(3);
 });
 
 // ---- Checkpoint 7: choose an offer, request it, and never send it twice ----
@@ -778,12 +800,9 @@ const goToResults = async (entry = "/tire-match") => {
   await click('[data-testid="need-option-buy_4"] input');
   await click('[data-testid="continue-need"]');
   await setValue("#wizard-tire-size", "205/55R16");
+  // One tap: saving the size opens the prices, which is what the mocked lookup answers.
   await click('[data-testid="vehicle-step"] button[type="submit"]');
-  await click('[data-testid="continue-vehicle"]');
-  await click('[data-testid="priority-lowest_price"] input');
-  await click('[data-testid="budget-600_800"] input');
-  await click('[data-testid="urgency-this_week"] input');
-  await click('[data-testid="continue-preferences"]');
+  await act(async () => { await Promise.resolve(); });
   get.mockRestore();
 };
 
@@ -800,10 +819,11 @@ test("23. Requesting one offer opens the request step with that offer frozen in"
   await goToResults();
   await click('[data-testid="offer-request"]');
 
-  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 6 of 6");
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 5 of 5");
   expect(container.querySelector('[data-testid="contact-step"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="request-summary-offer"]').textContent).toContain("$570 all-in");
-  expect(readWizardProgress().step).toBe(5);
+  // The request step is deliberately never restored: a refresh lands back on the prices (step 4).
+  expect(readWizardProgress().step).toBe(4);
   expect(JSON.stringify(window.localStorage)).not.toMatch(/first_name|contact|selectedOffer/i);
 });
 
@@ -835,7 +855,15 @@ test("23b. The tire count is on the request summary and again on the confirmatio
 });
 
 test("24. The request step asks for nothing until requested and refuses an incomplete form", async () => {
-  await goToResults();
+  // No match for this size: the driver asks us to check instead of picking a price.
+  const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [] } });
+  await renderPage();
+  await goToNeedStep();
+  await click('[data-testid="need-option-buy_4"] input');
+  await click('[data-testid="continue-need"]');
+  await setValue("#wizard-tire-size", "205/55R16");
+  await click('[data-testid="vehicle-step"] button[type="submit"]');
+  await act(async () => { await Promise.resolve(); });
   await click('[data-testid="results-request-options"]');
 
   expect(container.querySelector('[data-testid="request-summary-open"]')).not.toBeNull();
@@ -1004,4 +1032,31 @@ test("23b. The request step names who answers and how fast, before the driver ty
   expect(promise.textContent).toContain("within the hour");
   // It promises our reply, never the shop's stock or a slot.
   expect(promise.textContent.toLowerCase()).not.toMatch(/confirmed|reserved|in stock|booked/);
+});
+
+test("24b. The car path is counted as four steps, because it never offers a prices screen", async () => {
+  await renderPage("/tire-match");
+  await goToNeedStep();
+  await click('[data-testid="need-option-buy_2"] input');
+  await click('[data-testid="continue-need"]');
+  await click('[data-testid="size-mode-unknown"]');
+  await setValue('[data-testid="vehicle-year"]', "2019");
+  await setValue('[data-testid="vehicle-make"]', "Toyota");
+  await setValue('[data-testid="vehicle-model"]', "Corolla");
+  await click('[data-testid="continue-vehicle-lookup"]');
+  await act(async () => { await Promise.resolve(); });
+
+  // No prices screen was ever shown, so advertising "step 5 of 5" would count a step that does not
+  // exist on this path. The same wizard reads as four steps here.
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 4 of 4");
+  expect(container.querySelector('[data-testid="wizard-progress-step-name"]').textContent).toContain("Request");
+  expect(container.querySelectorAll('[data-testid="wizard-progress"] [role="progressbar"] span')).toHaveLength(4);
+  expect(container.querySelector('[data-testid="contact-step"]')).not.toBeNull();
+
+  // And the way back names the screen it actually returns to.
+  const back = container.querySelector('[data-testid="wizard-back-from-contact"]');
+  expect(back.textContent).toContain("Back to your car");
+  await click('[data-testid="wizard-back-from-contact"]');
+  expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 3 of 4");
+  expect(container.querySelector('[data-testid="step-heading"]').textContent).toBe("Tell us your car");
 });

@@ -534,6 +534,6 @@ def test_the_shop_message_names_the_set_the_budget_and_the_timing():
     text = routing.shop_alert_text(lead, shop, "Ottawa", None)
     assert "No agreed offer on file - please price this request" in text
     assert "Pair" not in text  # there is no offer to describe, and none is invented
-    assert "Budget: $400-$600" in text
+    assert "Budget: under $600" in text
     assert "Timing: this week" in text
     assert "Reply STOP" in text

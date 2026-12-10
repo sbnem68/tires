@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ShieldCheck, Tag, Wrench } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Clock, EyeOff, MapPin, ShieldCheck, Tag, Wrench } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { fetchPublicOffers } from "@/lib/offersApi";
 import { DESK_PROMISE } from "@/lib/desk";
+import { BUDGET_OPTIONS, maxPriceCentsFor } from "@/lib/tireMatchWizard";
 import {
   apiNeedFor, offerTitle, formatPrice, fourForLine, freshnessLine, packageForNeed,
-  packageWord, tireCountFor, tireCountLabel,
+  shopAreaLabel, tireCountFor, tireCountLabel,
 } from "@/lib/offers";
 
 // Per-tire figures are exact division results, so they keep cents: $142.50, never $142.5.
@@ -14,14 +15,30 @@ const formatPerTire = (cents, count) => `$${(cents / count / 100).toFixed(2)}`;
 const BADGE = "inline-flex items-center gap-1 rounded-full border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-2.5 py-1 text-[11px] font-semibold text-[hsl(var(--t4t-slate))]";
 const BADGE_STRONG = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--t4t-cta))] px-2.5 py-1 text-[11px] font-semibold text-white";
 
+const CONDITION_FILTERS = [
+  { value: "any", label: "New & used" },
+  { value: "new", label: "New only" },
+  { value: "used", label: "Used only" },
+];
+
+// The plain reason a card is worth a look, drawn from real data only: the cheapest, a quality pick,
+// or the one a shop confirmed most recently. Never invented.
+const REASON_LABELS = {
+  lowest: "Lowest price",
+  best: "Best match",
+  soonest: "Soonest fit",
+};
+
 /**
- * One offer, read top down: what it is, who stands behind it, and the number. The price sits opposite
- * the title on every card, so five offers can be compared by scanning one edge of the deck instead of
- * reading five paragraphs.
+ * One offer, read top down: what it is, roughly where, and the number. The shop's name is never on
+ * the card - a driver sees the area and an all-in price, and the name is revealed only once a price
+ * and time are accepted. The button is a concierge check, not a hand-off.
+ *
+ * Exported because the shop page previews its own slot with this exact card (AG-0116), so what a shop
+ * checks is what a driver sees.
  */
-export function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
+export function OfferCard({ offer, reason, showLowestBadge, onRequest, index, four }) {
   const tireCount = tireCountFor(offer.package_type);
-  const word = packageWord(offer.package_type);
   const freshness = freshnessLine(offer);
   const hasPhotos = (offer.photos || []).some((photo) => photo && photo.url);
 
@@ -35,8 +52,8 @@ export function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            {showLowestBadge && (
-              <span className={BADGE_STRONG} data-testid="offer-badge-lowest">Lowest price</span>
+            {reason && (
+              <span className={BADGE_STRONG} data-testid={`offer-reason-${reason}`}>{REASON_LABELS[reason]}</span>
             )}
             {tireCount && (
               <span className={BADGE} data-testid="offer-tire-count">{tireCountLabel(offer.package_type)}</span>
@@ -68,13 +85,11 @@ export function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
         <div className="mt-4 border-t border-[hsl(var(--t4t-hairline))] pt-3">
           <OfferPhotos
             photos={offer.photos}
-            alt={`${offer.brand} ${offer.package_label} at ${offer.shop_name}`}
+            alt={`${offer.brand} ${offer.package_label}, ${offer.tire_size}`}
           />
         </div>
       )}
 
-      {/* The same shop, the same tires, four of them. Shown only when that price exists and matches,
-          and only compared against this card's own two-tire price, so the arithmetic is checkable. */}
       {four && (
         <p className="mt-3 text-[13px] font-medium text-[hsl(var(--t4t-slate))]" data-testid="offer-four-line">
           The same shop does four of these for {formatPrice(four.set_price_cents)} all-in
@@ -92,9 +107,9 @@ export function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
       </ul>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[hsl(var(--t4t-hairline))] pt-3">
-        <p className="text-[13px]" data-testid="offer-shop">
-          <span className="font-semibold text-foreground">{offer.shop_name}</span>
-          <span className="text-[hsl(var(--t4t-slate))]" data-testid="offer-city"> &middot; gave us this price &middot; Installed in {offer.city_name}</span>
+        <p className="inline-flex items-center gap-1.5 text-[13px]" data-testid="offer-shop">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-slate))]" aria-hidden="true" />
+          <span className="font-semibold text-foreground">{shopAreaLabel(offer)}</span>
         </p>
         {freshness && (
           <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[hsl(var(--t4t-cta))]" data-testid="offer-freshness">
@@ -105,8 +120,6 @@ export function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
       </div>
 
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        {/* Per-tire is how people compare, so it stays - but folded away and labelled as a guide, because
-            a second big number beside the real price reads like a second charge. */}
         <div className="min-w-0 flex-1">
           {tireCount && (
             <details className="rounded-lg bg-[hsl(var(--t4t-surface-2))] px-3 py-2" data-testid="offer-per-tire">
@@ -122,18 +135,18 @@ export function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
           )}
         </div>
         {onRequest && (
-          <div className="sm:w-[190px] sm:shrink-0">
+          <div className="sm:w-[210px] sm:shrink-0">
             <button
               type="button"
               onClick={() => onRequest(offer)}
               className="t4t-btn-primary t4t-focus w-full text-sm"
               data-testid="offer-request"
             >
-              Ask about this
+              Check it&rsquo;s still there for me
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <p className="mt-1.5 text-center text-[11px] leading-snug text-[hsl(var(--t4t-slate))]" data-testid="offer-ask-note">
-              Checks this {word} with {offer.shop_name} first.
+              A person confirms these tires with the shop before you drive anywhere.
             </p>
           </div>
         )}
@@ -142,50 +155,65 @@ export function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
   );
 }
 
-// Offer results (Checkpoint 6), plus the Checkpoint 7 hand-off into lead capture. Showing offers still
-// writes nothing: a request only leaves this screen when the driver sends their details on step 6.
-// Nothing here promises inventory, a booking or an appointment.
+const FilterChip = ({ active, onClick, children, testId }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-pressed={active}
+    className={`t4t-focus inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+      active
+        ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-cta))] text-white"
+        : "border-[hsl(var(--t4t-hairline))] bg-card text-[hsl(var(--t4t-slate))] hover:border-[hsl(var(--t4t-cta))]/40"
+    }`}
+    data-testid={testId}
+  >
+    {children}
+  </button>
+);
+
+const INITIAL_VISIBLE = 3;
+
+// Offer results, plus the hand-off into lead capture. Showing offers still writes nothing: a request
+// only leaves this screen when the driver sends their details. Nothing here promises inventory, a
+// booking or an appointment.
 export default function OffersResults({
   city,
   need,
   needLabel,
   tireSize,
-  condition,
-  maxPriceCents,
   tireType,
+  budget = "",
+  onBudgetChange,
   shop,
-  onBack,
   onChangeSize,
   onRequestOffer,
   onSwitchNeed,
 }) {
   const [result, setResult] = useState({ status: "loading", offers: [] });
   const [showOverBudget, setShowOverBudget] = useState(false);
-  // Filled only when a pair search finds nothing and the same shops offer sets of four instead.
+  const [condition, setCondition] = useState("any");
+  const [expanded, setExpanded] = useState(false);
   const [biggerPackage, setBiggerPackage] = useState(null);
-  // The same shops' four-tire prices, fetched only when a pair search has results, so a pair card can
-  // point at the set of four without a second screen.
   const [fourSets, setFourSets] = useState([]);
   const package_ = packageForNeed(need);
-  // Only ever the bigger package. A driver who asked for four is not helped by being talked down to
-  // two tires, but a driver who asked for two may well take four rather than walk away.
+  const maxPriceCents = maxPriceCentsFor(budget);
   const biggerNeed = apiNeedFor(need) === "buy_2_tires" ? "buy_4" : null;
+  const conditionParam = condition === "any" ? undefined : condition;
 
   useEffect(() => {
     if (!package_) return undefined;
     let cancelled = false;
-    const base = { city, need: apiNeedFor(need), size: tireSize, condition, tireType, shop };
+    const base = { city, need: apiNeedFor(need), size: tireSize, condition: conditionParam, tireType, shop };
     const cap = showOverBudget ? null : maxPriceCents;
 
     setResult({ status: "loading", offers: [] });
     setBiggerPackage(null);
     setFourSets([]);
+    setExpanded(false);
     (async () => {
       try {
         const offers = await fetchPublicOffers({ ...base, maxPriceCents: cap });
         if (cancelled) return;
-        // A hard budget cap must never silently hide the whole market. If the cap empties the
-        // results, check once without it so the driver can choose to widen the budget.
         if (offers.length === 0 && maxPriceCents && !showOverBudget) {
           const uncapped = await fetchPublicOffers({ ...base, maxPriceCents: null });
           if (cancelled) return;
@@ -194,8 +222,6 @@ export default function OffersResults({
             return;
           }
         }
-        // Still nothing: the pair may simply not be posted, while a set of four is. Offered inside
-        // this screen rather than behind a walk back through the wizard, and never over the budget.
         if (offers.length === 0 && biggerNeed) {
           const sets = await fetchPublicOffers({ ...base, need: apiNeedFor(biggerNeed), maxPriceCents: null });
           if (cancelled) return;
@@ -203,8 +229,6 @@ export default function OffersResults({
           if (affordable.length > 0) setBiggerPackage(affordable);
         }
         if (!cancelled) setResult({ status: "done", offers });
-        // A pair with results may still be the smaller half of a better deal next door. Same budget,
-        // same size: if this read fails the deck simply shows what it already had.
         if (!cancelled && offers.length > 0 && apiNeedFor(need) === "buy_2_tires") {
           try {
             const sets = await fetchPublicOffers({ ...base, need: "buy_4_tires", maxPriceCents: cap });
@@ -218,13 +242,32 @@ export default function OffersResults({
       }
     })();
     return () => { cancelled = true; };
-  }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_, showOverBudget, biggerNeed]);
+  }, [city, need, tireSize, maxPriceCents, tireType, shop, package_, showOverBudget, biggerNeed, conditionParam]);
 
   // The list claims "lowest all-in price first", so enforce it rather than trusting input order.
-  const offers = [...(result.offers || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
+  const offers = useMemo(
+    () => [...(result.offers || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents),
+    [result.offers],
+  );
   const overBudget = [...(result.overBudget || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const cheapest = offers[0]?.price_all_in_cents;
-  const tireCount = package_ ? tireCountFor(package_) : null;
+
+  // Which card gets which plain reason, from real data: cheapest, a quality pick, the freshest.
+  const reasons = useMemo(() => {
+    if (offers.length === 0) return {};
+    const confirmedAt = (o) => new Date(o?.freshness?.confirmed_at || o?.confirmed_at || 0).getTime() || 0;
+    const lowest = offers[0];
+    const best = offers.find((o) => o.brand_tier === "well_known" && o.condition === "new") || null;
+    const soonest = [...offers].sort((a, b) => confirmedAt(b) - confirmedAt(a))[0];
+    const map = {};
+    if (lowest && offers.length > 1) map[lowest.id] = "lowest";
+    if (best && !map[best.id]) map[best.id] = "best";
+    if (soonest && !map[soonest.id]) map[soonest.id] = "soonest";
+    return map;
+  }, [offers]);
+
+  const visibleOffers = expanded ? offers : offers.slice(0, INITIAL_VISIBLE);
+  const hiddenCount = offers.length - visibleOffers.length;
 
   return (
     <section aria-labelledby="wizard-results-heading" data-testid="wizard-results" className="pb-24 sm:pb-0">
@@ -242,10 +285,44 @@ export default function OffersResults({
         )}
       </div>
 
+      {/* The reason to go through Tires4Today, stated once, as a benefit rather than a limitation. */}
+      {package_ && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl border border-[hsl(var(--t4t-cta))]/25 bg-[hsl(var(--t4t-wash-1))] p-3 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="results-hidden-shop-note">
+          <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+          <span>We name the shop the moment your tires and time are confirmed, so you never drive to a set that&rsquo;s gone. Until then, every price here is one a shop stood behind this week.</span>
+        </p>
+      )}
+
       {!package_ && (
         <p className="mt-3 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="results-review-needed">
           We don’t have an available offer for this option yet. Nothing has been sent.
         </p>
+      )}
+
+      {/* One-tap filters replace the old questions asked before any price was shown. */}
+      {package_ && (
+        <div className="mt-4 space-y-2.5" data-testid="results-filters">
+          <div className="flex flex-wrap items-center gap-2" data-testid="results-filter-budget">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[hsl(var(--t4t-slate))]">Budget</span>
+            <FilterChip active={!budget} onClick={() => onBudgetChange && onBudgetChange("")} testId="budget-chip-any">Any</FilterChip>
+            {BUDGET_OPTIONS.filter((option) => option.maxPriceCents).map((option) => (
+              <FilterChip key={option.value} active={budget === option.value}
+                onClick={() => onBudgetChange && onBudgetChange(budget === option.value ? "" : option.value)}
+                testId={`budget-chip-${option.value}`}>
+                {option.label}
+              </FilterChip>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2" data-testid="results-filter-condition">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[hsl(var(--t4t-slate))]">Tires</span>
+            {CONDITION_FILTERS.map((option) => (
+              <FilterChip key={option.value} active={condition === option.value}
+                onClick={() => setCondition(option.value)} testId={`condition-chip-${option.value}`}>
+                {option.label}
+              </FilterChip>
+            ))}
+          </div>
+        </div>
       )}
 
       {package_ && result.status === "loading" && (
@@ -300,7 +377,7 @@ export default function OffersResults({
               )}
             </>
           ) : (
-            <p className="mt-2 text-[hsl(var(--t4t-slate))]">We can still check nearby sizes and partner-shop inventory.</p>
+            <p className="mt-2 text-[hsl(var(--t4t-slate))]">We can still check nearby sizes and partner-shop inventory for you.</p>
           )}
           <p className="mt-2 text-[hsl(var(--t4t-slate))]">Nothing has been sent. Offers are confirmed by shops and may change.</p>
           {onRequestOffer && (
@@ -310,7 +387,7 @@ export default function OffersResults({
               className="t4t-btn-primary t4t-focus mt-3 w-full sm:w-auto"
               data-testid="results-request-options"
             >
-              Ask about these options
+              Have us check for you
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
@@ -335,42 +412,37 @@ export default function OffersResults({
               </p>
             )}
           </div>
-          <p className="-mt-1 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="results-availability">
-            These are posted offers, not locked stock. We confirm availability with the shop when you
-            ask - a person checks the tires in - and reply with a yes, or with the closest alternatives.
-            Every price here is one the shop stood behind this week.
-          </p>
 
-          {offers.map((offer, index) => (
+          {visibleOffers.map((offer, index) => (
             <OfferCard
               key={offer.id}
               offer={offer}
               index={index}
-              showLowestBadge={index === 0 && offers.length > 1}
+              reason={reasons[offer.id]}
               onRequest={onRequestOffer}
               four={fourForLine(offer, fourSets)}
             />
           ))}
 
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="t4t-btn-secondary t4t-focus w-full sm:w-auto"
+              data-testid="results-show-more"
+            >
+              Show {hiddenCount} other {hiddenCount === 1 ? "option" : "options"}
+            </button>
+          )}
+
           {onRequestOffer && (
             <div className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3" data-testid="results-ask-note">
               <p className="text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
-                Asking sends your details to us, not to the shop. A person rings the shop, checks these
-                tires in with them, then replies with a yes or the closest alternatives.
+                Checking sends your request to us, not to the shop. A person confirms the tires are
+                still there, holds the price, and comes back with a time — then names the shop.
               </p>
               <p className="mt-1 text-[13px] font-medium text-foreground" data-testid="offer-desk-promise">{DESK_PROMISE}</p>
             </div>
-          )}
-          {onRequestOffer && (
-            <button
-              type="button"
-              onClick={() => onRequestOffer(null)}
-              className="t4t-btn-secondary t4t-focus w-full sm:w-auto"
-              data-testid="results-request-options"
-            >
-              Ask about these options instead
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
           )}
         </div>
       )}
@@ -379,41 +451,38 @@ export default function OffersResults({
         <ul className="mt-5 grid gap-2.5 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card p-4 text-[13px] text-[hsl(var(--t4t-slate))] sm:grid-cols-3" data-testid="results-trust">
           <li className="flex items-start gap-2"><Tag className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />One all-in price</li>
           <li className="flex items-start gap-2"><Wrench className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Installed by the shop</li>
-          <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Re-checked with the shop every week</li>
+          <li className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />We check it&rsquo;s there before you go</li>
         </ul>
       )}
 
       <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-        {onBack && (
-          <button type="button" onClick={onBack} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-to-preferences">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Change my preferences
-          </button>
-        )}
         {onChangeSize && (
           <button type="button" onClick={onChangeSize} className="t4t-btn-secondary t4t-focus w-full sm:w-auto" data-testid="wizard-back-to-size">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Change tire size
           </button>
         )}
       </div>
 
-      {/* On a phone the deck can run long; the cheapest number and the action follow the thumb. */}
+      {/* Sticky, not fixed: the bar belongs to the results and scrolls away with them, so it can
+          never sit on top of the footer or the last line of the page on a phone. */}
       {onRequestOffer && offers.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[hsl(var(--t4t-hairline))] bg-card/95 px-4 py-3 backdrop-blur sm:hidden" data-testid="results-sticky-bar">
+        <div className="sticky bottom-0 z-30 -mx-5 mt-4 border-t border-[hsl(var(--t4t-hairline))] bg-card/95 px-4 py-3 backdrop-blur sm:hidden" data-testid="results-sticky-bar">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[hsl(var(--t4t-slate))]">
-                {offers.length} offers · from
+                {offers.length} {offers.length === 1 ? "offer" : "offers"} · from
               </p>
               <p className="t4t-price text-xl font-bold leading-none">{formatPrice(cheapest)}</p>
             </div>
-            <button type="button" onClick={() => onRequestOffer(null)} className="t4t-btn-primary t4t-focus flex-1 max-w-[220px]">
-              Ask about these
+            <button type="button" onClick={() => onRequestOffer(offers[0])} className="t4t-btn-primary t4t-focus flex-1 max-w-[240px]">
+              Check it&rsquo;s still there for me
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
       )}
+
     </section>
   );
 }

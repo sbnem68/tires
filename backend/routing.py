@@ -39,8 +39,10 @@ PACKAGE_PLAIN = offer_rules.PACKAGE_PLAIN
 NEED_LABELS = {"buy_2": "2 tires", "buy_4": "4 tires", "changeover": "changeover",
                "repair": "repair", "not_sure": "not sure yet"}
 
-BUDGET_LABELS = {"under_400": "under $400", "400_600": "$400-$600", "600_800": "$600-$800",
-                 "800_1000": "$800-$1,000", "over_1000": "over $1,000", "not_sure": "no budget given"}
+# A budget option is a ceiling ("up to this much"), so every label reads that way. The desk, the shop
+# reply and the driver's own filter chips all say the same thing about the same number.
+BUDGET_LABELS = {"under_400": "under $400", "400_600": "under $600", "600_800": "under $800",
+                 "800_1000": "under $1,000", "over_1000": "over $1,000", "not_sure": "no budget given"}
 URGENCY_LABELS = {"today": "today", "tomorrow": "tomorrow", "this_week": "this week",
                   "next_week": "next week", "flexible": "flexible"}
 

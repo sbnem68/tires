@@ -455,9 +455,30 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
     return q
 
 
-def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
+def shop_area_label(offer: ShopOffer) -> str:
+    """The neighbourhood a driver is shown in place of the shop's name.
+
+    A subarea ("East Hamilton") when the shop has one, otherwise the city. Coarse on purpose: it
+    tells a driver roughly where without ever pinning the shop, so the identity stays held back
+    until a price and time are accepted.
+    """
+    subarea = getattr(offer.shop, "subarea", None)
+    if subarea is not None and getattr(subarea, "name", None):
+        return subarea.name
+    return offer.shop.city.name
+
+
+def serialize_public_offer(offer: ShopOffer, size: str, reveal_shop: bool = True) -> dict:
+    """One offer, serialized for a reader.
+
+    `reveal_shop` is the single gate on the shop's identity. The admin desk, the shop's own preview
+    and the lead snapshot pass True and keep the name. The public driver endpoint passes False: the
+    card then carries only an area and an opaque key, so a driver cannot read the shop's name from
+    the page, the network response, or anything searchable behind it. The reveal happens later, once
+    a confirmed price and time are accepted.
+    """
     n = offer.tire_count
-    return {
+    data = {
         "id": str(offer.id),
         "package_type": offer.package_type,
         "package_label": PACKAGE_LABELS[offer.package_type],
@@ -468,7 +489,10 @@ def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
         "price_all_in_cents": offer.price_all_in_cents,
         "currency": offer.currency,
         "includes": [f"{n} tires", "Mounting", "Balancing", "Disposal", "Taxes"],
-        "shop_name": offer.shop.name,
+        # Area, never the name, on the public card. An opaque per-shop key lets the browser group a
+        # shop's own pair and set-of-four offers together without ever learning who the shop is.
+        "shop_area": shop_area_label(offer),
+        "shop_key": str(offer.shop_id),
         "city_name": offer.shop.city.name,
         "availability_note": offer.availability_note,
         "valid_until": offer.valid_until.date().isoformat(),
@@ -477,6 +501,9 @@ def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
         # The shop's own pictures of the set. This is what a driver is actually choosing between.
         "photos": photo_rules.serialize_many(offer.photos or []),
     }
+    if reveal_shop:
+        data["shop_name"] = offer.shop.name
+    return data
 
 
 def why_not_public(session: Session, offer: ShopOffer) -> list[str]:

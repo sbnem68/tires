@@ -44,7 +44,7 @@ describe("guessTireSize", () => {
 describe("switching package from the results screen", () => {
   const atResults = (need) => ({
     ...INITIAL_WIZARD_STATE,
-    step: 5,
+    step: 4,
     need,
     vehicle: { tireSize: "225/65R17", tireType: "any", saved: true },
     selectedOffer: { id: "offer-1" },
@@ -54,7 +54,7 @@ describe("switching package from the results screen", () => {
     const next = wizardReducer(atResults("buy_2"), { type: "switch-package" });
     expect(next.need).toBe("buy_4");
     expect(next.selectedOffer).toBeNull();
-    expect(next.step).toBe(5);
+    expect(next.step).toBe(4); // the prices screen keeps its place; only the package changes
   });
 
   test("only the results step can switch, so a mid-wizard tap cannot rewrite an answer", () => {

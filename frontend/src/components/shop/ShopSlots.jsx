@@ -71,7 +71,11 @@ export function previewOffer({ packageType, size, brand, brandTier, condition, c
     condition,
     price_all_in_cents: cents,
     includes: [`${tires} tires`, "Mounting", "Balancing", "Disposal", "Taxes"],
+    // The public API sends the area and an opaque key, never the name, so the preview is built the
+    // same way. `shop_name` is kept only because a shop's own desk screens read the object.
     shop_name: shop?.name || "Your shop",
+    shop_area: shop?.subarea || shop?.city || "",
+    shop_key: "preview",
     city_name: shop?.city || "",
     preview: true,
     freshness: confirmedAt ? { confirmed_at: confirmedAt } : {},
@@ -85,6 +89,11 @@ function DriverPreview({ offer, testId }) {
     <div className="mt-3" data-testid={testId}>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         What a driver sees
+      </p>
+      {/* Said out loud, because a shop that reads its own preview expects to find its name in it. */}
+      <p className="mb-2 text-xs leading-relaxed text-muted-foreground" data-testid={`${testId}-area-note`}>
+        Drivers see your area, not your shop’s name, until they accept a price and a time. That is
+        when we introduce you.
       </p>
       <div className="pointer-events-none select-none" aria-hidden="true">
         <DriverCard offer={offer} index={0} />
