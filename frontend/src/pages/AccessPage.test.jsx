@@ -106,6 +106,29 @@ test("the shop tab asks for the shop link instead", async () => {
   expect(text()).toContain("page link is on its way");
 });
 
+test("?mode=shop opens already pointed at a shop", async () => {
+  axios.get.mockResolvedValueOnce({ data: state() });
+  await render("/access?mode=shop");
+
+  // The landing page's "Shop sign-in" link owes the person one answer fewer than a cold visit.
+  expect(text()).toContain("Send me my shop link");
+  expect(container.querySelector('[data-testid="access-mode-shop"]').getAttribute("aria-selected")).toBe("true");
+});
+
+test("?mode=shop deep-links straight into the shop request", async () => {
+  axios.get.mockResolvedValueOnce({ data: state() });
+  await render("/access?mode=shop");
+
+  axios.post.mockResolvedValueOnce({
+    data: { ok: true, transport: "console", message: "If that address belongs to a shop, its page link is on its way." },
+  });
+  await type("access-email", "counter@bartontire.ca");
+  await submit();
+
+  // No tab click: the deep link is the choice.
+  expect(axios.post).toHaveBeenCalledWith("/api/access/shop", { email: "counter@bartontire.ca" });
+});
+
 test("a link in the address bar signs the person in and opens the desk", async () => {
   axios.get.mockResolvedValueOnce({ data: state() });
   axios.post.mockResolvedValueOnce({

@@ -5,6 +5,7 @@ import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Faq, HowItWorks } from "@/components/site/Sections";
 import { Seo } from "@/components/site/Seo";
 import { useSite } from "@/context/SiteContext";
+import { HOME } from "@/constants/testIds";
 
 // The four things the quoted number covers. They are the product's whole promise, so they sit in
 // the hero rather than in a footnote: a driver comparing us with a $99 "installation" ad needs to
@@ -165,6 +166,38 @@ export default function HomePage() {
             </ul>
           </>
         )}
+      </section>
+
+      {/* The two ways backstage, kept deliberately quiet. A driver scrolling for a price should read
+          this as a door for somebody else, not as a fourth thing to click; a shop owner who was told
+          "go to the site and sign in" needs to find it without opening a menu.
+          Both go to /access, which is the only place that mints or spends a sign-in link - so the
+          entry points cannot drift away from the method. */}
+      <section className="t4t-container pt-14 sm:pt-16" data-testid={HOME.signInRegion} aria-labelledby="signin-title">
+        <div className="flex flex-col gap-4 rounded-2xl border border-dashed border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <h2 id="signin-title" className="font-heading text-base font-semibold">Shops and desk staff</h2>
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
+              No password. We email a one-time link to the address already on file.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/access?mode=shop"
+              className="t4t-focus inline-flex min-h-11 items-center rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-4 text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
+              data-testid={HOME.signInShop}
+            >
+              Shop sign-in
+            </Link>
+            <Link
+              to="/access?mode=desk"
+              className="t4t-focus inline-flex min-h-11 items-center rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-4 text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
+              data-testid={HOME.signInDesk}
+            >
+              Desk sign-in
+            </Link>
+          </div>
+        </div>
       </section>
 
       <HowItWorks />
