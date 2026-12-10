@@ -73,6 +73,18 @@ const view = (overrides = {}) => ({
       needs_confirmation: true,
     }),
   ],
+  profile: {
+    email: "shop@example.com",
+    phone: "+16135550100",
+    address: "3165 Swansea Crescent",
+    contact_name: "Dev",
+    capacity: 6,
+    sells_used_tires: false,
+    has_email: true,
+    has_phone: true,
+    has_address: true,
+    has_capacity: true,
+  },
   can_add: ["package_type", "tire_size", "brand", "price_all_in"],
   ...overrides,
 });
@@ -338,4 +350,86 @@ test("changing a price says what actually happens, small change or big jump", as
 
   expect(text()).toContain("Most changes go up straight away");
   expect(text()).not.toContain("goes to us to check before it shows");
+});
+
+// --------------------------------------------------------------------------- the details, on the page
+
+test("the details stay one line while nothing is missing, and open prefilled", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  // Nothing is missing, so the weekly page is about prices and the form is not in the way.
+  expect(container.querySelector('[data-testid="shop-details"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-details-form"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shop-details-toggle"]').textContent).toBe("Check or change");
+
+  await click("shop-details-toggle");
+  expect(container.querySelector('[data-testid="shop-details-form"]')).not.toBeNull();
+  // Prefilled from what we hold, so a shop correcting one line never retypes the others.
+  expect(container.querySelector('[data-testid="shop-details-address"]').value).toBe("3165 Swansea Crescent");
+  expect(container.querySelector('[data-testid="shop-details-capacity"]').value).toBe("6");
+});
+
+test("a missing sets-a-day figure opens the form and says why, where the prices are", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({ profile: { ...view().profile, capacity: null, has_capacity: false } }),
+  });
+  await render();
+
+  const line = container.querySelector('[data-testid="shop-details-line"]').textContent;
+  expect(line).toContain("none of your prices can show to drivers");
+  expect(container.querySelector('[data-testid="shop-details-form"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-details-toggle"]').textContent).toBe("Close");
+});
+
+test("filling in one line sends only that line, and the page says it was saved", async () => {
+  const thin = view({ profile: { ...view().profile, capacity: null, has_capacity: false } });
+  axios.get.mockResolvedValueOnce({ data: thin });
+  await render();
+
+  const input = container.querySelector('[data-testid="shop-details-capacity"]');
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, "5");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  axios.post.mockResolvedValueOnce({
+    data: {
+      profile: { ...thin.profile, capacity: 5, has_capacity: true },
+      visibility: { showing: true, reason: null },
+    },
+  });
+  axios.get.mockResolvedValueOnce({ data: view() });
+
+  await act(async () => {
+    container.querySelector('[data-testid="shop-details-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+
+  // One field, because the other four already matched what we hold.
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/profile`, { capacity: 5 });
+  expect(container.querySelector('[data-testid="shop-details-saved"]').textContent).toContain("Saved");
+});
+
+test("a detail the API refuses is said in a sentence, not swallowed", async () => {
+  const thin = view({ profile: { ...view().profile, capacity: null, has_capacity: false } });
+  axios.get.mockResolvedValueOnce({ data: thin });
+  await render();
+
+  const input = container.querySelector('[data-testid="shop-details-capacity"]');
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, "90");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  axios.post.mockRejectedValueOnce({ response: { status: 422, data: { detail: "Installs a day must be a number between 0 and 50." } } });
+
+  await act(async () => {
+    container.querySelector('[data-testid="shop-details-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+
+  expect(container.querySelector('[data-testid="shop-details-problem"]').textContent).toContain("between 0 and 50");
 });

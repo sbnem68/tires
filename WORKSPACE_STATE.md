@@ -3,6 +3,15 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 13:58 EST (18:58 UTC, AG-0111 - **the shop's details now live on the page the shop
+already opens.** `GET /api/shop/<token>` carries `profile`, and `ShopPage.jsx` renders a "Your shop details"
+card directly above the price sections: closed to one line when nothing is missing, open with the specific
+sentence when a line is what hides every price, posting only the fields that changed to the same endpoint
+the wizard already uses. `docs/SHOP_HUB.md` makes the principle binding - no email may carry the only copy
+of anything; the hub is the base and a notification only points at it. Backend **570 passed / 14 by-design**,
+frontend **305 across 29 suites**, build compiles. Two PRs open and stacked: **#27** (`can_deliver` honesty,
+one line) and this slice on top of it.
+
 Updated: 2026-12-10, 12:55 EST (17:55 UTC, AG-0105 - **PR #23 and #22 are merged and on `main`.** `main`
 is `cf7d1ac`: the access portal now commits its writes (a link, its email row and any desk session survive
 the request that made them), and the public site carries the two entry points - a "Shops and desk staff"
@@ -360,14 +369,18 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-10, AG-0110): `main` at `8e4f91f` - #24 (RLS `0019` plus the guard test) and #26
-  (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. The only
-  other branch is `fix/host-is-not-delivery`, this slice's one-line honesty fix. #25 was auto-closed when
-  #24's branch was deleted and is superseded by #26
-- Test state now (AG-0110): backend **568 passed / 14 by-design failed** (the documented 9 in
+- Current branch (2026-12-10, AG-0111): `main` at `8e4f91f` - #24 (RLS `0019` plus the guard test) and #26
+  (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. Two PRs are
+  open and stacked: **#27** `fix/host-is-not-delivery` (one line - `can_deliver()` required a password, so
+  the probe stops claiming delivery the page denies) and `feature/shop-hub` on top of it, which is this
+  slice and carries AG-0111. The stack exists only because log ids must stay sequential: #27 writes
+  AG-0110, so this entry is AG-0111. Merge #27 first, then retarget the second PR to `main`
+- Test state now (AG-0111): backend **570 passed / 14 by-design failed** (the documented 9 in
   `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
-  the three-city preview plus demo offers), frontend **301 passed across 29 suites**, `CI=true yarn build`
-  compiles. Delete any local `walk-%` shop before the backend run or 17 unrelated tests fail
+  the three-city preview plus demo offers), frontend **305 passed across 29 suites**, `CI=true yarn build`
+  compiles. Delete any local `walk-%` shop before the backend run or 17 unrelated tests fail. The frontend
+  commands that work are in `frontend/UI_SYSTEM.md`: `CI=true npx craco test --watchAll=false` and
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
 - Deploy state now: the host serves `main.71a56baf.js`, `GET /api/health` reports `0018` with the database
   connected, and the deployed code carries the 20% / $25 / $300 self-publish band (AG-0096, AG-0097)
 - Still the one live blocker: **no shop on the host has an email address**, so `routing.send_alert`

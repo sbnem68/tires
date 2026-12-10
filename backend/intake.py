@@ -469,6 +469,11 @@ def shop_view(session: Session, shop: Shop) -> dict:
             # because a shop that has not finished setting up should not have to remember the URL.
             "onboarding_step": shop.onboarding_step,
         },
+        # The details, on the page they are about. Until this existed a shop could read why nothing was
+        # showing and still have to leave the page, walk back through the four-beat wizard, and find the
+        # one blank line that was holding every price back. The same dict the wizard reads, from the same
+        # helper, so the two screens cannot disagree about what we hold.
+        "profile": _profile(shop),
         # The one fact the page was missing: a shop could read "4 live" while every driver saw
         # nothing, because its own freshness and the public gates are different questions. Same
         # sentence the operator screen uses, from offers.shop_visibility_reason - never a second wording.
