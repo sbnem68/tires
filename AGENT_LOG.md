@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 21:25 by AG-0117 (**the review of the four-slot page is finished and its verdict is on record.** Congruent with the build: it applies per file rather than in one piece (the drift is line offsets and the two log files), every symbol it needs already exists on `main`, the only allow-list change is 11 lines covering the two photo paths, `OfferCard` is exported and reused rather than forked, and `DetailsCard` from #29 survives. It creates value in the direction `ROADMAP.md` section 1a names. Measured on CI, not claimed: run `48647639804` green on all three jobs, backend **584 passed / 14 by-design**, frontend **322 across 30 suites**; the patch's own 583/15 was one off, toward more coverage. Follow-up run `48648059354` on `edd93ba` is green too. **Still a draft PR, and the three things to fix before merge are named in AG-0117**: `previewOffer` stamps `freshness.confirmed_at` to now, the 506-line `ShopPage.jsx` rewrite has never been seen in a browser, and `/api/admin/nudges/due` is still unobserved on the host. `main` remains `8674e30`; nothing merged, nothing deployed)
 - Updated (UTC): 2026-12-10 21:20 by AG-0116 (**the four-slot shop page, received as a patch and put on a review branch.** A separate Emergent session built "shops first" Phase 1 on top of `66bf05e` and could not push, so it handed the work over as `handoff/AG-0115/ag-0115.patch`. It arrives here renumbered to AG-0116 because `main` already carries an AG-0115, with `handoff/`, `test_reports/iteration_5.json` and the extra `plan/plan.md` left out, and it is pushed as a branch for CI, not merged. What it contains: the shop page as four labelled slots (2 pairs + 2 sets of 4) where an empty slot asks size, brand, new/used and the all-in price and previews the real driver card; shop-token photo routes (`/api/shop/{token}/offers/{id}/photos`, stored as bytes in `offer_photos`) so a shop photographs its own set from its phone; `intake.demand_gaps` drawing real lead counts for sizes this shop has no price for; "Still right? Confirm all" in the status card; the staging bar drawn only in a tab holding a desk session; and a driver arriving from a city page no longer asked "Which city?". Backend **584 passed / 14 by-design**, frontend **322 across 30 suites**, log contract clean, all three green on run `48647639804`)
 - Updated (UTC): 2026-12-10 19:40 by AG-0115 (**#29 is merged and the card is live on the host.** `main` is `66bf05e`; Railway redeployed, and during the restart `/api/health` answered 502 before returning 200 with `0019`, `environment: "staging"` and the console mailbox. The deployed bundle moved from `main.0f2dd6b0.js` to `main.32e0fdbb.js` and carries "Your shop details", "There is no email on file" and "Check or change", so the card is the shipped build and not a cached one. `GET /api/shop/<token>` now carries `profile` with `has_email` false, `has_address` and `has_phone` true, capacity 4. The save path was walked on the host, through the same `POST /profile` the card posts to: an email returned 200 and flipped `has_email` true and the step 0 -> 1, clearing it returned 200 and `has_email` false, and the step was set back to 0 by SQL so the row is exactly as AG-0114 created it. **Not observed**: `/api/admin/nudges/due` needs an admin token this session does not hold, so the reason moving from `no email address` to `nothing waiting on this shop` is asserted by the code path and its three tests, not seen on the host. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 19:30 by AG-0114 (**the fifth shop now exists on the hosted database, and the host is one merge behind it.** The Supabase connector was connected this session, so `test-shop-hamilton` was written straight into the hosted project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, an address, a phone, capacity 4, `nudge_opt_in`, a blank email and a 32-character url-safe link minted at creation - under `on conflict (slug) do nothing`, so a re-run adds nothing and rotates nothing. The token was never printed. Verified on the host, not locally: `GET /api/shop/<token>` returns 200 for the shop, `GET /shop/<token>` returns 200, `/api/health` is `0019`, `environment: "staging"`, `email` console-only. What that does **not** prove is the walk: the response has no `profile` key, so the host still serves `main` and the details card from **#29** is not deployed - the hosted row is necessary but not sufficient until #29 merges. Also corrects AG-0113: the host reports `staging`, so the seed's production guard was never the obstacle, the missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`). Still missing: an SMTP app password)
@@ -341,6 +342,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | AG-0113 | Perplexity Computer `/root` | The walkthrough shop: `seed.py --with-test-shop` creates one non-demo staging shop (`test-shop-hamilton`) with its own link and a blank email, idempotent and never rotating the token; 3 tests; `docs/SHOP_HUB.md` and `README.md` say why a demo shop cannot stand in | `feature/shop-hub` | 2026-12-10 20:05 | in this commit |
 | AG-0114 | Perplexity Computer `/root` | The walkthrough shop on the hosted database: `test-shop-hamilton` written into the Supabase project with SQL matching `TEST_SHOP` (non-demo, onboarding, address, phone, capacity 4, blank email, 32-char link), idempotent by slug and never rotating the token; verified through `/api/shop/<token>` on the host; documents only, no code | `feature/shop-hub` | 2026-12-10 19:30 | done, this commit |
+| AG-0117 | Perplexity Computer `/root` | The review verdict on the four-slot patch: congruence argument, measured CI numbers, and the three open defects, so the review is not re-run; `AGENT_LOG.md` and `WORKSPACE_STATE.md` only | `review/ag-0116` | 2026-12-10 21:25 | in this commit |
 | AG-0116 | Perplexity Computer `/root` (patch built by Emergent E1 `/app`) | "Shops first" Phase 1 applied on `8674e30` for review: four-slot `ShopSlots.jsx`, shop-token photo routes over the existing `offer_photos` table, `intake.demand_gaps`, desk-only staging bar, city carried into the wizard; renumbered from the handoff's AG-0115, artifacts excluded | `review/ag-0116` | 2026-12-10 21:20 | in this commit |
 | AG-0115 | Perplexity Computer `/root` | #29 merged as `66bf05e` on Sam's "ok begin the merge" and deployed; verified on the host that `profile` is in `/api/shop/<token>`, that the shipped bundle carries the card's copy, and that a save through `POST /profile` flips `has_email` and back, with the row restored to as-created; documents only after the merge | `main` | 2026-12-10 19:40 | done, this commit |
 | AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
@@ -5838,3 +5840,87 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: read the CI result on `review/ag-0116`; if it is green, walk the shop page in a browser
   against `test-shop-hamilton`, then decide whether the four-slot page, the photo routes and the demand line
   land on `main`
+
+### AG-0117 — 2026-12-10 16:25 EST (21:25 UTC) — The review verdict, written down so the review is not run twice
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "look over this patch and verify its congruence with
+  the build and that it creates value changes" (AG-0116), then "make the log updates and the repository
+  updates to know what we worked on so no double work done". **No code changes here.** This entry records the
+  outcome of that review so the next session inherits the verdict, the evidence and the open defects instead
+  of re-deriving them
+- Branch / base / HEAD: `review/ag-0116`, HEAD `edd93ba`, on `8674e30`. `main` is still `8674e30` and the
+  host still serves it. Nothing was merged, nothing deployed, no migration run, and the hosted row
+  `test-shop-hamilton` was not touched
+- Checkpoint / authorisation: CP7 -> shop surfaces and the driver flow. Sam asked for a review of the patch,
+  not a merge. Merging PR #30 remains his decision and is not implied by this entry
+- Scope claimed: record the finished review - verdict, evidence and open defects - in the two documents that
+  a next session reads first. No code, no copy, no merge, no deploy, and no change to the review branch's
+  source
+- **Verdict: congruent with the build, and it creates real value changes.** The reasoning, so it does not have
+  to be reconstructed:
+  - The patch does not apply in one piece to `8674e30` (git refuses it at `AGENT_LOG.md`,
+    `WORKSPACE_STATE.md`, `backend/intake.py`, `backend/shop_api.py`, `test_checkpoint2_no_writes.py`,
+    `ShopPage.test.jsx`, `TireMatchPage.jsx`) but applies cleanly when split per file, so the drift is line
+    offsets and the two log files, not a disagreement about code. This is why a single `git apply` is the
+    wrong test of congruence and per-file application is the right one
+  - Every symbol it reaches for already exists on `main`: `photos.photo_strip`, `photos.MIN_PHOTOS`/
+    `MAX_PHOTOS`, `offer_rules.normalize_size`, `intake.SLOT_HOLDING_STATUSES`, `models.OfferPhoto`,
+    `Lead.requested_city_id`, `Lead.tire_size_normalized`, `DriverPreview`, `OfferCard`, `readAdminSession`.
+    It invents no new dependency, no new table and no new service
+  - The one security-shaped change is narrow and reasoned: `test_checkpoint2_no_writes.py` moves 11 lines to
+    allow exactly the two photo paths, with the reason written beside them, and widens the accepted statuses
+    for shop routes from `(404, 422)` to `(404, 405, 422)` because the DELETE-only photo route answers a POST
+    with 405 before the token is read. No admin route is widened; read-only stays the default
+  - Integration over duplication: `OffersResults.jsx` changes only `function OfferCard` -> `export function
+    OfferCard` so `ShopSlots.jsx` renders the real driver card instead of a copy of it. `DetailsCard` and the
+    `shop-notice` confirmation from #29 (AG-0111/AG-0115) survive the `ShopPage.jsx` rewrite. A second driver
+    card and a reverted #29 are the two things that would have made this patch unacceptable; neither happened
+  - Photos are bytes in Postgres via the `offer_photos` table from `0004`, decoded and re-encoded at 1600px
+    with EXIF and GPS stripped by the same `photos.py` the desk uploader uses. No object storage, no new
+    credential, no analytics - the constraints in `AGENTS.md` hold
+  - Demand is real: `intake.demand_gaps` reads `Lead` rows with `is_demo` false, this shop's city, the last 7
+    days, `buy_2`/`buy_4` only, sizes already held excluded, and zero never rendered. A shop therefore sees
+    work it actually lost, not a fabricated number. `guess_brand_tier` is a pre-selected default the shop can
+    change and writes no claim; `deskPresence.js` gates the staging bar on `readAdminSession()` as
+    presentation only, with the server still checking every route
+  - Value against `ROADMAP.md` section 1a: the four slots with a `DriverPreview` under each are "the driver
+    finds the tires first"; `demand_gaps` makes "the request is the gate" visible as real ask data; and
+    nothing in the patch claims availability the shop has not given. That is the product model moving, not a
+    refactor wearing a feature's clothes
+- Measured, not claimed: **CI run `48647639804` on `2ae0d54`** - backend, frontend and log all succeeded.
+  Backend **584 passed, 14 deselected, 3 warnings in 23.94s**; frontend **322 passed across 30 suites**. The
+  patch's own figures were 583 passed / 15 by-design: the frontend number is exact, and the backend is one
+  higher with one fewer by-design because CI seeds the three-city directory and the demo offers but no
+  walkthrough shop, so this repo's documented baseline of 14 returned. The builder's 15th was its own local
+  `test-shop-hamilton` row. **CI run `48648059354` on `edd93ba`** (the follow-up that recorded these numbers)
+  is green on all three jobs too, so the documentation commit is not a red branch
+- **Open defects and unverified claims - the reason this is still a draft PR:**
+  - `previewOffer` sets `freshness.confirmed_at` to now, so the previewed card can read as freshly confirmed
+    while the real price is not. Honest as a picture of the card's shape, misleading as a picture of the
+    price. Fix before merge: a neutral label, or carry the offer's real `confirmed_at`
+  - The `ShopPage.jsx` rewrite is 506 lines changed against a page walked by hand on the host only hours ago
+    (AG-0115). Tests pass; the page has not been seen. It needs a browser walk against `test-shop-hamilton`
+    before it is believed, and that walk has not happened
+  - `/api/admin/nudges/due` was never observed on the host - no admin bearer token in these sessions - so the
+    "no email address" -> "nothing waiting on this shop" flip still rests on `nudges._reachable`/`_quiet`
+    and its three tests, not on host output. This is a carry-over from AG-0115, not a new finding
+  - Mail still cannot leave: `email.transport` is `console`, `delivers: false`. Unrelated to this patch, and
+    still the real next unblock: an SMTP app password through `/admin/settings` -> **Send a test**
+  - `plan/plan.md` was a second planning document beside root `plan.md` while `ROADMAP.md` is the single
+    source of truth. Dropped from this branch in AG-0116 and should not return; if its content is wanted it
+    belongs in `ROADMAP.md` or `plan.md`
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. That is all of it
+- Commands run: `git diff --stat main...HEAD`, `git log --oneline`, `git apply --check` (whole patch, then per
+  file), `gh run view <id> --json jobs`, `gh run watch`, `python3 scripts/agent_log_check.py`
+- Tests: none run locally in this session either (no `DATABASE_URL`, no `node_modules`). The evidence is the
+  two CI runs named above, which this session read from the run records rather than from a local suite
+- Blockers / risks: the verdict above is a review of code that CI exercised and a browser has not. The
+  congruence findings are static (symbols, allow-list diff, integration points) and the measured numbers are
+  CI's, so both are as strong as those two sources; the judgement about value is a reading of `ROADMAP.md`
+  section 1a, not a measurement
+- Decisions / approvals: none taken. This records a review, not a merge. Sam's approval is still needed for
+  PR #30, and the recommendation on record is to fix the preview freshness line and walk the page first
+- Snapshot updated: yes
+- Next action: Sam decides on PR #30. If it proceeds, fix `previewOffer`'s `confirmed_at` first, then walk
+  `/shop/<token>` against `test-shop-hamilton` in a browser. If it does not, the branch can be closed with no
+  loss beyond the two deprecated directories named in AG-0116

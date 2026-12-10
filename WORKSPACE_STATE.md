@@ -3,6 +3,22 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 16:25 EST (21:25 UTC, AG-0117 - **the review is finished; the merge is not.** The review
+branch `review/ag-0116` (`edd93ba`, draft PR #30) is congruent with the build and carries real value, and the
+argument is written down in `AGENT_LOG.md` AG-0117 so it does not have to be made twice. In short: the patch
+applies per file rather than in one piece, but the drift is line offsets and the two log files; every symbol
+it needs exists on `main`; the only allow-list change is 11 lines for the two photo routes; `OfferCard` is
+exported and reused instead of a second driver card being written; `DetailsCard` from #29 survives; photos
+are Postgres bytes through the existing `offer_photos` table; `demand_gaps` reads real `Lead` rows and never
+shows zero. Measured on CI: run `48647639804` green on backend, frontend and log, **584 passed / 14
+by-design** and **322 across 30 suites**; the follow-up run `48648059354` on the documentation commit is
+green too. **Three things must be fixed or done before merge**: `previewOffer` stamps `freshness.confirmed_at`
+to now, so the previewed card can read as freshly confirmed when the price is not; the 506-line
+`ShopPage.jsx` rewrite has never been opened in a browser, so the shop page needs a walk against
+`test-shop-hamilton`; and `/api/admin/nudges/due` is still unobserved on the host for want of an admin
+token. `main` is still `8674e30` and the host still serves it - nothing merged, nothing deployed, no
+migration run, and the hosted `test-shop-hamilton` row untouched. Next action: Sam's decision on PR #30.
+
 Updated: 2026-12-10, 16:20 EST (21:20 UTC, AG-0116 - **the four-slot shop page is on a review branch, not
 on `main`.** Built by an Emergent session in `/app` and handed over as a patch on top of `66bf05e`; applied
 here on `8674e30`, renumbered from the handoff's AG-0115 because `main` already carries one, with `handoff/`,
@@ -754,8 +770,10 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
 
 - Live host: `https://t4.up.railway.app` (note: `t4`, not `t4t`, which is the hostname older notes name
   and which is not the service this repository deploys)
-- `GET /api/health` -> 200 `{"status":"ok","database":"connected","migration_revision":"0012","environment":"staging"}`
-  so the host is at the same migration head as `main` and the local test database
+- `GET /api/health` -> 200 `{"status":"ok","database":"connected","migration_revision":"0019","environment":"staging",
+  "email":{"transport":"console","delivers":false}}` as measured in AG-0115 on 2026-12-10, so the host is at the
+  same migration head as `main` and the local test database. The `0012` this line carried was the AG-0062
+  reading and had drifted
 - `GET /` -> 200, the built frontend; `/api/public/config` -> `{"environment":"staging","preview_enabled":true,"site_indexing_enabled":false}`
 - `GET /api/public/locations` -> three cities; `GET /api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16`
   -> five offers, every one `Demo Hamilton Tire North` / `South` (demo data, `is_demo = true`)
@@ -772,11 +790,17 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
 
 ## Handoff
 - What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, then this
-  file's current baseline. Run `git fetch origin` and `git log --oneline -10`; HEAD at handoff
-  (2026-12-09, AG-0097) is `2aa23e1` and the tree is clean. Then read `ROADMAP.md` section 1a, which now
-  binds every driver-facing screen, and continue with the next action named in the newest `AGENT_LOG.md`
-  entry, which at handoff is: put one shop's email on the host (`PATCH /api/admin/shops/{id}`), configure
-  the mailbox at `/admin/settings`, and walk ask -> shop reply -> receipt there
+  file's current baseline. Run `git fetch origin` and `git log --oneline -10`. As of AG-0117 `main` is
+  `8674e30` and the host serves it; there is also a review branch `review/ag-0116` (`edd93ba`, draft PR
+  #30) that must **not** be merged until the three items in AG-0117 and the block at the top of this file
+  are dealt with - the `previewOffer` `confirmed_at` stamp, a browser walk of the four-slot shop page
+  against `test-shop-hamilton`, and the still-unobserved `/api/admin/nudges/due`. Then read `ROADMAP.md`
+  section 1a, which binds every driver-facing screen, and continue with the next action named in the
+  newest `AGENT_LOG.md` entry, which at handoff is: put one shop's email on the host
+  (`PATCH /api/admin/shops/{id}`), configure the mailbox at `/admin/settings`, and walk ask -> shop reply
+  -> receipt there
+- Do not re-review the four-slot patch from scratch: AG-0117 carries the congruence argument, the two CI
+  runs and the three open defects. Re-deriving it is the double work this file exists to prevent
 - What the next agent should know before touching prices: the self-publish band is 20% with a $25 floor
   and a $300 ceiling (`intake.inside_publish_band`, AG-0096). A change outside it still lands as `draft`,
   so the shop's live price comes off the site until an operator approves - that trade-off is a recorded
