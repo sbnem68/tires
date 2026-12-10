@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 23:52 by AG-0126 (**the handoff is checked, not assumed: a new agent landing here is at `review/ag-0116` `1f4b46b`, level with `origin`, tree clean, log contract green at 125 entries, and the state document no longer sends them backwards.** `WORKSPACE_STATE.md` was two generations stale in the places a new agent reads first: its "current baseline" still named `main` at `d30216d` and AG-0113's 573/306 test state, and its open-items list still asked for the price-honesty fixes and the 390px shop walk that AG-0119 to AG-0124 finished. Now it names this branch and the CI-measured **592 passed / 14 by-design deselected** backend and **348 across 32 suites** frontend (`48674354024`), splits that open-items list into done (price honesty, the AG-0121 walk and its nine defects, the small AG-0118 items, the `/hamilton` wording) and still open (a fresh 390px walk of the page as AG-0124 changed it, `/api/admin/nudges/due` unobserved, the SMTP mailbox, the "well known brand" summary to verify before touching, and Sam's token revocation), and points the Handoff at the walk. No code changed, nothing re-run beyond the log check. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 23:42 by AG-0125 (**the AG-0124 slice is green on CI, measured, after one correction that only a real database could have caught.** Run `48674057280`: frontend green, backend `590 passed / 2 failed` - and both failures were the repository's own no-writes contract, not a defect in a fix: `test_checkpoint2_no_writes.py` enumerates every route allowed to write, so a new `POST` must be declared there with its reason. `POST /api/shop/{token}/offers/{offer_id}/restore` is now in both lists with a comment saying what it may not do (publish a draft; reach another shop). The six AG-0124 backend tests passed on that run against PostgreSQL, so AG-0124's "written, not run" is superseded by measurement. Nothing about the fix itself changed. Still not done: the 390px re-walk of `/shop/<token>` since these changes. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 23:36 by AG-0124 (**the nine shop-page defects AG-0121 measured are fixed, worst first, and both dead ends now have an undo that cannot publish more than the price earned.** Read in conversion order: what a driver sees must be true before anything is convenient, and a shop with no next step stops keeping its prices true. So the preview carries a date only when the price is `live`/`expiring` and otherwise says why in that state's words; a draft can be corrected (back to the desk, still a draft) and taken down, and a taken-down price can be put back - with the one judgement call that a price that never published returns to the desk's queue rather than the site, because "We don't have this" then "Put it back" would otherwise publish a price no person read; a price's action now answers inside its own card and closes the change panel, instead of a sentence 393px above the viewport; the count says "3 prices are showing to drivers" (no denominator over waiting and taken-down prices, and "No prices yet" on an empty shop); one status sentence instead of two before the demand card; a blank size gets blank-size words with the message under its own field; the setup nudge reads "Step 2 of 4 ... Done: ..." from `frontend/src/lib/shopSteps.js`, shared with the wizard; placeholders are package examples in a lighter grey; and "That price is off the site.", a photo badge inside its 44px target, and no orphaned "tap". Frontend **348 passed across 32 suites** (`CI=true npx craco test --watchAll=false`, 8 new, one existing test updated deliberately for the inline confirmation). Backend **6 tests written and NOT run**: no PostgreSQL here and `DATABASE_URL` is unset, so `backend/tests/test_shop_defect_repairs_ag0124.py` is the only unmeasured part of this slice - run it where a database exists first. The page has not been re-walked at 390px since these changes. New route: `POST /api/shop/{token}/offers/{offer_id}/restore`. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 23:04 by AG-0123 (**nothing was built here: the nine shop defects and Sam's pasted upgrade patch are now on record, with a risk read, so the next agent resumes instead of re-deriving.** The shop defects stand as AG-0121 measured them, worst first: a preview that says "Confirmed by the shop today" on a price drivers cannot see; a taken-down price that cannot be republished and a waiting price with no "Change price"; a mid-page "Still this price" whose confirmation lands 393px off-screen with the change panel still open; "1 of 4 prices are showing to drivers" and "0 of 0" on an empty shop; two identical status cards before the demand card; an empty size answering "does not look right ... like 205/55R16" 400px from its field; a setup nudge that never shows progress; two placeholders that read as values; and three small ones. The patch is not one thing: its driver hunks are the AG-0122 work already on this branch, so `git apply` conflicts and a manual re-apply would undo seven fixes - take only the desk stage roll-up (`backend/desk.py`, `GET /desk/stages`, `deskApi.adminDeskStages`, `AdminDeskPage`) and the quote reveal gate (`quotes._directions_url`/`_calendar_url`, `shop` null until accepted, `QuotePage`). Three of its parts will cause problems as written: the reveal gate contradicts `test_checkpoint8_quote_link.py:136` and hides the shop on the page the desk just emailed; the stage counts are accumulated over the last 40 rows but rendered as totals; "Checked by N drivers" is really "N requests chose this offer", a metric nothing in the system records. No test comes with any of it. **The next agent is asked to work by reasoning from the build, not by transcribing the patch.** State at `6a6b396`: frontend **340 across 32 suites**, backend **586 passed / 14 by-design**, build compiles (measured in AG-0122, not re-run here). `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
@@ -372,6 +373,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0123 | Perplexity Computer `/root` | Documentation only: the nine open shop defects restated worst-first and the pasted upgrade patch recorded file-by-file with the three parts that will break as written | `review/ag-0116` | 2026-12-10 23:04 | done, this commit |
 | AG-0124 | Perplexity Computer `/root` | The nine AG-0121 shop-page defects fixed worst-first, on conversion logic: no confirmation claim on a price drivers cannot see, both dead ends closed (a draft can be corrected and taken down, a taken-down price can be put back, and putting back a never-published price returns it to the desk), the price's own action answering beside the price, honest counts, one status card, one message per field, a setup nudge that shows progress, placeholders that read as examples, and the three small ones | `review/ag-0116` | 2026-12-10 23:36 | done, this commit |
 | AG-0125 | Perplexity Computer `/root` | CI correction to AG-0124: the new `POST .../restore` route added to the token-gated writer lists in `test_checkpoint2_no_writes.py`, which is the only thing run `48674057280` failed on; the six AG-0124 backend tests passed there against PostgreSQL, so the log's "not run" is now measured | `review/ag-0116` | 2026-12-10 23:42 | done, this commit |
+| AG-0126 | Perplexity Computer `/root` | Handoff audit after AG-0125: repository verified clean and level with `origin`, log contract green at 125 entries, then `WORKSPACE_STATE.md` refreshed so no agent redoes finished work - the 2026-12-10 baseline now names `review/ag-0116` at `1f4b46b` and the CI-measured 592/348, the AG-0117 open-items list is replaced with what is done (price honesty, the AG-0121 walk, the small items) versus what remains, and the Handoff points at the fresh 390px walk | `review/ag-0116` | 2026-12-10 23:52 | done, this commit |
 
 ---
 
@@ -6533,4 +6535,45 @@ this environment has no database; that statement is superseded by this measureme
 - Decisions / approvals: none new; the never-published restore guard stands as AG-0124 argued it
 - Next action: read this commit's CI run to confirm the backend job is green, then re-walk `/shop/<token>` at 390px
   against `test-shop-hamilton`, then take the AG-0123 patch items
+- Snapshot updated: yes
+
+### AG-0126 — 2026-12-10 18:52 EST (23:52 UTC) — Handoff audit: the repository and the state document put at AG-0125, so nothing finished is redone
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "make sure the logs and repository is updated so any new
+  agent is at the point here and does not redo any already completed work"
+- Branch / base / HEAD: `review/ag-0116`, from `1f4b46b` (AG-0125), at this entry's commit (documents only)
+- Checkpoint / authorisation: CP7 -> shop surfaces. Nothing deployed, nothing merged, no code changed
+- Scope claimed: the handoff surfaces only - `AGENT_LOG.md` and `WORKSPACE_STATE.md`. No source file, test or seed
+  touched, and no earlier entry edited
+
+**What was checked, and what was wrong.** Repository state is clean and truthful: `review/ag-0116` at `1f4b46b`,
+0 ahead / 0 behind `origin/review/ag-0116`, working tree clean, `python3 scripts/agent_log_check.py` green at 125
+entries with AG-0125 newest, and CI run `48674354024` green on all three jobs - so the work itself needed nothing.
+The documents a new agent reads first did. `WORKSPACE_STATE.md`'s "Current baseline" still said `main` at
+`d30216d` and AG-0113's 573/306 test state, and its "Open items on the review branch (AG-0117, AG-0118)" still
+asked for exactly the work that AG-0119 to AG-0124 finished: the `previewOffer` stamp, the four-slot page's 390px
+walk, the stale validation message, the photo remove target and the `1 need a tap` line. An agent following that
+list would have rebuilt three slices.
+
+**What it says now.** The baseline names `review/ag-0116` at `1f4b46b`, `main` still `8674e30` and undeployed, and
+the measured test state from CI run `48674354024` - backend **592 passed / 14 by-design deselected**, frontend
+**348 across 32 suites**. The open-items section is split in two: done (price honesty, the AG-0121 walk and its
+nine fixed defects, the small AG-0118 items, the `/hamilton` wording) and still open (a fresh 390px walk of the
+page as AG-0124 changed it, `/api/admin/nudges/due` unobserved on any host, the SMTP mailbox, the "well known
+brand" summary that AG-0118 flagged and nothing since has verified, and Sam's token/SSH-key revocation). The
+Handoff now points at that walk and at the AG-0123 patch items instead of at a 390px walk that has been done.
+
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Tests: none run for this entry - documents only, no code touched. State measured on CI run `48674354024` for
+  `1f4b46b`: backend **592 passed / 14 by-design deselected**, frontend **348 passed across 32 suites**, log job
+  green
+- Commands run: `git status --short --branch`, `git log --oneline -3`, `git fetch origin`,
+  `git rev-list --left-right --count origin/review/ag-0116...HEAD` (0/0), `gh run view 48674354024 --log` (the
+  counts above), `python3 scripts/agent_log_check.py`
+- Blockers / risks: the only substantive open item on this branch is the 390px walk of the page AG-0124 changed;
+  every layout claim in AG-0124 is still the tests' and the reasoning's, not a measurement
+- Decisions / approvals: none taken; the open-items rewrite records what AG-0119 to AG-0124 already did rather
+  than deciding anything new
+- Next action: re-walk `/shop/<token>` at 390px against `test-shop-hamilton`, then take the AG-0123 patch items
+  (desk stage roll-up; the quote reveal gate as an explicit product decision)
 - Snapshot updated: yes

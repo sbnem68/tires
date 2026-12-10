@@ -560,14 +560,23 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
+- Current branch (2026-12-10, AG-0125): **`review/ag-0116` at `1f4b46b`**, level with `origin` and clean. It
+  carries AG-0116 to AG-0125 - the four-slot shop page, the driver side (AG-0122), the nine AG-0121 shop-page
+  defects fixed worst-first (AG-0124) and the CI correction that declared the new restore route (AG-0125).
+  `main` is still **`8674e30`** and the host serves it, so none of this is deployed. Draft PR **#30** is this
+  branch and must not be merged until the remaining items under "Open items on the review branch" are cleared.
+- Current branch (previous, 2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
   (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. Two PRs are
   open and stacked: **#27** `fix/host-is-not-delivery` (one line - `can_deliver()` required a password, so
   the probe stops claiming delivery the page denies) and `feature/shop-hub` on top of it, which is this
   slice and carries AG-0111, AG-0112 and AG-0113 (the second commit is the browser-found corrections and
   the third is the walkthrough shop, each kept as its own entry because the log is append only). The stack
   existed only because log ids must stay sequential: #27 wrote AG-0110, so those entries are AG-0111 onward
-- Test state now (AG-0113): backend **573 passed / 14 by-design failed** (the documented 9 in
+- Test state (2026-12-10, AG-0125, measured on CI run `48674354024`): backend **592 passed / 14 by-design
+  deselected**, frontend **348 passed across 32 suites**, log check OK. The frontend number was reproduced
+  locally the same session with `CI=true npx craco test --watchAll=false`. The six backend tests added in
+  AG-0124 pass there against PostgreSQL - they could not run in the build sandbox, which has no database.
+- Test state (previous, AG-0113): backend **573 passed / 14 by-design failed** (the documented 9 in
   `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
   the three-city preview plus demo offers), frontend **306 passed across 29 suites**, `CI=true yarn build`
   compiles. Delete any local `walk-%`, `qa-%` or `test-shop-hamilton` row before the backend run or the non-demo shop
@@ -913,34 +922,46 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
 - Deployment authorisation: still not approved by Sam for production traffic. The staging host is
   reachable and is being treated here as staging, not as a launch
 
-## Open items on the review branch (AG-0117, AG-0118)
+## Open items on the review branch (refreshed at AG-0125)
 
-Nothing here is merged. These are what stand between `review/ag-0116` and `main`.
+Nothing here is merged. This list replaces the one AG-0117 and AG-0118 wrote; do not redo what it marks done.
 
-- Price honesty, one subject, fix together: `previewOffer` stamps `freshness.confirmed_at` to now; a draft
-  price's photo line promises drivers will see photos that are not shown; a paused price repeats it; a
-  taken-down price offers "Still this price" and "Change price" although re-confirming never republishes it
-- Unwalked: the 506-line `ShopPage.jsx` rewrite has never been opened in a browser. Walk `/shop/<token>` at
-  390px against `test-shop-hamilton`
-- Small, listed in AG-0118: stale validation message in an empty slot, 24px photo remove target, the
-  "well-known brand" summary before a brand exists, "1 need a tap this week"
-- Outside this branch: the `/hamilton` hero says "Booked only once the shop confirms", which the copy rules
-  forbid. Pre-existing on a live page, needs its own slice
-- Not observed on any host: `/api/admin/nudges/due`, and mail cannot leave until an SMTP app password is set
-  in `/admin/settings`
+**Done since that list was written - do not rebuild it:**
+
+- Price honesty, one subject: `previewOffer` carried only a real `confirmed_at` (AG-0119), then a date only for
+  a `live`/`expiring` price with a per-state reason otherwise (AG-0124); the draft and paused photo lines
+  (AG-0119); a taken-down price no longer offers "Still this price" or "Change price" and now has "Put it back"
+  (AG-0119, AG-0124)
+- The 390px browser walk of the four-slot shop page, which AG-0121 made: it found nine defects and they are all
+  fixed in AG-0124
+- The small items from AG-0118 except one: the stale empty-slot validation message (AG-0120 and AG-0124, which
+  also moved it under its field), the 24px photo remove target (AG-0120, now a chip inside a 44px target in
+  AG-0124), and "1 need a tap this week" (AG-0119)
+- The `/hamilton` hero's "Booked only once the shop confirms" wording (AG-0120)
+
+**Still open:**
+
+- A fresh 390px walk of `/shop/<token>` against `test-shop-hamilton` since AG-0124 changed the page. The layout
+  claims there are the tests' and the reasoning's, not a measurement. This is the next action
+- The "well known brand" summary appearing before a brand is typed (AG-0118). Not verified since; check before
+  rebuilding anything
+- Not observed on any host: `/api/admin/nudges/due`, and mail cannot leave until an SMTP app password is set in
+  `/admin/settings`
 - For Sam: revoke the GitHub token pasted into the builder's chat and delete the SSH key generated there
 
 ## Handoff
 - What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, then this
-  file's current baseline. Run `git fetch origin` and `git log --oneline -10`. As of AG-0117 `main` is
-  `8674e30` and the host serves it; there is also a review branch `review/ag-0116` (`edd93ba`, draft PR
-  #30) that must **not** be merged until the three items in AG-0117 and the block at the top of this file
-  are dealt with - the `previewOffer` `confirmed_at` stamp, a browser walk of the four-slot shop page
-  against `test-shop-hamilton`, and the still-unobserved `/api/admin/nudges/due`. Then read `ROADMAP.md`
-  section 1a, which binds every driver-facing screen, and continue with the next action named in the
-  newest `AGENT_LOG.md` entry, which at the AG-0124 handoff is: run `backend/tests/test_shop_defect_repairs_ag0124.py` where a database exists, then re-walk the shop page at 390px. Earlier, still open: put one shop's email on the host
-  (`PATCH /api/admin/shops/{id}`), configure the mailbox at `/admin/settings`, and walk ask -> shop reply
-  -> receipt there
+  file's current baseline. Run `git fetch origin` and `git log --oneline -10`. As of AG-0125 `main` is
+  `8674e30` and the host serves it; the review branch `review/ag-0116` is at `1f4b46b` (draft PR #30) and must
+  **not** be merged until the remaining items under "Open items on the review branch" are cleared - a fresh
+  390px walk of the shop page as changed in AG-0124, `/api/admin/nudges/due` unobserved on any host, and the
+  SMTP mailbox. The price-honesty work and the AG-0121 walk are already done; redoing them is the double work
+  this file exists to prevent. Then read `ROADMAP.md` section 1a, which binds every driver-facing screen, and
+  continue with the next action in the newest `AGENT_LOG.md` entry, which at AG-0125 is: re-walk
+  `/shop/<token>` at 390px, then take the AG-0123 patch items (the desk stage roll-up, and the quote reveal
+  gate as an explicit product decision). Earlier, still open: put one shop's email on the host
+  (`PATCH /api/admin/shops/{id}`), configure the mailbox at `/admin/settings`, and walk ask -> shop reply ->
+  receipt there
 - Do not re-review the four-slot patch from scratch: AG-0117 carries the congruence argument, the two CI
   runs and the three open defects. Re-deriving it is the double work this file exists to prevent
 - What the next agent should know before touching prices: the self-publish band is 20% with a $25 floor
