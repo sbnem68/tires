@@ -11,6 +11,19 @@ band under Locations, the same two links in the footer of every page, and `?mode
 `POST /api/access/admin` mints instead of failing. Migration `0019` (RLS on the five tables `0012`
 predates) is on `chore/rls-guard-0019`, PR **#24**, waiting)
 
+Updated: 2026-12-10, 13:25 EST (18:25 UTC, AG-0109 - **the nudge run is armed and green, and the live
+link row is proved.** Sam said yes, so `ADMIN_BASE_URL` (`https://t4.up.railway.app`) and
+`SCHEDULER_TOKEN` are repository secrets; the "Daily nudges" scheduler account was re-keyed once rather
+than duplicated, and run `48613181309` succeeded in 10s where `48572163327` had failed at "Check the run is
+armed". `select count(*) from access_links` on the Supabase project returns **1** with one
+`email_messages` row, which is the live proof AG-0107 could not make. The hosted project still reports
+`rowsecurity = false` on the same five tables and `/api/health` still reports `0018` with
+`email: {"transport": "console", "delivers": false}`. On `feat/email-provider-presets` (stacked on
+`chore/rls-guard-0019`, PR #24): a provider picker and a `providers` endpoint for the mailbox,
+`email` readiness on `/api/health`, and `docs/EMAIL_SETUP.md`. Backend **565 passed / 14 by-design**,
+frontend **301 across 29 suites**, build compiles. Still missing: an SMTP credential, and an address on
+all four demo shops)
+
 Updated (previous, AG-0104): 2026-12-10, 12:52 EST (17:52 UTC, AG-0104 - the RLS gap closed. Six tables in `public` had
 `rowsecurity = false`: `access_links`, `admin_sessions`, `email_messages`, `email_settings`, `shop_nudges`
 and `alembic_version`. The first five are application data, and two of them hold hashes of live
@@ -338,13 +351,14 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-09, AG-0097): `main` at `2aa23e1`, level with `origin/main`, clean. PRs #19, #20
-  and #21 are merged and their branches are deleted, so `main` is the only branch on the remote. The only
-  open PR is #4, which AG-0081 assessed as superseded (108 commits behind, four conflicts, an older public
-  offers route shape) and did not merge - closing or rebuilding it is one word from Sam
-- Test state now: backend **561 passed / 14 by-design deselected** (the fourteen CI deselects from
-  `.github/workflows/tests.yml` lines 74-88), frontend **293 passed across 28 suites**, `CI=false yarn
-  build` compiles. Delete any local `walk-%` shop before the backend run or 17 unrelated tests fail
+- Current branch (2026-12-10, AG-0109): `main` at `cf7d1ac` (#22 and #23 merged, deployed). Two branches are
+  live: `chore/rls-guard-0019` (PR **#24**, migration `0019` + the RLS guard test + the nudge docs) and
+  `feat/email-provider-presets` (this slice, stacked on #24 so the log's numbering stays sequential).
+  `feat/email-provider-presets` therefore cannot merge before #24; its own diff is the mailbox work only
+- Test state now (AG-0109): backend **565 passed / 14 by-design failed** (the documented 9 in
+  `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
+  the three-city preview plus demo offers), frontend **301 passed across 29 suites**, `CI=true yarn build`
+  compiles. Delete any local `walk-%` shop before the backend run or 17 unrelated tests fail
 - Deploy state now: the host serves `main.71a56baf.js`, `GET /api/health` reports `0018` with the database
   connected, and the deployed code carries the 20% / $25 / $300 self-publish band (AG-0096, AG-0097)
 - Still the one live blocker: **no shop on the host has an email address**, so `routing.send_alert`

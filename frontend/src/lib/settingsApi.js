@@ -16,3 +16,9 @@ export const adminSaveEmailSettings = (token, values) =>
 
 export const adminTestEmail = (token, to = "") =>
   axios.post(`${API}/admin/settings/email/test`, { to }, admin(token)).then((r) => r.data);
+
+// The mailboxes an owner can pick from. Static reference data - a host, a port, whether it speaks
+// STARTTLS, what the username is meant to be, and where the provider documents it. Never a credential,
+// and `custom` is always in the list so an unlisted provider is still a first-class way to send.
+export const adminGetEmailProviders = (token) =>
+  axios.get(`${API}/admin/settings/email/providers`, admin(token)).then((r) => r.data);
