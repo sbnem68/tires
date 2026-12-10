@@ -216,7 +216,9 @@ test("the shop can see how much of its listing is used", async () => {
   expect(container.querySelector('[data-testid="shop-capacity"]').textContent).toContain(
     "2 of 4 prices used",
   );
-  expect(container.querySelector('[data-testid="shop-add-open"]')).not.toBeNull();
+  // AG-0115: the listing is a template of labelled slots; the two empty pair slots are the way to add.
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-open"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-slot-pair-2-open"]')).not.toBeNull();
 });
 
 test("a full listing offers more slots instead of a dead add button", async () => {
@@ -448,4 +450,158 @@ test("a blank phone number does not open the form, because it blocks nothing", a
   await click("shop-details-toggle");
   // The field is still there to fill in when the shop chooses to.
   expect(container.querySelector('[data-testid="shop-details-phone"]')).not.toBeNull();
+});
+
+// --------------------------------------------------------------------------- AG-0115: the four slots
+
+const type = async (testId, value) => {
+  const input = container.querySelector(`[data-testid="${testId}"]`);
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+test("the listing opens on labelled slots: filled sets and two empty pairs", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  expect(container.querySelector('[data-testid="shop-slots-pair"]').textContent).toContain("0 of 2 filled");
+  expect(container.querySelector('[data-testid="shop-slots-set_of_4"]').textContent).toContain("2 of 2 filled");
+  expect(container.querySelector('[data-testid="shop-slot-set_of_4-1-open"]')).toBeNull();
+  // The AI note is a promise about later, said as one, and nothing claims it works today.
+  const soon = container.querySelector('[data-testid="shop-ai-soon"]').textContent;
+  expect(soon).toContain("Coming soon");
+  expect(soon).toContain("For now, type the four details in");
+});
+
+test("an empty slot asks for four things, shows the driver's card, and saves in one post", async () => {
+  axios.get.mockResolvedValueOnce({ data: view({ well_known_brands: ["Michelin", "Nokian"] }) });
+  await render();
+  await click("shop-slot-pair-1-open");
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-preview-empty"]')).not.toBeNull();
+
+  await type("shop-slot-pair-1-size", "205 55 16");
+  await type("shop-slot-pair-1-brand", "Nokian");
+  await type("shop-slot-pair-1-price", "420");
+  const preview = container.querySelector('[data-testid="shop-slot-pair-1-preview"]');
+  expect(preview).not.toBeNull();
+  expect(preview.textContent).toContain("205/55R16");
+  expect(preview.textContent).toContain("$420");
+  expect(preview.textContent).toContain("Well-known brand");
+
+  axios.post.mockResolvedValueOnce({ data: { offer: offer({ id: "o3", package_type: "pair" }), message: "Added. We'll check it and put it on the site." } });
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await act(async () => {
+    container.querySelector('[data-testid="shop-slot-pair-1-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+
+  expect(axios.post).toHaveBeenCalledTimes(1);
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers`, {
+    package_type: "pair", tire_size: "205/55R16", brand: "Nokian", condition: "new",
+    price_all_in: "420", tire_type: "winter", brand_tier: "well_known",
+  });
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("Added");
+});
+
+test("a slot with a size that is not a size says so and sends nothing", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-slot-pair-1-open");
+  await type("shop-slot-pair-1-size", "big ones");
+  await type("shop-slot-pair-1-brand", "Toyo");
+  await type("shop-slot-pair-1-price", "300");
+  await act(async () => {
+    container.querySelector('[data-testid="shop-slot-pair-1-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-problem"]').textContent).toContain("sidewall");
+});
+
+test("a used set from a shop not marked as selling used says what saving will also do", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-slot-pair-1-open");
+  await click("shop-slot-pair-1-condition-used");
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-used-note"]').textContent).toContain("sells used tires");
+});
+
+test("what drivers asked for is real counts with one tap to fill a slot, and absent when empty", async () => {
+  const line = {
+    tire_size: "215/60R16", count: 3, package_type: "pair", package_label: "Pair", days: 7,
+    line: "3 Ottawa drivers asked for 215/60R16 in the last 7 days, and you had no price for it.",
+  };
+  axios.get.mockResolvedValueOnce({ data: view({ demand: [line] }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-demand"]').textContent).toContain("3 Ottawa drivers asked for 215/60R16");
+
+  await click("shop-demand-add-215/60R16");
+  const size = container.querySelector('[data-testid="shop-slot-pair-1-size"]');
+  expect(size).not.toBeNull();
+  expect(size.value).toBe("215/60R16");
+});
+
+test("no demand line is drawn when nobody asked", async () => {
+  axios.get.mockResolvedValueOnce({ data: view({ demand: [] }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-demand"]')).toBeNull();
+});
+
+test("a demand line for a full package says how to make room instead of a dead button", async () => {
+  const line = {
+    tire_size: "215/60R16", count: 2, package_type: "set_of_4", package_label: "Set of 4", days: 7,
+    line: "2 Ottawa drivers asked for 215/60R16 in the last 7 days, and you had no price for it.",
+  };
+  axios.get.mockResolvedValueOnce({ data: view({ demand: [line] }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-demand-add-215/60R16"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shop-demand-full-215/60R16"]').textContent).toContain("Take one down");
+});
+
+test("the weekly tap is asked as a question in the status card", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  const button = container.querySelector('[data-testid="shop-confirm-all"]');
+  expect(container.querySelector('[data-testid="shop-summary"]').contains(button)).toBe(true);
+  expect(button.textContent).toContain("Still right?");
+});
+
+test("a price with fewer than three photos is told how many more would make it stand out", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      photos: { o1: [{ id: "p1", url: "/api/public/offers/o1/photos/p1", width: 10, height: 10 }] },
+      photo_rules: { minimum: 3, maximum: 11 },
+    }),
+  });
+  await render();
+  expect(container.querySelector('[data-testid="shop-offer-photo-line-o1"]').textContent).toContain("1 of 3 photos");
+  expect(container.querySelector('[data-testid="shop-offer-photo-line-o2"]').textContent).toContain("No photos yet");
+  expect(container.querySelector('[data-testid="shop-offer-photo-o1-camera-input"]').getAttribute("capture")).toBe("environment");
+});
+
+test("a driver's-eye preview of a filled slot is one tap away", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-offer-preview-toggle-o1");
+  const preview = container.querySelector('[data-testid="shop-offer-preview-o1"]');
+  expect(preview.textContent).toContain("Michelin");
+  expect(preview.textContent).toContain("$680");
+});
+
+test("a blank email asks for one field, not the whole form, because it hides no price", async () => {
+  const noEmail = view({ profile: { ...view().profile, email: "", has_email: false } });
+  axios.get.mockResolvedValueOnce({ data: noEmail });
+  await render();
+  expect(container.querySelector('[data-testid="shop-details-form"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shop-details-line"]').textContent).toContain("no email on file");
+  await type("shop-details-email-quick-input", "counter@shop.ca");
+  axios.post.mockResolvedValueOnce({ data: { profile: { ...noEmail.profile, email: "counter@shop.ca", has_email: true } } });
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await act(async () => {
+    container.querySelector('[data-testid="shop-details-email-quick"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/profile`, { email: "counter@shop.ca" });
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("one message a week");
 });

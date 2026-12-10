@@ -422,6 +422,12 @@ export const wizardReducer = (state, action) => {
       if (action.returnToLocation || !action.value) {
         return { ...state, citySlug: action.value, step: 1, outcome: null };
       }
+      // Arrived from a city page (`?city=` is a valid listed city): the city is already answered, so
+      // the first question the driver sees is what they need, not "Which city are you in?" again.
+      // The city stays one tap away in the summary rail ("City · Change"). AG-0115.
+      if (action.fromUrl && state.step === 1) {
+        return { ...state, citySlug: action.value, step: 2, outcome: null };
+      }
       if (state.step === 3 || state.step === 4) {
         const outcome = getNeedOutcome(state);
         return canContinueNeed(state) && entersVehicleStep(outcome)

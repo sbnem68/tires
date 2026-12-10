@@ -28,7 +28,7 @@ operator can see, for any city, how much of what drivers are shown was actually 
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from sqlalchemy import select
@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session, joinedload
 
 import notifications
 import offers as offer_rules
+import photos as photo_rules
 import receipt
 from models import City, Shop, ShopOffer
 
@@ -86,6 +87,22 @@ EDITABLE_FIELDS = (
     "package_type", "tire_size", "brand", "brand_tier", "tire_type", "condition",
     "price_all_in", "availability_note",
 )
+
+# The brands a Canadian driver recognises by name. Used only to pre-select "Well-known brand" on the
+# shop's four-slot form (AG-0115): the slot asks for size, brand, new/used and price, and the driver
+# preview under it shows the tier this produces, with one tap to switch it. It is a default the shop
+# sees and can correct, never a judgement made silently - a brand not listed here starts as a value
+# brand in the preview, not as an error.
+WELL_KNOWN_BRANDS = (
+    "Michelin", "Bridgestone", "Blizzak", "Goodyear", "Continental", "Pirelli", "Nokian", "Toyo",
+    "Yokohama", "BFGoodrich", "Firestone", "Hankook", "Kumho", "General", "Cooper", "Falken",
+    "Dunlop", "Nitto", "Uniroyal", "Gislaved", "Vredestein", "Sumitomo", "Nexen", "GT Radial",
+)
+
+
+def guess_brand_tier(brand: str) -> str:
+    name = (brand or "").strip().lower()
+    return "well_known" if any(name.startswith(b.lower()) for b in WELL_KNOWN_BRANDS) else "semi_known"
 
 
 class IntakeError(Exception):
@@ -491,11 +508,19 @@ def shop_view(session: Session, shop: Shop) -> dict:
             "window_days": offer_rules.FRESHNESS_WINDOW_DAYS,
         },
         "offers": rows,
+        # The shop's own pictures, per offer, so a slot can say "3 photos" or "add photos to stand out"
+        # without a second request. Same serializer the driver's card uses (AG-0115).
+        "photos": {r["id"]: _shop_photo_strip(session, shop, r["id"]) for r in rows},
+        "photo_rules": {"minimum": photo_rules.MIN_PHOTOS, "maximum": photo_rules.MAX_PHOTOS},
+        # "N drivers in your city asked for this size and you had no price." Real lead counts only,
+        # and absent (an empty list) whenever there is nothing true to say (AG-0115).
+        "demand": demand_gaps(session, shop, now=now),
         "capacity": slot_capacity(session, shop),
         # What the listing did for the shop recently. Two numbers, not a dashboard: this is the reason
         # to keep answering, and the shop should not have to wait for an email to see it.
         "week": receipt.week_numbers(session, shop),
         "can_add": EDITABLE_FIELDS,
+        "well_known_brands": WELL_KNOWN_BRANDS,
     }
 
 
@@ -531,7 +556,7 @@ def values_from_body(body: dict, existing: Optional[ShopOffer] = None) -> dict:
         (existing.tire_sizes[0] if existing and existing.tire_sizes else ""))
     v["brand"] = _clean(body.get("brand"), 80) or (existing.brand if existing else "")
     v["brand_tier"] = _clean(body.get("brand_tier"), 40).lower().replace("-", "_") or (
-        existing.brand_tier if existing else "")
+        existing.brand_tier if existing else guess_brand_tier(v["brand"]))
     v["tire_type"] = _clean(body.get("tire_type"), 20).lower() or (existing.tire_type if existing else "unknown")
     v["condition"] = _clean(body.get("condition"), 10).lower() or (existing.condition if existing else "new")
     v["availability_note"] = _clean(body.get("availability_note"), 200) or (
@@ -712,6 +737,103 @@ def _own_offer(session: Session, shop: Shop, offer_id) -> ShopOffer:
     if offer is None or offer.shop_id != shop.id:
         # Same answer for "does not exist" and "not yours": never confirm someone else's shop.
         raise IntakeError("That offer is not on your list.", 404)
+    return offer
+
+
+# --------------------------------------------------------------------------- demand
+
+DEMAND_WINDOW_DAYS = 7
+DEMAND_MAX_LINES = 3
+# Which package a driver's need implies. A changeover, repair or "not sure" is not a request for a
+# price on a pair or a set, so it is not counted as a missed price - saying it was would overstate.
+NEED_TO_PACKAGE = {"buy_2": "pair", "buy_4": "set_of_4"}
+
+
+def _uuid_of(value):
+    import uuid as _uuid
+    return _uuid.UUID(str(value))
+
+
+def _shop_photo_strip(session: Session, shop: Shop, offer_id: str) -> list[dict]:
+    """The offer's pictures with URLs the shop's own page can always load.
+
+    The public URL 404s while a price is not visible to drivers (draft, needing its tap, taken down),
+    so the shop page uses the token-scoped route in shop_api instead. Drivers keep the public URL.
+    """
+    strip = photo_rules.photo_strip(session, _uuid_of(offer_id))
+    for photo in strip:
+        photo["url"] = f"/api/shop/{shop.intake_token}/offers/{offer_id}/photos/{photo['id']}/raw"
+    return strip
+
+
+def demand_gaps(session: Session, shop: Shop, now: Optional[datetime] = None) -> list[dict]:
+    """The sizes drivers in this shop's city asked for this week that the shop holds no price for.
+
+    The one line on the shop page that turns "keep your prices current" into "here is work you are
+    missing". It is only ever a count of real rows:
+
+    * real requests only - `is_demo` leads never count, so a staging demo cannot invent demand;
+    * the shop's own city (`requested_city_id`), inside the last `DEMAND_WINDOW_DAYS` days;
+    * a buying need only (`buy_2` -> pair, `buy_4` -> set of 4), with a size we could read;
+    * a size the shop already holds a price for (active or draft) is not a gap, so the sentence
+      "and you had no price" is true by construction.
+
+    Nothing is padded, rounded up or estimated, and a zero is never shown: the list is empty and the
+    page draws nothing. Each line carries the package most of those drivers wanted, so "Add it" can
+    open the right slot already filled in.
+    """
+    from models import Lead  # local: models imports nothing from here, but keep the module light
+
+    now = now or datetime.now(timezone.utc)
+    since = now - timedelta(days=DEMAND_WINDOW_DAYS)
+    rows = session.execute(
+        select(Lead.tire_size_normalized, Lead.need_type)
+        .where(Lead.requested_city_id == shop.city_id,
+               Lead.is_demo.is_(False),
+               Lead.created_at >= since,
+               Lead.tire_size_normalized.is_not(None),
+               Lead.need_type.in_(tuple(NEED_TO_PACKAGE)))
+    ).all()
+    if not rows:
+        return []
+    held = {o.tire_sizes[0] for o in shop_offers(session, shop)
+            if o.status in SLOT_HOLDING_STATUSES and o.tire_sizes}
+    counts: dict[str, dict] = {}
+    for size, need in rows:
+        size = offer_rules.normalize_size(size or "")
+        if not size or size in held:
+            continue
+        bucket = counts.setdefault(size, {"count": 0, "pair": 0, "set_of_4": 0})
+        bucket["count"] += 1
+        bucket[NEED_TO_PACKAGE[need]] += 1
+    city = session.get(City, shop.city_id)
+    city_name = city.name if city else "your city"
+    lines = []
+    for size, b in sorted(counts.items(), key=lambda kv: (-kv[1]["count"], kv[0]))[:DEMAND_MAX_LINES]:
+        package = "set_of_4" if b["set_of_4"] >= b["pair"] else "pair"
+        drivers = "driver" if b["count"] == 1 else "drivers"
+        lines.append({
+            "tire_size": size,
+            "count": b["count"],
+            "package_type": package,
+            "package_label": offer_rules.PACKAGE_LABELS.get(package, package),
+            "days": DEMAND_WINDOW_DAYS,
+            "line": (f"{b['count']} {city_name} {drivers} asked for {size} in the last "
+                     f"{DEMAND_WINDOW_DAYS} days, and you had no price for it."),
+        })
+    return lines
+
+
+# --------------------------------------------------------------------------- the shop's own photos
+
+def shop_offer_for_photos(session: Session, shop: Shop, offer_id) -> ShopOffer:
+    """The shop may add pictures to a price it holds (live, needing a tap, or waiting for us).
+
+    A paused price is not a slot any more, so pictures for it would be a set nobody can see.
+    """
+    offer = _own_offer(session, shop, offer_id)
+    if offer.status not in SLOT_HOLDING_STATUSES:
+        raise IntakeError("This price is taken down. Put it back up before adding pictures.", 409)
     return offer
 
 

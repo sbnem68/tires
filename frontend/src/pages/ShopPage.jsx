@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Loader2, Lock, Plus } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, Plus } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
-import { formatPrice } from "@/lib/offers";
-import { addOffer, confirmAllOffers, confirmOffer, getShop, pauseOffer, saveProfile, setQuiet, shopProblem } from "@/lib/shopApi";
+import ShopSlots, { firstEmptySlot } from "@/components/shop/ShopSlots";
+import { confirmAllOffers, confirmOffer, getShop, pauseOffer, saveProfile, setQuiet, shopProblem } from "@/lib/shopApi";
 
 /**
  * The shop's own page, opened from the private link we email them (Checkpoint 9).
@@ -22,129 +22,13 @@ import { addOffer, confirmAllOffers, confirmOffer, getShop, pauseOffer, saveProf
  * whether any price can show - is edited here, beside the prices it unblocks. An email that says
  * "your address is missing" sends someone here to fix it; it never asks them to reply with the
  * answer, because a reply is a second place to look.
+ *
+ * AG-0115 (shops first): the prices are a template of labelled slots (`components/shop/ShopSlots`),
+ * two pairs and two sets of four, each with its own photos and a driver preview; the weekly
+ * "Still right?" tap sits in the status card; "What drivers asked for" shows real request counts
+ * with "Add it"; reminders and the listing count moved to the bottom, because they are settings,
+ * not the weekly task. A reload keeps the page on screen instead of flashing the skeleton.
  */
-
-const STATE_STYLES = {
-  live: "border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]",
-  expiring: "border-amber-400/60 bg-amber-50",
-  unconfirmed: "border-amber-400/60 bg-amber-50",
-  draft: "border-dashed bg-muted",
-  paused: "bg-muted/60",
-  expired: "bg-muted/60",
-};
-
-const PACKAGE_OPTIONS = [
-  { value: "pair", label: "Pair (2 tires)" },
-  { value: "set_of_4", label: "Set of 4" },
-];
-
-const TIER_OPTIONS = [
-  { value: "well_known", label: "Well-known brand" },
-  { value: "semi_known", label: "Lesser-known brand" },
-];
-
-const TIRE_TYPE_OPTIONS = [
-  { value: "all_season", label: "All-season" },
-  { value: "winter", label: "Winter" },
-  { value: "summer", label: "Summer" },
-  { value: "performance", label: "Performance" },
-  { value: "unknown", label: "Not sure" },
-];
-
-function OfferCard({ offer, busy, onConfirm, onPause }) {
-  const [price, setPrice] = useState("");
-  const [showPrice, setShowPrice] = useState(false);
-  const needsTap = offer.needs_confirmation;
-  const canConfirm = offer.state !== "draft";
-  const canPause = offer.state === "live" || offer.state === "expiring" || offer.state === "unconfirmed";
-
-  return (
-    <article
-      className={`rounded-2xl border p-4 ${STATE_STYLES[offer.state] || "bg-card"}`}
-      data-testid={`shop-offer-${offer.id}`}
-      data-state={offer.state}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="font-semibold" data-testid={`shop-offer-title-${offer.id}`}>
-            {offer.package_label} · {offer.tire_size || "size on request"}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {offer.brand} · {offer.condition === "used" ? "used" : "new"} ·{" "}
-            {offer.tire_type === "unknown" ? "type not set" : offer.tire_type.replace(/_/g, " ")}
-          </p>
-        </div>
-        <p className="shrink-0 text-right font-semibold tabular-nums" data-testid={`shop-offer-price-${offer.id}`}>
-          {formatPrice(offer.price_all_in_cents)}
-          <span className="block text-xs font-normal text-muted-foreground">all in</span>
-        </p>
-      </div>
-
-      <p className="mt-2 text-xs font-medium" data-testid={`shop-offer-state-${offer.id}`}>
-        {offer.state_label}
-      </p>
-
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        {canConfirm && (
-          <button
-            type="button"
-            onClick={() => onConfirm(offer, price)}
-            disabled={busy}
-            className={`t4t-focus inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${
-              needsTap ? "t4t-btn-primary" : "border bg-card"
-            }`}
-            data-testid={`shop-offer-confirm-${offer.id}`}
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-            {price ? "Send new price" : "Still this price"}
-          </button>
-        )}
-        {canConfirm && (
-          <button
-            type="button"
-            onClick={() => setShowPrice((current) => !current)}
-            className="t4t-focus inline-flex min-h-[44px] items-center justify-center rounded-xl border bg-card px-4 text-sm font-medium"
-            data-testid={`shop-offer-change-${offer.id}`}
-          >
-            {showPrice ? "Cancel" : "Change price"}
-          </button>
-        )}
-        {canPause && (
-          <button
-            type="button"
-            onClick={() => onPause(offer)}
-            disabled={busy}
-            className="t4t-focus inline-flex min-h-[44px] items-center justify-center rounded-xl border bg-card px-4 text-sm font-medium text-muted-foreground disabled:opacity-60"
-            data-testid={`shop-offer-pause-${offer.id}`}
-          >
-            We don’t have this
-          </button>
-        )}
-      </div>
-
-      {showPrice && canConfirm && (
-        <div className="mt-3">
-          <label htmlFor={`price-${offer.id}`} className="mb-1 block text-xs font-semibold">
-            New all-in price for this {offer.package_label.toLowerCase()} (fitted, taxes included)
-          </label>
-          <input
-            id={`price-${offer.id}`}
-            inputMode="decimal"
-            value={price}
-            onChange={(event) => setPrice(event.target.value)}
-            placeholder={formatPrice(offer.price_all_in_cents)}
-            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
-            data-testid={`shop-offer-price-input-${offer.id}`}
-          />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Most changes go up straight away. One big enough to look like a misplaced decimal waits
-            for a person to check it first.
-          </p>
-        </div>
-      )}
-    </article>
-  );
-}
 
 /**
  * The four lines we hold about the shop, editable where they matter.
@@ -192,8 +76,12 @@ const fieldsFrom = (profile) => (profile ? {
 function DetailsCard({ token, profile, onSaved }) {
   const line = missingLine(profile);
   // Open from the first render when a line is the reason nothing shows: that is the visit where the
-  // shop needs the form, not the list.
-  const [open, setOpen] = useState(Boolean(line));
+  // shop needs the form, not the list. A blank email hides no price, so it no longer opens all five
+  // fields above the prices on a phone; it gets one field of its own instead (AG-0115).
+  const gate = Boolean(profile && (!profile.has_capacity || !profile.has_address));
+  const emailOnly = Boolean(profile && !gate && !profile.has_email);
+  const [open, setOpen] = useState(gate);
+  const [quickEmail, setQuickEmail] = useState("");
   const [form, setForm] = useState(() => fieldsFrom(profile));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -230,11 +118,28 @@ function DetailsCard({ token, profile, onSaved }) {
         return;
       }
       const result = await saveProfile(token, edits);
+      setOpen(false);
       // The page reloads to show the new state, which unmounts this card - so the confirmation is
       // handed to the page's own notice rather than kept here where it would be thrown away.
       onSaved(result?.visibility?.showing === false && result.visibility.reason
         ? `Saved. ${result.visibility.reason}`
         : "Saved. This is what we hold about your shop.");
+    } catch (error) {
+      setProblem(shopProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveQuickEmail = async (event) => {
+    event.preventDefault();
+    if (!quickEmail.trim()) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      await saveProfile(token, { email: quickEmail.trim() });
+      setQuickEmail("");
+      onSaved("Saved. The one message a week now goes to that address.");
     } catch (error) {
       setProblem(shopProblem(error));
     } finally {
@@ -257,9 +162,32 @@ function DetailsCard({ token, profile, onSaved }) {
           className="t4t-focus min-h-[44px] shrink-0 rounded-xl border bg-card px-4 text-sm font-medium"
           data-testid="shop-details-toggle"
         >
-          {open ? "Close" : line ? "Fill this in" : "Check or change"}
+          {open ? "Close" : gate ? "Fill this in" : "Check or change"}
         </button>
       </div>
+
+      {!open && emailOnly && (
+        <form onSubmit={saveQuickEmail} className="mt-3 flex flex-col gap-2 sm:flex-row" data-testid="shop-details-email-quick">
+          <label htmlFor="shop-quick-email" className="sr-only">The email for the one message a week</label>
+          <input
+            id="shop-quick-email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={quickEmail}
+            onChange={(event) => setQuickEmail(event.target.value)}
+            placeholder="shop@example.com"
+            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+            data-testid="shop-details-email-quick-input"
+          />
+          <button type="submit" disabled={busy || !quickEmail.trim()} className="t4t-btn-primary t4t-focus min-h-[48px] shrink-0 px-4 text-sm disabled:opacity-60" data-testid="shop-details-email-quick-save">
+            {busy ? "Saving…" : "Save email"}
+          </button>
+        </form>
+      )}
+      {!open && problem && (
+        <p className="mt-2 text-sm font-medium text-red-600" role="alert">{problem}</p>
+      )}
 
       {open && form && (
         <form onSubmit={submit} className="mt-4" data-testid="shop-details-form">
@@ -310,140 +238,6 @@ function DetailsCard({ token, profile, onSaved }) {
   );
 }
 
-function AddOfferForm({ token, canAdd, capacity, onAdded }) {
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
-    package_type: "set_of_4",
-    tire_size: "",
-    brand: "",
-    brand_tier: "well_known",
-    tire_type: "all_season",
-    condition: "new",
-    price_all_in: "",
-    availability_note: "",
-  });
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-  const [added, setAdded] = useState("");
-
-  const set = (field, value) => setForm((current) => ({ ...current, [field]: value }));
-
-  const submit = async (event) => {
-    event.preventDefault();
-    setBusy(true);
-    setProblem("");
-    setAdded("");
-    try {
-      const result = await addOffer(token, form);
-      setAdded(result.message || "Added. We’ll check it and put it on the site.");
-      setForm((current) => ({ ...current, tire_size: "", brand: "", price_all_in: "", availability_note: "" }));
-      onAdded?.();
-    } catch (error) {
-      setProblem(shopProblem(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (capacity?.full) {
-    // No form and no dead button: the shop is at its listing, and the next step is a reply, not a page.
-    return (
-      <p className="rounded-2xl border border-dashed bg-muted/40 p-4 text-sm" data-testid="shop-add-full">
-        {capacity.upsell}
-      </p>
-    );
-  }
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="t4t-focus inline-flex min-h-[44px] items-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold"
-        data-testid="shop-add-open"
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        Add a size you stock
-      </button>
-    );
-  }
-
-  return (
-    <form onSubmit={submit} className="rounded-2xl border bg-card p-4" data-testid="shop-add-form">
-      <h2 className="font-heading text-lg font-semibold">Add a size you stock</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        All-in means tires, mounting, balancing, disposal and taxes — the one price a driver sees.
-        We check it before it goes on the site.
-      </p>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div>
-          <label htmlFor="add-package" className="mb-1 block text-xs font-semibold">Package</label>
-          <select id="add-package" value={form.package_type} onChange={(event) => set("package_type", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
-            {PACKAGE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="add-size" className="mb-1 block text-xs font-semibold">Tire size</label>
-          <input id="add-size" value={form.tire_size} onChange={(event) => set("tire_size", event.target.value)} placeholder="205/55R16" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-size" />
-        </div>
-        <div>
-          <label htmlFor="add-brand" className="mb-1 block text-xs font-semibold">Brand</label>
-          <input id="add-brand" value={form.brand} onChange={(event) => set("brand", event.target.value)} placeholder="Michelin" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-brand" />
-        </div>
-        <div>
-          <label htmlFor="add-price" className="mb-1 block text-xs font-semibold">All-in price</label>
-          <input id="add-price" inputMode="decimal" value={form.price_all_in} onChange={(event) => set("price_all_in", event.target.value)} placeholder="$680.00" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-price" />
-        </div>
-        <div>
-          <label htmlFor="add-tier" className="mb-1 block text-xs font-semibold">Brand type</label>
-          <select id="add-tier" value={form.brand_tier} onChange={(event) => set("brand_tier", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
-            {TIER_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="add-type" className="mb-1 block text-xs font-semibold">Tire type</label>
-          <select id="add-type" value={form.tire_type} onChange={(event) => set("tire_type", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
-            {TIRE_TYPE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="add-condition" className="mb-1 block text-xs font-semibold">Condition</label>
-          <select id="add-condition" value={form.condition} onChange={(event) => set("condition", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
-            <option value="new">New</option>
-            <option value="used">Used</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="add-note" className="mb-1 block text-xs font-semibold">Note for drivers (optional)</label>
-          <input id="add-note" value={form.availability_note} onChange={(event) => set("availability_note", event.target.value)} placeholder="In stock today" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" />
-        </div>
-      </div>
-
-      {problem && (
-        <p className="mt-3 text-sm font-medium text-red-600" role="alert" data-testid="shop-add-problem">{problem}</p>
-      )}
-      {added && <p className="mt-3 text-sm font-medium" data-testid="shop-add-added">{added}</p>}
-
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={busy} className="t4t-btn-primary t4t-focus min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60" data-testid="shop-add-submit">
-          {busy ? "Sending…" : "Send to us"}
-        </button>
-        <button type="button" onClick={() => setOpen(false)} className="t4t-focus min-h-[44px] rounded-xl border bg-card px-4 text-sm font-medium">
-          Close
-        </button>
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">Fields we accept: {canAdd.join(", ").replace(/_/g, " ")}.</p>
-    </form>
-  );
-}
-
 export default function ShopPage() {
   const { token } = useParams();
   const [view, setView] = useState(null);
@@ -451,6 +245,8 @@ export default function ShopPage() {
   const [problem, setProblem] = useState("");
   const [busyId, setBusyId] = useState("");
   const [notice, setNotice] = useState("");
+  // Which empty slot is open, if any: set by tapping the slot, or by "Add it" on a demand line.
+  const [openSlot, setOpenSlot] = useState(null);
 
   const load = useCallback(() => {
     let live = true;
@@ -511,10 +307,7 @@ export default function ShopPage() {
   const summary = view?.summary;
   const capacity = view?.capacity;
   const week = view?.week;
-  const offers = view?.offers || [];
-  const needing = offers.filter((offer) => offer.needs_confirmation);
-  const live = offers.filter((offer) => !offer.needs_confirmation && (offer.state === "live"));
-  const rest = offers.filter((offer) => !needing.includes(offer) && !live.includes(offer));
+  const demand = view?.demand || [];
 
   return (
     <div className="min-h-screen bg-background" data-testid="shop-page">
@@ -528,16 +321,16 @@ export default function ShopPage() {
       </header>
 
       <main className="t4t-container max-w-2xl py-8">
-        {loading && <div className="h-64 animate-pulse rounded-2xl border bg-muted" data-testid="shop-loading" />}
+        {loading && !view && <div className="h-64 animate-pulse rounded-2xl border bg-muted" data-testid="shop-loading" />}
 
-        {!loading && problem && (
+        {!view && !loading && problem && (
           <div className="rounded-2xl border bg-card p-6" data-testid="shop-problem">
             <h1 className="font-heading text-2xl font-bold tracking-tight">We can’t open this link</h1>
             <p className="mt-2 text-sm text-muted-foreground">{problem}</p>
           </div>
         )}
 
-        {!loading && view && (
+        {view && (
           <>
             <h1 className="font-heading text-3xl font-bold tracking-tight" data-testid="shop-heading">
               {shop.name}
@@ -575,6 +368,23 @@ export default function ShopPage() {
                   </>
                 )}
               </p>
+              {summary.needs_confirmation > 0 && (
+                <button
+                  type="button"
+                  onClick={confirmAll}
+                  disabled={busyId === "all"}
+                  data-testid="shop-confirm-all"
+                  className="t4t-btn-primary t4t-focus mt-3 w-full disabled:opacity-60 sm:w-auto"
+                >
+                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                  {busyId === "all"
+                    ? "Confirming…"
+                    : `Still right? Confirm ${summary.needs_confirmation === 1 ? "it" : `all ${summary.needs_confirmation}`}`}
+                </button>
+              )}
+              {summary.needs_confirmation > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">To change one price instead, tap “Change price” on that price below.</p>
+              )}
               <p className="mt-1 text-xs text-muted-foreground">
                 Prices stay up for {summary.window_days} days from the last confirmation. Confirming is
                 one tap, and it is the only thing that keeps a price on the site.
@@ -609,11 +419,80 @@ export default function ShopPage() {
               {view.visibility && view.visibility.showing && summary.live === 0 && (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-visibility">
                   {summary.needs_confirmation > 0
-                    ? "Nothing is showing to drivers right now, because no price has been confirmed this week. One tap below brings them back."
+                    ? "Nothing is showing to drivers right now, because no price has been confirmed this week. The button above brings them back in one tap."
                     : "Nothing is showing to drivers right now."}
                 </p>
               )}
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border p-3">
+            </section>
+
+            {problem && (
+              <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700" role="alert" data-testid="shop-reload-problem">
+                {problem}
+              </p>
+            )}
+
+            {notice && (
+              <p className="mt-3 rounded-xl border bg-card p-3 text-sm font-medium" role="status" data-testid="shop-notice">
+                {notice}
+              </p>
+            )}
+
+            {/* The details sit with the prices, not on a screen of their own: the two lines that
+                decide whether anything shows are the same two lines a shop comes here to act on,
+                and the fix should not be a walk away. */}
+            <DetailsCard
+              token={token}
+              profile={view.profile}
+              onSaved={(message) => { setNotice(message); load(); }}
+            />
+
+            {/* What drivers asked for: real request counts from this shop's city, never a padded
+                number. Hidden entirely when there is nothing true to say (AG-0115). */}
+            {demand.length > 0 && (
+              <section className="mt-4 rounded-2xl border border-[hsl(var(--t4t-cta))]/30 bg-[hsl(var(--t4t-wash-1))] p-4" data-testid="shop-demand">
+                <h2 className="font-heading text-lg font-semibold">What drivers asked for</h2>
+                <ul className="mt-2 grid gap-3">
+                  {demand.map((line) => {
+                    const slot = firstEmptySlot(view, line.package_type);
+                    return (
+                      <li key={line.tire_size} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-testid={`shop-demand-${line.tire_size}`}>
+                        <p className="text-sm">{line.line}</p>
+                        {slot ? (
+                          <button
+                            type="button"
+                            onClick={() => setOpenSlot({ packageType: line.package_type, number: slot, prefill: { tire_size: line.tire_size } })}
+                            className="t4t-btn-primary t4t-focus min-h-[48px] shrink-0 px-4 text-sm"
+                            data-testid={`shop-demand-add-${line.tire_size}`}
+                          >
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                            Add it
+                          </button>
+                        ) : (
+                          <p className="text-xs text-muted-foreground" data-testid={`shop-demand-full-${line.tire_size}`}>
+                            Your {line.package_label.toLowerCase()} slots are full. Take one down to make room.
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            <ShopSlots
+              token={token}
+              view={view}
+              busyId={busyId}
+              onConfirm={(item, price) => act(item, confirmOffer, price)}
+              onPause={(item) => act(item, pauseOffer)}
+              onReload={load}
+              onNotice={setNotice}
+              openSlot={openSlot}
+              setOpenSlot={setOpenSlot}
+            />
+
+            <section className="mt-8 rounded-2xl border bg-card p-4" data-testid="shop-settings">
+              <div className="flex items-center justify-between gap-3 rounded-xl border p-3">
                 <div>
                   <p className="text-sm font-medium">Remind me when a price needs a tap</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -641,91 +520,6 @@ export default function ShopPage() {
                   {capacity.packages.set_of_4.used} of {capacity.packages.set_of_4.cap} sets of 4.
                 </p>
               )}
-            </section>
-
-            {notice && (
-              <p className="mt-3 rounded-xl border bg-card p-3 text-sm font-medium" role="status" data-testid="shop-notice">
-                {notice}
-              </p>
-            )}
-
-            {/* The details sit with the prices, not on a screen of their own: the two lines that
-                decide whether anything shows are the same two lines a shop comes here to act on,
-                and the fix should not be a walk away. */}
-            <DetailsCard
-              token={token}
-              profile={view.profile}
-              onSaved={(message) => { setNotice(message); load(); }}
-            />
-
-            {needing.length > 0 && (
-              <section className="mt-6" aria-labelledby="shop-needing">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 id="shop-needing" className="font-heading text-lg font-semibold">Needs a tap this week</h2>
-                  <button
-                    type="button"
-                    onClick={confirmAll}
-                    disabled={busyId === "all"}
-                    data-testid="shop-confirm-all"
-                    className="t4t-btn-primary t4t-focus min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60"
-                  >
-                    {busyId === "all" ? "Confirming…" : "These are still right — confirm all"}
-                  </button>
-                </div>
-                <div className="mt-3 grid gap-3">
-                  {needing.map((offer) => (
-                    <OfferCard
-                      key={offer.id}
-                      offer={offer}
-                      busy={busyId === offer.id}
-                      onConfirm={(item, price) => act(item, confirmOffer, price)}
-                      onPause={(item) => act(item, pauseOffer)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <section className="mt-6" aria-labelledby="shop-live">
-              <h2 id="shop-live" className="font-heading text-lg font-semibold">Showing now</h2>
-              {live.length === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground" data-testid="shop-live-empty">
-                  Nothing is showing to drivers right now.
-                </p>
-              ) : (
-                <div className="mt-3 grid gap-3">
-                  {live.map((offer) => (
-                    <OfferCard
-                      key={offer.id}
-                      offer={offer}
-                      busy={busyId === offer.id}
-                      onConfirm={(item, price) => act(item, confirmOffer, price)}
-                      onPause={(item) => act(item, pauseOffer)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {rest.length > 0 && (
-              <section className="mt-6" aria-labelledby="shop-rest">
-                <h2 id="shop-rest" className="font-heading text-lg font-semibold">Drafts and paused</h2>
-                <div className="mt-3 grid gap-3">
-                  {rest.map((offer) => (
-                    <OfferCard
-                      key={offer.id}
-                      offer={offer}
-                      busy={busyId === offer.id}
-                      onConfirm={(item, price) => act(item, confirmOffer, price)}
-                      onPause={(item) => act(item, pauseOffer)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <section className="mt-6">
-              <AddOfferForm token={token} canAdd={view.can_add || []} capacity={capacity} onAdded={load} />
             </section>
 
             <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">

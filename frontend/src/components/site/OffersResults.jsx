@@ -19,7 +19,7 @@ const BADGE_STRONG = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--
  * the title on every card, so five offers can be compared by scanning one edge of the deck instead of
  * reading five paragraphs.
  */
-function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
+export function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
   const tireCount = tireCountFor(offer.package_type);
   const word = packageWord(offer.package_type);
   const freshness = freshnessLine(offer);

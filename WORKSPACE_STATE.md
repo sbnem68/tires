@@ -3,6 +3,16 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 16:20 EST (21:20 UTC, AG-0116 - **the four-slot shop page is on a review branch, not
+on `main`.** Built by an Emergent session in `/app` and handed over as a patch on top of `66bf05e`; applied
+here on `8674e30`, renumbered from the handoff's AG-0115 because `main` already carries one, with `handoff/`,
+`test_reports/iteration_5.json` and the extra `plan/plan.md` left out. It turns the shop page into four
+labelled slots with a real driver preview and phone photos, adds token-scoped photo routes over the existing
+`offer_photos` table, draws real demand counts from `Lead` rows, gates the staging bar on a desk session, and
+carries a city from a city page into the wizard. The patch does not apply in one piece but does per file;
+every symbol it needs exists. CI on the branch is the measurement; nothing is merged and the host still
+serves `8674e30`.
+
 Updated: 2026-12-10, 14:40 EST (19:40 UTC, AG-0115 - **#29 is merged and the card is live on the host.**
 `main` is `66bf05e`; Railway redeployed, and the host answered 502 during the restart before returning 200
 with `0019`, `environment: "staging"`, console mailbox. The served bundle moved `main.0f2dd6b0.js` ->

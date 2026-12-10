@@ -191,13 +191,17 @@ export default function TireMatchPage() {
     if (loading || error || initializedRef.current) return;
     const resolved = resolveInitialCity({ state, cities, search });
     const initialCity = resolved.citySlug;
-    dispatch({ type: "hydrate-city", value: initialCity, returnToLocation: resolved.returnToLocation });
+    // Only a city that is actually taking requests skips the city question; a coming-soon or paused
+    // city keeps step 1, where the page explains what the driver can do instead.
+    const resolvedCity = cities.find((item) => item.slug === initialCity);
+    const fromUrl = resolved.source === "url" && Boolean(resolvedCity) && stateOf(resolvedCity) === "live";
+    dispatch({ type: "hydrate-city", value: initialCity, returnToLocation: resolved.returnToLocation, fromUrl });
     // Selected city only. The original attribution record (landing city included) is not touched.
     if (resolved.source === "url") markUrlCityApplied(initialCity);
     if (initialCity && initialCity !== selectedCitySlug) selectCity(initialCity);
     initializedRef.current = true;
     setInitialized(true);
-  }, [cities, error, loading, search, selectCity, selectedCitySlug, state]);
+  }, [cities, error, loading, search, selectCity, selectedCitySlug, state, stateOf]);
 
   useEffect(() => {
     if (!initialized) return;
