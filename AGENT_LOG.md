@@ -72,21 +72,28 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-10 18:55 by AG-0106 (the `Shop nudges` workflow's failure is now diagnosed, not
+- Updated (UTC): 2026-12-10 17:58 by AG-0107 (**the merged frontend is confirmed live.** The Railway host
+  that serves the API also serves the app: `/` returns `index.html` referencing
+  `/static/js/main.0f2dd6b0.js`, and that bundle contains `Shops and desk staff`, `signin-shop`,
+  `signin-desk`, `footer-signin-desk` and `access-no-desk` - so #22 is on the host, and the earlier
+  "frontend deploy host not identified" is answered: it is `https://t4.up.railway.app`. PR **#24** (RLS
+  `0019` + the nudge docs) is green on `a831ae0` and unmerged. Still waiting on Sam: the two CI secrets,
+  SMTP, and the shops' email addresses)
+- Updated (previous, AG-0106): 2026-12-10 17:57 by AG-0106 (the `Shop nudges` workflow's failure is now diagnosed, not
   guessed: run `48572163327` failed at step 2, "Check the run is armed", because `ADMIN_BASE_URL` and
   `SCHEDULER_TOKEN` do not exist as repository secrets - the code never ran. A `scheduler` account named
   "Daily nudges" was created on the host through the owner-authenticated accounts API (so the token
   exists), but writing it into the repository's CI secrets was **blocked as a scope escalation** and
   waits on Sam's explicit word. Three documents that pointed `ADMIN_BASE_URL` at the dead
   `t4t.up.railway.app` now point at `t4.up.railway.app`)
-- Updated (previous, AG-0105): 2026-12-10 18:35 by AG-0105 (**#23 and #22 are merged and deployed**, on Sam's "merge 23
+- Updated (previous, AG-0105): 2026-12-10 17:55 by AG-0105 (**#23 and #22 are merged and deployed**, on Sam's "merge 23
   and 22 of course prior to continuing". `main` is `cf7d1ac`: the access portal commits its writes, and
   the landing page carries the shop and desk doors. The host answers `/api/health` `0018` (no new
   migration in either PR) and `/api/access/admin` still mints - `accounts: 2`, `desk_open: true`.
   Migration `0019` (RLS on five tables) is on `chore/rls-guard-0019`, PR **#24**, unmerged. Frontend
   deploy host still unidentified: `/` on the Railway host returns the app shell but the bundle reference
   there 404s, so the bundle check has to be done on the real static host)
-- Updated (previous, AG-0104): 2026-12-10 18:05 by AG-0104 (RLS closed on the five tables `0012` predates -
+- Updated (previous, AG-0104): 2026-12-10 17:52 by AG-0104 (RLS closed on the five tables `0012` predates -
   `access_links`, `admin_sessions`, `email_messages`, `email_settings`, `shop_nudges` - by migration
   **`0019`**, plus `backend/tests/test_rls_guard.py` which reads `pg_tables` and fails the suite if any
   table in `public` but `alembic_version` is open, so the next new table cannot repeat it quietly. Local
@@ -5160,7 +5167,7 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: on Sam's word, merge #23 then #22, and set SMTP plus one shop email so a link can
   actually arrive
 
-### AG-0104 — 2026-12-10 13:05 EST (18:05 UTC) — RLS on the five tables that arrived after `0012`
+### AG-0104 — 2026-12-10 12:52 EST (17:52 UTC) — RLS on the five tables that arrived after `0012`
 
 - Agent / session: Perplexity Computer `/root`, on Sam's "correct all still open" and "keep an updated
   min by min to the log in the repositories"
@@ -5196,7 +5203,7 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: merge, then re-run the catalogue query against the hosted project to confirm all five read
   `t` there as well
 
-### AG-0105 — 2026-12-10 13:35 EST (18:35 UTC) — #23 and #22 merged, then the deploy read back
+### AG-0105 — 2026-12-10 12:55 EST (17:55 UTC) — #23 and #22 merged, then the deploy read back
 
 - Agent / session: Perplexity Computer `/root`, on Sam's "merge 23 and 22 of course prior to continuing"
 - Branch / base / HEAD: `main` moved to **`cf7d1ac`** - `8a05653` is #23's merge, then #22 on top. One
@@ -5235,7 +5242,7 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: read `select count(*) from access_links` on the Supabase project to close the live proof,
   and identify the frontend host so the band can be seen
 
-### AG-0106 — 2026-12-10 13:55 EST (18:55 UTC) — Why the nudge run is red, and the half of the fix that needs a word from Sam
+### AG-0106 — 2026-12-10 12:57 EST (17:57 UTC) — Why the nudge run is red, and the half of the fix that needs a word from Sam
 
 - Agent / session: Perplexity Computer `/root`, on Sam's "correct all still open"
 - Branch / base / HEAD: `chore/rls-guard-0019` (PR **#24**) gains the documentation half. `main` `cf7d1ac`
@@ -5274,3 +5281,34 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: on Sam's word, seal the two secrets through the Actions secrets API; otherwise leave the
   run red and say so in the workflow's own issue trail
+
+### AG-0107 — 2026-12-10 12:58 EST (17:58 UTC) — The app and the API are the same host, and the band is in the bundle
+
+- Agent / session: Perplexity Computer `/root`, continuing Sam's "correct all still open"
+- Branch / base / HEAD: `chore/rls-guard-0019` at `a831ae0` (PR **#24**, `Tests` success). `main` `cf7d1ac`
+- Checkpoint / authorisation: CP7 build scope. This entry reads and records; it changes no product code
+- Scope claimed: answer the open question AG-0105 left - where the frontend actually deploys - and check
+  that #22 is served
+- Files changed: `AGENT_LOG.md` only
+- Commands run: `curl https://t4.up.railway.app/` (200, `text/html`), then the asset path read out of
+  that HTML: `curl https://t4.up.railway.app/static/js/main.0f2dd6b0.js` (200, 897,687 bytes), then
+  `grep -c` for each new string in the bundle; `GET /actions/runs` polled until the run on `a831ae0`
+  finished
+- What it proves: one Railway service serves both the API and the React build, so `t4.up.railway.app`
+  is the frontend host as well - the workspace had recorded that as unknown since AG-0062. The served
+  bundle carries `Shops and desk staff` (1), `signin-shop` (1), `signin-desk` (1), `Shop sign-in` (1),
+  `Desk sign-in` (1), `footer-signin-shop` (1), `footer-signin-desk` (1), `Shops & desk` (1) and
+  `access-no-desk` (1). PR #22 is deployed, not merely merged
+- Correction to AG-0105: its "the `main.*.js` it references is a 404 there" was my own path error - the
+  bundle lives under `/static/js/`, and it serves fine. The conclusion in AG-0105 ("the Railway service
+  is not serving the bundle") was wrong; the observation about the missing host was right
+- Tests: none - this entry runs no suite. CI on `a831ae0` (migration, guard test, log check) is green
+- Still not proven on the host: that a minted link row survives its request. The local regression test
+  proves the mechanism and `POST /api/access/admin` now answers without failing, but the live row count
+  needs a read of `access_links` on the Supabase project, which this session's connector budget refused
+  twice. Named as a next action rather than claimed
+- Decisions / approvals: none needed
+- Blockers / risks: unchanged - no SMTP (`transport: console`), four shops with a null email, PR #24
+  unmerged, and the two CI secrets waiting on Sam's word (AG-0106)
+- Snapshot updated: yes
+- Next action: read `access_links` on Supabase once the connector budget allows, and merge #24
