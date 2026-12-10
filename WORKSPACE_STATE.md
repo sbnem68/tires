@@ -1,3 +1,12 @@
+Updated: 2026-12-10, 18:42 EST (23:42 UTC, AG-0125 - **the AG-0124 slice is green on CI, measured.** Run
+`48674057280` failed only where it should: the repository's no-writes contract enumerates every route allowed to
+write, so the new `POST /api/shop/{token}/offers/{offer_id}/restore` had to be declared there with its reason - it
+un-does one of the shop's own take-downs, publishes nothing a price had not already earned, and sends a
+never-published price back to the desk's queue. That is now in `test_checkpoint2_no_writes.py`. The six AG-0124
+backend tests passed on that run against PostgreSQL, so they are measured rather than written-only. Nothing about
+the fixes changed. Still open: the 390px re-walk of `/shop/<token>` since these changes, then the AG-0123 patch
+items. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched.
+
 Updated: 2026-12-10, 18:36 EST (23:36 UTC, AG-0124 - **the nine shop-page defects are fixed, worst first, and
 both dead ends now have an undo that cannot publish more than a price earned.** Read on the goal rather than the
 list: what a driver sees has to be true before anything is convenient, and a shop left without a next step stops

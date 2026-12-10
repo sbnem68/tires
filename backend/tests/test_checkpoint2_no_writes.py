@@ -118,6 +118,10 @@ def test_every_api_route_is_read_only():
                             # re-encoded first. It never publishes a price or touches a lead.
                             "/api/shop/{token}/offers/{offer_id}/photos",
                             "/api/shop/{token}/offers/{offer_id}/photos/{photo_id}",
+                            # Putting a taken-down price back (AG-0124): it un-does one of the shop's
+                            # own take-downs and publishes nothing the price had not already earned -
+                            # a price that never published returns to the desk's queue, still a draft.
+                            "/api/shop/{token}/offers/{offer_id}/restore",
                             # The wire (AG-0075): one operator action that sends one digest. It writes
                             # an email record and nothing else - no lead, no offer, no shop.
                             "/api/admin/emails/digest",
@@ -192,6 +196,8 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                             # AG-0115: the shop's own photographs, same token, own offers only.
                             "/api/shop/{token}/offers/{offer_id}/photos",
                             "/api/shop/{token}/offers/{offer_id}/photos/{photo_id}",
+                            # AG-0124: the undo for a take-down; never publishes a draft.
+                            "/api/shop/{token}/offers/{offer_id}/restore",
                             "/api/shop/{token}/profile",
                             "/api/shop/{token}/quiet",
                             "/api/shop/{token}/step"]
