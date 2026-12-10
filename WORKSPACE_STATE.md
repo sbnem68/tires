@@ -1,3 +1,14 @@
+Updated: 2026-12-10, 17:05 EST (22:05 UTC, AG-0120 - **the browser pass's small repairs are in, and the city
+hero no longer says "booked".** The photo remove control is 44px over an 80px thumbnail; an empty slot's
+message clears on the first edit and returns on save if it is still true; the `/hamilton` hero reads "Checked
+with the shop before you decide". "1 needs a tap" and the hidden confirm/change buttons on a taken-down price
+were already done in AG-0119 and were re-checked. Frontend **331 passed across 31 suites** (three new, one new
+suite), build compiles. Mail and texts unchanged and not changeable here: the host's `/api/health` reports
+`email: console / delivers false`, so an SMTP app password in `/admin/settings` is the unblock, and `twilio`
+appears nowhere in the code - Phase 2's SMS slice plus its three credentials are needed. `main` still
+`8674e30`; nothing merged, nothing deployed. Next action: walk `/shop/<token>` at 390px against
+`test-shop-hamilton`, then the last page defect (tier summary before a brand is typed).
+
 Updated: 2026-12-10, 16:50 EST (21:50 UTC, AG-0119 - **the preview stops inventing a confirmation date,
 and the shop page stops claiming what a price is not doing.** `previewOffer` now carries only a price's real
 `confirmed_at`; an empty slot's preview has none, so the card shows no trust line and a sentence underneath

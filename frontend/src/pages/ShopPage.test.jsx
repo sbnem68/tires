@@ -675,3 +675,32 @@ test("a filled slot's preview keeps the price's real confirmation date", async (
   expect(preview.textContent).toContain("Confirmed by the shop");
   expect(preview.querySelector('[data-testid="shop-offer-preview-o1-no-date"]')).toBeNull();
 });
+
+// AG-0120: the small repairs the browser pass named.
+
+test("an empty slot's message goes as soon as the shop starts fixing the field", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-slot-pair-1-open");
+  await act(async () => {
+    container.querySelector('[data-testid="shop-slot-pair-1-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-problem"]')).not.toBeNull();
+  await type("shop-slot-pair-1-size", "205/55R16");
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-problem"]')).toBeNull();
+});
+
+test("the photo remove control is a 44px tap target", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      photos: { o1: [{ id: "p1", url: "/api/shop/x", width: 10, height: 10 }] },
+      photo_rules: { minimum: 3, maximum: 11 },
+    }),
+  });
+  await render();
+  const button = container.querySelector('[data-testid="shop-offer-photo-remove-p1"]');
+  expect(button).not.toBeNull();
+  expect(button.className).toContain("h-11");
+  expect(button.className).toContain("w-11");
+});

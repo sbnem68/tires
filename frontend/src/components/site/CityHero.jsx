@@ -73,7 +73,7 @@ export const LiveHero = ({ city }) => {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-              Booked only once the shop confirms
+              Checked with the shop before you decide
             </span>
           </div>
         </motion.div>

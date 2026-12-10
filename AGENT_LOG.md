@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 22:05 by AG-0120 (**the browser pass's small repairs are done, and the copy rule now holds on the city hero.** The photo remove control is 44px with an 80px thumbnail behind it; an empty slot's message clears on the first edit and returns on the next save if it is still true; and the `/hamilton` hero reads "Checked with the shop before you decide" instead of "Booked only once the shop confirms". Sweeping `frontend/src` for `book`/`booking` leaves the desk's own quote-and-booking panel and one negated line on the landing page ("You are not booked until the shop confirms a time"), which claims no booking. Frontend **331 passed across 31 suites** (three new, one new suite), build compiles. Mail and texts are unchanged and cannot be changed here: `/api/health` on the host still reports `email: console / delivers false`, and no SMS code exists in the repository at all - Phase 2's Twilio work plus its three credentials are the unblock. `main` still `8674e30`; nothing merged, nothing deployed)
 - Updated (UTC): 2026-12-10 21:50 by AG-0119 (**the preview no longer invents a confirmation date, and the shop page no longer claims what a price is not doing.** `previewOffer` carries only a price's real `confirmed_at`; an empty slot's preview has none, so the card shows no trust line and one sentence underneath says why, while a filled slot passes the price's own date and keeps the real "Confirmed by the shop ..." line. `photoLine` speaks per state - a draft says drivers see the photos once the price shows, a taken-down price says nothing about drivers - and a taken-down price no longer offers "Still this price" or "Change price", since re-confirming never republishes a paused offer. The weekly tap is now "1 needs a tap". Frontend **328 passed across 30 suites** (six new), build compiles; backend not run (no `DATABASE_URL`, no backend file changed). Still open: the stale empty-slot validation message, the 24px photo remove target, the tier summary before a brand is typed, the `/hamilton` "Booked only once the shop confirms" line, and the browser walk itself. `main` is still `8674e30`; nothing merged, nothing deployed)
 - Updated (UTC): 2026-12-10 21:45 by AG-0118 (**the builder's handoff document is read, and what it adds is on record.** Seven small browser-pass defects it names are now in the log, three of them the same subject as the `previewOffer` finding - a price claiming more than the shop has said. Phase 2 (email-first, options-table email, opt-in Twilio texts) and Phase 3 (vision model reading a shop's photos) are **approved and not started**, and were not written down here before. One security item for Sam: a GitHub token was pasted into chat and an SSH key displayed during the build, so both should be revoked. Also corrects AG-0117's account of the builder's fifteenth by-design failure - its cause is open; CI's 14 is the measurement. CI on the documentation commit `d62640e` is green. `main` is still `8674e30`)
 - Updated (UTC): 2026-12-10 21:25 by AG-0117 (**the review of the four-slot page is finished and its verdict is on record.** Congruent with the build: it applies per file rather than in one piece (the drift is line offsets and the two log files), every symbol it needs already exists on `main`, the only allow-list change is 11 lines covering the two photo paths, `OfferCard` is exported and reused rather than forked, and `DetailsCard` from #29 survives. It creates value in the direction `ROADMAP.md` section 1a names. Measured on CI, not claimed: run `48647639804` green on all three jobs, backend **584 passed / 14 by-design**, frontend **322 across 30 suites**; the patch's own 583/15 was one off, toward more coverage. Follow-up run `48648059354` on `edd93ba` is green too. **Still a draft PR, and the three things to fix before merge are named in AG-0117**: `previewOffer` stamps `freshness.confirmed_at` to now, the 506-line `ShopPage.jsx` rewrite has never been seen in a browser, and `/api/admin/nudges/due` is still unobserved on the host. `main` remains `8674e30`; nothing merged, nothing deployed)
@@ -347,6 +348,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0118 | Perplexity Computer `/root` | Read the builder's handoff document and record what it adds: seven browser-pass defects, the Phase 2/3 approved scope, the live-check rollback contract, a token/SSH-key exposure for Sam, and a correction to AG-0117; documents only | `review/ag-0116` | 2026-12-10 21:45 | in this commit |
 | AG-0117 | Perplexity Computer `/root` | The review verdict on the four-slot patch: congruence argument, measured CI numbers, and the three open defects, so the review is not re-run; `AGENT_LOG.md` and `WORKSPACE_STATE.md` only | `review/ag-0116` | 2026-12-10 21:25 | in this commit |
 | AG-0116 | Perplexity Computer `/root` (patch built by Emergent E1 `/app`) | "Shops first" Phase 1 applied on `8674e30` for review: four-slot `ShopSlots.jsx`, shop-token photo routes over the existing `offer_photos` table, `intake.demand_gaps`, desk-only staging bar, city carried into the wizard; renumbered from the handoff's AG-0115, artifacts excluded | `review/ag-0116` | 2026-12-10 21:20 | in this commit |
+| AG-0120 | Perplexity Computer `/root` | The browser pass's small repairs: a 44px photo remove target, a stale empty-slot message cleared on the first edit, and the `/hamilton` hero's booking wording replaced; 3 frontend tests | `review/ag-0116` | 2026-12-10 17:05 | done, this commit |
 | AG-0119 | Perplexity Computer `/root` | The preview freshness stamp and the shop page's misleading copy: `previewOffer` carries only a real `confirmed_at` (a note says why when there is none), `photoLine` speaks per price state, a taken-down price loses the confirm/change controls, and "1 needs a tap" is singular; 6 frontend tests | `review/ag-0116` | 2026-12-10 16:50 | done, this commit |
 | AG-0115 | Perplexity Computer `/root` | #29 merged as `66bf05e` on Sam's "ok begin the merge" and deployed; verified on the host that `profile` is in `/api/shop/<token>`, that the shipped bundle carries the card's copy, and that a save through `POST /profile` flips `has_email` and back, with the row restored to as-created; documents only after the merge | `main` | 2026-12-10 19:40 | done, this commit |
 | AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
@@ -6041,4 +6043,56 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   so they are not lost and not silently bundled
 - Next action: walk `/shop/<token>` at 390px against `test-shop-hamilton`, then fix the three remaining page
   defects (clear the stale validation message, 44px remove target, tier summary only once a brand exists)
+- Snapshot updated: yes
+
+### AG-0120 — 2026-12-10 17:05 EST (22:05 UTC) — The browser pass's small repairs, and the booking word off the city hero
+
+- Agent / session: Perplexity Computer `/root`, on Sam's list - "a bigger photo remove button; \"1 need a tap\"
+  should read \"1 needs\"; clear an error message once the field is fixed; hide \"Still this price\" on
+  taken-down prices" - plus the `/hamilton` booking wording, mail and texts
+- Branch / base / HEAD: `review/ag-0116`, from `68a2b19`, ended at this entry's commit
+- Checkpoint / authorisation: CP7 -> shop surfaces and public copy. Sam asked for these repairs by name; the
+  merge of PR #30 is still his decision and is not implied here
+- Scope claimed: the three repairs still open from the browser pass (44px photo remove, stale validation
+  message, `/hamilton` hero wording) and an honest account of mail and texts. Left alone: the tier summary
+  before a brand is typed (the one remaining page defect), the `/hamilton` page's other copy, and every
+  backend file
+- Files changed: `frontend/src/components/shop/ShopSlots.jsx`, `frontend/src/components/site/CityHero.jsx`,
+  `frontend/src/pages/ShopPage.test.jsx`, `frontend/src/components/site/CityHero.test.jsx` (new),
+  `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- What changed:
+  - The photo remove button is 44px (`h-11 w-11`, `-right-2 -top-2`, 16px icon) over an 80px thumbnail -
+    `h-16 w-16` grew so a 44px control does not cover the picture it removes. Every other control on the
+    page was already 44px or taller, so this was the page's one sub-target
+  - `EmptySlot`'s `set()` clears `problem`, so a message about the size, brand or price goes on the first
+    keystroke; validation still runs on save, so a message that is still true comes back
+  - `CityHero`'s third trust line reads "Checked with the shop before you decide" instead of "Booked only
+    once the shop confirms". The claim is the same one the product model makes - the shop confirms before
+    anything is agreed - without the word `AGENTS.md` forbids on a driver-facing page
+- **Already done in AG-0119, checked again here**: "1 needs a tap" singular and "N need a tap" plural are in
+  `ShopPage.jsx`, and a taken-down price draws no "Still this price" or "Change price" because `canConfirm`
+  excludes `paused`
+- Tests: frontend **331 passed across 31 suites** (`npx craco test --watchAll=false`, `REACT_APP_BACKEND_URL=`
+  empty), three new: the message clearing on the first edit, the remove control carrying `h-11 w-11`, and the
+  hero's trust line containing no `book`. Build compiles (`npx craco build`). Backend not run - no
+  `DATABASE_URL`, no backend file touched
+- **Mail and texts - what is actually true, and why this session cannot change it.** `GET /api/health` on
+  `t4.up.railway.app` answers `{"status":"ok","database":"connected","migration_revision":"0019",
+  "environment":"staging","email":{"transport":"console","delivers":false}}`, so mail still prints to the
+  server log: it needs an SMTP app password entered in `/admin/settings` -> **Send a test**, and the
+  repository never holds it. Texts are not a credential away, they are unbuilt: `grep -ri twilio` over
+  `backend` and `frontend/src` finds only SendGrid's SMTP documentation link in `email_settings.py`, and there
+  is no SMS sender, no opt-in column, no STOP handler and no Twilio client anywhere. Phase 2's Twilio slice
+  plus an Account SID, an Auth Token and a Canadian sending number (collected through the platform's secure
+  secrets card, never a file or chat) are both required, so nothing about texts can be shipped from here
+- Commands run: `npx craco test --watchAll=false` (ShopPage and CityHero 44 passed, whole suite 331 across
+  31), `npx craco build` (compiles), `curl https://t4.up.railway.app/api/health`, `python3
+  scripts/agent_log_check.py`
+- Blockers / risks: the repairs are unit-tested, not seen. The browser walk at 390px against
+  `test-shop-hamilton` is still the missing step, and the 80px thumbnail with a 44px badge should be looked at
+  on a phone before it is believed
+- Decisions / approvals: none beyond the repairs Sam named. The landing page's "You are not booked until the
+  shop confirms a time" is left as it is: it states a booking does not exist, which is what the rule asks
+- Next action: walk `/shop/<token>` at 390px, then the last page defect (show the brand tier only once a brand
+  is typed); separately, the SMTP app password is what turns mail on
 - Snapshot updated: yes

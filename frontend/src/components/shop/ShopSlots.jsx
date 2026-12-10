@@ -309,18 +309,20 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
                 <img
                   src={photoSrc(photo.url)}
                   alt={`${offer.brand} ${offer.package_label}, picture ${index + 1}`}
-                  className="h-16 w-16 rounded-lg border object-cover"
+                  className="h-20 w-20 rounded-lg border object-cover"
                   loading="lazy"
                 />
                 {offer.state !== "paused" && (
+                  // 44px, the same tap target as the rest of the page: a thumb on a phone at a
+                  // counter is not a mouse (AG-0120).
                   <button
                     type="button"
                     onClick={() => removePhoto(photo)}
-                    className="t4t-focus absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border bg-card shadow-sm"
+                    className="t4t-focus absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center rounded-full border bg-card shadow-sm"
                     aria-label={`Remove picture ${index + 1}`}
                     data-testid={`shop-offer-photo-remove-${photo.id}`}
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
               </li>
@@ -387,7 +389,12 @@ function EmptySlot({ token, packageType, number, open, prefill, onOpen, onClose,
     ref.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }, [open, prefill]);
 
-  const set = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  // Any edit is an attempt to fix what the message complained about, so the message goes as soon as
+  // the shop starts typing. It comes back on the next save if it is still true (AG-0120).
+  const set = (field, value) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setProblem("");
+  };
   const size = normalizeSize(form.tire_size);
   const cents = priceToCents(form.price_all_in);
   const tier = form.brand_tier || guessBrandTier(form.brand, wellKnown);
