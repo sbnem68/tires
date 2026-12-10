@@ -3,6 +3,19 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 18:50 EST (23:50 UTC, AG-0116 - **the quote page now says what happened to the
+email, and can send it again.** This is ROADMAP §12e slice 2, on `feat/quote-email-resend` from
+`66bf05e`, unmerged and undeployed. `GET /api/public/quotes/<token>` carries an `email` block -
+`on_file`, `masked_to` (`d•••@example.com`), `emailed`, `sent_at`, `can_resend` - and
+`POST /api/public/quotes/<token>/resend` re-sends the identical message to the address already on the
+lead, limited to 3 an hour per quote by a digest of the token rather than the token itself. `emailed` is
+true only for a message that left by SMTP, so a staging console send is never described as an email the
+driver received. Frontend **312 passed across 29 suites** (6 new on `QuotePage`) and the production build
+compiles. Backend **not run locally**: this sandbox has no `DATABASE_URL`, no Postgres and no
+backend dependencies, so the new route and tests compile but carry no test result. `main` is still
+`66bf05e`; nothing was merged or deployed. Next action: run `cd backend && python -m pytest -n 0 -q`
+where a database exists, then review the PR. Slice 1 still waits on the SMTP app password.
+
 Updated: 2026-12-10, 14:40 EST (19:40 UTC, AG-0115 - **#29 is merged and the card is live on the host.**
 `main` is `66bf05e`; Railway redeployed, and the host answered 502 during the restart before returning 200
 with `0019`, `environment: "staging"`, console mailbox. The served bundle moved `main.0f2dd6b0.js` ->

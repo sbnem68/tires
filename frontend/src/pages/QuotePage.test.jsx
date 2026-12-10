@@ -274,3 +274,89 @@ test("says nothing about notice once the shop has named a time", async () => {
   expect(container.querySelector('[data-testid="quote-appointment"]').textContent)
     .toContain("Friday, December 11");
 });
+
+// ------------------------------------------------------- what happened to the email (AG-0116)
+
+const emailed = (overrides = {}) => ({
+  on_file: true,
+  masked_to: "d•••@example.com",
+  emailed: true,
+  sent_at: "2026-12-09T15:05:00+00:00",
+  can_resend: true,
+  ...overrides,
+});
+
+test("says we emailed the quote, with the address masked", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({ email: emailed() }) });
+  await render();
+  const line = container.querySelector('[data-testid="quote-email-line"]');
+  expect(line.textContent).toContain("We emailed this quote to d•••@example.com");
+  expect(text()).not.toContain("dana@example.com");
+  expect(container.querySelector('[data-testid="quote-resend"]').textContent)
+    .toBe("Email it to me again");
+});
+
+test("does not claim an email left when only the console transport had it", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({ email: emailed({ emailed: false }) }) });
+  await render();
+  const line = container.querySelector('[data-testid="quote-email-line"]');
+  expect(line.textContent).toContain("We couldn’t email this quote to d•••@example.com");
+  expect(line.textContent).toContain("this page is your copy");
+  expect(line.textContent).not.toContain("We emailed this quote");
+});
+
+test("resends once and says it went again", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({ email: emailed() }) });
+  await render();
+  axios.post.mockResolvedValueOnce({
+    data: { email: emailed({ sent_at: "2026-12-09T16:00:00+00:00" }), delivery: { ok: true, error: null } },
+  });
+
+  const button = container.querySelector('[data-testid="quote-resend"]');
+  await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await act(async () => { await Promise.resolve(); });
+
+  expect(axios.post).toHaveBeenCalledWith(`/api/public/quotes/${token}/resend`);
+  expect(container.querySelector('[data-testid="quote-resend-note"]').textContent)
+    .toBe("Sent again to d•••@example.com.");
+});
+
+test("a resend that still does not leave says so instead of pretending", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({ email: emailed({ emailed: false }) }) });
+  await render();
+  axios.post.mockResolvedValueOnce({
+    data: { email: emailed({ emailed: false }), delivery: { ok: false, error: "SMTPAuthenticationError" } },
+  });
+
+  const button = container.querySelector('[data-testid="quote-resend"]');
+  await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await act(async () => { await Promise.resolve(); });
+
+  const note = container.querySelector('[data-testid="quote-resend-note"]').textContent;
+  expect(note).toContain("still hasn’t gone out");
+  expect(note).toContain("This page is your copy");
+});
+
+test("a refused resend shows the reason and keeps the quote", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({ email: emailed() }) });
+  await render();
+  axios.post.mockRejectedValueOnce({
+    response: { status: 429, data: { detail: "We have just sent that a few times. Give it a few minutes, then try again." } },
+  });
+
+  const button = container.querySelector('[data-testid="quote-resend"]');
+  await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await act(async () => { await Promise.resolve(); });
+
+  expect(container.querySelector('[data-testid="quote-resend-problem"]').textContent)
+    .toContain("few times");
+  expect(container.querySelector('[data-testid="quote-accept"]')).not.toBeNull();
+});
+
+test("says nothing about email when no address is on file", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    email: { on_file: false, masked_to: "", emailed: false, sent_at: null, can_resend: false },
+  }) });
+  await render();
+  expect(container.querySelector('[data-testid="quote-email"]')).toBeNull();
+});

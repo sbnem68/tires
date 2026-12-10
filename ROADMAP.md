@@ -1781,6 +1781,13 @@ costs a shop its visibility for a day. The obvious fix (keep the old price live 
 needs a pending-price column and therefore a migration, so it is deliberately not done. It is a decision,
 not a defect: AG-0094 raised it and it is still unanswered.
 
+**Status against these three (2026-12-10, AG-0116):** slice 2 is built on `feat/quote-email-resend` and
+not yet merged or deployed. `GET /api/public/quotes/<token>` now carries an `email` block (masked address,
+whether a message actually left, when) and `POST /api/public/quotes/<token>/resend` sends the identical
+link again, rate limited per quote. "Emailed" is true only for a message that left by SMTP, so the page
+never claims a delivery the console transport only logged. Slice 1 is still blocked on the SMTP app
+password and remains first in order; slice 3 is unchanged.
+
 ## Recovery implementation note (2026-12-09)
 
 The 2026-12-08 recovery plan is implemented and merged to `main`. Checkpoint 3: manual entry, the exact Wheel-Size embed and the handoff to Step 4 are in; the widget shows "Domain Not Authorized" until the preview and production domains are authorised with Wheel-Size, and automatic capture of the widget selection is not built (event names undocumented). Checkpoints 4, 5 and 6 were completed on `main` on 2026-12-09 and are wired end to end; see the change-log entry above. Not approved: Checkpoints 2, 3, 4, 5 and 6 all need Sam's sign-off. No production launch is authorised. A Railway staging host (`t4.up.railway.app`, not `t4t`) serves `main` and is measured at `0016`; it is staging, not a launch, and every offer on it is demo data.

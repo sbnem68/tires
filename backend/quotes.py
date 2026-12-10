@@ -209,6 +209,62 @@ def checked(session: Session, lead: Lead) -> dict:
     }
 
 
+def mask_email(address: Optional[str]) -> str:
+    """``j•••@gmail.com``: enough that a driver recognises their own address, not enough to harvest
+    one from a link that was forwarded. The full address never leaves the server on this path."""
+    address = (address or "").strip()
+    if "@" not in address:
+        return ""
+    local, _, domain = address.partition("@")
+    if not local:
+        return ""
+    return f"{local[0]}•••@{domain}" if domain else ""
+
+
+def _last_quote_email(session: Session, quote: Quote) -> Optional[LeadEvent]:
+    """The most recent send of this quote's link, so the page can say what actually happened to it
+    rather than assuming the message arrived because we asked for it."""
+    return session.scalars(
+        select(LeadEvent)
+        .where(LeadEvent.lead_id == quote.lead_id,
+               LeadEvent.event_type.in_(("quote_sent", "quote_resent")))
+        .order_by(LeadEvent.created_at.desc(), LeadEvent.id.desc())
+    ).first()
+
+
+def _emailed(payload: dict) -> bool:
+    """True only when a message actually left through a real mailbox.
+
+    The console transport writes to a log, so on staging nothing reaches the driver. A page that says
+    "we emailed you" while mail is going to a log is the exact untruth this slice exists to remove.
+    """
+    return bool(payload.get("delivered")) and payload.get("transport") == "smtp"
+
+
+def email_state(session: Session, quote: Quote, lead: Optional[Lead]) -> dict:
+    """What the driver is told about the email: whether we have an address, what left, and whether
+    they can ask for it again. The token holder may read this and nothing more about the contact."""
+    address = (lead.email or "").strip() if lead is not None else ""
+    last = _last_quote_email(session, quote) if lead is not None else None
+    payload = (last.payload or {}) if last is not None else {}
+    attempted_at = None
+    if last is not None:
+        attempted_at = _aware(last.created_at)
+    elif quote.sent_at is not None:
+        attempted_at = _aware(quote.sent_at)
+    expires_at = _aware(quote.expires_at)
+    live = quote.status == "sent" and (expires_at is None or expires_at > _now())
+    return {
+        "on_file": bool(address),
+        "masked_to": mask_email(address),
+        # True only when a message left through SMTP. On the console transport this stays false,
+        # because a log line is not an email and the driver would be waiting for nothing.
+        "emailed": _emailed(payload),
+        "sent_at": attempted_at.isoformat() if attempted_at else None,
+        "can_resend": bool(address) and live,
+    }
+
+
 def create(session: Session, lead: Lead, body: Optional[dict] = None,
            actor: str = "operator") -> dict:
     """Draw the driver-facing quote from what the shop confirmed.
@@ -417,6 +473,21 @@ def state(session: Session, lead: Lead) -> dict:
 # but this one quote. The public payload therefore carries what a driver needs to decide - the set,
 # the all-in price, the shop and where it is - and nothing about the pipeline behind it.
 
+def _deliver_link(session: Session, quote: Quote, lead: Lead) -> dict:
+    """Compose and send the driver's link. One place, so the first send and a resend say the same
+    words about the same set; a resend that drifted from the original message would be its own bug."""
+    import notifications
+
+    shop = session.get(Shop, quote.shop_id)
+    city = session.get(City, lead.requested_city_id)
+    shop_name = shop.name if shop else "the shop"
+    offer = session.get(ShopOffer, quote.offer_id) if quote.offer_id else None
+    return notifications.send_driver_quote(
+        lead, quote, shop_name, city.name if city else "",
+        city.timezone if city and city.timezone else "America/Toronto",
+        inclusions=inclusions(offer), checked=checked(session, lead))
+
+
 def send_link(session: Session, quote: Quote) -> dict:
     """Email the driver their quote link.
 
@@ -438,14 +509,7 @@ def send_link(session: Session, quote: Quote) -> dict:
     if quote.status == "accepted":
         raise QuoteError("The driver has already accepted this quote.", 409)
 
-    shop = session.get(Shop, quote.shop_id)
-    city = session.get(City, lead.requested_city_id)
-    shop_name = shop.name if shop else "the shop"
-    offer = session.get(ShopOffer, quote.offer_id) if quote.offer_id else None
-    delivery = notifications.send_driver_quote(
-        lead, quote, shop_name, city.name if city else "",
-        city.timezone if city and city.timezone else "America/Toronto",
-        inclusions=inclusions(offer), checked=checked(session, lead))
+    delivery = _deliver_link(session, quote, lead)
 
     if quote.status == "draft":
         quote.status = "sent"
@@ -456,6 +520,40 @@ def send_link(session: Session, quote: Quote) -> dict:
     session.flush()
     return {"quote": serialize(quote), "link": notifications.quote_link(quote),
             "delivery": {k: delivery.get(k) for k in ("to", "subject", "transport", "ok", "error")}}
+
+
+def resend_link(session: Session, token: str) -> dict:
+    """The driver asking, from their own page, for the same link to be sent again.
+
+    The reason this exists is mundane and real: mail is delayed, filtered, or landed in a folder the
+    driver does not look at. Before this, their only route back to the price was a phone call. Nothing
+    here is a new promise - it is the same message, to the same address, about the same quote - so the
+    only guard is that the quote must still be live and the address must exist. The caller is rate
+    limited in the route; this function is the honest part.
+    """
+    quote = by_token(session, token)
+    lead = session.get(Lead, quote.lead_id)
+    if lead is None:
+        raise QuoteError("That quote link is not valid. Ask for a fresh one.", 404)
+    expire_stale(session, lead)
+    if quote.status == "accepted":
+        raise QuoteError("You have already accepted this quote, so there is nothing left to send.", 409)
+    if quote.status == "expired":
+        raise QuoteError("This quote has expired. Ask us for a current price.", 409)
+    if quote.status != "sent":
+        raise QuoteError("This quote is no longer the one on offer. Ask for a fresh link.", 409)
+    if not (lead.email or "").strip():
+        raise QuoteError("We do not have an email address for you, so there is nowhere to send it.", 409)
+
+    delivery = _deliver_link(session, quote, lead)
+    _event(session, lead, "quote_resent", actor="driver", payload={
+        "quote_id": str(quote.id), "channel": "email", "transport": delivery.get("transport"),
+        "delivered": bool(delivery.get("ok")), "error": delivery.get("error")})
+    session.flush()
+    # The address itself is deliberately absent: the token holder gets the masked form and the
+    # outcome, which is all the page prints.
+    return {"email": email_state(session, quote, lead),
+            "delivery": {"ok": bool(delivery.get("ok")), "error": delivery.get("error")}}
 
 
 def recheck_state(session: Session, quote: Quote, lead: Optional[Lead]) -> dict:
@@ -653,6 +751,9 @@ def public_state(session: Session, quote: Quote) -> dict:
         # One tap to ask us to confirm a price that has aged, so interest does not have to become a
         # phone call the driver will not make.
         "recheck": recheck_state(session, quote, lead),
+        # What happened to the email, so the page can say it truthfully and offer to send it again.
+        # Masked on purpose: this payload travels to whoever holds the link.
+        "email": email_state(session, quote, lead),
     }
 
 

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Clock, MapPin, Phone, X } from "lucide-react";
+import { CheckCircle2, Clock, Mail, MapPin, Phone, X } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { Seo } from "@/components/site/Seo";
-import { acceptQuote, getQuote, quoteProblem, requestRecheck } from "@/lib/quoteApi";
+import { acceptQuote, getQuote, quoteProblem, requestRecheck, resendQuote } from "@/lib/quoteApi";
 import { formatPhone } from "@/lib/contact";
 
 /**
@@ -76,6 +76,52 @@ function CheckedLine({ checked, shopName }) {
   );
 }
 
+/**
+ * What happened to the email we sent. Two things matter here: it never says a message arrived when it
+ * did not, and it always leaves the driver a way back to the price. A quote whose mail was filtered
+ * used to be a phone call; now it is one tap.
+ */
+function EmailLine({ email, sending, note, problem, onResend }) {
+  if (!email?.on_file) return null;
+  const sent = email.sent_at ? when(email.sent_at) : "";
+  return (
+    <div className="mt-6 rounded-2xl border bg-muted/40 p-4" data-testid="quote-email">
+      <p className="flex items-start gap-2 text-sm" data-testid="quote-email-line">
+        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span>
+          {email.emailed
+            ? `We emailed this quote to ${email.masked_to}${sent ? ` ${sent}` : ""}.`
+            : `We couldn’t email this quote to ${email.masked_to} yet, so this page is your copy.`}
+        </span>
+      </p>
+      <p className="mt-2 pl-6 text-xs text-muted-foreground">
+        {email.emailed
+          ? "If it hasn’t arrived, check your spam folder or send it again."
+          : "Try sending it again, or show this page at the shop."}
+      </p>
+      {email.can_resend && (
+        <button
+          type="button"
+          onClick={onResend}
+          disabled={sending}
+          className="t4t-btn-secondary t4t-focus mt-3 ml-6 min-h-[40px] px-4 disabled:opacity-60"
+          data-testid="quote-resend"
+        >
+          {sending ? "Sending…" : "Email it to me again"}
+        </button>
+      )}
+      {note && (
+        <p className="mt-2 pl-6 text-sm font-medium" data-testid="quote-resend-note">{note}</p>
+      )}
+      {problem && (
+        <p className="mt-2 pl-6 text-sm font-medium text-red-600" role="alert" data-testid="quote-resend-problem">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Row({ label, value, testId }) {
   if (!value) return null;
   return (
@@ -96,6 +142,9 @@ export default function QuotePage() {
   const [checking, setChecking] = useState(false);
   const [checkProblem, setCheckProblem] = useState("");
   const [checkAsked, setCheckAsked] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendNote, setResendNote] = useState("");
+  const [resendProblem, setResendProblem] = useState("");
 
   const load = useCallback(() => {
     let live = true;
@@ -133,6 +182,21 @@ export default function QuotePage() {
       })
       .catch((error) => setCheckProblem(quoteProblem(error)))
       .finally(() => setChecking(false));
+  };
+
+  const resend = () => {
+    setResending(true);
+    setResendProblem("");
+    setResendNote("");
+    resendQuote(token)
+      .then((data) => {
+        setQuote((previous) => (previous ? { ...previous, email: data.email } : previous));
+        setResendNote(data?.email?.emailed
+          ? `Sent again to ${data.email.masked_to}.`
+          : "It still hasn’t gone out. This page is your copy — try again in a few minutes.");
+      })
+      .catch((error) => setResendProblem(quoteProblem(error)))
+      .finally(() => setResending(false));
   };
 
   const recheck = quote?.recheck;
@@ -177,6 +241,14 @@ export default function QuotePage() {
                 ? `${shop ? shop.name : "The shop"} has your acceptance and will expect you at your appointment. Pay the shop when you arrive.`
                 : `${shop ? shop.name : "The shop"} confirmed these tires and this price. Nothing is paid yet.`}
             </p>
+
+            <EmailLine
+              email={quote.email}
+              sending={resending}
+              note={resendNote}
+              problem={resendProblem}
+              onResend={resend}
+            />
 
             <section className="mt-6 rounded-2xl border bg-card p-6" aria-labelledby="quote-set">
               <h2 id="quote-set" className="font-heading text-lg font-semibold">
