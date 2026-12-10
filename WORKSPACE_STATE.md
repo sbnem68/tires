@@ -3,7 +3,26 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
-Updated: 2026-12-10, 13:05 EST (AG-0102 - the access portal was writing nothing. `db.get_session` closes
+Updated: 2026-12-10, 12:55 EST (17:55 UTC, AG-0105 - **PR #23 and #22 are merged and on `main`.** `main`
+is `cf7d1ac`: the access portal now commits its writes (a link, its email row and any desk session survive
+the request that made them), and the public site carries the two entry points - a "Shops and desk staff"
+band under Locations, the same two links in the footer of every page, and `?mode=` deep links into
+`/access`. The host answers `/api/health` `0018` (neither PR carried a migration) and
+`POST /api/access/admin` mints instead of failing. Migration `0019` (RLS on the five tables `0012`
+predates) is on `chore/rls-guard-0019`, PR **#24**, waiting)
+
+Updated (previous, AG-0104): 2026-12-10, 12:52 EST (17:52 UTC, AG-0104 - the RLS gap closed. Six tables in `public` had
+`rowsecurity = false`: `access_links`, `admin_sessions`, `email_messages`, `email_settings`, `shop_nudges`
+and `alembic_version`. The first five are application data, and two of them hold hashes of live
+sign-in links and live desk sessions, readable with the anon key - the exact defect `0012` closed and
+`0015` to `0018` reopened by adding tables after it. Migration **`0019`** turns RLS on for those five,
+creates no policies (same reasoning as `0012`: table owner bypasses, anon gets nothing), and
+`backend/tests/test_rls_guard.py` now reads `pg_tables` and fails the suite if any table but
+`alembic_version` is open, so `0020` cannot repeat it quietly. Local database at `0019`; host still `0018`
+until PR **#24** merges. Backend 536 passed / 42 failed - the same 42 local-data failures as before,
+plus the two new passes)
+
+Updated (previous, AG-0102): 2026-12-10, 12:35 EST (AG-0102 - the access portal was writing nothing. `db.get_session` closes
 without committing and `/api/access/*` never called `session.commit()`, so every minted link, its email
 row and any admin session were rolled back when the request closed: on the host `POST
 /api/access/admin` answered "check the log" while `access_links` stayed at 0 rows, and a token-authenticated
