@@ -52,8 +52,14 @@ const TIRE_TYPES = [
 const INPUT = "t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base";
 const BTN_SECONDARY = "t4t-focus inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold";
 
-/** The driver's card for a slot, built from what the shop typed, so the preview is never a guess. */
-export function previewOffer({ packageType, size, brand, brandTier, condition, cents, shop, photos = [] }) {
+/**
+ * The driver's card for a slot, built from what the shop typed, so the preview is never a guess.
+ *
+ * A preview carries only the confirmation date the price really has. An empty slot has none, so the
+ * card's trust line is absent and `DriverPreview` says why underneath, instead of stamping "Confirmed
+ * by the shop today" on a price nobody has confirmed yet (AG-0119).
+ */
+export function previewOffer({ packageType, size, brand, brandTier, condition, cents, shop, photos = [], confirmedAt = null }) {
   const tires = PACKAGE_COPY[packageType]?.tires || 4;
   return {
     id: "preview",
@@ -67,12 +73,14 @@ export function previewOffer({ packageType, size, brand, brandTier, condition, c
     includes: [`${tires} tires`, "Mounting", "Balancing", "Disposal", "Taxes"],
     shop_name: shop?.name || "Your shop",
     city_name: shop?.city || "",
-    freshness: { confirmed_at: new Date().toISOString() },
+    preview: true,
+    freshness: confirmedAt ? { confirmed_at: confirmedAt } : {},
     photos,
   };
 }
 
 function DriverPreview({ offer, testId }) {
+  const dated = Boolean(offer?.freshness?.confirmed_at);
   return (
     <div className="mt-3" data-testid={testId}>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -81,6 +89,12 @@ function DriverPreview({ offer, testId }) {
       <div className="pointer-events-none select-none" aria-hidden="true">
         <DriverCard offer={offer} index={0} />
       </div>
+      {offer?.preview && !dated && (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid={`${testId}-no-date`}>
+          A driver’s card carries the date the shop last confirmed the price. This price has no date
+          yet, so drivers do not see it until it is saved and confirmed.
+        </p>
+      )}
     </div>
   );
 }
@@ -122,8 +136,23 @@ function PhotoPickers({ onFiles, disabled, testId }) {
   );
 }
 
-function photoLine(count, rules) {
+/**
+ * What the shop is told about its pictures, in the state the price is actually in (AG-0119).
+ *
+ * Only a price drivers can see may promise drivers. A draft says "once this price shows"; a
+ * taken-down price says nothing about drivers at all, because there are none to speak of.
+ */
+function photoLine(count, rules, state) {
   const min = rules?.minimum ?? 3;
+  const photos = count === 1 ? "photo" : "photos";
+  if (state === "paused") {
+    return count === 0 ? "No photos yet." : `${count} ${photos}.`;
+  }
+  if (state === "draft") {
+    return count === 0
+      ? `No photos yet. Add ${min} or more, and drivers see them once this price shows.`
+      : `${count} of ${min} photos. Drivers see them once this price shows.`;
+  }
   if (count === 0) return `No photos yet. Add ${min} or more to stand out: tread, sidewall and the size stamp.`;
   if (count < min) return `${count} of ${min} photos. Add ${min - count} more to stand out.`;
   return `${count} photos. Drivers see these on your price.`;
@@ -155,7 +184,10 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
   const [uploading, setUploading] = useState("");
   const [photoProblem, setPhotoProblem] = useState("");
   const needsTap = offer.needs_confirmation;
-  const canConfirm = offer.state !== "draft";
+  // A draft waits for a person and a taken-down price is out of the list: neither can be confirmed
+  // from here, and the backend never republishes a paused price, so offering the button would be a
+  // control that visibly does nothing (AG-0119).
+  const canConfirm = offer.state !== "draft" && offer.state !== "paused";
   const canPause = offer.state === "live" || offer.state === "expiring" || offer.state === "unconfirmed";
   const max = rules?.maximum ?? 11;
   const list = photos || [];
@@ -296,7 +328,7 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
           </ul>
         )}
         <p className="mb-2 text-xs text-muted-foreground" data-testid={`shop-offer-photo-line-${offer.id}`}>
-          {uploading || photoLine(list.length, rules)}
+          {uploading || photoLine(list.length, rules, offer.state)}
         </p>
         {offer.state !== "paused" && (
           <PhotoPickers onFiles={addPhotos} disabled={Boolean(uploading)} testId={`shop-offer-photo-${offer.id}`} />
@@ -320,7 +352,7 @@ function FilledSlot({ token, offer, photos, rules, shop, busy, onConfirm, onPaus
           offer={previewOffer({
             packageType: offer.package_type, size: offer.tire_size, brand: offer.brand,
             brandTier: offer.brand_tier, condition: offer.condition, cents: offer.price_all_in_cents,
-            shop, photos: list,
+            shop, photos: list, confirmedAt: offer.confirmed_at,
           })}
         />
       )}

@@ -1,3 +1,16 @@
+Updated: 2026-12-10, 16:50 EST (21:50 UTC, AG-0119 - **the preview stops inventing a confirmation date,
+and the shop page stops claiming what a price is not doing.** `previewOffer` now carries only a price's real
+`confirmed_at`; an empty slot's preview has none, so the card shows no trust line and a sentence underneath
+says why, while a filled slot passes the price's own date and keeps the real "Confirmed by the shop ..." line.
+`photoLine` speaks per state - a draft says drivers will see the photos once the price shows, a taken-down
+price says nothing about drivers - and a taken-down price no longer offers "Still this price" or "Change
+price", because re-confirming never republishes a paused offer. The weekly tap is now "1 needs a tap".
+Frontend **328 passed across 30 suites** (six new) measured with `npx craco test --watchAll=false` and
+`REACT_APP_BACKEND_URL=` empty; build compiles. Nothing merged, nothing deployed, `main` still `8674e30`.
+Still open from the handoff's browser list: the stale empty-slot validation message, the 24px photo remove
+target, the tier summary before a brand is typed, and the `/hamilton` "Booked only once the shop confirms"
+line. Next action: walk `/shop/<token>` at 390px against `test-shop-hamilton`.
+
 # Tires4Today Workspace State
 
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the

@@ -363,8 +363,8 @@ export default function ShopPage() {
                 {summary.needs_confirmation > 0 && (
                   <>
                     {" "}
-                    <strong data-testid="shop-summary-needing">{summary.needs_confirmation}</strong> need a
-                    tap this week.
+                    <strong data-testid="shop-summary-needing">{summary.needs_confirmation}</strong>{" "}
+                    {summary.needs_confirmation === 1 ? "needs a tap" : "need a tap"} this week.
                   </>
                 )}
               </p>
