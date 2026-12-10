@@ -7,7 +7,8 @@
 # logic, so the runbook still lives in backend/receipt.py.
 #
 # Two repository secrets arm it:
-#   ADMIN_BASE_URL     e.g. https://t4t.up.railway.app   (no trailing slash)
+#   ADMIN_BASE_URL     e.g. https://t4.up.railway.app    (no trailing slash; the app answers on t4,
+#                      not t4t - the latter is a Railway "Application not found" page)
 #   SCHEDULER_TOKEN    the token printed once by: python -m adminauth --name "Monday receipts" \
 #                                                      --role scheduler
 # Until both exist the workflow stops at the first step with a sentence rather than a stack trace.

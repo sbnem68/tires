@@ -6,7 +6,8 @@
 # which the admin API refuses on every route except the receipt and nudge endpoints) and no business logic.
 #
 # Two repository secrets arm it, the same two the Monday run uses:
-#   ADMIN_BASE_URL     e.g. https://t4t.up.railway.app   (no trailing slash)
+#   ADMIN_BASE_URL     e.g. https://t4.up.railway.app    (no trailing slash; the app answers on t4,
+#                      not t4t - the latter is a Railway "Application not found" page)
 #   SCHEDULER_TOKEN    the token printed once by: python -m adminauth --name "Daily nudges" \
 #                                                      --role scheduler
 # Until both exist the workflow stops at the first step with a sentence rather than a stack trace.
