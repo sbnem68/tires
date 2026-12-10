@@ -236,3 +236,62 @@ def test_a_test_with_no_address_anywhere_is_refused_with_a_sentence(client):
     response = client.post("/api/admin/settings/email/test", json={}, headers=ADMIN)
     assert response.status_code == 422
     assert "address" in response.json()["detail"]["message"].lower()
+
+
+# --------------------------------------------------------------------------- choosing a provider
+#
+# A mailbox is five values that each provider publishes on a help page, and the desk should not have to
+# read four of them. The picker is reference data, not a vendor lock-in: `custom` is always there, and
+# a preset saves through the same validation as a hand-typed host.
+
+def test_the_picker_is_reference_data_and_always_offers_a_way_to_type_it_yourself(client):
+    body = client.get("/api/admin/settings/email/providers", headers=ADMIN).json()
+    keys = [entry["key"] for entry in body["providers"]]
+    assert "custom" in keys
+    assert len(keys) == len(set(keys)), "a duplicated key would shadow a provider in the form"
+    for entry in body["providers"]:
+        # Every entry the form renders needs all of these, or the picker breaks on that row alone.
+        assert {"key", "label", "host", "port", "tls", "user", "user_hint", "note", "docs"} <= set(entry)
+        assert isinstance(entry["port"], int) and 1 <= entry["port"] <= 65535
+        assert isinstance(entry["tls"], bool)
+    # Nothing here is a credential: a preset is a host and a hint, never a secret.
+    assert not any("password" in field for entry in body["providers"] for field in entry)
+
+
+def test_picking_a_provider_fills_values_that_save_and_deliver(client, session):
+    providers = client.get("/api/admin/settings/email/providers", headers=ADMIN).json()["providers"]
+    resend = next(entry for entry in providers if entry["key"] == "resend")
+    payload = {
+        "transport": "smtp",
+        "smtp_host": resend["host"],
+        "smtp_port": resend["port"],
+        "smtp_user": resend["user"],
+        "smtp_password": "re_test_key",
+        "smtp_use_tls": resend["tls"],
+        "email_from": "Tires4Today <no-reply@tires4today.ca>",
+    }
+    response = client.put("/api/admin/settings/email", json=payload, headers=ADMIN)
+    assert response.status_code == 200, response.text
+    assert response.json()["delivers"] is True
+    row = session.get(EmailSettings, 1)
+    assert row.smtp_host == "smtp.resend.com" and row.smtp_port == 587 and row.smtp_use_tls is True
+    assert notifications.transport_name() == "smtp"
+
+
+# --------------------------------------------------------------------------- saying it out loud
+
+def test_the_health_probe_says_whether_mail_can_leave(client):
+    """A deployment that records every message and sends none is a state the outside can now see.
+
+    The probe is public, so it says only the transport's name and a boolean - never a host, an address
+    or anything that could be replayed.
+    """
+    before = client.get("/api/health").json()["email"]
+    assert before == {"transport": "console", "delivers": False}
+
+    client.put("/api/admin/settings/email", json=MAILBOX, headers=ADMIN)
+    after = client.get("/api/health").json()
+    assert after["status"] == "ok"
+    assert after["email"] == {"transport": "smtp", "delivers": True}
+    for leaked in ("smtp.postmarkapp.com", "s3cret-token", "sam@tires4today.ca"):
+        assert leaked not in str(after)

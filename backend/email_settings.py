@@ -64,6 +64,122 @@ ENV_NAMES: dict[str, str] = {
 TEXT_FIELDS = ("smtp_host", "smtp_user", "email_from", "email_reply_to", "desk_email", "public_app_url")
 TRANSPORTS = ("auto", "smtp", "console", "none")
 
+# --------------------------------------------------------------------------- providers
+#
+# A mailbox is five values, and every provider publishes them on a help page that a shop owner will not
+# find. These presets are not credentials and not a provider lock-in: each one is the host, the port,
+# whether the connection speaks STARTTLS, and what the username is *meant* to be. Choosing one fills the
+# form; the password is always typed by a person, and `custom` is the escape hatch for a provider that is
+# not here, so nothing in the product assumes a vendor.
+#
+# `user` is filled into the username field only when it is a literal the provider documents (SendGrid's
+# `apikey`, Resend's `resend`). Where the username is account-specific the field is left for the person,
+# and `user_hint` says what to put there.
+PROVIDERS: tuple[dict, ...] = (
+    {
+        "key": "resend",
+        "label": "Resend",
+        "host": "smtp.resend.com",
+        "port": 587,
+        "tls": True,
+        "user": "resend",
+        "user_hint": "The username is the literal word resend.",
+        "note": "The password is an API key. The From address must be on a domain you have verified in Resend.",
+        "docs": "https://resend.com/docs/send-with-smtp",
+    },
+    {
+        "key": "postmark",
+        "label": "Postmark",
+        "host": "smtp.postmarkapp.com",
+        "port": 587,
+        "tls": True,
+        "user": "",
+        "user_hint": "Your server token, entered twice: as the username and as the password.",
+        "note": "The From address must be a signature you have confirmed in Postmark.",
+        "docs": "https://postmarkapp.com/support/article/617-how-do-i-send-email-with-postmark",
+    },
+    {
+        "key": "sendgrid",
+        "label": "SendGrid",
+        "host": "smtp.sendgrid.net",
+        "port": 587,
+        "tls": True,
+        "user": "apikey",
+        "user_hint": "The username is the literal word apikey.",
+        "note": "The password is an API key with mail send permission. Verify the sender domain first.",
+        "docs": "https://www.twilio.com/docs/sendgrid/for-developers/sending-email/integrating-with-the-smtp-api",
+    },
+    {
+        "key": "mailgun",
+        "label": "Mailgun",
+        "host": "smtp.mailgun.org",
+        "port": 587,
+        "tls": True,
+        "user": "",
+        "user_hint": "The SMTP login for your domain, usually postmaster@your-domain.",
+        "note": "Mailgun refuses a From address on a domain that is not in your account.",
+        "docs": "https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-smtp",
+    },
+    {
+        "key": "ses",
+        "label": "Amazon SES",
+        "host": "email-smtp.us-east-1.amazonaws.com",
+        "port": 587,
+        "tls": True,
+        "user": "",
+        "user_hint": "An SMTP username from the SES console in your region; change the region in the host if it is not us-east-1.",
+        "note": "A new SES account is in the sandbox and only sends to verified addresses until production access is granted.",
+        "docs": "https://docs.aws.amazon.com/ses/latest/dg/smtp-connect.html",
+    },
+    {
+        "key": "google",
+        "label": "Google Workspace or Gmail",
+        "host": "smtp.gmail.com",
+        "port": 587,
+        "tls": True,
+        "user": "",
+        "user_hint": "The full address, for example desk@your-domain.ca.",
+        "note": "A personal Gmail account needs 2-step verification and an app password; a Workspace admin can also allow SMTP relays.",
+        "docs": "https://support.google.com/a/answer/176600",
+    },
+    {
+        "key": "microsoft",
+        "label": "Microsoft 365",
+        "host": "smtp.office365.com",
+        "port": 587,
+        "tls": True,
+        "user": "",
+        "user_hint": "The full mailbox address.",
+        "note": "The mailbox must have SMTP AUTH enabled by the tenant administrator, or every send is refused.",
+        "docs": "https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365",
+    },
+    {
+        "key": "custom",
+        "label": "Another provider (fill it in by hand)",
+        "host": "",
+        "port": 587,
+        "tls": True,
+        "user": "",
+        "user_hint": "Whatever the provider calls the SMTP username.",
+        "note": "Any host that speaks SMTP on 587 with STARTTLS (or 465 with TLS) works; nothing here is provider-specific.",
+        "docs": "",
+    },
+)
+
+
+def provider(key: str) -> Optional[dict]:
+    """One preset by key, or None. Never raises: the form sends a key that may be stale."""
+    wanted = (key or "").strip().lower()
+    for entry in PROVIDERS:
+        if entry["key"] == wanted:
+            return dict(entry)
+    return None
+
+
+def providers() -> list[dict]:
+    """The picker's list. Copies, so a caller cannot edit the module's own data."""
+    return [dict(entry) for entry in PROVIDERS]
+
 # An address, optionally with a display name: `Sam <sam@tires4today.ca>` and `sam@tires4today.ca` both
 # reach the same inbox, so both are accepted and nothing else is.
 _ADDRESS = re.compile(r"^[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+$")

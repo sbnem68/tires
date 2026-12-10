@@ -11,6 +11,8 @@ from sqlalchemy import func, inspect, select, text
 from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.cors import CORSMiddleware
 
+import email_settings
+import notifications
 import settings
 from db import engine, get_session
 from models import Base, City, Install, Lead, MarketGroup, Prospect, ProvinceConfig, Quote, Shop, ShopOffer
@@ -36,7 +38,21 @@ def health(session: Session = Depends(get_session)):
         logger.error("health check failed: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Database unavailable or not migrated")
     return {"status": "ok", "database": "connected", "migration_revision": revision,
-            "environment": settings.APP_ENV}
+            "environment": settings.APP_ENV, "email": _email_readiness()}
+
+
+def _email_readiness() -> dict:
+    """Whether a message sent right now would reach an inbox, next to the database and the revision.
+
+    The same two facts the settings screen shows, on the probe the host already calls, because "the
+    database is fine and every email is being recorded and never sent" is a state that was previously
+    invisible from outside. It is a transport name and a boolean: never a host, an address, or a secret.
+    A configuration that cannot be read must not fail a liveness check, so it degrades to `unknown`.
+    """
+    try:
+        return {"transport": notifications.transport_name(), "delivers": email_settings.can_deliver()}
+    except Exception:  # noqa: BLE001 - a health check reports, it does not raise
+        return {"transport": "unknown", "delivers": False}
 
 
 @api.get("/system/architecture")

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/admin/AdminNav";
 import { readAdminToken } from "@/lib/adminSession";
-import { adminGetEmailSettings, adminSaveEmailSettings, adminTestEmail } from "@/lib/settingsApi";
+import {
+  adminGetEmailProviders,
+  adminGetEmailSettings,
+  adminSaveEmailSettings,
+  adminTestEmail,
+} from "@/lib/settingsApi";
 
 /**
  * The mailbox, owned from the desk.
@@ -92,6 +97,10 @@ export default function AdminSettingsPage() {
   const [busy, setBusy] = useState(false);
   const [testTo, setTestTo] = useState("");
   const [testResult, setTestResult] = useState(null);
+  // The provider list is reference data: if it cannot be read, the form still works and the fields are
+  // typed by hand, which is exactly what it was before the picker existed.
+  const [providers, setProviders] = useState([]);
+  const [providerKey, setProviderKey] = useState("");
 
   const apply = useCallback((payload) => {
     setState(payload);
@@ -121,6 +130,34 @@ export default function AdminSettingsPage() {
   }, [token, apply]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (!token) return;
+    let alive = true;
+    adminGetEmailProviders(token)
+      .then((body) => { if (alive) setProviders(body?.providers || []); })
+      .catch(() => { if (alive) setProviders([]); });
+    return () => { alive = false; };
+  }, [token]);
+
+  // Choosing a provider fills the four values that provider publishes, and nothing else: the password
+  // is still typed, the From address is still the deployment's own, and the username is only filled
+  // where the provider documents a literal (`apikey`, `resend`) rather than an account-specific value.
+  const chooseProvider = (event) => {
+    const key = event.target.value;
+    setProviderKey(key);
+    setSaved("");
+    const preset = providers.find((entry) => entry?.key === key);
+    if (!preset) return;
+    setForm((current) => ({
+      ...current,
+      smtp_host: preset.host || current.smtp_host,
+      smtp_port: preset.port ?? current.smtp_port,
+      smtp_use_tls: preset.tls !== false,
+      smtp_user: preset.user || current.smtp_user,
+      transport: preset.key === "custom" ? current.transport : "smtp",
+    }));
+  };
 
   const set = (name) => (event) => {
     const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
@@ -169,6 +206,7 @@ export default function AdminSettingsPage() {
   const fields = state?.fields || {};
   const source = (name) => fields[name]?.source;
   const valueOf = (name) => fields[name]?.value || "";
+  const chosenProvider = providers.find((entry) => entry?.key === providerKey);
 
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8" data-testid="admin-settings">
@@ -209,6 +247,36 @@ export default function AdminSettingsPage() {
             The account the product sends as. A host alone is not enough: most providers need a
             username and an app password.
           </p>
+
+          {providers.length > 0 && (
+            <div className="mt-4" data-testid="settings-provider-field">
+              <Field
+                label="Provider"
+                hint="Fills the server, port and username. The password is always typed by hand."
+              >
+                <select className={input} value={providerKey} onChange={chooseProvider}
+                  data-testid="settings-provider">
+                  <option value="">Choose a provider, or fill the fields in yourself</option>
+                  {providers.map((entry) => (
+                    <option key={entry.key} value={entry.key}>{entry.label}</option>
+                  ))}
+                </select>
+              </Field>
+              {chosenProvider && (
+                <div className="mt-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground"
+                  data-testid="settings-provider-note">
+                  <p>{chosenProvider.note}</p>
+                  <p className="mt-1">{chosenProvider.user_hint}</p>
+                  {chosenProvider.docs && (
+                    <a className="mt-1 inline-block font-medium underline" href={chosenProvider.docs}
+                      target="_blank" rel="noreferrer" data-testid="settings-provider-docs">
+                      The provider's own instructions
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Transport" hint="Auto follows the deployment: SMTP if a host is set." source={source("transport")} testId="settings-transport-field">

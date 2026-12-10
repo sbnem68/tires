@@ -86,6 +86,15 @@ Updated by the most recent entry. Keep to one screen.
   exists), but writing it into the repository's CI secrets was **blocked as a scope escalation** and
   waits on Sam's explicit word. Three documents that pointed `ADMIN_BASE_URL` at the dead
   `t4t.up.railway.app` now point at `t4.up.railway.app`)
+- Updated (UTC): 2026-12-10 18:25 by AG-0109 (`main` is `cf7d1ac`; #22 and #23 are merged. The nudge run
+  is **armed and green** (AG-0108): `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` are repository secrets, the
+  scheduler token was rotated, and run `48613181309` succeeded. The link proof AG-0107 could not make is
+  made: `access_links` holds **1** row on Supabase. The host still reports `0018` and
+  `email: console / delivers false`, and the five newer tables still read `rowsecurity = false` there
+  because #24 is unmerged. On this branch: the RLS fix, plus a provider picker on `/admin/settings`, a
+  `providers` endpoint, `email` readiness on `/api/health`, and `docs/EMAIL_SETUP.md`. Backend **565
+  passed / 14 by-design**, frontend **301 across 29 suites**, build compiles. Still missing: an SMTP
+  credential and an address on all four demo shops - Sam is sending those)
 - Updated (previous, AG-0105): 2026-12-10 17:55 by AG-0105 (**#23 and #22 are merged and deployed**, on Sam's "merge 23
   and 22 of course prior to continuing". `main` is `cf7d1ac`: the access portal commits its writes, and
   the landing page carries the shop and desk doors. The host answers `/api/health` `0018` (no new
@@ -5312,3 +5321,91 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   unmerged, and the two CI secrets waiting on Sam's word (AG-0106)
 - Snapshot updated: yes
 - Next action: read `access_links` on Supabase once the connector budget allows, and merge #24
+
+### AG-0108 — 2026-12-10 13:15 EST (18:15 UTC) — The nudge run is armed, and the live link row is proved
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "yes create the secrets" and "check to make sure
+  you get your bearings and continue"
+- Branch / base / HEAD: `feat/email-provider-presets`, cut from `main` `cf7d1ac` then stacked on
+  `chore/rls-guard-0019`. Nothing but this entry and the snapshot changed in this slice
+- Checkpoint / authorisation: CP7 -> configuration. Sam gave the credential explicitly in this message;
+  AG-0106 stopped here and asked, and this is the answer
+- Scope claimed: arm the two repository secrets, prove the run, and close AG-0107's open proof
+- Files changed: `AGENT_LOG.md` and `WORKSPACE_STATE.md` only
+- What was actually done: the "Daily nudges" `scheduler` account already existed on the host with hint
+  `DnjY`, but its token was printed once in a previous session and is unrecoverable by design. So the
+  account was **re-keyed** rather than duplicated: one `UPDATE admin_users` wrote a freshly generated
+  token's SHA-256 and the new hint `ikOw` onto the same row, leaving its id, name and role untouched. The
+  new plaintext went straight into `gh secret set SCHEDULER_TOKEN`, and `ADMIN_BASE_URL` was set to
+  `https://t4.up.railway.app`. Neither value was written to a file, a commit or this log
+- Commands run: `gh secret set` twice, then `gh secret list` (both names present at 18:11 UTC); a direct
+  `curl -H "Authorization: Bearer $SCHEDULER_TOKEN" https://t4.up.railway.app/api/admin/nudges/due`
+  returning **200** with `due_count: 0` and four shops skipped as `demo shop`; `gh workflow run
+  shop-nudges.yml -f confirm=false`
+- Tests: the real run is the test. Run **48613181309** on `main` (`workflow_dispatch`) is **success** in
+  10s - "Check the run is armed" passed, "Who is due" reported 0 due and 4 skipped. The failure it
+  closes is `48572163327`. No suite was run in this entry
+- The proof AG-0107 could not make: `select count(*) from access_links` on the Supabase project returns
+  **1**, with `email_messages` **1** - a minted sign-in link and its message survived their requests. The
+  portal's writes really do commit on the host, so AG-0102's fix is confirmed in the live database and
+  not only in a local test
+- Also measured, and not fixed here: `pg_tables` on the hosted project still reports `rowsecurity =
+  false` for `access_links`, `admin_sessions`, `email_messages`, `email_settings` and `shop_nudges`
+  (`alembic_version` is the sixth and is expected). That is exactly what this branch's `0019` migrates;
+  it reaches the host when the branch merges
+- Decisions / approvals: re-key rather than create a second scheduler account - two accounts that do the
+  same job is a worse secret to hold than one that was rotated - and `confirm=false` on the dispatch so
+  the proof sent no mail, which matters while the transport is `console`
+- Blockers / risks: the old token is now dead everywhere, which is the point. Any other copy of it in a
+  workflow or a notebook must be replaced with the repository secret
+- Snapshot updated: yes
+- Next action: none outstanding - the run is green and stays green on the 13:00 UTC schedule
+
+### AG-0109 — 2026-12-10 13:20 EST (18:20 UTC) — A mailbox you can point at any provider, and a probe that says whether mail leaves
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "fill in yourself, but create a route for smtp
+  or email setup so its saved to that profile in a logical way that is easy to use and alter or any
+  forseable use"
+- Branch / base / HEAD: `feat/email-provider-presets`, stacked on `chore/rls-guard-0019` (`e29ae30`), which
+  is PR **#24**
+- Checkpoint / authorisation: CP7 build scope. No migration of its own, no deploy, nothing secret added
+- Scope claimed: make the existing database-backed mailbox easy to point at any provider, and make its
+  readiness visible. No new transport, no provider SDK, no second copy of the settings
+- What already existed, and was not rebuilt: `/api/admin/settings/email` (GET and PUT) and
+  `/settings/email/test` have stored the mailbox in the `email_settings` row since `0018`, with the
+  environment as the fallback and a test button that sends through the real transport. Sam's "route"
+  already existed; what did not was a way to fill it in without reading seven providers' help pages
+- Files changed: `backend/email_settings.py` (`PROVIDERS`, `provider()`, `providers()`),
+  `backend/admin_api.py` (`GET /api/admin/settings/email/providers`), `backend/server.py` (`email` on
+  `/api/health`), `frontend/src/lib/settingsApi.js`, `frontend/src/pages/AdminSettingsPage.jsx` (the
+  picker and its note), `backend/tests/test_settings_email.py` (3 tests),
+  `frontend/src/pages/AdminSettingsPage.test.jsx` (2 tests), `docs/EMAIL_SETUP.md` (new), `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+- What the picker does: choosing a provider fills host, port and STARTTLS; fills the username only where
+  the provider documents a literal (`apikey`, `resend`); never touches the password, the From address, or
+  the transport of a `custom` choice; and shows that provider's own caveat plus a link to its
+  instructions. `custom` is always in the list, so an unlisted provider is still a first-class way to send
+- What `/api/health` now says: `"email": {"transport": "smtp"|"console"|"none", "delivers": bool}` beside
+  `database` and `migration_revision`, degrading to `unknown` / `false` if the row cannot be read. A
+  transport name and a boolean - never a host, an address or a secret - and a test asserts the saved
+  host, password and desk address do not appear anywhere in the probe's body
+- Commands run: local Postgres 18 provisioned, `alembic upgrade head` (`0018` -> `0019`), `seed.py
+  --review-cities-only --with-demo-offers`; `pytest tests/test_settings_email.py -n 0 -q`; full `pytest
+  -n 2 --dist loadscope -q`; `CI=true yarn test --watchAll=false`; `CI=true yarn build`
+- Tests: settings suite **17 passed** (14 before, 3 new); full backend **565 passed / 14 by-design
+  failed** - the documented 9 in `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture
+  test, the same set AG-0104 recorded; frontend **301 passed across 29 suites** (299 before, 2 new);
+  production build compiles
+- Decisions / approvals: presets are **data, not integrations** - no SDK, no vendor import, one dictionary
+  to add a provider, and the password is always typed by a person, so nothing here can become a lock-in.
+  The chosen provider is deliberately **not stored**: it is a way to fill five fields, and a column would
+  imply the product re-derives its settings from a vendor, which it does not
+- Blockers / risks: the mailbox still cannot deliver on the host - `transport: console`,
+  `delivers: false` - because no SMTP credential exists yet. The picker makes that one paste away. All
+  four demo shops still have a null `email`, so "send me my shop link" still has nowhere to go
+- Docs: `docs/EMAIL_SETUP.md` - where the settings live (row first, environment second), the two ways to
+  configure it, the five values, the provider table with the one thing that stops each working, the three
+  transports, who hears from what, and a symptom-to-cause table
+- Snapshot updated: yes
+- Next action: merge, then set the mailbox on the host from the picker - one provider, one API key, one
+  test message - and write the four shop addresses when Sam sends them

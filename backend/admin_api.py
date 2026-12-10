@@ -1054,6 +1054,17 @@ def get_email_settings(who: adminauth.Who = Depends(require_owner),
     return email_settings.serialize(session.get(email_settings.EmailSettings, 1))
 
 
+@router.get("/settings/email/providers")
+def email_providers(who: adminauth.Who = Depends(require_owner)):
+    """The mailboxes an owner can pick from instead of typing a host and port from a help page.
+
+    Static data, no credentials: host, port, STARTTLS, what the username is meant to be, and where the
+    provider documents it. `custom` is always present, so a provider that is not listed is still a
+    first-class way to send - nothing in the product assumes a vendor.
+    """
+    return {"providers": email_settings.providers()}
+
+
 @router.put("/settings/email")
 async def save_email_settings(request: Request, who: adminauth.Who = Depends(require_owner),
                               session: Session = Depends(get_session)):

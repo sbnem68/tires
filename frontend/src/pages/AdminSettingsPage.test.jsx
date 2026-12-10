@@ -2,9 +2,15 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminSettingsPage from "@/pages/AdminSettingsPage";
-import { adminGetEmailSettings, adminSaveEmailSettings, adminTestEmail } from "@/lib/settingsApi";
+import {
+  adminGetEmailProviders,
+  adminGetEmailSettings,
+  adminSaveEmailSettings,
+  adminTestEmail,
+} from "@/lib/settingsApi";
 
 jest.mock("@/lib/settingsApi", () => ({
+  adminGetEmailProviders: jest.fn(),
   adminGetEmailSettings: jest.fn(),
   adminSaveEmailSettings: jest.fn(),
   adminTestEmail: jest.fn(),
@@ -45,6 +51,33 @@ const LOADED = {
   },
 };
 
+// Two presets are enough to prove the mechanism: one that fills a literal username, and the escape hatch
+// that must never overwrite what a person typed.
+const PROVIDERS = [
+  {
+    key: "sendgrid",
+    label: "SendGrid",
+    host: "smtp.sendgrid.net",
+    port: 587,
+    tls: true,
+    user: "apikey",
+    user_hint: "The username is the literal word apikey.",
+    note: "An API key is the password.",
+    docs: "https://example.test/sendgrid",
+  },
+  {
+    key: "custom",
+    label: "Another provider (fill it in by hand)",
+    host: "",
+    port: 587,
+    tls: true,
+    user: "",
+    user_hint: "Whatever the provider calls the SMTP username.",
+    note: "Any host that speaks SMTP works.",
+    docs: "",
+  },
+];
+
 const flush = async () => {
   await act(async () => { await Promise.resolve(); });
   await act(async () => { await Promise.resolve(); });
@@ -75,6 +108,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   signIn();
   adminGetEmailSettings.mockResolvedValue(LOADED);
+  adminGetEmailProviders.mockResolvedValue({ providers: PROVIDERS });
 });
 
 test("shows the saved mailbox and where each value came from", async () => {
@@ -160,5 +194,31 @@ test("an operator is not shown the email screen's link in the nav", async () => 
   const nav = host.querySelector('nav[aria-label="Operator"]');
   expect(nav.textContent).not.toMatch(/Email/);
   expect(nav.textContent).toMatch(/Today/);
+  await act(async () => { root.unmount(); });
+});
+
+test("choosing a provider fills the server, port and the username it documents", async () => {
+  const { host, root } = await mount();
+  expect(adminGetEmailProviders).toHaveBeenCalledWith("secret");
+  await type(host.querySelector('[data-testid="settings-provider"]'), "sendgrid");
+  expect(host.querySelector('[data-testid="settings-host"]').value).toBe("smtp.sendgrid.net");
+  expect(host.querySelector('[data-testid="settings-port"]').value).toBe("587");
+  expect(host.querySelector('[data-testid="settings-user"]').value).toBe("apikey");
+  // The password is still the person's to type: a preset never fills a secret.
+  expect(host.querySelector('[data-testid="settings-password"]').value).toBe("");
+  // And the note, with the provider's own instructions, is on the screen rather than in a doc somewhere.
+  expect(host.querySelector('[data-testid="settings-provider-note"]').textContent).toMatch(/API key is the password/);
+  expect(host.querySelector('[data-testid="settings-provider-docs"]').getAttribute("href"))
+    .toBe("https://example.test/sendgrid");
+  await act(async () => { root.unmount(); });
+});
+
+test("the provider list is a convenience: the fields still work when it cannot be read", async () => {
+  adminGetEmailProviders.mockRejectedValue(new Error("offline"));
+  const { host, root } = await mount();
+  expect(host.querySelector('[data-testid="settings-provider-field"]')).toBeNull();
+  expect(host.querySelector('[data-testid="settings-host"]').value).toBe("smtp.postmarkapp.com");
+  await type(host.querySelector('[data-testid="settings-host"]'), "smtp.example.com");
+  expect(host.querySelector('[data-testid="settings-host"]').value).toBe("smtp.example.com");
   await act(async () => { root.unmount(); });
 });
