@@ -169,13 +169,15 @@ const DETAIL_FIELDS = [
 function missingLine(profile) {
   if (!profile) return "";
   if (!profile.has_capacity) {
-    return "No sets-a-day figure is on file, so none of your prices can show to drivers yet. One number fixes it.";
+    return "The sets you can take on a normal day is blank, and that is the line holding your prices back. One number fixes it.";
   }
   if (!profile.has_address) {
-    return "There is no address on file, so a driver has nowhere to be sent. One line fixes it.";
+    return "The address a driver is sent to is blank, and that is the line keeping your listing off the site. One line fixes it.";
   }
-  if (!profile.has_phone) return "There is no phone number on file. A driver would have no way to call you.";
-  if (!profile.has_email) return "There is no email on file, so the weekly reminder has nowhere to go.";
+  // A phone number is worth having and is not a gate: requests reach the shop through us. A blank one
+  // stays editable under "Check or change" and is never the reason the form opens - the same rule the
+  // nudges follow, that a screen does not ask about a non-problem.
+  if (!profile.has_email) return "There is no email on file, so the one message a week has nowhere to go.";
   return "";
 }
 
@@ -194,12 +196,10 @@ function DetailsCard({ token, profile, onSaved }) {
   const [open, setOpen] = useState(Boolean(line));
   const [form, setForm] = useState(() => fieldsFrom(profile));
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState("");
   const [problem, setProblem] = useState("");
 
   const start = () => {
     setForm(fieldsFrom(profile));
-    setSaved("");
     setProblem("");
   };
 
@@ -213,7 +213,6 @@ function DetailsCard({ token, profile, onSaved }) {
     if (!form) return;
     setBusy(true);
     setProblem("");
-    setSaved("");
     try {
       // Only what differs is sent: the rest keeps what we already had, so a shop correcting one
       // line never rewrites the others with a stale copy of the page.
@@ -231,10 +230,11 @@ function DetailsCard({ token, profile, onSaved }) {
         return;
       }
       const result = await saveProfile(token, edits);
-      setSaved(result?.visibility?.showing === false && result.visibility.reason
+      // The page reloads to show the new state, which unmounts this card - so the confirmation is
+      // handed to the page's own notice rather than kept here where it would be thrown away.
+      onSaved(result?.visibility?.showing === false && result.visibility.reason
         ? `Saved. ${result.visibility.reason}`
         : "Saved. This is what we hold about your shop.");
-      onSaved();
     } catch (error) {
       setProblem(shopProblem(error));
     } finally {
@@ -245,7 +245,7 @@ function DetailsCard({ token, profile, onSaved }) {
   return (
     <section className="mt-4 rounded-2xl border bg-card p-4" data-testid="shop-details">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="font-heading text-lg font-semibold">Your shop details</h2>
           <p className="mt-1 text-xs text-muted-foreground" data-testid="shop-details-line">
             {line || "What we hold about your shop: where a driver is sent, how to reach you, and how many sets you can take in a day."}
@@ -306,11 +306,6 @@ function DetailsCard({ token, profile, onSaved }) {
         </form>
       )}
 
-      {saved && (
-        <p className="mt-3 rounded-xl border bg-background p-3 text-sm font-medium" role="status" data-testid="shop-details-saved">
-          {saved}
-        </p>
-      )}
     </section>
   );
 }
@@ -657,7 +652,11 @@ export default function ShopPage() {
             {/* The details sit with the prices, not on a screen of their own: the two lines that
                 decide whether anything shows are the same two lines a shop comes here to act on,
                 and the fix should not be a walk away. */}
-            <DetailsCard token={token} profile={view.profile} onSaved={load} />
+            <DetailsCard
+              token={token}
+              profile={view.profile}
+              onSaved={(message) => { setNotice(message); load(); }}
+            />
 
             {needing.length > 0 && (
               <section className="mt-6" aria-labelledby="shop-needing">

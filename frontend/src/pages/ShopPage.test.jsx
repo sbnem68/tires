@@ -377,7 +377,7 @@ test("a missing sets-a-day figure opens the form and says why, where the prices 
   await render();
 
   const line = container.querySelector('[data-testid="shop-details-line"]').textContent;
-  expect(line).toContain("none of your prices can show to drivers");
+  expect(line).toContain("holding your prices back");
   expect(container.querySelector('[data-testid="shop-details-form"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="shop-details-toggle"]').textContent).toBe("Close");
 });
@@ -409,7 +409,7 @@ test("filling in one line sends only that line, and the page says it was saved",
 
   // One field, because the other four already matched what we hold.
   expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/profile`, { capacity: 5 });
-  expect(container.querySelector('[data-testid="shop-details-saved"]').textContent).toContain("Saved");
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("Saved");
 });
 
 test("a detail the API refuses is said in a sentence, not swallowed", async () => {
@@ -432,4 +432,20 @@ test("a detail the API refuses is said in a sentence, not swallowed", async () =
   await act(async () => { await Promise.resolve(); });
 
   expect(container.querySelector('[data-testid="shop-details-problem"]').textContent).toContain("between 0 and 50");
+});
+
+test("a blank phone number does not open the form, because it blocks nothing", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({ profile: { ...view().profile, phone: "", has_phone: false } }),
+  });
+  await render();
+
+  // Nothing is hidden by a missing phone, so the weekly page stays a list of prices.
+  expect(container.querySelector('[data-testid="shop-details-form"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shop-details-toggle"]').textContent).toBe("Check or change");
+  expect(container.querySelector('[data-testid="shop-details-line"]').textContent).not.toContain("phone");
+
+  await click("shop-details-toggle");
+  // The field is still there to fill in when the shop chooses to.
+  expect(container.querySelector('[data-testid="shop-details-phone"]')).not.toBeNull();
 });

@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 19:35 by AG-0112 (**the hub card was walked in a browser and corrected.** Three defects the tests could not see: the "Check or change" control wrapped under its own text, the card line repeated the visibility sentence instead of saying what the shop could do, and the "Saved" confirmation disappeared because saving reloads the page state and unmounts the card - the message is now handed to the page's notice, which survives the reload. A blank phone number no longer opens the form, because a missing phone hides nothing (requests reach the shop through us); the field stays editable under "Check or change". Branch `feature/shop-hub`, stacked on the still-unmerged #27. Backend **570 passed / 14 by-design**, frontend **306 across 29 suites**, build compiles. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 18:58 by AG-0111 (**the shop's details now live on the page the shop already opens.** `GET /api/shop/<token>` carries `profile`, and `ShopPage.jsx` renders a "Your shop details" card directly above the price sections - closed to one line when nothing is missing, open with the reason when a line is what hides every price, posting only the fields that changed to the endpoint the wizard already used. `main` is `8e4f91f`; this is a PR on `feature/shop-hub`, stacked on #27 because it writes the next log id. PR **#27** (`can_deliver` honesty, one line) is green and **still unmerged** - merging it deploys, and that was not authorised. Backend **570 passed / 14 by-design**, frontend **305 across 29 suites**, build compiles. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 17:58 by AG-0107 (**the merged frontend is confirmed live.** The Railway host
   that serves the API also serves the app: `/` returns `index.html` referencing
@@ -332,6 +333,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 | AG-0082 | Perplexity Computer `/root` | Reconcile repository with the measured hosted database: 45-city directory in `seed_data.py` (17 Overture-import markets), directory-count assertions, `README.md` / `ROADMAP.md` / `CHECKPOINTS.md` checkpoint and migration truth, `WORKSPACE_STATE.md`, this log | `reconcile/state-20261209` | 2026-12-09 22:05 | in this commit |
 | AG-0088 | Perplexity Computer `/root` | PR #16 merged and the deploy measured at `0017`; a follow-up copy fix so an unknown token is told apart from a spent one, with a test. No schema, route shape or seed change | `main` | 2026-12-09 17:50 | in this commit |
 | AG-0111 | Perplexity Computer `/root` | The shop hub, slice one: the details the shop can now fix on the page it already opens - `intake.shop_view` carries `profile`, an inline `DetailsCard` in `ShopPage.jsx` above the prices, `docs/SHOP_HUB.md`, 2 backend + 4 frontend tests | `feature/shop-hub` | 2026-12-10 18:58 | in this commit |
+| AG-0112 | Perplexity Computer `/root` | Correction to AG-0111, same slice: three defects a browser found on the hub card (a wrapping toggle, a repeated visibility sentence, and a "Saved" confirmation that vanished when the card reloaded) fixed, plus a blank phone number no longer opening the form because it blocks nothing | `feature/shop-hub` | 2026-12-10 19:35 | in this commit |
 | AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
 | AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
@@ -5525,3 +5527,48 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: on Sam's word, merge #27, then decide whether the four demo shops get tokens (or a fifth
   non-demo test shop is stood up) so one real notification can be walked end to end to the hub
+
+### AG-0112 — 2026-12-10 14:35 EST (19:35 UTC) — The hub card as a shop actually meets it
+
+- Agent / session: Perplexity Computer `/root`, same slice as AG-0111, second commit on `feature/shop-hub`
+- Branch / base / HEAD: `feature/shop-hub` on top of `fix/host-is-not-delivery` on top of `main` `8e4f91f`.
+  No migration, no route change, no new endpoint
+- Checkpoint / authorisation: CP7 -> shop surfaces. Sam approved the hub slice in words (see AG-0111);
+  this commit corrects the same slice, it does not widen it
+- Scope claimed: the hub card's own presentation and confirmation, nothing else. No backend change
+- Why this entry exists rather than an edit to AG-0111: the log is append only, and the entry was already
+  pushed. AG-0111 stays as written; this records what a browser found that its tests did not
+- What the browser found, on a local build at `/shop/<token>`:
+  1. The "Check or change" control wrapped underneath its own text once the heading and the button shared a
+     row, so the card looked broken before a shop read it. Fixed with `min-w-0 flex-1` on the text block
+  2. The closed card repeated the visibility sentence - the same words already on the page above it - so
+     opening it told a shop nothing new. It now names the thing to do: the blank line that is holding the
+     prices back, in one sentence, with an address equivalent for the address case
+  3. Saving showed "Saved" and then the message vanished, because the save reloads the view and the card
+     unmounts with it. The confirmation is now handed to the page's own notice
+     (`onSaved={(message) => { setNotice(message); load(); }}`), which sits above the card and survives the
+     reload; the local `saved` state and its markup are gone and the test asserts `shop-notice`
+- Also corrected, on reflection rather than from a screenshot: a blank phone number opened the form and said
+  a driver had no way to call. Requests reach a shop through us, so a blank phone hides nothing - the same
+  rule the nudges follow, that a screen does not ask about a non-problem. The form now opens only for a
+  blank that has a consequence (sets a day, address, email). The phone field is still there to fill in
+- Decisions / approvals: fix all three browser findings rather than ship the card as it was, because each
+  one is the kind of thing a shop reads as "this is unfinished"; and let a blank phone go without a nag,
+  because the build's own rule is that a screen does not raise a non-problem
+- Files changed: `frontend/src/pages/ShopPage.jsx`, `frontend/src/pages/ShopPage.test.jsx`, `AGENT_LOG.md`
+- Commands run: `CI=true npx craco test --watchAll=false --testPathPattern ShopPage`; full
+  `CI=true npx craco test --watchAll=false`; `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`;
+  `python3 scripts/agent_log_check.py`; the page reopened in a browser against
+  `STATIC_DIR=frontend/build`
+- Tests: `ShopPage.test.jsx` **24 passed** (23 before, 1 new); frontend **306 across 29 suites**; build
+  compiles. Backend untouched by this commit, its last full run stands at **570 passed / 14 by-design**
+- New test pins: a blank phone number leaves the card closed on "Check or change", the card line never
+  mentions the phone, and the field is still present when the shop opens the form
+- Verified in the browser after the change: the card sits closed with "Check or change", opens to five
+  prefilled fields with the heading and the close control on one row, saves `99 King St E` and `4`, and the
+  notice "Saved. This is what we hold about your shop." is still on the page afterwards
+- Blockers / risks: unchanged from AG-0111 - no SMTP password, the four demo shops have no `intake_token`,
+  and PR **#27** is green and unmerged, so #28 stays stacked until it lands
+- Snapshot updated: yes
+- Next action: Sam's word on merging #27, then retarget #28 at `main`; separately, decide tokens for the demo
+  shops or stand up a fifth non-demo test shop so one real notification can be walked to the hub

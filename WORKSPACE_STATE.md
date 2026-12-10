@@ -3,6 +3,14 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 14:35 EST (19:35 UTC, AG-0112 - **the hub card was walked in a browser and corrected.**
+Three defects the tests could not see: the "Check or change" control wrapped under its own text, the closed
+card repeated the visibility sentence already printed above it instead of naming the line to fix, and the
+"Saved" confirmation vanished because saving reloads the view and unloads the card - the message now goes to
+the page's notice, which stays. A blank phone number no longer opens the form, because a missing phone hides
+nothing; the field is still editable under "Check or change". Branch `feature/shop-hub`, stacked on the
+still-unmerged #27. Backend **570 passed / 14 by-design**, frontend **306 across 29 suites**, build compiles.
+
 Updated: 2026-12-10, 13:58 EST (18:58 UTC, AG-0111 - **the shop's details now live on the page the shop
 already opens.** `GET /api/shop/<token>` carries `profile`, and `ShopPage.jsx` renders a "Your shop details"
 card directly above the price sections: closed to one line when nothing is missing, open with the specific
@@ -369,16 +377,20 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-10, AG-0111): `main` at `8e4f91f` - #24 (RLS `0019` plus the guard test) and #26
+- Current branch (2026-12-10, AG-0112): `main` at `8e4f91f` - #24 (RLS `0019` plus the guard test) and #26
   (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. Two PRs are
   open and stacked: **#27** `fix/host-is-not-delivery` (one line - `can_deliver()` required a password, so
   the probe stops claiming delivery the page denies) and `feature/shop-hub` on top of it, which is this
-  slice and carries AG-0111. The stack exists only because log ids must stay sequential: #27 writes
-  AG-0110, so this entry is AG-0111. Merge #27 first, then retarget the second PR to `main`
-- Test state now (AG-0111): backend **570 passed / 14 by-design failed** (the documented 9 in
+  slice and carries AG-0111 and AG-0112 (the second commit is the browser-found corrections, kept as a new
+  entry because the log is append only). The stack exists only because log ids must stay sequential: #27
+  writes AG-0110, so those entries are AG-0111 and AG-0112. Merge #27 first, then retarget the second PR
+  to `main`
+- Test state now (AG-0112): backend **570 passed / 14 by-design failed** (the documented 9 in
   `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
-  the three-city preview plus demo offers), frontend **305 passed across 29 suites**, `CI=true yarn build`
-  compiles. Delete any local `walk-%` shop before the backend run or 17 unrelated tests fail. The frontend
+  the three-city preview plus demo offers), frontend **306 passed across 29 suites**, `CI=true yarn build`
+  compiles. Delete any local `walk-%` or `qa-%` shop before the backend run or the non-demo shop test fails with the
+  rest. Reseed with `python seed.py --review-cities-only --with-demo-offers` if the local database has been
+  emptied The frontend
   commands that work are in `frontend/UI_SYSTEM.md`: `CI=true npx craco test --watchAll=false` and
   `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
 - Deploy state now: the host serves `main.71a56baf.js`, `GET /api/health` reports `0018` with the database
