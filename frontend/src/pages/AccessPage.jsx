@@ -126,6 +126,9 @@ export default function AccessPage() {
   }
 
   const noMailbox = state && state.can_email === false;
+  // A deployment with no accounts can mint no link, and the landing page now advertises this door.
+  // Saying so is the same class of fact as "no mailbox": about the deployment, not about a person.
+  const noDesk = mode === "desk" && state?.desk_open === false;
 
   return (
     <main className="mx-auto max-w-md px-4 py-12" data-testid="access-page">
@@ -162,6 +165,13 @@ export default function AccessPage() {
 
       {notice ? (
         <p role="status" className="mt-4 text-sm" data-testid="access-notice">{notice}</p>
+      ) : null}
+
+      {noDesk ? (
+        <p className="mt-6 rounded-lg border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground" data-testid="access-no-desk">
+          No desk account exists on this deployment yet, so there is nobody to send a link to. The first
+          owner has to be created on the server; after that this screen works as described.
+        </p>
       ) : null}
 
       {noMailbox ? (
