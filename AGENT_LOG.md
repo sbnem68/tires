@@ -72,7 +72,20 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
-- Updated (UTC): 2026-12-10 19:20 by AG-0103 (both PRs are open with CI green and neither is merged:
+- Updated (UTC): 2026-12-10 18:35 by AG-0105 (**#23 and #22 are merged and deployed**, on Sam's "merge 23
+  and 22 of course prior to continuing". `main` is `cf7d1ac`: the access portal commits its writes, and
+  the landing page carries the shop and desk doors. The host answers `/api/health` `0018` (no new
+  migration in either PR) and `/api/access/admin` still mints - `accounts: 2`, `desk_open: true`.
+  Migration `0019` (RLS on five tables) is on `chore/rls-guard-0019`, PR **#24**, unmerged. Frontend
+  deploy host still unidentified: `/` on the Railway host returns the app shell but the bundle reference
+  there 404s, so the bundle check has to be done on the real static host)
+- Updated (previous, AG-0104): 2026-12-10 18:05 by AG-0104 (RLS closed on the five tables `0012` predates -
+  `access_links`, `admin_sessions`, `email_messages`, `email_settings`, `shop_nudges` - by migration
+  **`0019`**, plus `backend/tests/test_rls_guard.py` which reads `pg_tables` and fails the suite if any
+  table in `public` but `alembic_version` is open, so the next new table cannot repeat it quietly. Local
+  database now at `0019`; only `alembic_version` has RLS off. Backend 536 passed / 42 failed, the same
+  42 local-data failures as before. Host still at `0018` and nothing merged)
+- Updated (previous, AG-0103): 2026-12-10 19:20 by AG-0103 (both PRs are open with CI green and neither is merged:
   **#22** `feature/home-signin-links` at `942d010` and **#23** `fix/access-writes-commit` at `c35fc4f`,
   `Tests` success on both. `main` is still `3d77eee`, so the host is unchanged and still cannot keep a
   sign-in link. Merging #23 needs no migration; merging #22 puts the shop and desk doors on the landing
@@ -168,9 +181,9 @@ Updated by the most recent entry. Keep to one screen.
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
-- Branch / HEAD: `main` at `3d77eee`, untouched by AG-0101 and AG-0102. Two branches are on the remote
-  and neither is merged: `feature/home-signin-links` (AG-0101, PR **#22**) and `fix/access-writes-commit`
-  (AG-0102, PR **#23**). PRs #19, #20 and #21 are merged; #4 was closed by AG-0099
+- Branch / HEAD: **`main` at `cf7d1ac`**, which is PR **#23** (the access portal commits its writes)
+  merged on top of PR **#22** (the homepage entry links). One branch is open: `chore/rls-guard-0019`,
+  PR **#24**. PRs #19, #20, #21 and #22 are merged; #4 was closed by AG-0099
 - Branch / HEAD (previous): `build/email-settings`, cut from `main` at `b130905` (the PR #17 merge of AG-0089)
 - Branch / HEAD (previous): `build/slice-a` at this commit, cut from `191ecdc` on `main` (AG-0088's snapshot commit,
   on top of `d0e5804` and `ca1e8c9`, the PR #16 merge). `main` is unchanged by this slice
@@ -220,8 +233,11 @@ Updated by the most recent entry. Keep to one screen.
   checkpoint0/1 set, untouched) run locally against PostgreSQL 18.7 with the CI deselect list; frontend
   **279 of 279 across 27 suites**; production build compiles. CI: green on `e001c4d`, `dd568d2` and
   `6ee003d` before the merge, and **green on `main` at `d0e5804`** after it (backend, frontend and log)
-- Migration head: `0018_email_settings`, locally **and on the live host** (`GET /api/health` reports
-  `0018`) since PR #18 merged. No branch since has carried a migration, so nothing is pending
+- Migration head: **`0019` locally** (`alembic upgrade head` run in AG-0104, RLS on the five tables
+  `0012` predates); the **host is still at `0018`** (`GET /api/health` reports `0018`). `0019` is on
+  `chore/rls-guard-0019` (PR **#24**) and reaches the hosted database when that merges, because Railway
+  runs migrations on start
+- Migration head (previous): `0018_email_settings`, locally and on the live host since PR #18 merged
 - Migration head (previous): `0017_access_links`, locally **and on the live host** (`GET /api/health` reports `0017`
   after the Railway deploy of `ca1e8c9`)
 - Deployment: none by hand. Railway builds `main` and runs its own start command
@@ -5136,3 +5152,78 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: on Sam's word, merge #23 then #22, and set SMTP plus one shop email so a link can
   actually arrive
+
+### AG-0104 — 2026-12-10 13:05 EST (18:05 UTC) — RLS on the five tables that arrived after `0012`
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "correct all still open" and "keep an updated
+  min by min to the log in the repositories"
+- Branch / base / HEAD: `chore/rls-guard-0019`, cut from `main` at `3d77eee`. PR **#24**
+- Checkpoint / authorisation: CP7 build scope. Sam asked for the open items to be corrected
+- Scope claimed: the open RLS gap only, in one migration plus one guard test. No route, no screen
+- Files changed: `backend/alembic/versions/0019_rls_for_the_newer_tables.py` (new),
+  `backend/tests/test_rls_guard.py` (new), `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- What was open, measured before touching anything: `select tablename, rowsecurity from pg_tables where
+  schemaname = 'public'` returned `f` for exactly six tables - `access_links`, `admin_sessions`,
+  `email_messages`, `email_settings`, `shop_nudges`, `alembic_version`. The first five are application
+  data; `0012` could not have covered them because it listed its 17 tables by name and predates all five
+- Why that mattered: the anon key is public by design and ships inside any browser bundle that talks to
+  the project. With RLS off, `access_links` (hashes of live sign-in links) and `admin_sessions` (hashes
+  of live desk sessions) are readable with a key that is not a secret. That is the defect `0012` closed,
+  reopened by `0015` to `0018`
+- Commands run: `python -m alembic upgrade head` on the local database (18 -> 0019); the catalogue query
+  again after it; `python -m pytest tests/test_rls_guard.py tests/test_access_portal.py -n 0` (14
+  passed); `python -m pytest -q` for the whole backend
+- Tests: `test_rls_guard.py` 2 passed, `test_access_portal.py` 12 passed, full backend **536 passed /
+  42 failed** - two more passes than AG-0102's 534 (the two new tests) and the same 42 local-data
+  failures, which also fail on an untouched tree here. Only `alembic_version` is still open locally
+- The guard, not the list: a migration that names its tables cannot stop the next table, which is exactly
+  how this gap appeared. `test_rls_guard.py` reads `pg_tables` at run time and fails with the table names
+  and the sentence to fix them, so `0020` cannot ship a new table without RLS
+- Decisions / approvals: enable RLS and create no policies, matching `0012` - the application reaches the
+  database with its own credentials and a table owner bypasses RLS, so nothing in this repo loses access;
+  anon and authenticated get no rows, which is right while no front end talks to Supabase directly
+- Blockers / risks: this is local only. The host applies migrations through Railway's start command on
+  merge, so `0019` reaches the hosted database when a PR carrying it merges - the hosted project still
+  shows five open tables until then
+- Snapshot updated: yes
+- Next action: merge, then re-run the catalogue query against the hosted project to confirm all five read
+  `t` there as well
+
+### AG-0105 — 2026-12-10 13:35 EST (18:35 UTC) — #23 and #22 merged, then the deploy read back
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "merge 23 and 22 of course prior to continuing"
+- Branch / base / HEAD: `main` moved to **`cf7d1ac`** - `8a05653` is #23's merge, then #22 on top. One
+  branch remains on the remote: `chore/rls-guard-0019`
+- Checkpoint / authorisation: CP7 -> merge. Sam gave the merge in this message; the repo's per-merge rule
+  (AG-0099) is satisfied for both PRs
+- Scope claimed: merge the two PRs in the order that makes the landing page honest, then read the host
+- Files changed: none on this branch. #23 brought `backend/access_api.py`, `backend/tests/
+  test_access_portal.py` and the AG-0101 to AG-0103 log entries; #22 brought the five frontend files.
+  This entry only updates `AGENT_LOG.md`'s snapshot and body
+- Commands run: `PUT /pulls/23/merge` (result `merged: true`, `8a05653`), `PUT /pulls/22/merge`
+  (`merged: true`, `cf7d1ac`), then `GET /api/health`, `GET /api/access/state` and
+  `POST /api/access/admin` against `https://t4.up.railway.app` every 15 seconds until the deploy settled
+- Tests: no test run in this entry - both merges carried CI-green heads (`Tests` success on `88d60ec` for
+  #23 and `942d010` for #22) and `main` re-runs the workflow on the merge commits
+- What the host says now: `/api/health` `{"status":"ok","database":"connected","migration_revision":
+  "0018","environment":"staging"}` - correct, because neither PR carried a migration; `/api/access/state`
+  `{"accounts":2,"desk_open":true,"can_email":false,"transport":"console"}`; `POST /api/access/admin`
+  answers `{"ok":true,"transport":"console","message":"This deployment is a preview..."}` rather than
+  failing, which it could not do before #23
+- Not yet proven on the host: that the link row survives. Proving it needs either the server log (no
+  access to Railway logs here) or a read of `access_links` on the Supabase project, which this session
+  could not run. The local regression test proves the mechanism; the live proof is one query away and is
+  named in the next action rather than claimed here
+- Frontend deploy: `/` on the Railway host returns the app shell, but the `main.*.js` it references is a
+  404 there, so the Railway service is not serving the bundle. The landing-page band therefore has not
+  been seen on the live host; the static host is still unidentified in this workspace (Vercel config
+  exists at `frontend/vercel.json`)
+- Decisions / approvals: #23 first, then #22, because the band #22 adds advertises a door that could not
+  hand out a working link until #23's commits existed; both merged as merge commits, matching #18 to #21,
+  so each PR's reviewable history stays on `main`
+- Blockers / risks: the scheduler account created during this session (see AG-0106) means
+  `/api/admin/accounts` now lists two accounts - Sam (owner) and "Daily nudges" (scheduler). That account
+  is harmless on its own: the admin API refuses it on every route but the receipt and nudge endpoints
+- Snapshot updated: yes
+- Next action: read `select count(*) from access_links` on the Supabase project to close the live proof,
+  and identify the frontend host so the band can be seen
