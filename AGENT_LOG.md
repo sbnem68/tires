@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 23:04 by AG-0123 (**nothing was built here: the nine shop defects and Sam's pasted upgrade patch are now on record, with a risk read, so the next agent resumes instead of re-deriving.** The shop defects stand as AG-0121 measured them, worst first: a preview that says "Confirmed by the shop today" on a price drivers cannot see; a taken-down price that cannot be republished and a waiting price with no "Change price"; a mid-page "Still this price" whose confirmation lands 393px off-screen with the change panel still open; "1 of 4 prices are showing to drivers" and "0 of 0" on an empty shop; two identical status cards before the demand card; an empty size answering "does not look right ... like 205/55R16" 400px from its field; a setup nudge that never shows progress; two placeholders that read as values; and three small ones. The patch is not one thing: its driver hunks are the AG-0122 work already on this branch, so `git apply` conflicts and a manual re-apply would undo seven fixes - take only the desk stage roll-up (`backend/desk.py`, `GET /desk/stages`, `deskApi.adminDeskStages`, `AdminDeskPage`) and the quote reveal gate (`quotes._directions_url`/`_calendar_url`, `shop` null until accepted, `QuotePage`). Three of its parts will cause problems as written: the reveal gate contradicts `test_checkpoint8_quote_link.py:136` and hides the shop on the page the desk just emailed; the stage counts are accumulated over the last 40 rows but rendered as totals; "Checked by N drivers" is really "N requests chose this offer", a metric nothing in the system records. No test comes with any of it. **The next agent is asked to work by reasoning from the build, not by transcribing the patch.** State at `6a6b396`: frontend **340 across 32 suites**, backend **586 passed / 14 by-design**, build compiles (measured in AG-0122, not re-run here). `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 23:05 by AG-0122 (**the driver side is finished to meet the shop side, walked at 390px, and the seven things the walk broke are fixed.** The driver wizard now goes City, Need, Size, Prices, Request: the size step saves and opens the prices in one tap, "I don't know my size" swaps in year/make/model and hands the car straight to the request, the preferences step and the travel radius are gone (budget is a results filter, timing is asked with the request), the public offers carry a `shop_area` and a `shop_key` but never the shop's name - a driver sees "Partner shop in Hamilton" until a price and a time are accepted - and the shop's "See it as a driver does" preview renders that same exported card. The 390px walk found seven things: the ask note read "confirms this a pair"; the phone bar said "1 offers" and asked a different question than the card above it; the bar was fixed over the footer, so the last line of the page could never be read (now sticky, measured clear at maximum scroll); chips were 34px and 38px (now 44px); the car path advertised "Step 5 of 5" for a prices screen it never offered (now four steps, and "Back to your car"); "$600-$800" filtered as a ceiling, so a $390 price still showed (every cap now says "Under", and `BUDGET_LABELS` says it too); and the focused heading drew a box that read as an empty field. Frontend **340 across 32 suites**, backend **586 passed / 14 by-design**, build compiles. **Not done: the nine shop-page defects from AG-0121** - they are listed in this entry with the approach for each, item 1 (a preview claiming a confirmation on a price drivers cannot see) first. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 22:40 by AG-0121 (**the 390px walk is done; the layout holds and nine things break.** Walked against `test-shop-hamilton` on a local stack because the host serves `main`, which has none of this code: a fresh shop, an empty slot, a saved first price, two prices waiting for the desk, a taken-down price, and the driver preview from each. `scrollWidth` stayed 390 in every state, nothing clipped, no contrast failure, and every control is 44px or taller except the 28px wordmark link. Worst defect: the driver preview says "Confirmed by the shop today" for a price that is waiting for the desk and for one that is taken down - a confirmation claim on a price drivers cannot see, the AG-0119 defect one level up. Then two dead ends: a taken-down price cannot be republished and a waiting price has no "Change price", so a mis-tap or a typo is unfixable from the shop's side. A mid-page "Still this price" renders its confirmation 393px above the viewport and leaves the change panel open. "1 of 4 prices are showing to drivers" is a plural verb over a denominator that counts waiting and taken-down prices, and an empty shop reads "0 of 0". Two identical status cards sit before the demand card, an empty size answers "does not look right ... like 205/55R16" 400px from its field, the setup nudge never shows progress, and two placeholders read as filled values. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 22:05 by AG-0120 (**the browser pass's small repairs are done, and the copy rule now holds on the city hero.** The photo remove control is 44px with an 80px thumbnail behind it; an empty slot's message clears on the first edit and returns on the next save if it is still true; and the `/hamilton` hero reads "Checked with the shop before you decide" instead of "Booked only once the shop confirms". Sweeping `frontend/src` for `book`/`booking` leaves the desk's own quote-and-booking panel and one negated line on the landing page ("You are not booked until the shop confirms a time"), which claims no booking. Frontend **331 passed across 31 suites** (three new, one new suite), build compiles. Mail and texts are unchanged and cannot be changed here: `/api/health` on the host still reports `email: console / delivers false`, and no SMS code exists in the repository at all - Phase 2's Twilio work plus its three credentials are the unblock. `main` still `8674e30`; nothing merged, nothing deployed)
@@ -6302,3 +6303,112 @@ was touched by this commit. They are queued here so the next agent does not re-w
   2 and 3, re-walking `/shop/<token>` at 390px after each; the driver side needs no further work before the shop
   page is fixed
 - Snapshot updated: yes
+
+### AG-0123 — 2026-12-10 18:04 EST (23:04 UTC) — Handoff: the nine shop-page defects and the upgrade patch, read for what it will break before anyone applies it
+
+- Agent / session: Perplexity Computer `/root`, on Sam's ask - record what is still to be done, and the pasted
+  upgrades, "for the next agent to pickup from", with the instruction that the next agent "will need to use logic
+  and intuitivity to verify what works well in the project and what can cause problems"
+- Branch / base / HEAD: `review/ag-0116`, from `6a6b396`, at this entry's commit (documents only)
+- Checkpoint / authorisation: CP7 -> shop surfaces. **Nothing was applied, run or changed here.** This entry is
+  the queue plus a risk read; the decision to take any of it is the next agent's, and the shop defects are Sam's
+  to order
+- Scope claimed: reading only - the nine defects AG-0121 measured, and `frontend`/`backend` hunks of the patch Sam
+  pasted this session (74 hunks across 16 files). No file outside `AGENT_LOG.md` and `WORKSPACE_STATE.md` changes
+
+**Read this first.** The patch Sam pasted is not one thing. Its driver-side hunks (`OffersResults.jsx`,
+`ContactStep.jsx`, `VehicleTireStep.jsx`, `TireMatchPage.jsx`, `offers.js`, `tireMatchWizard.js`) are the same work
+this session already landed in AG-0122, so a plain `git apply` will conflict and a manual re-apply will undo the
+seven fixes in AG-0122 (the ask-note wording, the sticky bar, the 44px chips, the four-step car path, "Under $800",
+the heading's focus ring). **Take only the hunks that are new** - the desk stage roll-up and the quote reveal gate
+below - and check each against what is already on the branch before typing it in.
+
+#### A. The nine shop-page defects, still open
+
+Re-stated in Sam's words so the next agent starts from the list. All nine were measured at 390px in AG-0121, and
+none is fixed: AG-0122 was the driver side only.
+
+1. **The driver preview claims a confirmation the price does not have.** A price reading "Waiting for us to publish
+   it" and one in "TAKEN DOWN" both preview with the shield line "Confirmed by the shop today". Same family as the
+   freshness stamp AG-0119 fixed, one level up: the date is real, the state is not.
+2. **Two dead ends.** A taken-down price offers only the preview, so a mis-tap on "We don't have this" cannot be
+   undone. A waiting price loses "Change price" and "We don't have this" with it, so a typo in a price the desk has
+   not published cannot be corrected.
+3. **A mid-page "Still this price" looks ignored.** Its confirmation renders at the top of the page - measured
+   393px above the viewport - and the change-price panel stays open.
+4. **The count is wrong twice**: "1 of 4 prices are showing to drivers" is a plural verb over a denominator that
+   counts waiting and taken-down prices, and an empty shop reads "0 of 0 prices are showing to drivers yet."
+5. **Two identical status cards** run about 200px before the demand card - the one thing the page exists to show.
+6. **An empty tire size answers "That tire size does not look right. It is on the sidewall, like 205/55R16."** -
+   wrong words for a blank field, and the message sits 400px below the field with no scroll to it.
+7. **The setup nudge still says four steps remain** after the first price is live, and never says which are done.
+8. **Two placeholders read as values**: the change panel's is "$390" on a $390 price, and the slot examples sit in
+   the same grey as typed text.
+9. **Small ones**: "Taken off the site." when one price came down (reads as the whole listing); the 44px close
+   badge covers a corner of the 80px thumbnail; "tap" orphaned on its own line.
+
+The driver side already proves three of these patterns, so they are not open design questions, just unbuilt:
+message-under-the-field-that-clears-on-edit (the size step), one honest sentence per state (AG-0119's preview
+work), and counts that pluralise on their own number (AG-0122's offer bar).
+
+#### B. The upgrade patch, part by part
+
+| File | What it adds | Verdict to check first |
+|---|---|---|
+| `backend/desk.py` | `STAGE_ORDER`/`STAGE_LABELS`, `_stage_for`, `_latest_quote_map`, `_offer_check_counts`, `recent_requests()` - recent leads with a derived stage and an "offer" column | Counts are computed over the **last 40 rows only** |
+| `backend/admin_api.py` | `GET /desk/stages?city=&limit=` returning that composition | Read-only, no writes: safe shape |
+| `frontend/src/lib/deskApi.js` | `adminDeskStages(token, city, limit)` | Follows the existing helper style |
+| `frontend/src/pages/AdminDeskPage.jsx` | A "Request stages & views" panel: four count tiles, a table of recent requests, stage badges; fetched best-effort so a failure cannot blank the day | The label "Checked by N drivers" |
+| `backend/quotes.py` | `_directions_url`, `_calendar_url`, an `area` field, and **`shop` becomes `None` unless the quote is accepted** | This changes a public contract that a test currently asserts |
+| `frontend/src/pages/QuotePage.jsx` | Renders the reveal gate: area only until accepted, then name, address, directions and a calendar link | Needs a decision, not a merge |
+
+#### C. What will cause problems, in the order it will bite
+
+1. **The quote reveal gate contradicts a deliberate test and a shipped flow.** `test_checkpoint8_quote_link.py`
+   line 136 asserts `body["shop"]["name"] == "Bytown Commercial Tires"` for a quote whose status is `sent`. That is
+   not an accident: a quote link is *that shop's own offer to that driver*, emailed by the desk after the shop
+   confirmed a price - so the driver already knows who is quoting, and the page is the green light, not an
+   anonymous list. The reveal rule Sam has been enforcing is about the *results deck*, where several shops compete
+   and naming one would be a hand-off before the ask. Applying this hunk blindly hides the shop on the page the desk
+   just emailed, breaks that test, and makes "accept this price from this shop" a strange thing to ask. **Decide
+   which of the two surfaces the rule is for, and say so in the entry that does it.** If the desk's quote page
+   should also hold the name back, the test and the email copy have to move in the same commit.
+2. **The stage counts are totals that are not totals.** `counts` is accumulated while iterating the 40 fetched
+   leads, then rendered as headline tiles ("Waiting on shop 3"). With 60 open requests the desk reads 3. Under the
+   product rule that no number may be invented or misdescribed, this needs either a real `GROUP BY` over the whole
+   table or a label that says "of the last 40".
+3. **"Checked by N drivers" invents a metric.** `_offer_check_counts` counts leads that *chose* an offer id; nothing
+   in the system records a view or a check (the deck writes nothing until a driver sends a request - by design).
+   The column and the panel note both describe it as drivers checking the same set. Rename it to what the data is -
+   "N requests chose this offer" - or drop the column.
+4. **`recent_requests` reads `lead.selected_offer_snapshot["shop_area"]`.** Snapshots written before AG-0122 carry
+   `shop_name` and `city_name`, not `shop_area`, so the column will fall back to the city for older leads and show
+   nothing for any lead with no offer. Check it against real rows, not against a fixture built from today's shape.
+5. **Nothing in the patch comes with a test.** Every new path - stage derivation for each quote status, the 40-row
+   count, the reveal gate, both URL builders - is unasserted. On this repository that is not a style point: the
+   suites are the only reason the earlier slices could be trusted.
+6. **Smaller things to verify while in there**: `_calendar_url` reads `shop.address`/`shop.postal_code`, so confirm
+   both exist and are non-null for real shops before rendering a link that lands nowhere; `str(lead.id)[:8].upper()`
+   matches `relay._reference`, so the ref the driver was given will match the desk (good) - but confirm it stays
+   that way; demo leads are tagged `·demo` in the table while the count tiles above mix them in, so a desk counting
+   real work sees demo rows in the total; and `/desk/stages` has no cap on the number of distinct cities, only rows.
+
+**How to work this list.** Do not treat the patch as a spec to be transcribed. Read the surrounding code first -
+`quotes.public_state`, `relay`'s desk payload, the deck's reveal rule, `ShopSlots` - and ask of each hunk: does this
+match what the product already decided, what does it break, and what does it claim that the data cannot support.
+Where a hunk disagrees with a test, the test is usually the older decision and needs its own reason to change.
+Two of the three problems above (1 and 2) are behaviour and honesty, not syntax, and neither would be caught by
+making the patch compile.
+
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md` only
+- Tests: none changed, nothing applied. State at `6a6b396`: frontend **340 across 32 suites**, backend **586 passed
+  / 14 by-design**, build compiles - all measured in AG-0122, not re-run here
+- Commands run: `python3 scripts/agent_log_check.py`
+- Blockers / risks: the patch's base is not this branch - its driver hunks are the AG-0122 work already landed, so
+  it will conflict wherever it is not identical, and the quote hunks would break `test_checkpoint8_quote_link.py`
+- Decisions / approvals: none taken. Items A1-A9 and B-C are queued for Sam to order
+- Next action: fix shop defect A1 (no confirmation claim on a price drivers cannot see), then A2 and A3; treat the
+  patch's quote reveal gate as a product decision to be made explicitly, and its stage counts as unwritten until
+  they either count the whole table or say what they count
+- Snapshot updated: yes
+| AG-0123 | Perplexity Computer `/root` | Documentation only: the nine open shop defects restated worst-first and the pasted upgrade patch recorded file-by-file with the three parts that will break as written | `review/ag-0116` | 2026-12-10 23:04 | done, this commit |

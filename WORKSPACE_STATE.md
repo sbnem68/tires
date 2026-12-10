@@ -1,3 +1,22 @@
+Updated: 2026-12-10, 18:04 EST (23:04 UTC, AG-0123 - **nothing was built this turn: the open shop defects and
+Sam's pasted upgrade patch are now on record, each with a risk read, so the next agent resumes rather than
+re-deriving.** The nine shop defects stand as AG-0121 measured them, worst first - the driver preview saying
+"Confirmed by the shop today" on a price drivers cannot see; the two dead ends (a taken-down price with no
+republish, a waiting price with no "Change price"); a mid-page "Still this price" whose confirmation lands 393px
+above the viewport and leaves the change panel open; "1 of 4 prices are showing to drivers" and "0 of 0" on an
+empty shop; two identical status cards before the demand card; an empty size answering "does not look right ...
+like 205/55R16" 400px from its field; a setup nudge that never shows progress; two placeholders that read as
+values; and three small ones. The patch is not one thing: its driver hunks are the AG-0122 work already on this
+branch, so `git apply` conflicts and a hand re-apply would undo seven fixes - take only the desk stage roll-up
+(`backend/desk.py`, `GET /desk/stages`, `deskApi.adminDeskStages`, the `AdminDeskPage` panel) and the quote
+reveal gate (`quotes._directions_url`/`_calendar_url`, `shop` null until accepted, `QuotePage`). Three parts will
+cause problems as written: the reveal gate contradicts `test_checkpoint8_quote_link.py:136` and hides the shop on
+the page the desk just emailed; the stage counts are accumulated over the last 40 rows but rendered as totals; and
+"Checked by N drivers" is really "N requests chose this offer", a metric nothing records. No test ships with any
+of it. State at `6a6b396`: frontend **340 across 32 suites**, backend **586 passed / 14 by-design**, build
+compiles (measured in AG-0122, not re-run here). `main` still `8674e30`; nothing merged, nothing deployed,
+Supabase untouched. Next action: shop defect 1, then 2 and 3, re-walking `/shop/<token>` at 390px after each.
+
 Updated: 2026-12-10, 18:05 EST (23:05 UTC, AG-0122 - **the driver side is finished to meet the shop side,
 walked at 390px, and the seven things that walk broke are fixed.** The wizard is five steps (City, Need, Size,
 Prices, Request): saving a size opens the prices in one tap, "I don't know my size" takes year/make/model and
