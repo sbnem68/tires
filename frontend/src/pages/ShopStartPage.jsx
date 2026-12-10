@@ -13,6 +13,7 @@ import {
   setStep,
   shopProblem,
 } from "@/lib/shopApi";
+import { SHOP_STEPS } from "@/lib/shopSteps";
 
 /**
  * The first ten minutes, in four beats, on the phone the shop actually answers.
@@ -26,12 +27,8 @@ import {
  * two never finds a difference. And nothing is a booking, an order or a payment.
  */
 
-const BEATS = [
-  { step: 1, kicker: "One", title: "What does a set go for here?" },
-  { step: 2, kicker: "Two", title: "Put your first price up" },
-  { step: 3, kicker: "Three", title: "One tap a week keeps it true" },
-  { step: 4, kicker: "Four", title: "What lands in your inbox" },
-];
+// The four beats live in one place, because the shop's own page counts them too (AG-0124).
+const BEATS = SHOP_STEPS;
 
 const PACKAGE_OPTIONS = [
   { value: "pair", label: "Pair (2 tires)" },

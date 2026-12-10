@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { fetchLocations, fetchPublicConfig } from "@/lib/api";
 import { getSelectedCity, setSelectedCity } from "@/lib/attribution";
+import { hasDeskSession } from "@/lib/deskPresence";
 
 const SiteContext = createContext(null);
 const PREVIEW_KEY = "t4t.preview_state";
@@ -55,8 +56,10 @@ export const SiteProvider = ({ children }) => {
 
   useEffect(load, [load]);
 
-  const previewEnabled = Boolean(config?.preview_enabled);
-  // The preview override only ever applies where the API says review tools are enabled (staging).
+  // The review tools exist only where the API enables them (staging) AND only for a signed-in desk
+  // tab. Before AG-0115 every public visitor on the staging host saw the internal bar, and a shared
+  // `?preview_state=` link could change the city state a driver was shown.
+  const previewEnabled = Boolean(config?.preview_enabled) && hasDeskSession();
   const previewState = previewEnabled ? requestedPreview : null;
 
   const setPreviewState = useCallback((state) => {

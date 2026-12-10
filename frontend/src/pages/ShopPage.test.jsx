@@ -160,7 +160,12 @@ test("confirming a price posts once and says it is confirmed for the week", asyn
 
   await click("shop-offer-confirm-o2");
   expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers/o2/confirm`, {});
-  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("Confirmed for this week");
+  // The answer now sits inside the price it is about. It used to render at the top of the page,
+  // 393px above the viewport, so a shop tapping mid-page saw nothing happen (AG-0124).
+  const result = container.querySelector('[data-testid="shop-offer-result-o2"]');
+  expect(result.textContent).toContain("Confirmed for this week");
+  expect(container.querySelector('[data-testid="shop-offer-o2"]').contains(result)).toBe(true);
+  expect(container.querySelector('[data-testid="shop-notice"]')).toBeNull();
 });
 
 test("a changed price is sent for publishing, never swapped in silently", async () => {
@@ -216,7 +221,9 @@ test("the shop can see how much of its listing is used", async () => {
   expect(container.querySelector('[data-testid="shop-capacity"]').textContent).toContain(
     "2 of 4 prices used",
   );
-  expect(container.querySelector('[data-testid="shop-add-open"]')).not.toBeNull();
+  // AG-0115: the listing is a template of labelled slots; the two empty pair slots are the way to add.
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-open"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-slot-pair-2-open"]')).not.toBeNull();
 });
 
 test("a full listing offers more slots instead of a dead add button", async () => {
@@ -448,4 +455,369 @@ test("a blank phone number does not open the form, because it blocks nothing", a
   await click("shop-details-toggle");
   // The field is still there to fill in when the shop chooses to.
   expect(container.querySelector('[data-testid="shop-details-phone"]')).not.toBeNull();
+});
+
+// --------------------------------------------------------------------------- AG-0115: the four slots
+
+const type = async (testId, value) => {
+  const input = container.querySelector(`[data-testid="${testId}"]`);
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+test("the listing opens on labelled slots: filled sets and two empty pairs", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  expect(container.querySelector('[data-testid="shop-slots-pair"]').textContent).toContain("0 of 2 filled");
+  expect(container.querySelector('[data-testid="shop-slots-set_of_4"]').textContent).toContain("2 of 2 filled");
+  expect(container.querySelector('[data-testid="shop-slot-set_of_4-1-open"]')).toBeNull();
+  // The AI note is a promise about later, said as one, and nothing claims it works today.
+  const soon = container.querySelector('[data-testid="shop-ai-soon"]').textContent;
+  expect(soon).toContain("Coming soon");
+  expect(soon).toContain("For now, type the four details in");
+});
+
+test("an empty slot asks for four things, shows the driver's card, and saves in one post", async () => {
+  axios.get.mockResolvedValueOnce({ data: view({ well_known_brands: ["Michelin", "Nokian"] }) });
+  await render();
+  await click("shop-slot-pair-1-open");
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-preview-empty"]')).not.toBeNull();
+
+  await type("shop-slot-pair-1-size", "205 55 16");
+  await type("shop-slot-pair-1-brand", "Nokian");
+  await type("shop-slot-pair-1-price", "420");
+  const preview = container.querySelector('[data-testid="shop-slot-pair-1-preview"]');
+  expect(preview).not.toBeNull();
+  expect(preview.textContent).toContain("205/55R16");
+  expect(preview.textContent).toContain("$420");
+  expect(preview.textContent).toContain("Well-known brand");
+
+  axios.post.mockResolvedValueOnce({ data: { offer: offer({ id: "o3", package_type: "pair" }), message: "Added. We'll check it and put it on the site." } });
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await act(async () => {
+    container.querySelector('[data-testid="shop-slot-pair-1-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+
+  expect(axios.post).toHaveBeenCalledTimes(1);
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers`, {
+    package_type: "pair", tire_size: "205/55R16", brand: "Nokian", condition: "new",
+    price_all_in: "420", tire_type: "winter", brand_tier: "well_known",
+  });
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("Added");
+});
+
+test("a slot with a size that is not a size says so and sends nothing", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-slot-pair-1-open");
+  await type("shop-slot-pair-1-size", "big ones");
+  await type("shop-slot-pair-1-brand", "Toyo");
+  await type("shop-slot-pair-1-price", "300");
+  await act(async () => {
+    container.querySelector('[data-testid="shop-slot-pair-1-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-problem"]').textContent).toContain("sidewall");
+});
+
+test("a used set from a shop not marked as selling used says what saving will also do", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-slot-pair-1-open");
+  await click("shop-slot-pair-1-condition-used");
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-used-note"]').textContent).toContain("sells used tires");
+});
+
+test("what drivers asked for is real counts with one tap to fill a slot, and absent when empty", async () => {
+  const line = {
+    tire_size: "215/60R16", count: 3, package_type: "pair", package_label: "Pair", days: 7,
+    line: "3 Ottawa drivers asked for 215/60R16 in the last 7 days, and you had no price for it.",
+  };
+  axios.get.mockResolvedValueOnce({ data: view({ demand: [line] }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-demand"]').textContent).toContain("3 Ottawa drivers asked for 215/60R16");
+
+  await click("shop-demand-add-215/60R16");
+  const size = container.querySelector('[data-testid="shop-slot-pair-1-size"]');
+  expect(size).not.toBeNull();
+  expect(size.value).toBe("215/60R16");
+});
+
+test("no demand line is drawn when nobody asked", async () => {
+  axios.get.mockResolvedValueOnce({ data: view({ demand: [] }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-demand"]')).toBeNull();
+});
+
+test("a demand line for a full package says how to make room instead of a dead button", async () => {
+  const line = {
+    tire_size: "215/60R16", count: 2, package_type: "set_of_4", package_label: "Set of 4", days: 7,
+    line: "2 Ottawa drivers asked for 215/60R16 in the last 7 days, and you had no price for it.",
+  };
+  axios.get.mockResolvedValueOnce({ data: view({ demand: [line] }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-demand-add-215/60R16"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shop-demand-full-215/60R16"]').textContent).toContain("Take one down");
+});
+
+test("the weekly tap is asked as a question in the status card", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  const button = container.querySelector('[data-testid="shop-confirm-all"]');
+  expect(container.querySelector('[data-testid="shop-summary"]').contains(button)).toBe(true);
+  expect(button.textContent).toContain("Still right?");
+});
+
+test("a price with fewer than three photos is told how many more would make it stand out", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      photos: { o1: [{ id: "p1", url: "/api/public/offers/o1/photos/p1", width: 10, height: 10 }] },
+      photo_rules: { minimum: 3, maximum: 11 },
+    }),
+  });
+  await render();
+  expect(container.querySelector('[data-testid="shop-offer-photo-line-o1"]').textContent).toContain("1 of 3 photos");
+  expect(container.querySelector('[data-testid="shop-offer-photo-line-o2"]').textContent).toContain("No photos yet");
+  expect(container.querySelector('[data-testid="shop-offer-photo-o1-camera-input"]').getAttribute("capture")).toBe("environment");
+});
+
+test("a driver's-eye preview of a filled slot is one tap away", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-offer-preview-toggle-o1");
+  const preview = container.querySelector('[data-testid="shop-offer-preview-o1"]');
+  expect(preview.textContent).toContain("Michelin");
+  expect(preview.textContent).toContain("$680");
+});
+
+test("a blank email asks for one field, not the whole form, because it hides no price", async () => {
+  const noEmail = view({ profile: { ...view().profile, email: "", has_email: false } });
+  axios.get.mockResolvedValueOnce({ data: noEmail });
+  await render();
+  expect(container.querySelector('[data-testid="shop-details-form"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shop-details-line"]').textContent).toContain("no email on file");
+  await type("shop-details-email-quick-input", "counter@shop.ca");
+  axios.post.mockResolvedValueOnce({ data: { profile: { ...noEmail.profile, email: "counter@shop.ca", has_email: true } } });
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await act(async () => {
+    container.querySelector('[data-testid="shop-details-email-quick"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/profile`, { email: "counter@shop.ca" });
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("one message a week");
+});
+
+// AG-0119: a price may only claim what its state supports, and a preview may only carry a date the
+// price really has.
+
+test("a draft price promises drivers the photos later, not now", async () => {
+  const draft = offer({ id: "o3", state: "draft", needs_confirmation: false, state_label: "Waiting for us to check it." });
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      offers: [draft],
+      photos: { o3: [{ id: "p3", url: "/api/shop/x", width: 10, height: 10 }] },
+      photo_rules: { minimum: 3, maximum: 11 },
+    }),
+  });
+  await render();
+  const line = container.querySelector('[data-testid="shop-offer-photo-line-o3"]').textContent;
+  expect(line).toContain("once this price shows");
+  expect(line).not.toContain("Drivers see these on your price");
+  expect(container.querySelector('[data-testid="shop-offer-confirm-o3"]')).toBeNull();
+});
+
+test("a taken-down price offers nothing that cannot work, and says nothing about drivers", async () => {
+  const paused = offer({ id: "o4", state: "paused", needs_confirmation: false, state_label: "Not showing. You or we took it down." });
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      offers: [paused],
+      photos: { o4: [{ id: "p4", url: "/api/shop/x", width: 10, height: 10 }] },
+      photo_rules: { minimum: 3, maximum: 11 },
+    }),
+  });
+  await render();
+  const taken = container.querySelector('[data-testid="shop-taken-down"]');
+  expect(taken).not.toBeNull();
+  expect(taken.querySelector('[data-testid="shop-offer-confirm-o4"]')).toBeNull();
+  expect(taken.querySelector('[data-testid="shop-offer-change-o4"]')).toBeNull();
+  const line = taken.querySelector('[data-testid="shop-offer-photo-line-o4"]').textContent;
+  expect(line).toBe("1 photo.");
+});
+
+test("the weekly tap is singular for one price and plural for more", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  expect(container.querySelector('[data-testid="shop-summary"]').textContent).toContain("1 needs a tap this week");
+});
+
+test("two prices needing a tap read as a plural", async () => {
+  axios.get.mockResolvedValueOnce({ data: view({ summary: { ...view().summary, needs_confirmation: 2 } }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-summary"]').textContent).toContain("2 need a tap this week");
+});
+
+test("an empty slot's preview invents no confirmation date, and says why", async () => {
+  axios.get.mockResolvedValueOnce({ data: view({ well_known_brands: ["Michelin"] }) });
+  await render();
+  await click("shop-slot-pair-1-open");
+  await type("shop-slot-pair-1-size", "205/55R16");
+  await type("shop-slot-pair-1-brand", "Michelin");
+  await type("shop-slot-pair-1-price", "420");
+  const preview = container.querySelector('[data-testid="shop-slot-pair-1-preview"]');
+  expect(preview.textContent).not.toContain("Confirmed by the shop");
+  expect(preview.querySelector('[data-testid="shop-slot-pair-1-preview-no-date"]').textContent).toContain("no date");
+});
+
+test("a filled slot's preview keeps the price's real confirmation date", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-offer-preview-toggle-o1");
+  const preview = container.querySelector('[data-testid="shop-offer-preview-o1"]');
+  expect(preview.textContent).toContain("Confirmed by the shop");
+  expect(preview.querySelector('[data-testid="shop-offer-preview-o1-no-date"]')).toBeNull();
+});
+
+// AG-0120: the small repairs the browser pass named.
+
+test("an empty slot's message goes as soon as the shop starts fixing the field", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-slot-pair-1-open");
+  await act(async () => {
+    container.querySelector('[data-testid="shop-slot-pair-1-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-problem"]')).not.toBeNull();
+  await type("shop-slot-pair-1-size", "205/55R16");
+  expect(container.querySelector('[data-testid="shop-slot-pair-1-problem"]')).toBeNull();
+});
+
+test("the photo remove control is a 44px tap target", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      photos: { o1: [{ id: "p1", url: "/api/shop/x", width: 10, height: 10 }] },
+      photo_rules: { minimum: 3, maximum: 11 },
+    }),
+  });
+  await render();
+  const button = container.querySelector('[data-testid="shop-offer-photo-remove-p1"]');
+  expect(button).not.toBeNull();
+  expect(button.className).toContain("h-11");
+  expect(button.className).toContain("w-11");
+});
+
+// AG-0124: the nine shop defects AG-0121 measured. Each test names the defect it holds shut.
+
+test("a preview carries no confirmation date on a price drivers cannot see", async () => {
+  // Defect 1: a waiting price and a taken-down price both previewed with "Confirmed by the shop
+  // today" - the date real, the state it implies not.
+  const draft = offer({
+    id: "o3", state: "draft", needs_confirmation: false,
+    state_label: "Waiting for us to publish it.", confirmed_at: "2026-12-08T12:00:00+00:00",
+  });
+  axios.get.mockResolvedValueOnce({ data: view({ offers: [draft], photos: {} }) });
+  await render();
+  await click("shop-offer-preview-toggle-o3");
+  const preview = container.querySelector('[data-testid="shop-offer-preview-o3"]');
+  expect(preview.textContent).not.toContain("Confirmed by the shop");
+  expect(preview.querySelector('[data-testid="shop-offer-preview-o3-no-date"]').textContent)
+    .toContain("until we publish it");
+});
+
+test("a taken-down price's preview says it is off the site, and claims no confirmation", async () => {
+  const paused = offer({
+    id: "o4", state: "paused", needs_confirmation: false,
+    state_label: "Not showing. You or we took it down.", confirmed_at: "2026-12-08T12:00:00+00:00",
+  });
+  axios.get.mockResolvedValueOnce({ data: view({ offers: [paused], photos: {} }) });
+  await render();
+  await click("shop-offer-preview-toggle-o4");
+  const preview = container.querySelector('[data-testid="shop-offer-preview-o4"]');
+  expect(preview.textContent).not.toContain("Confirmed by the shop");
+  expect(preview.querySelector('[data-testid="shop-offer-preview-o4-no-date"]').textContent)
+    .toContain("off the site");
+});
+
+test("a price waiting for the desk can still be corrected", async () => {
+  // Defect 2a: a draft lost "Change price" and "We don't have this" with it, so a typo in a price
+  // the desk had not published could not be fixed from the shop's side.
+  const draft = offer({ id: "o3", state: "draft", state_label: "Waiting for us to publish it.", confirmed_at: null });
+  axios.get.mockResolvedValueOnce({ data: view({ offers: [draft], photos: {} }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-offer-confirm-o3"]')).toBeNull();
+  await click("shop-offer-change-o3");
+  await type("shop-offer-price-input-o3", "395");
+  axios.post.mockResolvedValueOnce({
+    data: { offer: draft, went_live: false, message: "Corrected. We'll check the new price before it shows." },
+  });
+  axios.get.mockResolvedValueOnce({ data: view({ offers: [draft], photos: {} }) });
+  await click("shop-offer-confirm-o3");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers/o3/confirm`, { price_all_in: "395" });
+  expect(container.querySelector('[data-testid="shop-offer-result-o3"]').textContent).toContain("Corrected");
+});
+
+test("a taken-down price can be put back", async () => {
+  // Defect 2b: the taken-down card offered only the preview, so a mis-tap was permanent.
+  const paused = offer({ id: "o4", state: "paused", state_label: "Not showing. You or we took it down." });
+  axios.get.mockResolvedValueOnce({ data: view({ offers: [paused], photos: {} }) });
+  await render();
+  const button = container.querySelector('[data-testid="shop-offer-restore-o4"]');
+  expect(button.textContent).toContain("Put it back");
+  axios.post.mockResolvedValueOnce({ data: { offer: offer({ id: "o4" }), message: "Back on the site." } });
+  axios.get.mockResolvedValueOnce({ data: view({ offers: [paused], photos: {} }) });
+  await click("shop-offer-restore-o4");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers/o4/restore`);
+});
+
+test("the count says one price is showing, with no denominator that counts hidden prices", async () => {
+  // Defect 4: "1 of 4 prices are showing to drivers" - a plural verb, and a denominator that
+  // counted waiting and taken-down prices as if they were showing.
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  const line = container.querySelector('[data-testid="shop-summary"]').textContent;
+  expect(line).toContain("1 price is showing to drivers");
+  expect(line).not.toContain("of 4");
+});
+
+test("an empty shop is asked for a first price, not told 0 of 0 are showing", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      offers: [],
+      photos: {},
+      summary: { ...view().summary, total: 0, live: 0, needs_confirmation: 0 },
+    }),
+  });
+  await render();
+  expect(container.querySelector('[data-testid="shop-summary-empty"]').textContent)
+    .toContain("No prices yet");
+});
+
+test("a blank tire size asks for the size instead of calling it wrong", async () => {
+  // Defect 6: a blank field answered "That tire size does not look right ... like 205/55R16".
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+  await click("shop-slot-pair-1-open");
+  await act(async () => {
+    container.querySelector('[data-testid="shop-slot-pair-1-form"]')
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+  const problem = container.querySelector('[data-testid="shop-slot-pair-1-problem"]');
+  expect(problem.textContent).toContain("Add the tire size");
+  expect(problem.textContent).not.toContain("does not look right");
+});
+
+test("the setup nudge says where the shop is and which steps are done", async () => {
+  // Defect 7: after the first price went live the nudge still said four steps remained.
+  axios.get.mockResolvedValueOnce({ data: view({ shop: { ...view().shop, onboarding_step: 3 } }) });
+  await render();
+  const banner = container.querySelector('[data-testid="shop-start-banner"]').textContent;
+  expect(banner).toContain("Step 3 of 4");
+  expect(banner).toContain("Done:");
+  expect(banner).toContain("Put your first price up");
+  expect(banner).not.toContain("Four short steps");
 });

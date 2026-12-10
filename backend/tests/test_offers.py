@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import offers  # noqa: E402
 import server  # noqa: E402
 from db import engine, get_session  # noqa: E402
-from models import City, Shop, ShopOffer  # noqa: E402
+from models import City, LocationSubarea, Shop, ShopOffer  # noqa: E402
 
 HEADER = ",".join(offers.CSV_COLUMNS)
 
@@ -285,9 +285,53 @@ def test_results_sorted_by_price_with_limit_and_shop_first(client, session):
     prices = [x["price_all_in_cents"] for x in public(client)]
     assert prices == sorted(prices)
     first = public(client, shop=other.slug)[0]
-    assert first["shop_name"] == "Arrived From" and first["price_all_in_cents"] == 45000
+    # The public route withholds the identity: an area and an opaque key, never the name (AG-0122).
+    assert first["price_all_in_cents"] == 45000
+    assert "shop_name" not in first
+    assert first["shop_area"] == "Hamilton" and first["shop_key"]
+    # Two shops in one city are still two distinct keys to the driver's browser.
+    assert len({row["shop_key"] for row in public(client)}) == 2
     assert len(client.get("/api/public/offers", params={"city": "hamilton", "need": "buy_2_tires",
                                                          "size": "205/55R16", "limit": 2}).json()["offers"]) == 2
+
+
+def test_a_shop_with_a_subarea_is_shown_by_the_subarea_and_never_by_name(client, session):
+    """The area is the coarse half of the address: enough to judge a drive, not enough to find a door."""
+    shop = make_shop(session)
+    city = session.get(City, shop.city_id)
+    subarea = LocationSubarea(city_id=city.id, name="East Hamilton", slug="east-hamilton")
+    session.add(subarea)
+    session.flush()
+    shop.subarea_id = subarea.id
+    active_offer(session, shop)
+    session.flush()
+    row = public(client)[0]
+    assert row["shop_area"] == "East Hamilton"
+    assert "shop_name" not in row
+
+    # A shop with no subarea falls back to its city, so the card always says somewhere.
+    shop.subarea_id = None
+    session.flush()
+    session.expire(shop)
+    assert public(client)[0]["shop_area"] == "Hamilton"
+
+
+def test_the_shop_page_payload_carries_the_area_so_its_preview_matches_the_driver_card(client, session):
+    """The shop's own preview is the driver card, so it needs the same area the public route sends."""
+    import intake
+
+    shop = make_shop(session)
+    city = session.get(City, shop.city_id)
+    subarea = LocationSubarea(city_id=city.id, name="East Hamilton", slug="east-hamilton")
+    session.add(subarea)
+    session.flush()
+    shop.subarea_id = subarea.id
+    session.flush()
+    assert intake.shop_view(session, shop)["shop"]["subarea"] == "East Hamilton"
+    shop.subarea_id = None
+    session.flush()
+    session.expire(shop)
+    assert intake.shop_view(session, shop)["shop"]["subarea"] is None
 
 
 def test_every_card_has_installation_city_and_only_exact_size(client, session):

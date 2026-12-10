@@ -131,7 +131,8 @@ def public_offers(
                                    tire_type=tire_type)
     if q is None:
         return {"offers": []}
-    return {"offers": [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]}
+    return {"offers": [offers.serialize_public_offer(o, size, reveal_shop=False)
+                       for o in session.scalars(q).unique().all()]}
 
 
 def _public_guard(request: Request, scope: str) -> None:

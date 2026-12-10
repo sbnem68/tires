@@ -9,7 +9,7 @@ import {
   contactProblems,
   effectiveContactMethod,
 } from "@/lib/contact";
-import { formatPrice, packageForNeed, packageWord, tireCountFor } from "@/lib/offers";
+import { formatPrice, packageForNeed, packageWord, shopArea, tireCountFor } from "@/lib/offers";
 import { DESK_PROMISE } from "@/lib/desk";
 
 const FieldError = ({ message }) =>
@@ -18,6 +18,14 @@ const FieldError = ({ message }) =>
       {message}
     </p>
   ) : null;
+
+// One timing question, asked once, at the end — the shop proposes the actual time.
+const TIMING_OPTIONS = [
+  { value: "today", label: "Today" },
+  { value: "tomorrow", label: "Tomorrow" },
+  { value: "this_week", label: "This week" },
+  { value: "flexible", label: "I’m flexible" },
+];
 
 const inputClass = (invalid) =>
   `t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base ${
@@ -38,9 +46,11 @@ export default function ContactStep({
   need,
   needLabel,
   tireSize,
+  vehicle,
   preferences,
   selectedOffer,
   onField,
+  onTiming,
   onSubmit,
   onBack,
 }) {
@@ -140,7 +150,7 @@ export default function ContactStep({
           disabled={submitting}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to prices
+          {vehicle?.sizeUnknown ? "Back to your car" : "Back to prices"}
         </button>
         <p className="t4t-eyebrow">Last step &middot; your request</p>
         <h1 className="mt-2 text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]" data-testid="step-heading">
@@ -173,13 +183,18 @@ export default function ContactStep({
               </li>
             )}
             {tireSize && <li>Exact size {tireSize}</li>}
+            {!tireSize && vehicle?.sizeUnknown && (
+              <li data-testid="request-summary-vehicle">
+                {[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Your car"} — we confirm the size with the shop
+              </li>
+            )}
             {preferences?.urgency && <li>Timing: {preferences.urgency.replace(/_/g, " ")}</li>}
           </ul>
           {selectedOffer ? (
             <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[hsl(var(--t4t-hairline))] pt-3" data-testid="request-summary-offer">
               <span className="min-w-0 text-[13px]">
                 <span className="block font-semibold text-foreground">{selectedOffer.package_label} — {selectedOffer.brand} {selectedOffer.tire_size}</span>
-                <span className="block text-[hsl(var(--t4t-slate))]">at {selectedOffer.shop_name}</span>
+                <span className="block text-[hsl(var(--t4t-slate))]">Partner shop in {shopArea(selectedOffer)}</span>
               </span>
               <span className="t4t-price shrink-0 text-lg font-bold">{formatPrice(selectedOffer.price_all_in_cents)} <span className="text-xs font-medium text-[hsl(var(--t4t-slate))]">all-in</span></span>
             </div>
@@ -195,9 +210,9 @@ export default function ContactStep({
         <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
         <ol className="mt-3 space-y-2.5">
           {[
-            "A person checks your request and rings the shop.",
-            "You get the all-in price, the shop and a time, in one message.",
-            "You accept if it suits you. Nothing is charged, here or at the shop.",
+            "A person checks the tires are still there and holds the price with the shop.",
+            "You get a green light: the confirmed price and a proposed time, in one message.",
+            "You accept, and only then do we reveal the shop, its address and directions.",
           ].map((line, index) => (
             <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
               <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--t4t-surface-2))] text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">
@@ -219,6 +234,32 @@ export default function ContactStep({
         data-testid="contact-form"
       >
         <div className="space-y-5">
+          <fieldset data-testid="timing-group">
+            <legend className="mb-2 text-sm font-semibold">When would you like to come in?</legend>
+            <p className="mb-2 text-xs text-muted-foreground">The shop proposes the actual time. This just tells us how soon to push.</p>
+            <div className="flex flex-wrap gap-2.5">
+              {TIMING_OPTIONS.map((option) => {
+                const checked = preferences?.urgency === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => onTiming && onTiming(option.value)}
+                    aria-pressed={checked}
+                    className={`t4t-focus inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                      checked
+                        ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-cta))] text-white"
+                        : "border-[hsl(var(--t4t-hairline))] bg-card text-[hsl(var(--t4t-slate))] hover:border-[hsl(var(--t4t-cta))]/40"
+                    }`}
+                    data-testid={`timing-${option.value}`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">How should we reach you?</legend>
             <p className="mb-2 text-xs text-muted-foreground" data-testid="contact-method-hint">
@@ -394,9 +435,9 @@ export default function ContactStep({
           <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
           <ol className="mt-3 space-y-2.5">
             {[
-              "A person checks your request and rings the shop.",
-              "You get the all-in price, the shop and a time, in one message.",
-              "You accept if it suits you. Nothing is charged, here or at the shop.",
+              "A person checks the tires are still there and holds the price with the shop.",
+              "You get a green light: the confirmed price and a proposed time, in one message.",
+              "You accept, and only then do we reveal the shop, its address and directions.",
             ].map((line, index) => (
               <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-card text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">

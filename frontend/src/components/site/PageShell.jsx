@@ -8,7 +8,15 @@ import { useSite } from "@/context/SiteContext";
 /** Internal links keep the current query string so attribution parameters pass through. */
 export const useCarry = () => {
   const { search } = useLocation();
-  return (pathname) => ({ pathname, search });
+  // `city` is added only where the link starts the wizard from a city page, so a driver who came
+  // from /hamilton is not asked "Which city are you in?" again (AG-0115). Every other parameter in
+  // the current URL (utm_*, shop, package) is carried unchanged.
+  return (pathname, extra = {}) => {
+    if (!extra.city) return { pathname, search };
+    const params = new URLSearchParams(search);
+    params.set("city", extra.city);
+    return { pathname, search: `?${params.toString()}` };
+  };
 };
 
 const SiteHeader = ({ city }) => {
@@ -35,7 +43,7 @@ const SiteHeader = ({ city }) => {
           </button>
           {isLive && (
             <Link
-              to={carry("/tire-match")}
+              to={carry("/tire-match", { city: city.slug })}
               className="t4t-btn-primary t4t-focus hidden min-h-[44px] px-4 text-sm md:inline-flex"
               data-testid="primary-cta-header"
             >

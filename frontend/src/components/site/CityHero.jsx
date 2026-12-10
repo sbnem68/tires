@@ -53,7 +53,7 @@ export const LiveHero = ({ city }) => {
             back with one installed price you can accept in a tap.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Link to={carry("/tire-match")} className="t4t-btn-primary t4t-focus group w-full sm:w-auto" data-testid="primary-cta-hero">
+            <Link to={carry("/tire-match", { city: city.slug })} className="t4t-btn-primary t4t-focus group w-full sm:w-auto" data-testid="primary-cta-hero">
               Find My Tire Match
               <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </Link>
@@ -73,7 +73,7 @@ export const LiveHero = ({ city }) => {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-              Booked only once the shop confirms
+              Checked with the shop before you decide
             </span>
           </div>
         </motion.div>

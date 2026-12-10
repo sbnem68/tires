@@ -1,7 +1,158 @@
+Updated: 2026-12-10, 18:42 EST (23:42 UTC, AG-0125 - **the AG-0124 slice is green on CI, measured.** Run
+`48674057280` failed only where it should: the repository's no-writes contract enumerates every route allowed to
+write, so the new `POST /api/shop/{token}/offers/{offer_id}/restore` had to be declared there with its reason - it
+un-does one of the shop's own take-downs, publishes nothing a price had not already earned, and sends a
+never-published price back to the desk's queue. That is now in `test_checkpoint2_no_writes.py`. The six AG-0124
+backend tests passed on that run against PostgreSQL, so they are measured rather than written-only. Nothing about
+the fixes changed. Still open: the 390px re-walk of `/shop/<token>` since these changes, then the AG-0123 patch
+items. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched.
+
+Updated: 2026-12-10, 18:36 EST (23:36 UTC, AG-0124 - **the nine shop-page defects are fixed, worst first, and
+both dead ends now have an undo that cannot publish more than a price earned.** Read on the goal rather than the
+list: what a driver sees has to be true before anything is convenient, and a shop left without a next step stops
+keeping its prices true. The preview shows a confirmation date only for `live`/`expiring` prices and otherwise says
+why in that price's own words; a draft can be corrected (it goes back to the desk, still a draft) and taken down;
+a taken-down price has "Put it back" - and a price that was never published returns to the desk's queue, not the
+site, so a take-down and undo cannot publish a price no person read. A price's action answers inside its own card
+and closes the change panel, replacing a confirmation that rendered 393px above the viewport. The summary says "3
+prices are showing to drivers" with no denominator over waiting and taken-down prices, and an empty shop reads "No
+prices yet" with what to do. One status sentence instead of two before the demand card; a blank size gets
+blank-size words with the message under its own field; the setup nudge reads "Step 2 of 4 ... Done: ..." from
+`frontend/src/lib/shopSteps.js`, shared with the wizard; placeholders are package examples one shade lighter than
+typed text; "That price is off the site."; the photo badge is a small chip inside its 44px target; no orphaned
+"tap". Frontend **348 passed across 32 suites** (`CI=true npx craco test --watchAll=false`, 8 new, one existing
+test updated deliberately for the inline confirmation). Backend **6 tests written and not run**: there is no
+PostgreSQL here and `DATABASE_URL` is unset, so `backend/tests/test_shop_defect_repairs_ag0124.py` is the one
+unmeasured part of the slice - run it where a database exists before trusting it. New route: `POST
+/api/shop/{token}/offers/{offer_id}/restore`. The page has not been re-walked at 390px since these changes. `main`
+still `8674e30`; nothing merged, nothing deployed, Supabase untouched. Next action: run that backend test file with
+`DATABASE_URL` set, then re-walk `/shop/<token>` at 390px against `test-shop-hamilton`, then take the AG-0123 patch
+items (desk stage roll-up; the quote reveal gate as an explicit product decision).
+
+Updated: 2026-12-10, 18:04 EST (23:04 UTC, AG-0123 - **nothing was built this turn: the open shop defects and
+Sam's pasted upgrade patch are now on record, each with a risk read, so the next agent resumes rather than
+re-deriving.** The nine shop defects stand as AG-0121 measured them, worst first - the driver preview saying
+"Confirmed by the shop today" on a price drivers cannot see; the two dead ends (a taken-down price with no
+republish, a waiting price with no "Change price"); a mid-page "Still this price" whose confirmation lands 393px
+above the viewport and leaves the change panel open; "1 of 4 prices are showing to drivers" and "0 of 0" on an
+empty shop; two identical status cards before the demand card; an empty size answering "does not look right ...
+like 205/55R16" 400px from its field; a setup nudge that never shows progress; two placeholders that read as
+values; and three small ones. The patch is not one thing: its driver hunks are the AG-0122 work already on this
+branch, so `git apply` conflicts and a hand re-apply would undo seven fixes - take only the desk stage roll-up
+(`backend/desk.py`, `GET /desk/stages`, `deskApi.adminDeskStages`, the `AdminDeskPage` panel) and the quote
+reveal gate (`quotes._directions_url`/`_calendar_url`, `shop` null until accepted, `QuotePage`). Three parts will
+cause problems as written: the reveal gate contradicts `test_checkpoint8_quote_link.py:136` and hides the shop on
+the page the desk just emailed; the stage counts are accumulated over the last 40 rows but rendered as totals; and
+"Checked by N drivers" is really "N requests chose this offer", a metric nothing records. No test ships with any
+of it. State at `6a6b396`: frontend **340 across 32 suites**, backend **586 passed / 14 by-design**, build
+compiles (measured in AG-0122, not re-run here). `main` still `8674e30`; nothing merged, nothing deployed,
+Supabase untouched. Next action: shop defect 1, then 2 and 3, re-walking `/shop/<token>` at 390px after each.
+
+Updated: 2026-12-10, 18:05 EST (23:05 UTC, AG-0122 - **the driver side is finished to meet the shop side,
+walked at 390px, and the seven things that walk broke are fixed.** The wizard is five steps (City, Need, Size,
+Prices, Request): saving a size opens the prices in one tap, "I don't know my size" takes year/make/model and
+hands the car straight to the request as a four-step path, and the preferences step and travel radius are gone -
+budget is a results filter, timing is asked with the request. Public offers now carry `shop_area` and `shop_key`
+and never the shop's name, so a driver reads "Partner shop in Hamilton" until a price and a time are accepted;
+the shop's "See it as a driver does" preview renders that same exported card, so the two sides cannot drift.
+Seven defects found by walking `/tire-match?city=hamilton` at 390px against the same local `test-shop-hamilton`
+data: "confirms this a pair" in the ask note; "1 offers" and a different question on the phone bar than on the
+card above it; the bar fixed over the footer, hiding the last line of the page (now sticky, clear at maximum
+scroll); 34px and 38px tap targets (now 44px); "Step 5 of 5" on a path that never offers the prices screen (now
+"Step 4 of 4" and "Back to your car"); budget chips reading "$600-$800" while filtering as a ceiling of $800
+(now "Under $800" everywhere, including `BUDGET_LABELS` on the desk); and a focus ring on a heading that read as
+an empty field. Frontend **340 passed across 32 suites**, backend **586 passed / 14 by-design**, build compiles.
+**The nine shop-page defects from AG-0121 are still open and are now written up in AG-0122 with an intended
+approach for each** - item 1 (the driver preview claiming a confirmation on a price drivers cannot see) is the
+next action. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched.
+
+Updated: 2026-12-10, 17:40 EST (22:40 UTC, AG-0121 - **the 390px walk is done and the page is not ready on a
+phone.** Walked against `test-shop-hamilton` on a local stack (the host serves `main`, which has none of this
+code): a fresh shop, an empty slot, a saved first price, two prices waiting for the desk, a taken-down price,
+and the driver preview from each. Layout holds - `scrollWidth` is 390 in every state, nothing clipped, no
+contrast failure, every control 44px except the 28px wordmark link. Nine things break. Worst: the driver
+preview claims "Confirmed by the shop today" for a price that is *waiting for the desk* and for one that is
+*taken down* - a confirmation claim on a price drivers cannot see, the AG-0119 defect one level up. Then two
+dead ends: a taken-down price has no republish and a waiting price has no "Change price", so a mis-tap or a
+typo is unfixable from the shop's side. "Confirmed for this week." after a mid-page tap renders 393px above
+the viewport and leaves the change panel open. "1 of 4 prices are showing to drivers" is both a plural verb
+and a denominator that counts waiting and taken-down prices; an empty shop reads "0 of 0". Two identical
+status cards run ~200px before the demand card. An empty size answers "does not look right ... like
+205/55R16" 400px below its field. The setup nudge never shows progress. Placeholders read as filled (the
+change panel's is the current price). `main` still `8674e30`; nothing merged, nothing deployed, Supabase
+untouched. Next action: fix the preview's state claim, then the two dead ends, then re-walk at 390px and once
+in Safari.
+
+Updated: 2026-12-10, 17:05 EST (22:05 UTC, AG-0120 - **the browser pass's small repairs are in, and the city
+hero no longer says "booked".** The photo remove control is 44px over an 80px thumbnail; an empty slot's
+message clears on the first edit and returns on save if it is still true; the `/hamilton` hero reads "Checked
+with the shop before you decide". "1 needs a tap" and the hidden confirm/change buttons on a taken-down price
+were already done in AG-0119 and were re-checked. Frontend **331 passed across 31 suites** (three new, one new
+suite), build compiles. Mail and texts unchanged and not changeable here: the host's `/api/health` reports
+`email: console / delivers false`, so an SMTP app password in `/admin/settings` is the unblock, and `twilio`
+appears nowhere in the code - Phase 2's SMS slice plus its three credentials are needed. `main` still
+`8674e30`; nothing merged, nothing deployed. Next action: walk `/shop/<token>` at 390px against
+`test-shop-hamilton`, then the last page defect (tier summary before a brand is typed).
+
+Updated: 2026-12-10, 16:50 EST (21:50 UTC, AG-0119 - **the preview stops inventing a confirmation date,
+and the shop page stops claiming what a price is not doing.** `previewOffer` now carries only a price's real
+`confirmed_at`; an empty slot's preview has none, so the card shows no trust line and a sentence underneath
+says why, while a filled slot passes the price's own date and keeps the real "Confirmed by the shop ..." line.
+`photoLine` speaks per state - a draft says drivers will see the photos once the price shows, a taken-down
+price says nothing about drivers - and a taken-down price no longer offers "Still this price" or "Change
+price", because re-confirming never republishes a paused offer. The weekly tap is now "1 needs a tap".
+Frontend **328 passed across 30 suites** (six new) measured with `npx craco test --watchAll=false` and
+`REACT_APP_BACKEND_URL=` empty; build compiles. Nothing merged, nothing deployed, `main` still `8674e30`.
+Still open from the handoff's browser list: the stale empty-slot validation message, the 24px photo remove
+target, the tier summary before a brand is typed, and the `/hamilton` "Booked only once the shop confirms"
+line. Next action: walk `/shop/<token>` at 390px against `test-shop-hamilton`.
+
 # Tires4Today Workspace State
 
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
+
+Updated: 2026-12-10, 16:45 EST (21:45 UTC, AG-0118 - **the builder's handoff document is read.** It adds
+seven browser-pass defects on the review branch (an empty slot keeps its stale validation message; a 24px
+photo remove target; draft and paused prices say "Drivers see these on your price" when they do not; a
+taken-down price still shows "Still this price" and "Change price" although re-confirming never republishes
+it; the summary prints "well-known brand" before a brand is typed; "1 need a tap" should be "1 needs a
+tap"; and the `/hamilton` hero says "Booked only once the shop confirms", which is forbidden copy on a live
+page). It also records that **Phase 2 and Phase 3 are approved and not started** - Phase 2 is email-first
+contact with an options-table email and opt-in Twilio texts honouring STOP, Phase 3 is a vision model
+reading a shop's photos to pre-fill an empty slot, hooked at `EmptySlot` or on upload - and that
+`scripts/live_check_shop_slots.py` reads `SUPABASE_POOLER_URL` and **must always roll back**, because a
+committed test price on `test-shop-hamilton` would publish to real Hamilton drivers. One item for Sam: a
+GitHub token was pasted into chat and an SSH key displayed during the build, so both should be revoked.
+AG-0117's account of the builder's fifteenth by-design failure is corrected here - its cause is open, and
+CI's 14 is the measurement. Next action: fix the preview/draft/paused price-honesty items as one change,
+then walk the page at 390px.
+
+Updated: 2026-12-10, 16:25 EST (21:25 UTC, AG-0117 - **the review is finished; the merge is not.** The review
+branch `review/ag-0116` (`edd93ba`, draft PR #30) is congruent with the build and carries real value, and the
+argument is written down in `AGENT_LOG.md` AG-0117 so it does not have to be made twice. In short: the patch
+applies per file rather than in one piece, but the drift is line offsets and the two log files; every symbol
+it needs exists on `main`; the only allow-list change is 11 lines for the two photo routes; `OfferCard` is
+exported and reused instead of a second driver card being written; `DetailsCard` from #29 survives; photos
+are Postgres bytes through the existing `offer_photos` table; `demand_gaps` reads real `Lead` rows and never
+shows zero. Measured on CI: run `48647639804` green on backend, frontend and log, **584 passed / 14
+by-design** and **322 across 30 suites**; the follow-up run `48648059354` on the documentation commit is
+green too. **Three things must be fixed or done before merge**: `previewOffer` stamps `freshness.confirmed_at`
+to now, so the previewed card can read as freshly confirmed when the price is not; the 506-line
+`ShopPage.jsx` rewrite has never been opened in a browser, so the shop page needs a walk against
+`test-shop-hamilton`; and `/api/admin/nudges/due` is still unobserved on the host for want of an admin
+token. `main` is still `8674e30` and the host still serves it - nothing merged, nothing deployed, no
+migration run, and the hosted `test-shop-hamilton` row untouched. Next action: Sam's decision on PR #30.
+
+Updated: 2026-12-10, 16:20 EST (21:20 UTC, AG-0116 - **the four-slot shop page is on a review branch, not
+on `main`.** Built by an Emergent session in `/app` and handed over as a patch on top of `66bf05e`; applied
+here on `8674e30`, renumbered from the handoff's AG-0115 because `main` already carries one, with `handoff/`,
+`test_reports/iteration_5.json` and the extra `plan/plan.md` left out. It turns the shop page into four
+labelled slots with a real driver preview and phone photos, adds token-scoped photo routes over the existing
+`offer_photos` table, draws real demand counts from `Lead` rows, gates the staging bar on a desk session, and
+carries a city from a city page into the wizard. The patch does not apply in one piece but does per file;
+every symbol it needs exists. CI on the branch is the measurement; nothing is merged and the host still
+serves `8674e30`.
 
 Updated: 2026-12-10, 14:40 EST (19:40 UTC, AG-0115 - **#29 is merged and the card is live on the host.**
 `main` is `66bf05e`; Railway redeployed, and the host answered 502 during the restart before returning 200
@@ -409,14 +560,23 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
+- Current branch (2026-12-10, AG-0125): **`review/ag-0116` at `1f4b46b`**, level with `origin` and clean. It
+  carries AG-0116 to AG-0125 - the four-slot shop page, the driver side (AG-0122), the nine AG-0121 shop-page
+  defects fixed worst-first (AG-0124) and the CI correction that declared the new restore route (AG-0125).
+  `main` is still **`8674e30`** and the host serves it, so none of this is deployed. Draft PR **#30** is this
+  branch and must not be merged until the remaining items under "Open items on the review branch" are cleared.
+- Current branch (previous, 2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
   (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. Two PRs are
   open and stacked: **#27** `fix/host-is-not-delivery` (one line - `can_deliver()` required a password, so
   the probe stops claiming delivery the page denies) and `feature/shop-hub` on top of it, which is this
   slice and carries AG-0111, AG-0112 and AG-0113 (the second commit is the browser-found corrections and
   the third is the walkthrough shop, each kept as its own entry because the log is append only). The stack
   existed only because log ids must stay sequential: #27 wrote AG-0110, so those entries are AG-0111 onward
-- Test state now (AG-0113): backend **573 passed / 14 by-design failed** (the documented 9 in
+- Test state (2026-12-10, AG-0125, measured on CI run `48674354024`): backend **592 passed / 14 by-design
+  deselected**, frontend **348 passed across 32 suites**, log check OK. The frontend number was reproduced
+  locally the same session with `CI=true npx craco test --watchAll=false`. The six backend tests added in
+  AG-0124 pass there against PostgreSQL - they could not run in the build sandbox, which has no database.
+- Test state (previous, AG-0113): backend **573 passed / 14 by-design failed** (the documented 9 in
   `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
   the three-city preview plus demo offers), frontend **306 passed across 29 suites**, `CI=true yarn build`
   compiles. Delete any local `walk-%`, `qa-%` or `test-shop-hamilton` row before the backend run or the non-demo shop
@@ -744,8 +904,10 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
 
 - Live host: `https://t4.up.railway.app` (note: `t4`, not `t4t`, which is the hostname older notes name
   and which is not the service this repository deploys)
-- `GET /api/health` -> 200 `{"status":"ok","database":"connected","migration_revision":"0012","environment":"staging"}`
-  so the host is at the same migration head as `main` and the local test database
+- `GET /api/health` -> 200 `{"status":"ok","database":"connected","migration_revision":"0019","environment":"staging",
+  "email":{"transport":"console","delivers":false}}` as measured in AG-0115 on 2026-12-10, so the host is at the
+  same migration head as `main` and the local test database. The `0012` this line carried was the AG-0062
+  reading and had drifted
 - `GET /` -> 200, the built frontend; `/api/public/config` -> `{"environment":"staging","preview_enabled":true,"site_indexing_enabled":false}`
 - `GET /api/public/locations` -> three cities; `GET /api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16`
   -> five offers, every one `Demo Hamilton Tire North` / `South` (demo data, `is_demo = true`)
@@ -760,13 +922,48 @@ Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this sectio
 - Deployment authorisation: still not approved by Sam for production traffic. The staging host is
   reachable and is being treated here as staging, not as a launch
 
+## Open items on the review branch (refreshed at AG-0125)
+
+Nothing here is merged. This list replaces the one AG-0117 and AG-0118 wrote; do not redo what it marks done.
+
+**Done since that list was written - do not rebuild it:**
+
+- Price honesty, one subject: `previewOffer` carried only a real `confirmed_at` (AG-0119), then a date only for
+  a `live`/`expiring` price with a per-state reason otherwise (AG-0124); the draft and paused photo lines
+  (AG-0119); a taken-down price no longer offers "Still this price" or "Change price" and now has "Put it back"
+  (AG-0119, AG-0124)
+- The 390px browser walk of the four-slot shop page, which AG-0121 made: it found nine defects and they are all
+  fixed in AG-0124
+- The small items from AG-0118 except one: the stale empty-slot validation message (AG-0120 and AG-0124, which
+  also moved it under its field), the 24px photo remove target (AG-0120, now a chip inside a 44px target in
+  AG-0124), and "1 need a tap this week" (AG-0119)
+- The `/hamilton` hero's "Booked only once the shop confirms" wording (AG-0120)
+
+**Still open:**
+
+- A fresh 390px walk of `/shop/<token>` against `test-shop-hamilton` since AG-0124 changed the page. The layout
+  claims there are the tests' and the reasoning's, not a measurement. This is the next action
+- The "well known brand" summary appearing before a brand is typed (AG-0118). Not verified since; check before
+  rebuilding anything
+- Not observed on any host: `/api/admin/nudges/due`, and mail cannot leave until an SMTP app password is set in
+  `/admin/settings`
+- For Sam: revoke the GitHub token pasted into the builder's chat and delete the SSH key generated there
+
 ## Handoff
 - What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, then this
-  file's current baseline. Run `git fetch origin` and `git log --oneline -10`; HEAD at handoff
-  (2026-12-09, AG-0097) is `2aa23e1` and the tree is clean. Then read `ROADMAP.md` section 1a, which now
-  binds every driver-facing screen, and continue with the next action named in the newest `AGENT_LOG.md`
-  entry, which at handoff is: put one shop's email on the host (`PATCH /api/admin/shops/{id}`), configure
-  the mailbox at `/admin/settings`, and walk ask -> shop reply -> receipt there
+  file's current baseline. Run `git fetch origin` and `git log --oneline -10`. As of AG-0125 `main` is
+  `8674e30` and the host serves it; the review branch `review/ag-0116` is at `1f4b46b` (draft PR #30) and must
+  **not** be merged until the remaining items under "Open items on the review branch" are cleared - a fresh
+  390px walk of the shop page as changed in AG-0124, `/api/admin/nudges/due` unobserved on any host, and the
+  SMTP mailbox. The price-honesty work and the AG-0121 walk are already done; redoing them is the double work
+  this file exists to prevent. Then read `ROADMAP.md` section 1a, which binds every driver-facing screen, and
+  continue with the next action in the newest `AGENT_LOG.md` entry, which at AG-0125 is: re-walk
+  `/shop/<token>` at 390px, then take the AG-0123 patch items (the desk stage roll-up, and the quote reveal
+  gate as an explicit product decision). Earlier, still open: put one shop's email on the host
+  (`PATCH /api/admin/shops/{id}`), configure the mailbox at `/admin/settings`, and walk ask -> shop reply ->
+  receipt there
+- Do not re-review the four-slot patch from scratch: AG-0117 carries the congruence argument, the two CI
+  runs and the three open defects. Re-deriving it is the double work this file exists to prevent
 - What the next agent should know before touching prices: the self-publish band is 20% with a $25 floor
   and a $300 ceiling (`intake.inside_publish_band`, AG-0096). A change outside it still lands as `draft`,
   so the shop's live price comes off the site until an operator approves - that trade-off is a recorded

@@ -7,9 +7,10 @@ import { LAUNCH_STATES, useSite } from "@/context/SiteContext";
 import { ATTRIBUTION_KEYS, clearAttribution, getAttributionRecord } from "@/lib/attribution";
 
 /**
- * Staging-only internal tools. Rendered only when the API reports preview_enabled
- * (never in production). Lets a reviewer preview each city state without changing the
- * database, and inspect the attribution captured in this browser.
+ * Staging-only internal tools. Rendered only when the API reports preview_enabled (never in
+ * production) AND this tab holds a desk sign-in (AG-0115: drivers on the staging host used to see
+ * it). Lets a reviewer preview each city state without changing the database, and inspect the
+ * attribution captured in this browser.
  */
 export const ReviewBar = () => {
   const { previewEnabled, previewState, setPreviewState, findCity, selectedCitySlug } = useSite();

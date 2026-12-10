@@ -44,8 +44,31 @@ export const pauseOffer = (token, offerId, reason) =>
     .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/pause`, reason ? { reason } : {})
     .then((response) => response.data);
 
+/** "Put it back." Undoes a take-down; what drivers see depends on the price's own confirmation. */
+export const restoreOffer = (token, offerId) =>
+  axios
+    .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/restore`)
+    .then((response) => response.data);
+
 export const addOffer = (token, body) =>
   axios.post(`${base(token)}/offers`, body).then((response) => response.data);
+
+/** One picture onto one of the shop's own prices (AG-0115). One request per picture, on purpose. */
+export const uploadOfferPhoto = (token, offerId, blob, name = "photo.jpg") => {
+  const form = new FormData();
+  form.append("file", blob, name);
+  return axios
+    .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/photos`, form)
+    .then((response) => response.data);
+};
+
+export const deleteOfferPhoto = (token, offerId, photoId) =>
+  axios
+    .delete(`${base(token)}/offers/${encodeURIComponent(offerId)}/photos/${encodeURIComponent(photoId)}`)
+    .then((response) => response.data);
+
+/** Where a photo the API serves can be loaded from, on the preview host as well as on the same origin. */
+export const photoSrc = (url) => (url && url.startsWith("/api/") && BACKEND_URL ? `${BACKEND_URL}${url}` : url);
 
 /** A sentence to show for a rejected action, taken from the API when it sends one. */
 export const shopProblem = (error) => {

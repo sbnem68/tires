@@ -113,6 +113,15 @@ def test_every_api_route_is_read_only():
                             "/api/shop/{token}/profile",
                             "/api/shop/{token}/numbers",
                             "/api/shop/{token}/step",
+                            # The shop's own photographs (AG-0115): the token reaches only this shop's
+                            # own slot-holding offers; a picture is decoded, stripped of EXIF/GPS and
+                            # re-encoded first. It never publishes a price or touches a lead.
+                            "/api/shop/{token}/offers/{offer_id}/photos",
+                            "/api/shop/{token}/offers/{offer_id}/photos/{photo_id}",
+                            # Putting a taken-down price back (AG-0124): it un-does one of the shop's
+                            # own take-downs and publishes nothing the price had not already earned -
+                            # a price that never published returns to the desk's queue, still a draft.
+                            "/api/shop/{token}/offers/{offer_id}/restore",
                             # The wire (AG-0075): one operator action that sends one digest. It writes
                             # an email record and nothing else - no lead, no offer, no shop.
                             "/api/admin/emails/digest",
@@ -184,6 +193,11 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                             "/api/shop/{token}/offers/confirm-all",
                             "/api/shop/{token}/offers/{offer_id}/confirm",
                             "/api/shop/{token}/offers/{offer_id}/pause",
+                            # AG-0115: the shop's own photographs, same token, own offers only.
+                            "/api/shop/{token}/offers/{offer_id}/photos",
+                            "/api/shop/{token}/offers/{offer_id}/photos/{photo_id}",
+                            # AG-0124: the undo for a take-down; never publishes a draft.
+                            "/api/shop/{token}/offers/{offer_id}/restore",
                             "/api/shop/{token}/profile",
                             "/api/shop/{token}/quiet",
                             "/api/shop/{token}/step"]
@@ -199,7 +213,8 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
         if path.startswith("/api/shop/"):
             # The shop token is checked before anything else, so an unknown one is a 404 and no write.
             # 422 is the body being parsed before the token is read; no row is touched either way.
-            assert response.status_code in (404, 422), response.text
+            # 405 is the DELETE-only photo route (AG-0115) refusing a POST before any token check.
+            assert response.status_code in (404, 405, 422), response.text
             continue
         if path in ("/api/public/quotes/0000000000000000000000000000000000000000/accept",
                     "/api/public/shop-reply/0000000000000000000000000000000000000000/answer"):

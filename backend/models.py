@@ -236,6 +236,9 @@ class Shop(Base, Timestamps):
     onboarding_step: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
 
     city: Mapped[City] = relationship()
+    # The neighbourhood a driver is shown instead of the shop's name, so the area can be named
+    # ("Partner shop in East Hamilton") without the shop ever being identifiable before acceptance.
+    subarea: Mapped[Optional["LocationSubarea"]] = relationship()
     offers: Mapped[list["ShopOffer"]] = relationship(back_populates="shop")
 
 

@@ -4,7 +4,6 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, Info, ShieldCheck } from "l
 import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Seo } from "@/components/site/Seo";
 import VehicleTireStep from "@/components/site/VehicleTireStep";
-import PreferencesStep from "@/components/site/PreferencesStep";
 import OffersResults from "@/components/site/OffersResults";
 import ContactStep from "@/components/site/ContactStep";
 import { useSite } from "@/context/SiteContext";
@@ -13,14 +12,9 @@ import {
   canContinueNeed,
   createInitialWizardState,
   markUrlCityApplied,
-  maxPriceCentsFor,
-  BUDGET_OPTIONS,
   NEED_OPTIONS,
   outcomeCopy,
-  PRIORITY_OPTIONS,
-  RADIUS_OPTIONS,
   resolveInitialCity,
-  URGENCY_OPTIONS,
   clearWizardProgress,
   saveWizardProgress,
   wizardReducer,
@@ -36,18 +30,24 @@ const FieldLabel = ({ htmlFor, children, optional = false }) => (
   </label>
 );
 
-const STEP_NAMES = ["City", "Need", "Size", "Preferences", "Prices", "Request"];
+const STEP_NAMES = ["City", "Need", "Size", "Prices", "Request"];
 
-const WizardProgress = ({ step }) => (
+// A driver who does not know their size never sees a prices screen: the size step hands the car
+// straight to the request, and the shop confirms the size with them. Counting that driver through
+// "step 5 of 5" would advertise a step they were never offered, so the same wizard is read as four
+// steps on that path. Everything else about the two paths stays identical.
+const CAR_ONLY_STEPS = ["City", "Need", "Your car", "Request"];
+
+const WizardProgress = ({ step, steps = STEP_NAMES }) => (
   <div className="mb-7" data-testid="wizard-progress">
     <div className="mb-3 flex items-baseline justify-between gap-4">
       <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--t4t-slate))]" data-testid="wizard-progress-label">
-        Step {step} of {STEP_NAMES.length}
+        Step {step} of {steps.length}
       </span>
       <span className="text-xs font-medium text-[hsl(var(--t4t-slate))]" data-testid="wizard-progress-step-name">
-        {STEP_NAMES[step - 1]}
+        {steps[step - 1]}
         <span className="ml-2 text-[11px] font-normal uppercase tracking-[0.14em]">
-          {step === 6 ? "last step" : `${STEP_NAMES.length - step} to go`}
+          {step === steps.length ? "last step" : `${steps.length - step} to go`}
         </span>
       </span>
     </div>
@@ -55,11 +55,11 @@ const WizardProgress = ({ step }) => (
       role="progressbar"
       aria-label="Wizard progress"
       aria-valuemin="1"
-      aria-valuemax={STEP_NAMES.length}
+      aria-valuemax={steps.length}
       aria-valuenow={step}
       className="flex items-center gap-1.5"
     >
-      {STEP_NAMES.map((name, index) => (
+      {steps.map((name, index) => (
         <span
           key={name}
           className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
@@ -69,7 +69,7 @@ const WizardProgress = ({ step }) => (
       ))}
     </div>
     <ol className="mt-2.5 hidden justify-between gap-1 text-[11px] font-medium text-[hsl(var(--t4t-slate))] sm:flex" aria-hidden="true">
-      {STEP_NAMES.map((name, index) => (
+      {steps.map((name, index) => (
         <li key={name} className={index + 1 === step ? "font-semibold text-foreground" : ""}>
           {name}
         </li>
@@ -85,17 +85,15 @@ const WizardProgress = ({ step }) => (
  */
 const WizardSummary = ({ state, city, dispatch }) => {
   const needLabel = NEED_OPTIONS.find((option) => option.value === state.need)?.label;
-  const budgetLabel = BUDGET_OPTIONS.find((option) => option.value === state.preferences.budget)?.label;
-  const urgencyLabel = URGENCY_OPTIONS.find((option) => option.value === state.preferences.urgency)?.label;
-  const priorityLabel = PRIORITY_OPTIONS.find((option) => option.value === state.preferences.priority)?.label;
+  const { vehicle } = state;
+  const sizeValue = vehicle.sizeUnknown
+    ? [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ")
+    : vehicle.tireSize || "";
 
   const rows = [
     { key: "city", label: "City", value: city?.name || (state.citySlug ? state.citySlug : ""), step: 1 },
     { key: "need", label: "Need", value: needLabel || "", step: 2 },
-    { key: "size", label: "Tire size", value: state.vehicle.tireSize || "", step: 3 },
-    { key: "priority", label: "Priority", value: priorityLabel || "", step: 4 },
-    { key: "budget", label: "Budget", value: budgetLabel || "", step: 4 },
-    { key: "urgency", label: "Timing", value: urgencyLabel || "", step: 4 },
+    { key: "size", label: vehicle.sizeUnknown ? "Your car" : "Tire size", value: sizeValue, step: 3 },
   ];
 
   return (
@@ -135,7 +133,7 @@ const WizardSummary = ({ state, city, dispatch }) => {
           </dl>
           {state.selectedOffer && (
             <p className="mt-3 rounded-lg bg-[hsl(var(--t4t-surface-2))] p-3 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
-              Chosen: {state.selectedOffer.package_label} at {state.selectedOffer.shop_name}.
+              Chosen: {state.selectedOffer.package_label} · {state.selectedOffer.shop_area || state.selectedOffer.city_name}.
             </p>
           )}
         </div>
@@ -191,13 +189,17 @@ export default function TireMatchPage() {
     if (loading || error || initializedRef.current) return;
     const resolved = resolveInitialCity({ state, cities, search });
     const initialCity = resolved.citySlug;
-    dispatch({ type: "hydrate-city", value: initialCity, returnToLocation: resolved.returnToLocation });
+    // Only a city that is actually taking requests skips the city question; a coming-soon or paused
+    // city keeps step 1, where the page explains what the driver can do instead.
+    const resolvedCity = cities.find((item) => item.slug === initialCity);
+    const fromUrl = resolved.source === "url" && Boolean(resolvedCity) && stateOf(resolvedCity) === "live";
+    dispatch({ type: "hydrate-city", value: initialCity, returnToLocation: resolved.returnToLocation, fromUrl });
     // Selected city only. The original attribution record (landing city included) is not touched.
     if (resolved.source === "url") markUrlCityApplied(initialCity);
     if (initialCity && initialCity !== selectedCitySlug) selectCity(initialCity);
     initializedRef.current = true;
     setInitialized(true);
-  }, [cities, error, loading, search, selectCity, selectedCitySlug, state]);
+  }, [cities, error, loading, search, selectCity, selectedCitySlug, state, stateOf]);
 
   useEffect(() => {
     if (!initialized) return;
@@ -243,9 +245,13 @@ export default function TireMatchPage() {
       },
       vehicle: {
         tire_size: state.vehicle.tireSize,
+        // On the "I don't know my size" path the driver gives their car instead; the desk confirms
+        // the exact size with the shop as part of the check. Year/make/model are sent only then.
+        year: state.vehicle.sizeUnknown ? (state.vehicle.year || null) : null,
+        make: state.vehicle.sizeUnknown ? (state.vehicle.make || null) : null,
+        model: state.vehicle.sizeUnknown ? (state.vehicle.model || null) : null,
         // "any" means the driver did not name a type; the lead records no tire type rather than
-        // claiming one they never chose. Vehicle details and current tire condition are no longer
-        // asked for, so they are left out of the request entirely.
+        // claiming one they never chose. Current tire condition is no longer asked for.
         tire_type: state.vehicle.tireType === "any" ? null : state.vehicle.tireType,
       },
       preferences: state.preferences,
@@ -289,9 +295,12 @@ export default function TireMatchPage() {
           </div>
 
           <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
-          <div className={state.step === 6 ? "lg:col-span-12" : "lg:col-span-9"}>
+          <div className={state.step === 5 ? "lg:col-span-12" : "lg:col-span-9"}>
           <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[var(--t4t-shadow-card)] sm:p-8">
-            <WizardProgress step={state.step} />
+            <WizardProgress
+              step={state.vehicle.sizeUnknown && state.step >= 4 ? 4 : state.step}
+              steps={state.vehicle.sizeUnknown ? CAR_ONLY_STEPS : STEP_NAMES}
+            />
 
             {loading && (
               <div className="py-8 text-center text-sm text-muted-foreground" role="status" data-testid="wizard-loading">
@@ -358,22 +367,7 @@ export default function TireMatchPage() {
                       className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
                       data-testid="postal-code-input"
                     />
-                  </div>
-
-                  <div>
-                    <FieldLabel htmlFor="wizard-radius" optional>How far can you travel?</FieldLabel>
-                    <select
-                      id="wizard-radius"
-                      className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
-                      value={state.radius}
-                      onChange={(event) => dispatch({ type: "set-radius", value: event.target.value })}
-                      data-testid="travel-radius-select"
-                    >
-                      <option value="">Choose a travel radius</option>
-                      {RADIUS_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                      ))}
-                    </select>
+                    <p className="mt-1.5 text-xs text-muted-foreground">Only used to show how far each shop's area is. Skip it if you prefer.</p>
                   </div>
                 </div>
 
@@ -530,26 +524,23 @@ export default function TireMatchPage() {
             )}
 
             {!loading && !error && initialized && state.step === 4 && (
-              <PreferencesStep preferences={state.preferences} dispatch={dispatch} />
-            )}
-
-            {!loading && !error && initialized && state.step === 5 && (
               <OffersResults
                 city={state.citySlug}
                 need={state.need}
                 needLabel={NEED_OPTIONS.find((option) => option.value === state.need)?.label}
                 tireSize={state.vehicle.tireSize}
                 tireType={state.vehicle.tireType}
-                maxPriceCents={maxPriceCentsFor(state.preferences.budget)}
+                budget={state.preferences.budget}
+                onBudgetChange={(value) => dispatch({ type: "set-preference", field: "budget", value })}
                 shop={new URLSearchParams(search).get("shop") || ""}
-                onBack={() => dispatch({ type: "back" })}
+                onBack={() => dispatch({ type: "edit-vehicle" })}
                 onChangeSize={() => dispatch({ type: "edit-vehicle" })}
                 onRequestOffer={(offer) => dispatch({ type: "request-offer", value: offer })}
                 onSwitchNeed={() => dispatch({ type: "switch-package" })}
               />
             )}
 
-            {!loading && !error && initialized && state.step === 6 && (
+            {!loading && !error && initialized && state.step === 5 && (
               <ContactStep
                 contact={state.contact}
                 request={state.request}
@@ -558,22 +549,24 @@ export default function TireMatchPage() {
                 need={state.need}
                 needLabel={NEED_OPTIONS.find((option) => option.value === state.need)?.label}
                 tireSize={state.vehicle.tireSize}
+                vehicle={state.vehicle}
                 preferences={state.preferences}
                 selectedOffer={state.selectedOffer}
                 onField={(field, value) => dispatch({ type: "set-contact-field", field, value })}
+                onTiming={(value) => dispatch({ type: "set-preference", field: "urgency", value })}
                 onBack={() => dispatch({ type: "back-from-request" })}
                 onSubmit={submitRequest}
               />
             )}
 
-            {state.step < 6 && (
+            {state.step < 5 && (
               <div className="mt-6 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="privacy-note">
                 Your answers so far stay in this browser. Your name and number are only asked for on the last step, when you send the request.
               </div>
             )}
           </div>
           </div>
-          {state.step < 6 && <WizardSummary state={state} city={city} dispatch={dispatch} />}
+          {state.step < 5 && <WizardSummary state={state} city={city} dispatch={dispatch} />}
           </div>
         </div>
       </section>
