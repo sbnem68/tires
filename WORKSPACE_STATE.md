@@ -24,6 +24,15 @@ armed". `select count(*) from access_links` on the Supabase project returns **1*
 frontend **301 across 29 suites**, build compiles. Still missing: an SMTP credential, and an address on
 all four demo shops)
 
+Updated: 2026-12-10, 14:05 EST (19:05 UTC, AG-0110 - **#24 and #26 are merged and deployed.** `main` is
+`8e4f91f`; `/api/health` on the host reports `0019` and `"email": {"transport": "console", "delivers":
+false}`; `pg_tables` on Supabase reads `rowsecurity = true` for `access_links`, `admin_sessions`,
+`email_messages`, `email_settings` and `shop_nudges` (only `alembic_version` is open, as designed). The
+four demo shops carry addresses, `email_settings` row 1 points `public_app_url` at the live host, and
+`can_deliver()` no longer claims delivery for a host with no password. Backend **568 passed / 14
+by-design**, frontend **301 across 29 suites**, build compiles. The one missing piece for mail is a Google
+app password)
+
 Updated (previous, AG-0104): 2026-12-10, 12:52 EST (17:52 UTC, AG-0104 - the RLS gap closed. Six tables in `public` had
 `rowsecurity = false`: `access_links`, `admin_sessions`, `email_messages`, `email_settings`, `shop_nudges`
 and `alembic_version`. The first five are application data, and two of them hold hashes of live
@@ -351,11 +360,11 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-10, AG-0109): `main` at `cf7d1ac` (#22 and #23 merged, deployed). Two branches are
-  live: `chore/rls-guard-0019` (PR **#24**, migration `0019` + the RLS guard test + the nudge docs) and
-  `feat/email-provider-presets` (this slice, stacked on #24 so the log's numbering stays sequential).
-  `feat/email-provider-presets` therefore cannot merge before #24; its own diff is the mailbox work only
-- Test state now (AG-0109): backend **565 passed / 14 by-design failed** (the documented 9 in
+- Current branch (2026-12-10, AG-0110): `main` at `8e4f91f` - #24 (RLS `0019` plus the guard test) and #26
+  (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. The only
+  other branch is `fix/host-is-not-delivery`, this slice's one-line honesty fix. #25 was auto-closed when
+  #24's branch was deleted and is superseded by #26
+- Test state now (AG-0110): backend **568 passed / 14 by-design failed** (the documented 9 in
   `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
   the three-city preview plus demo offers), frontend **301 passed across 29 suites**, `CI=true yarn build`
   compiles. Delete any local `walk-%` shop before the backend run or 17 unrelated tests fail

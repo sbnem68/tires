@@ -295,3 +295,25 @@ def test_the_health_probe_says_whether_mail_can_leave(client):
     assert after["email"] == {"transport": "smtp", "delivers": True}
     for leaked in ("smtp.postmarkapp.com", "s3cret-token", "sam@tires4today.ca"):
         assert leaked not in str(after)
+
+
+# --------------------------------------------------------------------------- a host is not delivery
+
+def test_a_host_without_a_password_says_it_cannot_deliver(client):
+    """The page and the probe must give the same answer about the same mailbox.
+
+    `transport: auto` with a host saved already answers `smtp`, so before this test the health probe
+    said `delivers: true` for a mailbox with no password while the screen said "nothing can leave yet".
+    """
+    client.put("/api/admin/settings/email",
+               json={**MAILBOX, "smtp_password": "", "clear_password": True}, headers=ADMIN)
+    state = client.get("/api/admin/settings/email", headers=ADMIN).json()
+    assert state["transport"] == "smtp"
+    assert state["has_password"] is False
+    assert state["delivers"] is False
+    assert client.get("/api/health").json()["email"] == {"transport": "smtp", "delivers": False}
+
+    # A password is the other half, and it flips both answers together.
+    client.put("/api/admin/settings/email", json=MAILBOX, headers=ADMIN)
+    assert client.get("/api/admin/settings/email", headers=ADMIN).json()["delivers"] is True
+    assert client.get("/api/health").json()["email"] == {"transport": "smtp", "delivers": True}

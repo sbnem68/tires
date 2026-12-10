@@ -95,6 +95,14 @@ Updated by the most recent entry. Keep to one screen.
   `providers` endpoint, `email` readiness on `/api/health`, and `docs/EMAIL_SETUP.md`. Backend **565
   passed / 14 by-design**, frontend **301 across 29 suites**, build compiles. Still missing: an SMTP
   credential and an address on all four demo shops - Sam is sending those)
+- Updated (UTC): 2026-12-10 19:05 by AG-0110 (`main` is now `8e4f91f`: #24 and #26 merged, both deployed.
+  `/api/health` on the host reports `0019` **with** `"email": {"transport": "console", "delivers": false}`,
+  and `pg_tables` on Supabase reads `rowsecurity = true` for all five tables - only `alembic_version` is
+  open, which is expected. The four demo shops now carry addresses (`sbtheg01@`, `sbtheg17@`, `sbtheg04@`,
+  `sbtheg06@gmail.com`), and `email_settings` row 1 sets `public_app_url` to the live host. One defect
+  found while wiring Google and fixed here: `can_deliver()` answered true with a host and no password.
+  Backend **568 passed / 14 by-design**, frontend **301 across 29 suites**, build compiles. Still missing:
+  the app password - Google is one preset click away in `/admin/settings`)
 - Updated (previous, AG-0105): 2026-12-10 17:55 by AG-0105 (**#23 and #22 are merged and deployed**, on Sam's "merge 23
   and 22 of course prior to continuing". `main` is `cf7d1ac`: the access portal commits its writes, and
   the landing page carries the shop and desk doors. The host answers `/api/health` `0018` (no new
@@ -5409,3 +5417,55 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: merge, then set the mailbox on the host from the picker - one provider, one API key, one
   test message - and write the four shop addresses when Sam sends them
+
+### AG-0110 — 2026-12-10 14:05 EST (19:05 UTC) — Merged, deployed, addressed, and a mailbox that stops contradicting itself
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "yes merge 24. then 25" and "mail provider will
+  start with google, yet could be any email provider, even a own domain", plus four shop addresses
+- Branch / base / HEAD: `main` moved `cf7d1ac` -> **`31c8911`** (#24) -> **`8e4f91f`** (#26). This entry
+  adds one fix on `fix/host-is-not-delivery`, cut from `8e4f91f`
+- Checkpoint / authorisation: CP7 -> merge and deploy, given explicitly in this message
+- Scope claimed: land the two PRs, prove both on the host, write the four shop addresses, and fix what
+  wiring Google exposed
+- Merges: `PUT /pulls/24/merge` -> `31c8911`; `PUT /pulls/26/merge` -> `8e4f91f`. Deleting #24's branch
+  auto-closed #25, whose base was that branch, so #25 was replaced by **#26** on the same head commit
+  rather than re-opened - a closed PR cannot be retargeted
+- What the host says, measured not assumed: `/api/health` -> `{"status":"ok","database":"connected",
+  "migration_revision":"0019","environment":"staging","email":{"transport":"console","delivers":false}}`.
+  The deploy was watched through a 502 during migration `0019` and back to 200 with revision `0019`.
+  `select tablename, rowsecurity from pg_tables where schemaname='public'` now reads **true** for
+  `access_links`, `admin_sessions`, `email_messages`, `email_settings` and `shop_nudges`; `alembic_version`
+  is still false and is not application data. The gap AG-0104 opened this session to close is closed on
+  the live database, not only in a migration file
+- Shop addresses, written and read back: Demo Hamilton Tire North `sbtheg01@gmail.com`, Demo Hamilton Tire
+  South `sbtheg17@gmail.com`, Demo Toronto Tire North `sbtheg04@gmail.com`, Demo Toronto Tire South
+  `sbtheg06@gmail.com`. Sam gave the four addresses in that order without naming shops, so they are mapped
+  north/south by that order - said here so it can be corrected in one statement if the pairing is wrong
+- The mailbox row: `email_settings` had no row at all. One row was inserted with `public_app_url =
+  https://t4.up.railway.app` and nothing else, so every link built from an email points at the live host
+  rather than at a default. `transport` stays `auto` and `smtp_host` stays null on purpose: pre-filling
+  `smtp.gmail.com` without a password would put every composed message through a connection that cannot
+  authenticate, and Google is one preset click away in `/admin/settings`
+- The defect this exposed, and the fix: `can_deliver()` returned `transport_name() == "smtp" and
+  smtp_host` - so a saved host with no password reported **delivering** while the settings screen, in the
+  same state, said "Saved, but nothing can leave yet". Two sentences about one mailbox, contradicting each
+  other, is how a desk stops trusting both. It now requires a host **and** a password, matching the copy,
+  with a test that asserts the page and `/api/health` flip together. `docs/EMAIL_SETUP.md` says so too
+- Files changed: `backend/email_settings.py`, `backend/tests/test_settings_email.py`,
+  `docs/EMAIL_SETUP.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `gh pr merge` twice; `curl /api/health` in a loop through the deploy; the `pg_tables` and
+  `update shops ... returning` statements against the Supabase project; `alembic upgrade head` locally to
+  `0019` (the guard test failed until the local database matched the branch, which is the guard working);
+  full `pytest -n 2 --dist loadscope -q`; `CI=true yarn test --watchAll=false`; `CI=true yarn build`
+- Tests: settings suite **18 passed** (17 before this fix, 1 new); full backend **568 passed / 14
+  by-design failed**; frontend **301 across 29 suites**; build compiles. `Tests` on #26 before merge:
+  backend pass, frontend pass, log pass (run `48616375744`)
+- Decisions / approvals: #24 then #26, in that order, because #26's bundle carries #24's migration and the
+  health field added on top of it; replaced rather than re-opened #25; inserted the `email_settings` row
+  with only the public URL, so no message path changes until a real password exists
+- Blockers / risks: mail still cannot leave - `console`, `delivers: false` - until Sam pastes a Google app
+  password (2-step verification first, then an app password, which is not the account password). Nothing
+  else on the mail path is missing
+- Snapshot updated: yes
+- Next action: on Sam's word, save the Google mailbox from `/admin/settings` (preset, address, app
+  password), press Send a test, then walk `/access?mode=shop` end to end to a signed-in shop

@@ -284,10 +284,17 @@ def has_password() -> bool:
 
 
 def can_deliver() -> bool:
-    """Would a message sent right now leave the building? The one honest answer the page needs."""
+    """Would a message sent right now leave the building? The one honest answer the page needs.
+
+    A host is not delivery. With `transport: auto` and a host saved, `transport_name()` already answers
+    `smtp`, so a host alone used to make this answer `True` while the connection had no password to
+    authenticate with - and the page, correctly, said "Saved, but nothing can leave yet". Two sentences
+    about the same mailbox contradicting each other is how a desk learns to distrust both. Both places
+    now require the same thing: a host and a password.
+    """
     import notifications
 
-    return notifications.transport_name() == "smtp" and bool(value("smtp_host"))
+    return notifications.transport_name() == "smtp" and bool(value("smtp_host")) and has_password()
 
 
 def source_of(name: str) -> str:
