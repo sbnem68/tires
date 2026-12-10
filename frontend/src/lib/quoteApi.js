@@ -23,6 +23,13 @@ export const acceptQuote = (token) => axios.post(`${url(token)}/accept`).then((r
 export const requestRecheck = (token) =>
   axios.post(`${url(token)}/recheck`).then((response) => response.data);
 
+/**
+ * The driver asking for the same link again (AG-0116). Mail is delayed or filtered, and the page is
+ * the only other route back to the price. Same message, same address, and the server rate limits it.
+ */
+export const resendQuote = (token) =>
+  axios.post(`${url(token)}/resend`).then((response) => response.data);
+
 /** A sentence to show for a rejected read or acceptance, taken from the API when it sends one. */
 export const quoteProblem = (error) => {
   const detail = error?.response?.data?.detail;
