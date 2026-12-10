@@ -28,14 +28,23 @@ function refusal(error) {
 // one failure this page must not cause.
 export default function AccessPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const token = params.get("token") || "";
-  const [mode, setMode] = useState("desk");
+  // ?mode=shop opens the page already pointed at a shop, which is what the two landing-page links
+  // need: someone arriving from "Shop sign-in" should not have to answer "who are you" twice.
+  const requestedMode = params.get("mode") === "shop" ? "shop" : "desk";
+  const [mode, setMode] = useState(requestedMode);
   const [email, setEmail] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState(null);
   const [spent, setSpent] = useState(false);
+
+  // The tab and the address bar say the same thing: a link that names a side opens on that side,
+  // and switching tabs rewrites the URL so the page a person copies carries their choice.
+  useEffect(() => {
+    if (!token) setMode(requestedMode);
+  }, [requestedMode, token]);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,6 +74,16 @@ export default function AccessPage() {
       });
     return () => { cancelled = true; };
   }, [token, navigate]);
+
+  function chooseMode(next) {
+    setMode(next);
+    setNotice("");
+    if (token) return;
+    const nextParams = new URLSearchParams(params);
+    if (next === "shop") nextParams.set("mode", "shop");
+    else nextParams.delete("mode");
+    setParams(nextParams, { replace: true });
+  }
 
   async function send(event) {
     event.preventDefault();
@@ -107,6 +126,9 @@ export default function AccessPage() {
   }
 
   const noMailbox = state && state.can_email === false;
+  // A deployment with no accounts can mint no link, and the landing page now advertises this door.
+  // Saying so is the same class of fact as "no mailbox": about the deployment, not about a person.
+  const noDesk = mode === "desk" && state?.desk_open === false;
 
   return (
     <main className="mx-auto max-w-md px-4 py-12" data-testid="access-page">
@@ -119,12 +141,12 @@ export default function AccessPage() {
 
       <div className="mt-6 grid grid-cols-2 gap-2" role="tablist" aria-label="Who is signing in">
         <button type="button" role="tab" aria-selected={mode === "desk"} data-testid="access-mode-desk"
-          onClick={() => { setMode("desk"); setNotice(""); }}
+          onClick={() => chooseMode("desk")}
           className={`t4t-focus min-h-11 rounded-lg border px-3 text-sm font-semibold ${mode === "desk" ? "bg-foreground text-background" : "bg-background"}`}>
           The desk
         </button>
         <button type="button" role="tab" aria-selected={mode === "shop"} data-testid="access-mode-shop"
-          onClick={() => { setMode("shop"); setNotice(""); }}
+          onClick={() => chooseMode("shop")}
           className={`t4t-focus min-h-11 rounded-lg border px-3 text-sm font-semibold ${mode === "shop" ? "bg-foreground text-background" : "bg-background"}`}>
           A shop
         </button>
@@ -143,6 +165,13 @@ export default function AccessPage() {
 
       {notice ? (
         <p role="status" className="mt-4 text-sm" data-testid="access-notice">{notice}</p>
+      ) : null}
+
+      {noDesk ? (
+        <p className="mt-6 rounded-lg border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground" data-testid="access-no-desk">
+          No desk account exists on this deployment yet, so there is nobody to send a link to. The first
+          owner has to be created on the server; after that this screen works as described.
+        </p>
       ) : null}
 
       {noMailbox ? (

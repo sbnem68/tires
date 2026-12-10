@@ -94,6 +94,23 @@ const SiteFooter = () => {
             </nav>
           )
         )}
+        {/* Same two doors as the landing page, on every page that has a footer. Shops live in the
+            footer of most sites they buy from; putting it here is the least surprising place. */}
+        <nav className="lg:col-span-2" aria-label="Shops and desk staff" data-testid="footer-signin">
+          <div className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">Shops &amp; desk</div>
+          <ul className="mt-3 space-y-2">
+            <li>
+              <Link to="/access?mode=shop" className="t4t-focus rounded text-sm font-medium text-foreground/80 hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-signin-shop">
+                Shop sign-in
+              </Link>
+            </li>
+            <li>
+              <Link to="/access?mode=desk" className="t4t-focus rounded text-sm font-medium text-foreground/80 hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-signin-desk">
+                Desk sign-in
+              </Link>
+            </li>
+          </ul>
+        </nav>
       </div>
       <div className="border-t border-[hsl(var(--t4t-hairline))]">
         <div className="t4t-container flex flex-col gap-2 py-5 text-xs text-[hsl(var(--t4t-slate))] sm:flex-row sm:items-center sm:justify-between">
