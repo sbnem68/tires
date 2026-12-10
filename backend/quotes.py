@@ -222,14 +222,24 @@ def mask_email(address: Optional[str]) -> str:
 
 
 def _last_quote_email(session: Session, quote: Quote) -> Optional[LeadEvent]:
-    """The most recent send of this quote's link, so the page can say what actually happened to it
-    rather than assuming the message arrived because we asked for it."""
-    return session.scalars(
+    """The most recent send of *this* quote's link, so the page can say what actually happened to it
+    rather than assuming the message arrived because we asked for it.
+
+    A lead can carry more than one quote - a re-quote after the shop changed its price is ordinary -
+    so the newest send event on the lead is not necessarily about this quote. Matching the recorded
+    ``quote_id`` is what keeps a superseded quote's successful send from being reported as this one's.
+    """
+    rows = session.scalars(
         select(LeadEvent)
         .where(LeadEvent.lead_id == quote.lead_id,
                LeadEvent.event_type.in_(("quote_sent", "quote_resent")))
         .order_by(LeadEvent.created_at.desc(), LeadEvent.id.desc())
-    ).first()
+        .limit(50)
+    ).all()
+    for row in rows:
+        if str((row.payload or {}).get("quote_id")) == str(quote.id):
+            return row
+    return None
 
 
 def _emailed(payload: dict) -> bool:

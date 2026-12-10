@@ -72,6 +72,12 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 23:55 by AG-0117 (**one correction to AG-0116 before review.** A lead can
+  carry more than one quote, so the newest `quote_sent`/`quote_resent` event on the lead is not
+  necessarily about the quote being viewed. `_last_quote_email` now matches the recorded `quote_id`,
+  so a superseded quote's successful send can no longer make the next quote's page claim an email that
+  was never about it. One test added for exactly that case. Frontend untouched and still **312 across
+  29 suites** with the build compiling; backend still **not run** in this sandbox)
 - Updated (UTC): 2026-12-10 23:50 by AG-0116 (**the quote page says what happened to the email, and
   can send it again.** ROADMAP §12e slice 2, on `feat/quote-email-resend` from `66bf05e`, unmerged and
   undeployed. `GET /api/public/quotes/<token>` now carries `email` (`on_file`, `masked_to`, `emailed`,
@@ -5814,4 +5820,30 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   blocker as slice 1
 - Next action: run `cd backend && python -m pytest -n 0 -q` where `DATABASE_URL` points at a database,
   then review the PR. After that, slice 1 still needs an SMTP app password in `/admin/settings`
+- Snapshot updated: yes
+
+### AG-0117 — 2026-12-10 23:55 UTC — Correct AG-0116: the email state reads this quote's own send
+
+- Agent / session: Perplexity Computer (`/root`), continuing the same session as AG-0116, before the
+  pull request was reviewed
+- Branch / base / HEAD: `feat/quote-email-resend`, one commit after AG-0116, this commit
+- Checkpoint / authorisation: same slice as AG-0116 (ROADMAP §12e slice 2), same authorisation. No
+  migration, no deploy, no merge
+- Scope claimed: `backend/quotes.py` `_last_quote_email` and one test in
+  `backend/tests/test_checkpoint8_quote_resend.py`, plus the two state documents
+- Files changed: `backend/quotes.py`, `backend/tests/test_checkpoint8_quote_resend.py`, `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+- Commands run: `python3 -m py_compile` on both changed Python files, `python3 scripts/agent_log_check.py`.
+  The frontend suite was not re-run because no frontend file changed in this commit
+- Tests: backend still **not run** - no `DATABASE_URL`, no Postgres and no installed backend
+  dependencies here. The correction compiles; the new test compiles and has no result. Frontend remains
+  **312 passed across 29 suites** and the build compiles, unchanged from AG-0116
+- Decisions / approvals: AG-0116 read the newest send event on the lead. That is wrong for a lead with
+  more than one quote, which happens whenever a shop's price is superseded: the page for the new quote
+  would have reported the old quote's successful send as its own. The event payload already records
+  `quote_id`, so the fix matches it rather than adding a column or a query of its own
+- Blockers / risks: the same as AG-0116 - the backend path is unverified by execution in this sandbox.
+  The fix is small enough to review by reading, but it should still meet the suite before merging
+- Next action: run `cd backend && python -m pytest -n 0 -q` where `DATABASE_URL` points at a database,
+  then review PR #31. Slice 1 still waits on the SMTP app password
 - Snapshot updated: yes

@@ -3,6 +3,13 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 18:55 EST (23:55 UTC, AG-0117 - correction to AG-0116 in the same branch and PR
+**#31**: `_last_quote_email` now matches the `quote_id` recorded on the send event, so a lead carrying
+an earlier, superseded quote cannot have that quote's successful send reported as the current one's.
+One test added. Frontend unchanged: **312 across 29 suites**, build compiles. Backend still **not run**
+here - no `DATABASE_URL`, no Postgres, no backend dependencies. Next action unchanged: run the backend
+suite where a database exists, then review PR #31.
+
 Updated: 2026-12-10, 18:50 EST (23:50 UTC, AG-0116 - **the quote page now says what happened to the
 email, and can send it again.** This is ROADMAP §12e slice 2, on `feat/quote-email-resend` from
 `66bf05e`, unmerged and undeployed. `GET /api/public/quotes/<token>` carries an `email` block -
