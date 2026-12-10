@@ -98,6 +98,9 @@ desk can answer "did we ever prove this mailbox worked" without guessing.
 
 `can_deliver()` answers the only question that matters — would a message sent right now actually reach
 an inbox — and it is the same answer the settings screen shows at the top and the health check reports.
+It requires **a host and a password**, not a host: `transport: auto` with a host saved already answers
+`smtp`, so a host alone used to say "delivering" about a connection with nothing to authenticate with,
+while the screen correctly said "nothing can leave yet". Both now say the same thing.
 
 ## Who hears from it
 
