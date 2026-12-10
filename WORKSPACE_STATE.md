@@ -3,6 +3,18 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-10, 14:40 EST (19:40 UTC, AG-0115 - **#29 is merged and the card is live on the host.**
+`main` is `66bf05e`; Railway redeployed, and the host answered 502 during the restart before returning 200
+with `0019`, `environment: "staging"`, console mailbox. The served bundle moved `main.0f2dd6b0.js` ->
+`main.32e0fdbb.js` and carries "Your shop details", "There is no email on file" and "Check or change", so
+the card is the shipped build. `GET /api/shop/<token>` carries `profile` with `has_email` false. The save
+path was walked through `POST /profile`: an email flipped `has_email` true and the step 0 -> 1, clearing it
+flipped it back, and the step was restored to 0 by SQL so the row is exactly as AG-0114 created it.
+**Not observed**: `/api/admin/nudges/due` needs an admin token this session lacks, so the reason flip is
+asserted by `nudges._reachable` and its three tests, not seen on the host. Tests not run locally (no
+`DATABASE_URL`, no `node_modules`); CI was green on `e3d7a9f` before the merge. Next action: an SMTP app
+password in `/admin/settings`, then **Send a test**.
+
 Updated: 2026-12-10, 14:30 EST (19:30 UTC, AG-0114 - **the fifth shop is on the host, and the host is one
 merge behind it.** The Supabase connector was connected, so `test-shop-hamilton` was written into the hosted
 project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, address, phone, capacity 4,
@@ -13,7 +25,7 @@ copy the link from Admin -> Shops. Verified on the host: `/api/shop/<token>` **2
 payload has no `profile` key, so the host serves `main` and the card from **#29** is not deployed. Also
 corrects AG-0113 - the host reports `staging`, so the seed's production guard was never the blocker, the
 missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`).
-Next action: Sam decides on **#29**.
+Next action: done in AG-0115 - #29 merged as `66bf05e`.
 
 Updated: 2026-12-10, 15:05 EST (20:05 UTC, AG-0113, superseded by AG-0114 on the host - **a shop that can actually be walked.** Every router
 and every reminder skips a demo shop, so the four demo partners can never prove the hub works.

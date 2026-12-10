@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 19:40 by AG-0115 (**#29 is merged and the card is live on the host.** `main` is `66bf05e`; Railway redeployed, and during the restart `/api/health` answered 502 before returning 200 with `0019`, `environment: "staging"` and the console mailbox. The deployed bundle moved from `main.0f2dd6b0.js` to `main.32e0fdbb.js` and carries "Your shop details", "There is no email on file" and "Check or change", so the card is the shipped build and not a cached one. `GET /api/shop/<token>` now carries `profile` with `has_email` false, `has_address` and `has_phone` true, capacity 4. The save path was walked on the host, through the same `POST /profile` the card posts to: an email returned 200 and flipped `has_email` true and the step 0 -> 1, clearing it returned 200 and `has_email` false, and the step was set back to 0 by SQL so the row is exactly as AG-0114 created it. **Not observed**: `/api/admin/nudges/due` needs an admin token this session does not hold, so the reason moving from `no email address` to `nothing waiting on this shop` is asserted by the code path and its three tests, not seen on the host. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 19:30 by AG-0114 (**the fifth shop now exists on the hosted database, and the host is one merge behind it.** The Supabase connector was connected this session, so `test-shop-hamilton` was written straight into the hosted project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, an address, a phone, capacity 4, `nudge_opt_in`, a blank email and a 32-character url-safe link minted at creation - under `on conflict (slug) do nothing`, so a re-run adds nothing and rotates nothing. The token was never printed. Verified on the host, not locally: `GET /api/shop/<token>` returns 200 for the shop, `GET /shop/<token>` returns 200, `/api/health` is `0019`, `environment: "staging"`, `email` console-only. What that does **not** prove is the walk: the response has no `profile` key, so the host still serves `main` and the details card from **#29** is not deployed - the hosted row is necessary but not sufficient until #29 merges. Also corrects AG-0113: the host reports `staging`, so the seed's production guard was never the obstacle, the missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`). Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 20:05 by AG-0113 (**a shop that can actually be walked into existence.** Every router and every reminder skips a demo shop, so the four demo partners can never prove the hub works: `seed.py --with-test-shop` now creates one non-demo staging shop, `test-shop-hamilton`, onboarding, with an address, a phone, a sets-a-day figure and a link minted at creation. Its email is blank on purpose - filling that line in on its own page is the first thing the hub is for - and the seed never prints the token, because the link is the shop's whole credential and a seed's output is usually kept. Verified on a local build: the page opened with the details card open and the line "There is no email on file, so the one message a week has nowhere to go", saving an address moved the preview's reason for that shop from `no email address` to `nothing waiting on this shop`. PR **#27 merged** as `d30216d`; the hub PR was auto-closed with its base branch and reopened as **#29** into `main`. Backend **573 passed / 14 by-design**, frontend **306 across 29 suites**. Still missing: an SMTP app password, and a run of this seed against the hosted database)
 - Updated (UTC): 2026-12-10 19:35 by AG-0112 (**the hub card was walked in a browser and corrected.** Three defects the tests could not see: the "Check or change" control wrapped under its own text, the card line repeated the visibility sentence instead of saying what the shop could do, and the "Saved" confirmation disappeared because saving reloads the page state and unmounts the card - the message is now handed to the page's notice, which survives the reload. A blank phone number no longer opens the form, because a missing phone hides nothing (requests reach the shop through us); the field stays editable under "Check or change". Branch `feature/shop-hub`, stacked on the still-unmerged #27. Backend **570 passed / 14 by-design**, frontend **306 across 29 suites**, build compiles. Still missing: an SMTP app password)
@@ -339,6 +340,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | AG-0113 | Perplexity Computer `/root` | The walkthrough shop: `seed.py --with-test-shop` creates one non-demo staging shop (`test-shop-hamilton`) with its own link and a blank email, idempotent and never rotating the token; 3 tests; `docs/SHOP_HUB.md` and `README.md` say why a demo shop cannot stand in | `feature/shop-hub` | 2026-12-10 20:05 | in this commit |
 | AG-0114 | Perplexity Computer `/root` | The walkthrough shop on the hosted database: `test-shop-hamilton` written into the Supabase project with SQL matching `TEST_SHOP` (non-demo, onboarding, address, phone, capacity 4, blank email, 32-char link), idempotent by slug and never rotating the token; verified through `/api/shop/<token>` on the host; documents only, no code | `feature/shop-hub` | 2026-12-10 19:30 | done, this commit |
+| AG-0115 | Perplexity Computer `/root` | #29 merged as `66bf05e` on Sam's "ok begin the merge" and deployed; verified on the host that `profile` is in `/api/shop/<token>`, that the shipped bundle carries the card's copy, and that a save through `POST /profile` flips `has_email` and back, with the row restored to as-created; documents only after the merge | `main` | 2026-12-10 19:40 | done, this commit |
 | AG-0086 | Perplexity Computer `/root` | The access portal: `access_links` + `admin_sessions` (migration `0017`), `backend/access.py`, `backend/access_api.py` (four public routes), session-aware `adminauth.authenticate`, two email kinds, `/access` + `AccessPage` + `lib/accessApi.js`, no-writes allow-lists, 10 new backend tests and 5 frontend tests | `build/access-portal` | 2026-12-09 17:35 | in this commit |
 | AG-0085 | Perplexity Computer `/root` | Plan only: `RELAY_AUTOMATION_PLAN.md`, the loops, the signal inventory and its consumers, the earned-automation ladder and its gates, the six-slice sequence; pointers added from `AGENTS.md`, `ROADMAP.md` §12d and `OPERATOR_DESK.md`. No code, migration or route touched | `main` | 2026-12-09 17:30 | in this commit |
 | AG-0073 | Perplexity Computer `/root` | Build slice 1 of `ONBOARDING_BUILD_PLAN.md`: the loop closes without a person - `PRICE_SELF_PUBLISH_BAND`, activation, confirm-all, the reminder switch, `intake_url`, the receipt link, `EMAIL_REPLY_TO`, migration `0013`, `ShopPage`/`ShopQuietPage` | `build/shop-loop` | 2026-12-09 17:30 | in this commit |
@@ -5703,3 +5705,52 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: Sam decides on **#29**. Merging it deploys the card; then open the shop's link from
   Admin -> Shops, fill the email in on the card, and watch `/api/admin/nudges/due` move that shop from
   `no email address` to `nothing waiting on this shop`
+
+### AG-0115 — 2026-12-10 14:40 EST (19:40 UTC) — #29 merged, deployed, and the card walked on the host
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "ok begin the merge"
+- Branch / base / HEAD: `main`, now `66bf05e`, the merge commit of PR **#29** (`sbnem68/feature/shop-hub`,
+  head `e3d7a9f`). The branch is left in place rather than deleted, because deleting a base branch is what
+  auto-closed #28 last time and there is nothing stacked here to risk
+- Checkpoint / authorisation: Sam authorised this merge explicitly. It is the deploy that every earlier
+  entry said was his to make and not an agent's
+- Scope claimed: the merge, the deploy verification, one walk of the card on the host, and the record. No
+  code change after the merge, and no migration - #29 carries none, so the host stays at `0019`
+- What was done:
+  - `gh pr merge 29 --merge` -> `66bf05e`. CI on the head `e3d7a9f` was green on all three checks
+    (`backend`, `frontend`, `log`) before the merge, and the PR was `MERGEABLE` / `CLEAN`
+  - Railway redeployed on the merge. The host answered **502** "Application failed to respond" during the
+    restart, then **200** on `/api/health`: `0019`, `database: connected`, `environment: "staging"`,
+    `email: {transport: "console", delivers: false}`
+- Verified on the host, with real output:
+  - The served bundle changed `main.0f2dd6b0.js` -> `main.32e0fdbb.js`, and the new bundle contains
+    `Your shop details`, `There is no email on file` and `Check or change` - the card is in the shipped
+    build, not a stale one
+  - `GET /api/shop/<token>` -> 200 with a `profile` key: `has_email` false, `has_phone` true,
+    `has_address` true, `capacity` 4, `contact_name` empty, `sells_used_tires` true
+  - The walk, through the endpoint the card itself posts to (`POST /api/shop/<token>/profile`): before,
+    `has_email` false and step 0; saving `walk@example.com` returned 200 with `has_email` true and step 1;
+    saving an empty email returned 200 with `has_email` false. `onboarding_step` was then set back to 0 by
+    SQL, so the row reads exactly as AG-0114 created it - email null, step 0, address, phone and capacity
+    unchanged
+- What was **not** observed, and is therefore not claimed: `/api/admin/nudges/due` requires an admin
+  bearer token that no session here holds, so the reason for this shop moving from `no email address` to
+  `nothing waiting on this shop` is asserted by `nudges._reachable` and `nudges._quiet` and by the three
+  tests in AG-0113, not seen in the host's own output. The shop is non-demo, status `onboarding`, which
+  `nudges.RUNNABLE_STATUSES` includes, so `_reachable` reaches the email check and returns
+  "no email address" today
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. Nothing in `backend/` or `frontend/` after the merge
+- Commands run: `gh pr merge 29 --merge`; `gh pr view 29`; `curl /api/health`; `curl /api/shop/<token>`;
+  `curl /static/js/main.32e0fdbb.js`; `curl -X POST /api/shop/<token>/profile` twice; one SQL update to
+  restore `onboarding_step`; `python3 scripts/agent_log_check.py`
+- Tests: **not run locally** in this slice; no `DATABASE_URL` and no `node_modules` in this clone. The
+  evidence for the merged code is the three green CI checks on `e3d7a9f`, which ran against the suite
+- Blockers / risks: mail is still `console` only, so the first real notification will be composed and
+  recorded rather than delivered until an SMTP app password exists. The walkthrough shop is now reachable
+  on the host by anyone holding its link, which is the intended model and also why the link was never
+  printed here
+- Decisions / approvals: merge authorised by Sam in "ok begin the merge". The branch is kept, not deleted.
+  The walk's write was reversed rather than left behind, so the shop still demonstrates a blank email
+- Snapshot updated: yes
+- Next action: put an SMTP app password into `/admin/settings` and press **Send a test**, then let one
+  real reminder leave for a shop that has an address and something waiting
