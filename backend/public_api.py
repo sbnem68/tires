@@ -1,10 +1,11 @@
 """Public, unauthenticated API for drivers.
 
 Checkpoint 1 read routes (locations, offers), the two public write routes added in Checkpoint 7
-(POST /leads, the driver's request, and POST /interest, coming-soon interest), and the two Checkpoint 8
-quote routes: a read of one quote by its token, and the driver accepting that quote. Acceptance is the
-only public write in the quote/booking path and it can do exactly one thing: move one sent quote to
-accepted, for the driver holding the token. It books nothing.
+(POST /leads, the driver's request, and POST /interest, coming-soon interest), and the Checkpoint 8
+quote routes: a read of one quote by its token, the driver accepting that quote, and the driver asking
+for the same link to be emailed again. Acceptance can do exactly one thing: move one sent quote to
+accepted, for the driver holding the token. The resend sends the identical message to the address the
+lead already carries. Neither books anything and neither collects a new contact detail.
 
 One more public write arrives with the shop's reply link: POST /shop-reply/{token}/answer. The token
 reaches one lead, and the route can only record what that shop said about it - the same answer the
@@ -14,6 +15,7 @@ The GET beside it is strictly read-only, because mail scanners open links before
 Only cities with public_listing_enabled are ever returned or accepted. Planning counts, prospects and
 other shops' pipelines are never exposed here.
 """
+import hashlib
 from typing import Optional
 
 from uuid import UUID
@@ -35,6 +37,11 @@ import throttle
 from models import City, OfferPhoto, ShopOffer
 
 router = APIRouter(prefix="/api/public", tags=["public"])
+
+# A driver may genuinely need their link again, but a link that leaks must not become a way to fill
+# one inbox. Counted per quote, by a digest rather than the raw token, because the person retrying is
+# usually on a phone that changed networks between attempts and a caller key would forget them.
+quote_resends = throttle.Attempts(limit=3, window=3600)
 
 
 def is_indexable(city: City) -> bool:
@@ -214,6 +221,29 @@ def recheck_quote(token: str, session: Session = Depends(get_session)):
     """The driver asking, in one tap, for an aged price to be confirmed again. Writes one stamp."""
     try:
         result = quote_rules.request_recheck(session, token)
+    except quote_rules.QuoteError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+    return result
+
+
+@router.post("/quotes/{token}/resend")
+def resend_quote(token: str, session: Session = Depends(get_session)):
+    """The driver asking, from their own page, for the same quote link to be emailed again.
+
+    It sends the identical message to the address already on the lead: no new contact detail is
+    collected, no price is offered that the shop did not give, and nothing is booked. Rate limited
+    per quote so a forwarded link cannot be used to hammer an inbox.
+    """
+    key = "quote-resend:" + hashlib.sha256((token or "").strip().encode()).hexdigest()[:24]
+    wait = quote_resends.wait_for(key)
+    if wait > 0:
+        raise HTTPException(status_code=429, headers={"Retry-After": str(int(wait) + 1)},
+                            detail="We have just sent that a few times. Give it a few minutes, "
+                                   "then try again.")
+    quote_resends.fail(key)
+    try:
+        result = quote_rules.resend_link(session, token)
     except quote_rules.QuoteError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     session.commit()

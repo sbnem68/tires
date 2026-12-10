@@ -72,6 +72,24 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 23:55 by AG-0117 (**one correction to AG-0116 before review.** A lead can
+  carry more than one quote, so the newest `quote_sent`/`quote_resent` event on the lead is not
+  necessarily about the quote being viewed. `_last_quote_email` now matches the recorded `quote_id`,
+  so a superseded quote's successful send can no longer make the next quote's page claim an email that
+  was never about it. One test added for exactly that case. Frontend untouched and still **312 across
+  29 suites** with the build compiling; backend still **not run** in this sandbox)
+- Updated (UTC): 2026-12-10 23:50 by AG-0116 (**the quote page says what happened to the email, and
+  can send it again.** ROADMAP §12e slice 2, on `feat/quote-email-resend` from `66bf05e`, unmerged and
+  undeployed. `GET /api/public/quotes/<token>` now carries `email` (`on_file`, `masked_to`, `emailed`,
+  `sent_at`, `can_resend`) and `POST /api/public/quotes/<token>/resend` sends the identical link again,
+  capped at 3 an hour per quote by a SHA-256 digest of the token. The masked form is all the page ever
+  receives, so a forwarded link cannot harvest the address. `emailed` is true only for a message that
+  left by SMTP: a console send is logged, not delivered, and the page says so instead of claiming an
+  email. Frontend **312 passed across 29 suites** (6 new in `QuotePage.test.jsx`) and the production
+  build compiles. Backend **not run locally** - no `DATABASE_URL`, no Postgres and no backend dependencies
+  in this sandbox - so the new suite compiles but has no result. `main` is still `66bf05e`. Next action:
+  run the backend suite where a database exists, then review the PR; slice 1 still waits on the SMTP app
+  password)
 - Updated (UTC): 2026-12-10 19:40 by AG-0115 (**#29 is merged and the card is live on the host.** `main` is `66bf05e`; Railway redeployed, and during the restart `/api/health` answered 502 before returning 200 with `0019`, `environment: "staging"` and the console mailbox. The deployed bundle moved from `main.0f2dd6b0.js` to `main.32e0fdbb.js` and carries "Your shop details", "There is no email on file" and "Check or change", so the card is the shipped build and not a cached one. `GET /api/shop/<token>` now carries `profile` with `has_email` false, `has_address` and `has_phone` true, capacity 4. The save path was walked on the host, through the same `POST /profile` the card posts to: an email returned 200 and flipped `has_email` true and the step 0 -> 1, clearing it returned 200 and `has_email` false, and the step was set back to 0 by SQL so the row is exactly as AG-0114 created it. **Not observed**: `/api/admin/nudges/due` needs an admin token this session does not hold, so the reason moving from `no email address` to `nothing waiting on this shop` is asserted by the code path and its three tests, not seen on the host. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 19:30 by AG-0114 (**the fifth shop now exists on the hosted database, and the host is one merge behind it.** The Supabase connector was connected this session, so `test-shop-hamilton` was written straight into the hosted project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, an address, a phone, capacity 4, `nudge_opt_in`, a blank email and a 32-character url-safe link minted at creation - under `on conflict (slug) do nothing`, so a re-run adds nothing and rotates nothing. The token was never printed. Verified on the host, not locally: `GET /api/shop/<token>` returns 200 for the shop, `GET /shop/<token>` returns 200, `/api/health` is `0019`, `environment: "staging"`, `email` console-only. What that does **not** prove is the walk: the response has no `profile` key, so the host still serves `main` and the details card from **#29** is not deployed - the hosted row is necessary but not sufficient until #29 merges. Also corrects AG-0113: the host reports `staging`, so the seed's production guard was never the obstacle, the missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`). Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 20:05 by AG-0113 (**a shop that can actually be walked into existence.** Every router and every reminder skips a demo shop, so the four demo partners can never prove the hub works: `seed.py --with-test-shop` now creates one non-demo staging shop, `test-shop-hamilton`, onboarding, with an address, a phone, a sets-a-day figure and a link minted at creation. Its email is blank on purpose - filling that line in on its own page is the first thing the hub is for - and the seed never prints the token, because the link is the shop's whole credential and a seed's output is usually kept. Verified on a local build: the page opened with the details card open and the line "There is no email on file, so the one message a week has nowhere to go", saving an address moved the preview's reason for that shop from `no email address` to `nothing waiting on this shop`. PR **#27 merged** as `d30216d`; the hub PR was auto-closed with its base branch and reopened as **#29** into `main`. Backend **573 passed / 14 by-design**, frontend **306 across 29 suites**. Still missing: an SMTP app password, and a run of this seed against the hosted database)
@@ -302,6 +320,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0116 | Perplexity Computer `/root` | ROADMAP §12e slice 2: the quote page tells the driver we emailed them and offers a token-scoped resend. `backend/quotes.py`, `backend/public_api.py`, `backend/tests/test_checkpoint8_quote_resend.py`, `test_checkpoint2_no_writes.py` public-writer list, `frontend/src/pages/QuotePage.jsx`, `frontend/src/lib/quoteApi.js`, `QuotePage.test.jsx`, and the state/log documents. No migration, no deploy | `feat/quote-email-resend` | 2026-12-10 23:35 | done, this commit |
 | AG-0049 | Perplexity Computer `/root` | documentation sync after AG-0048: `README.md` and `AGENTS.md` now describe named accounts, verified the repo state end to end | `main` | 2026-12-09 08:05 | done, pushed with its entry |
 | AG-0050 | Perplexity Computer `/root` | Wheel-Size attribution demoted from `h3` to a 14px credit line; component and its test | `main` | 2026-12-09 08:15 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0051 | Perplexity Computer `/root` | Monday receipt scheduler: workflow, `scheduler` role, migration `0011`, gate in `require_admin`, 7 tests | `main` | 2026-12-09 08:30 | done, pushed with its entry (row recorded late - see AG-0053) |
@@ -5754,3 +5773,77 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: put an SMTP app password into `/admin/settings` and press **Send a test**, then let one
   real reminder leave for a shop that has an address and something waiting
+
+### AG-0116 — 2026-12-10 23:35 UTC — The quote page says what happened to the email, and can send it again
+
+- Agent / session: Perplexity Computer (`/root`), in the cloud sandbox. Repository cloned fresh from
+  `sbnem68/tires`; Supabase and GitHub connectors had just been connected in the same thread
+- Branch / base / HEAD: `feat/quote-email-resend` from `66bf05e`, this commit. Not merged, not pushed
+  before this entry's commit
+- Checkpoint / authorisation: ROADMAP §12e slice 2, the second of the three slices AG-0099 named. Sam's
+  instruction this session was "go over the entire repository and begin work on the next part of the
+  build noted", which authorises this slice and nothing else. No migration, no deploy, no tag, no merge
+- Scope claimed: the quote page's email sentence and its token-scoped resend, plus the tests and the
+  state documents. Slice 1 (a hosted shop reachable) was deliberately not taken: it needs an SMTP app
+  password and a desk token this session does not hold. Slice 3 untouched
+- Files changed: `backend/quotes.py` (mask helper, `email_state`, `_last_quote_email`, `_emailed`,
+  `_deliver_link` extracted from `send_link`, new `resend_link`, `email` added to `public_state`);
+  `backend/public_api.py` (new `POST /api/public/quotes/{token}/resend`, a per-quote `throttle.Attempts`
+  counter, corrected module docstring); `backend/tests/test_checkpoint8_quote_resend.py` (new);
+  `backend/tests/test_checkpoint8_quote_link.py` (the exact-key assertion learns `email`);
+  `backend/tests/test_checkpoint2_no_writes.py` (both write allow-lists learn the resend route);
+  `frontend/src/lib/quoteApi.js` (`resendQuote`); `frontend/src/pages/QuotePage.jsx` (`EmailLine` and
+  its state); `frontend/src/pages/QuotePage.test.jsx` (6 tests); `AGENT_LOG.md`, `WORKSPACE_STATE.md`,
+  `ROADMAP.md`. No new dependency, no migration
+- Commands run: `git clone`, `git checkout -b feat/quote-email-resend`, `corepack yarn@1.22.22 install
+  --frozen-lockfile`, `CI=true npx craco test --watchAll=false` in `frontend/`,
+  `CI=true npx craco test --watchAll=false --testPathPattern QuotePage`,
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`, `python3 -m py_compile` on the five changed
+  backend files, `python3 scripts/agent_log_check.py`
+- Tests: frontend **312 passed across 29 suites**, 0 failed, including the 6 new tests - the emailed
+  sentence, the console-send refusal to claim delivery, a successful resend, a resend that still does
+  not leave, a refused resend keeping the quote, and no email line when no address is on file. Backend
+  **not run**: this sandbox has no `DATABASE_URL`, no Postgres server and no installed backend
+  dependencies, and `pgserver` has no wheel for this Python. The five changed files compile; that is
+  all this session can claim about them. The production frontend build was run and compiles
+- Decisions / approvals: `emailed` is true only when a message left by SMTP, because the console
+  transport on staging writes to a log and a page that says "we emailed you" over a log line is the
+  untruth this slice exists to remove. The address is masked in the payload (`d•••@example.com`) since
+  the token travels to whoever holds the link. The resend is capped at 3 an hour per quote, keyed by a
+  digest so the raw token is never held in memory, and it is allowed only on a live sent quote - not on
+  an accepted, expired or superseded one, each with its own sentence. The first send and a resend share
+  one composer (`_deliver_link`) so the two messages cannot drift
+- Blockers / risks: the backend behaviour is unverified by execution here; a reviewer with a database
+  should run the suite before trusting it. Nothing was deployed, so the live page is unchanged. The
+  staging host's console transport means the new line will read "we couldn't email this yet" there,
+  which is correct but means the email half of the page cannot be walked until SMTP exists - the same
+  blocker as slice 1
+- Next action: run `cd backend && python -m pytest -n 0 -q` where `DATABASE_URL` points at a database,
+  then review the PR. After that, slice 1 still needs an SMTP app password in `/admin/settings`
+- Snapshot updated: yes
+
+### AG-0117 — 2026-12-10 23:55 UTC — Correct AG-0116: the email state reads this quote's own send
+
+- Agent / session: Perplexity Computer (`/root`), continuing the same session as AG-0116, before the
+  pull request was reviewed
+- Branch / base / HEAD: `feat/quote-email-resend`, one commit after AG-0116, this commit
+- Checkpoint / authorisation: same slice as AG-0116 (ROADMAP §12e slice 2), same authorisation. No
+  migration, no deploy, no merge
+- Scope claimed: `backend/quotes.py` `_last_quote_email` and one test in
+  `backend/tests/test_checkpoint8_quote_resend.py`, plus the two state documents
+- Files changed: `backend/quotes.py`, `backend/tests/test_checkpoint8_quote_resend.py`, `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+- Commands run: `python3 -m py_compile` on both changed Python files, `python3 scripts/agent_log_check.py`.
+  The frontend suite was not re-run because no frontend file changed in this commit
+- Tests: backend still **not run** - no `DATABASE_URL`, no Postgres and no installed backend
+  dependencies here. The correction compiles; the new test compiles and has no result. Frontend remains
+  **312 passed across 29 suites** and the build compiles, unchanged from AG-0116
+- Decisions / approvals: AG-0116 read the newest send event on the lead. That is wrong for a lead with
+  more than one quote, which happens whenever a shop's price is superseded: the page for the new quote
+  would have reported the old quote's successful send as its own. The event payload already records
+  `quote_id`, so the fix matches it rather than adding a column or a query of its own
+- Blockers / risks: the same as AG-0116 - the backend path is unverified by execution in this sandbox.
+  The fix is small enough to review by reading, but it should still meet the suite before merging
+- Next action: run `cd backend && python -m pytest -n 0 -q` where `DATABASE_URL` points at a database,
+  then review PR #31. Slice 1 still waits on the SMTP app password
+- Snapshot updated: yes
