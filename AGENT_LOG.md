@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 22:40 by AG-0121 (**the 390px walk is done; the layout holds and nine things break.** Walked against `test-shop-hamilton` on a local stack because the host serves `main`, which has none of this code: a fresh shop, an empty slot, a saved first price, two prices waiting for the desk, a taken-down price, and the driver preview from each. `scrollWidth` stayed 390 in every state, nothing clipped, no contrast failure, and every control is 44px or taller except the 28px wordmark link. Worst defect: the driver preview says "Confirmed by the shop today" for a price that is waiting for the desk and for one that is taken down - a confirmation claim on a price drivers cannot see, the AG-0119 defect one level up. Then two dead ends: a taken-down price cannot be republished and a waiting price has no "Change price", so a mis-tap or a typo is unfixable from the shop's side. A mid-page "Still this price" renders its confirmation 393px above the viewport and leaves the change panel open. "1 of 4 prices are showing to drivers" is a plural verb over a denominator that counts waiting and taken-down prices, and an empty shop reads "0 of 0". Two identical status cards sit before the demand card, an empty size answers "does not look right ... like 205/55R16" 400px from its field, the setup nudge never shows progress, and two placeholders read as filled values. `main` still `8674e30`; nothing merged, nothing deployed, Supabase untouched)
 - Updated (UTC): 2026-12-10 22:05 by AG-0120 (**the browser pass's small repairs are done, and the copy rule now holds on the city hero.** The photo remove control is 44px with an 80px thumbnail behind it; an empty slot's message clears on the first edit and returns on the next save if it is still true; and the `/hamilton` hero reads "Checked with the shop before you decide" instead of "Booked only once the shop confirms". Sweeping `frontend/src` for `book`/`booking` leaves the desk's own quote-and-booking panel and one negated line on the landing page ("You are not booked until the shop confirms a time"), which claims no booking. Frontend **331 passed across 31 suites** (three new, one new suite), build compiles. Mail and texts are unchanged and cannot be changed here: `/api/health` on the host still reports `email: console / delivers false`, and no SMS code exists in the repository at all - Phase 2's Twilio work plus its three credentials are the unblock. `main` still `8674e30`; nothing merged, nothing deployed)
 - Updated (UTC): 2026-12-10 21:50 by AG-0119 (**the preview no longer invents a confirmation date, and the shop page no longer claims what a price is not doing.** `previewOffer` carries only a price's real `confirmed_at`; an empty slot's preview has none, so the card shows no trust line and one sentence underneath says why, while a filled slot passes the price's own date and keeps the real "Confirmed by the shop ..." line. `photoLine` speaks per state - a draft says drivers see the photos once the price shows, a taken-down price says nothing about drivers - and a taken-down price no longer offers "Still this price" or "Change price", since re-confirming never republishes a paused offer. The weekly tap is now "1 needs a tap". Frontend **328 passed across 30 suites** (six new), build compiles; backend not run (no `DATABASE_URL`, no backend file changed). Still open: the stale empty-slot validation message, the 24px photo remove target, the tier summary before a brand is typed, the `/hamilton` "Booked only once the shop confirms" line, and the browser walk itself. `main` is still `8674e30`; nothing merged, nothing deployed)
 - Updated (UTC): 2026-12-10 21:45 by AG-0118 (**the builder's handoff document is read, and what it adds is on record.** Seven small browser-pass defects it names are now in the log, three of them the same subject as the `previewOffer` finding - a price claiming more than the shop has said. Phase 2 (email-first, options-table email, opt-in Twilio texts) and Phase 3 (vision model reading a shop's photos) are **approved and not started**, and were not written down here before. One security item for Sam: a GitHub token was pasted into chat and an SSH key displayed during the build, so both should be revoked. Also corrects AG-0117's account of the builder's fifteenth by-design failure - its cause is open; CI's 14 is the measurement. CI on the documentation commit `d62640e` is green. `main` is still `8674e30`)
@@ -6095,4 +6096,80 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   shop confirms a time" is left as it is: it states a booking does not exist, which is what the rule asks
 - Next action: walk `/shop/<token>` at 390px, then the last page defect (show the brand tier only once a brand
   is typed); separately, the SMTP app password is what turns mail on
+- Snapshot updated: yes
+
+### AG-0121 — 2026-12-10 17:40 EST (22:40 UTC) — The 390px walk against `test-shop-hamilton`: what holds, and the nine things that do not
+
+- Agent / session: Perplexity Computer `/root`, on Sam's ask - "Walk the shop page at 390px against
+  `test-shop-hamilton` and report what breaks"
+- Branch / base / HEAD: `review/ag-0116`, from `27ea6b9`, ended at this entry's commit (log and snapshot only)
+- Checkpoint / authorisation: CP7 -> shop surfaces. Walking and reporting only; no page code changed, because
+  the ask was a report and the fixes are Sam's to order
+- Scope claimed: the shop page at a 390px viewport in every state it can be in - a fresh shop, an empty slot
+  being filled, a saved first price, prices waiting for the desk, a taken-down price, and the driver preview
+  from each. Left alone: every other page, every backend file, and the hosted database
+- The stack the walk ran on: the host serves `main` (`8674e30`), which has none of this code, so the walk ran
+  against the branch locally. PostgreSQL 18 in this sandbox, `alembic upgrade head` to `0019`, then
+  `seed.py --review-cities-only --with-demo-offers --with-test-shop`; Hamilton and Toronto set `live` by
+  `launch_status`, since the column is `launch_status` and not `status`; three local `Lead` rows for
+  205/55R16 (two pairs, one set of four, `is_demo` false) because the demand line needs real demand to draw.
+  `uvicorn server:app --port 8001` and `craco start` on 3000 with `REACT_APP_BACKEND_URL` empty. **Nothing was
+  written to Supabase** - a committed test price would publish to real Hamilton drivers
+- States walked: onboarding shop with no prices; slot opened from its `+`; slot opened from the demand card's
+  "Add it" (size arrives pre-filled as 205/55R16); empty save; edited save; first price live; a second pair
+  live; two sets of four waiting for the desk; a price taken down; driver preview from an unsaved draft, a
+  live price, a waiting price and a taken-down price; change-price panel; tire-type disclosure; reminder
+  switch
+- **What holds, measured rather than eyeballed**: `document.documentElement.scrollWidth` is 390 in every one
+  of those states, so no horizontal scroll and no element crossing the viewport edge; no clipped text; every
+  text node the contrast sweep could resolve meets 4.5:1 (3:1 for large) against its real background; every
+  control is 44px or taller except the `Tires4Today` wordmark link (112x28); the editor's selects, fields and
+  48px buttons all fit; a validation message clears on the first keystroke; the photo remove control is
+  44x44; the "Still this price" and "Change price" buttons are correctly absent from a taken-down price
+- **What breaks, worst first**:
+  1. The driver preview claims a confirmation the price does not have. A price waiting for the desk ("Waiting
+     for us to publish it.") and a price in "TAKEN DOWN" both preview with the shield line "Confirmed by the
+     shop today" and "Test shop (Hamilton) - gave us this price". Same family as AG-0119's invented date, one
+     level up: the date is real, the state is not
+  2. A taken-down price has no way back. Its card offers only "See it as a driver does" - no republish - so a
+     mis-tap on "We don't have this" is permanent from the shop's side. A price waiting for the desk loses
+     "Change price" and "We don't have this" with it, so a typo in a price that has not published yet cannot
+     be corrected either
+  3. Confirming a price halfway down the page shows nothing. "Confirmed for this week." renders at the top of
+     the page (its box measured 393px above the viewport) and the "Change price" panel stays open, so the tap
+     looks ignored
+  4. The count is wrong twice over: "1 of 4 prices are showing to drivers." (a plural verb after 1, and a
+     denominator that counts two waiting prices and one taken-down one as if they were showing), and a shop
+     with no prices reads "0 of 0 prices are showing to drivers yet."
+  5. Once the first price goes live, two full-width cards in a row both say the same thing - "Your prices are
+     showing to drivers. This listing went live on the day you confirmed your first price." then "That is your
+     first price, and it is showing to drivers now." At 390 that is roughly 200px of repetition before the
+     demand card, which is the one thing the page exists to show
+  6. An empty tire size answers "That tire size does not look right. It is on the sidewall, like 205/55R16."
+     The words are for a wrong value, not a blank one, and the message sits at the bottom of the form, some
+     400px below the field it is about, with no scroll to it
+  7. The setup nudge still reads "You haven't finished setting up. Four short steps - your numbers, your first
+     price, the week, and what lands in your inbox." after the first price is live and showing, and it never
+     says which of the four are done
+  8. Two fields read as filled when they are empty: the change-price panel's placeholder is "$390" on a $390
+     price, and the new-slot examples ("205/55R16", "Michelin", "$420") sit in the same grey whether the shop
+     is meant to type over them or not
+  9. Small ones: "Taken off the site." appears on the status card when a single price was taken down, which
+     reads as the whole listing; the 44px close badge covers a corner of the 80px thumbnail; the reminder row
+     wraps leaving "tap" alone on its own line
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md` (the walk found defects; no frontend or backend file
+  was touched)
+- Tests: none changed. Frontend and backend suites not re-run - no code touched by this entry, and CI was
+  green at `27ea6b9` (331 across 31 suites, 584 backend)
+- Commands run: `alembic upgrade head`, `seed.py --review-cities-only --with-demo-offers --with-test-shop`,
+  `uvicorn server:app --port 8001`, `npx craco start`, `curl /api/shop/<token>` before and after each save,
+  `POST /api/shop/<token>/offers` three times to fill the page, `python3 scripts/agent_log_check.py`
+- Blockers / risks: the walk is on this sandbox's copy of the shop, not the hosted one, and three lead rows
+  and four prices exist only here. Nothing in this entry was seen on a real phone - the 390px viewport is
+  Chrome's device emulation, so Safari's bars and its 100vh behaviour are still unobserved
+- Decisions / approvals: none. No fix was made on a walk, so items 1-9 are Sam's to order. Item 1 is the one
+  that breaks a rule rather than a layout
+- Next action: fix item 1 (no confirmation claim on a price drivers cannot see), then items 2 and 3, which are
+  the two dead ends a shop can actually hit; re-walk at 390px after, and open the page once in Safari before
+  merge
 - Snapshot updated: yes

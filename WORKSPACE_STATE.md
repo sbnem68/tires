@@ -1,3 +1,20 @@
+Updated: 2026-12-10, 17:40 EST (22:40 UTC, AG-0121 - **the 390px walk is done and the page is not ready on a
+phone.** Walked against `test-shop-hamilton` on a local stack (the host serves `main`, which has none of this
+code): a fresh shop, an empty slot, a saved first price, two prices waiting for the desk, a taken-down price,
+and the driver preview from each. Layout holds - `scrollWidth` is 390 in every state, nothing clipped, no
+contrast failure, every control 44px except the 28px wordmark link. Nine things break. Worst: the driver
+preview claims "Confirmed by the shop today" for a price that is *waiting for the desk* and for one that is
+*taken down* - a confirmation claim on a price drivers cannot see, the AG-0119 defect one level up. Then two
+dead ends: a taken-down price has no republish and a waiting price has no "Change price", so a mis-tap or a
+typo is unfixable from the shop's side. "Confirmed for this week." after a mid-page tap renders 393px above
+the viewport and leaves the change panel open. "1 of 4 prices are showing to drivers" is both a plural verb
+and a denominator that counts waiting and taken-down prices; an empty shop reads "0 of 0". Two identical
+status cards run ~200px before the demand card. An empty size answers "does not look right ... like
+205/55R16" 400px below its field. The setup nudge never shows progress. Placeholders read as filled (the
+change panel's is the current price). `main` still `8674e30`; nothing merged, nothing deployed, Supabase
+untouched. Next action: fix the preview's state claim, then the two dead ends, then re-walk at 390px and once
+in Safari.
+
 Updated: 2026-12-10, 17:05 EST (22:05 UTC, AG-0120 - **the browser pass's small repairs are in, and the city
 hero no longer says "booked".** The photo remove control is 44px over an 80px thumbnail; an empty slot's
 message clears on the first edit and returns on save if it is still true; the `/hamilton` hero reads "Checked
