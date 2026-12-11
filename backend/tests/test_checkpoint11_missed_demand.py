@@ -111,6 +111,16 @@ def gap_for(body, size=SIZE, slug="hamilton"):
     return next(g for g in row_for(body, slug)["gaps"] if g["tire_size"] == size)
 
 
+def gap_sizes(body, slug="hamilton"):
+    """Every unpriced size in a city, or an empty list when the city has no gap at all.
+
+    A city with nothing unpriced is left out of the payload rather than returned with an empty table, so
+    a test that asserts a size is *covered* must not assume the city row exists.
+    """
+    return [gap["tire_size"] for row in body["cities"] if row["city_slug"] == slug
+            for gap in row["gaps"]]
+
+
 def test_a_size_nobody_prices_is_reported_with_its_own_counts(client, session):
     make_lead(session, "new", size=SIZE)
     make_lead(session, "lost", size=SIZE)
@@ -130,7 +140,7 @@ def test_a_live_confirmed_price_from_a_visible_shop_closes_the_gap(client, sessi
     make_lead(session, "new", size=SIZE)
 
     body = client.get("/api/admin/missed-demand", headers=ADMIN).json()
-    assert not any(g["tire_size"] == SIZE for g in row_for(body)["gaps"])
+    assert SIZE not in gap_sizes(body)
 
 
 def test_a_price_behind_a_closed_gate_does_not_close_the_gap(client, session):
@@ -189,7 +199,7 @@ def test_requests_outside_the_window_are_not_counted(client, session):
     make_lead(session, "new", size=SIZE, days_old=40)
 
     body = client.get("/api/admin/missed-demand", headers=ADMIN).json()
-    assert SIZE not in [g["tire_size"] for g in row_for(body)["gaps"]]
+    assert SIZE not in gap_sizes(body)
 
 
 def test_only_the_marketplace_s_own_non_demo_demand_counts(client, session):
@@ -197,7 +207,7 @@ def test_only_the_marketplace_s_own_non_demo_demand_counts(client, session):
     make_lead(session, "new", size=SIZE, is_demo=True)
 
     body = client.get("/api/admin/missed-demand", headers=ADMIN).json()
-    assert SIZE not in [g["tire_size"] for g in row_for(body)["gaps"]]
+    assert SIZE not in gap_sizes(body)
 
 
 def test_the_city_filter_narrows_the_signal_and_an_unknown_city_is_a_404(client, session):
