@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 02:05 by AG-0120 (**the gate now protects the street, not the shop's name.** Sam delegated the open question with "proceed with which you think is best for the projects progress", and both options put to him turned out wrong: the name was already public on every offer card (`serialize_public_offer` returns `shop_name`, seen live in AG-0119), so hiding it protected nothing, and the middle rule - show it only when the driver picked the offer - cannot be computed because `quotes._offer()` falls back to the shop's cheapest agreed set, leaving `quote.offer_id` set either way. The shop is now named on the quote page and in the quote email from the start, while the street, postal code, phone, counter contact and arrival reference stay behind `lead.released_at` and stay **absent from the payload** - `public_state` returns `{"name": ...}` before the release and the full shop object after it. `QuotePage.jsx` gates address, phone, contact, reference and the accepted-panel copy on `released`. Five tests that asserted the old name-hiding were rewritten to the rule that now holds and one frontend test is new. Backend **20 failed, 581 passed** - the same 20 pre-existing failures as AG-0118 and AG-0119, no regression; frontend **311 across 29 suites**; build compiles. Branch `fix/shop-name-rule` from `main` `6b9141e`. Still missing: an SMTP app password, so no driver email has ever been delivered)
 - Updated (UTC): 2026-12-11 02:15 by AG-0119 (**the cache fix is live and the site no longer goes stale after a deploy.** Sam said **Merge and deploy now**, so `fix/site-cache-headers` merged as `e07519e` and Railway redeployed. Verified on the host: `/` and a deep link both answer 200 with `cache-control: no-cache, must-revalidate`, the bundle answers `public, max-age=31536000, immutable`, and a bundle name from an earlier deploy still answers **404** - which is the condition that forced the second load, now costing a stale page one reload and nothing after that. `/api/health` is 200 at `0020`. **The deploy window is real and was seen**: `/` answered 502 once during the restart, which is Railway's, not this code's, and is the other reason a link sometimes needs two tries. **Correction to AG-0118**: its claim that the ETag answers a cheap 304 is wrong - a conditional request returns 200, so the page re-downloads, but it is 828 bytes. Tests not run in this slice (documentation only); the merged tree ran **20 failed, 581 passed** in AG-0118. The most important open question is now `offers.serialize_public_offer` returning `shop_name` - seen live today as the two demo Hamilton shops - because it undermines the release gate for anyone arriving from an offer card. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 01:55 by AG-0118 (**the two-load site is diagnosed and fixed on a branch, not yet deployed.** The host served the page HTML with no `Cache-Control` at all, and every deploy deletes the old bundle - `main.32e0fdbb.js` and `main.0f2dd6b0.js` both answer 404 today - so a browser reusing yesterday's page asks for a script that is gone and the app cannot start until the page is requested again. It is not an unstable server: 24 requests over two minutes were 24 x 200 with no deploy in flight. `server.py`'s static block is now `mount_site`, serving the page `no-cache, must-revalidate` (cheap, ETag 304) and the hashed bundle `immutable`; a stale bundle name stays a 404. Backend **20 failed, 581 passed** - the same 20 pre-existing failures plus five new passing tests, no regression; frontend not run because nothing in it changed. Branch `fix/site-cache-headers` from `main` `f8d7e09`, **unmerged and undeployed** - roadmap rule 18 makes that Sam's word. Also records the approved Admin Desk Relay Patch in `ROADMAP.md`'s change log, where it was missing. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 01:25 by AG-0117 (**the release gate is merged and the host is at `0020`.** Sam chose **Merge into main**, so `build/admin-desk-release-gate` merged as `4ec5120` and Railway redeployed; its start command ran `alembic upgrade head`, so migration `0020` is on the hosted database. `/api/health` answers 200 with `migration_revision: "0020"`, `environment: "staging"` and the console mailbox - the host was `0019` before, so the migration is evidenced, not assumed. The served bundle moved to `main.6bb391ae.js` and carries `Book and release`, `arrival reference`, `once your visit is booked` and `A shop has confirmed these tires`, while `call the shop directly` and `Book the visit` count zero - the release gate is the shipped build. **Not observed**: no quote was released on the host, which needs an admin token no session here holds, so the gate rests on the eight backend tests, the frontend tests and the bundle. Tests not re-run in this slice (documentation only); the merged tree ran **20 failed, 576 passed** and **310 across 29 suites** in AG-0116. Features 2-5 of the patch are still unbuilt. Still missing: an SMTP app password)
@@ -306,6 +307,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0120 | Perplexity Computer `/root` | The shop-name rule on the quote: `quotes.public_state` and `send_link`, `notifications.driver_quote_text`, `QuotePage.jsx`, and the five backend tests plus one frontend test that asserted the superseded name-hiding. No schema change, no other desk feature | `fix/shop-name-rule` | 2026-12-11 02:05 | done, this commit |
 | AG-0116 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 1: the release gate - `quotes.py` (`public_state`, `book`), `models.py` + migration `0020` (`released_at`, `arrival_reference`), `notifications.py` release/booking copy, `QuotePage.jsx`, `LeadQuotePanel.jsx`, and their tests. No other desk feature in this slice | `build/admin-desk-release-gate` | 2026-12-10 23:00 | done, pushed with its entry AG-0116 |
 | AG-0049 | Perplexity Computer `/root` | documentation sync after AG-0048: `README.md` and `AGENTS.md` now describe named accounts, verified the repo state end to end | `main` | 2026-12-09 08:05 | done, pushed with its entry |
 | AG-0050 | Perplexity Computer `/root` | Wheel-Size attribution demoted from `h3` to a 14px credit line; component and its test | `main` | 2026-12-09 08:15 | done, pushed with its entry (row recorded late - see AG-0053) |
@@ -5985,3 +5987,69 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: Sam's decision on `serialize_public_offer` before features 2-5 of the desk patch, since they
   build on the gate; then feature 2, the desk pipeline view. An SMTP app password is still the one thing
   standing between the product and a real driver email
+
+### AG-0120 — 2026-12-11 02:05 UTC — The gate moves from the shop's name to the shop's street
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "proceed with which you think is best for the
+  projects progress" - the delegated decision on the open question from AG-0116, AG-0117 and AG-0119:
+  `quotes.public_state` hid the shop's name before the release while `offers.serialize_public_offer` named
+  the same shop on the public offer card
+- Branch / base / HEAD: `fix/shop-name-rule`, branched from `main` at `6b9141e`
+- Checkpoint / authorisation: a correction inside the already-approved Admin Desk Relay Patch, slice 1. No
+  new feature, no schema change, no migration. Sam delegated the decision itself
+- Scope claimed: the quote payload (`quotes.public_state`, `send_link`), the quote email copy
+  (`notifications.driver_quote_text`), `QuotePage.jsx`, and the tests that asserted the old rule. Nothing
+  else in the desk, and no schema change
+- The decision, and why neither of the two options put to Sam was right:
+  1. Naming the shop everywhere and hiding the name everywhere were the two candidates. Both were wrong,
+     because the name was never the thing that protects the shop. **The street is.** A driver who has the
+     name can see a sign; a driver who has the address can walk into a bay nobody has cleared, and the shop
+     finds out when a car is already on the lot
+  2. The name was already public before any quote existed: `serialize_public_offer` returns `shop_name`, and
+     that was verified live in AG-0119 as "Demo Hamilton Tire North" and "Demo Hamilton Tire South" on
+     `/api/public/offers`. So hiding it on the quote page protected nothing a driver had not already been
+     shown two clicks earlier, while making the page worse - "a shop in Ottawa" is harder to decide on than
+     a shop you can look up, and the plan's own goal is that the driver trusts the set and the price
+  3. The tempting middle - show the name only when the driver picked the offer - does not work either, and
+     the code says so: `quotes._offer()` returns "the driver's pick, else the shop's cheapest agreed set", so
+     `quote.offer_id` is populated even when the driver picked nothing. It cannot distinguish "this driver
+     saw this shop" from "the desk picked it for them". A rule that cannot be computed is not a rule
+- What is now true, in one line: **the shop is named from the start; the location is not.** The name appears
+  on the quote page and in the quote email. The street, the postal code, the phone, the person at the
+  counter and the arrival reference stay behind `lead.released_at` and are **absent from the payload**, not
+  hidden by the page - the property AG-0116 established and this entry keeps
+- Backend: `quotes.public_state` returns `{"name": shop.name}` before the release and the full shop object
+  after it, so the payload carries exactly what the page is allowed to print and no more; the gate comment
+  and docstring now say location rather than identity, and a stale comment was corrected. `send_link`
+  restores the shop lookup and passes the name through. `notifications.driver_quote_text` takes `shop_name`
+  again, drops the `where` line entirely, closes with "The shop's address and phone are sent as soon as we
+  book your visit.", and the subject names the shop: `Your quote from {shop} — {brand} {size}`
+- Frontend: `QuotePage.jsx` prints `quote-shop` whenever a name is present, and gates `quote-address`,
+  `quote-phone`, `quote-contact` and `quote-arrival-reference` on `quote.released`; before the release it
+  shows the city and the area and a `quote-release-note` that names the shop and says when the rest arrives.
+  The accepted panel now keys off `released` rather than the presence of a shop, so an accepted-but-unbooked
+  quote no longer says "Bring the vehicle to the shop" before anyone has been given an address
+- Files changed: `backend/quotes.py`, `backend/notifications.py`, `frontend/src/pages/QuotePage.jsx`,
+  `backend/tests/test_checkpoint11_release_gate.py`, `backend/tests/test_checkpoint8_quote_link.py`,
+  `backend/tests/test_checkpoint8_quote_notify.py`, `backend/tests/test_relay_end_to_end.py`,
+  `frontend/src/pages/QuotePage.test.jsx`, plus this log and `WORKSPACE_STATE.md`
+- Tests changed, not deleted: the five tests that asserted the old name-hiding were rewritten to assert the
+  rule that now holds - the name **is** there and the street, postal code, phone and counter contact are
+  **not** - because a test that encodes a superseded decision has to be corrected by the entry that
+  supersedes it, not quietly removed. One frontend test is new ("names the shop but keeps the street back
+  until the visit is booked"), covering the real pre-release payload shape `{"name": ...}`
+- Commands run: `python3 -m pytest -q` (full backend suite), `yarn test --watchAll=false` (full frontend
+  suite), `yarn build`, `python3 scripts/agent_log_check.py`
+- Tests: backend **20 failed, 581 passed** - byte-for-byte the same 20 pre-existing failures recorded in
+  AG-0118 and AG-0119 (by-design guard refusals, four offer-photo 401s, one date-boundary flake), so no
+  regression and no new failure. Frontend **311 passed across 29 suites** (310 plus the new test). The build
+  compiles
+- Blockers / risks: the released payload is unchanged, so a driver already given directions keeps them. What
+  changes for a live driver is only that a quote now says which shop it is from, which the offer card
+  already said. Mail is still `console` only, so no driver email has ever actually been delivered - the copy
+  is verified by tests, not by a delivery. Nothing here fixes that; only an SMTP app password does
+- Decisions / approvals: Sam delegated this call with "proceed with which you think is best for the projects
+  progress". The reasoning above is recorded in comments beside the code so the next agent reads why the
+  line is drawn at the street and does not re-litigate it from the AG-0116 text
+- Snapshot updated: yes
+- Next action: feature 2 of the approved patch, the desk pipeline view, then 3, 4 and 5

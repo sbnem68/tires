@@ -122,12 +122,13 @@ def accept(client, quote):
 
 # ---------------------------------------------------------------------- what the driver can see
 
-def test_before_the_release_the_link_shows_the_set_and_the_area_but_not_the_shop(client, session):
-    """The gate, from the driver's side: a set, a price, a city and an area - and no shop.
+def test_before_the_release_the_link_shows_the_set_the_shop_and_only_the_area(client, session):
+    """The gate, from the driver's side: a set, a price, a shop, a city and an area - and no street.
 
-    A driver who has the name can find the street and walk in before the shop is expecting them, so
-    before the desk books the visit the shop object is absent from the payload entirely, not hidden
-    by the page (AG-0116).
+    The line is drawn at location, not identity (AG-0120). The driver picked this offer from a card
+    that already carried the shop's name, so the name comes back; the address, the postal code, the
+    phone and the person at the counter do not, because a driver who has the street can walk in
+    before the shop is expecting them. Those are absent from the payload, not hidden by the page.
     """
     lead, shop = make_confirmed_lead(session)
     quote = make_quote(session, lead, shop)
@@ -140,12 +141,12 @@ def test_before_the_release_the_link_shows_the_set_and_the_area_but_not_the_shop
     assert body["tire_size"] == SIZE
     assert body["brand"] == "Toyo"
     assert body["released"] is False
-    assert body["shop"] is None
+    assert body["shop"] == {"name": shop.name}
     assert body["arrival_reference"] is None
     assert body["city"] == "Ottawa"
     # The first three characters of the postal code: a neighbourhood, not a street.
     assert body["area"] == shop.postal_code.replace(" ", "").upper()[:3]
-    for withheld in (shop.name, shop.address, shop.phone, shop.postal_code):
+    for withheld in (shop.address, shop.phone, shop.postal_code, "Moe"):
         assert withheld not in str(body), withheld
     assert body["can_accept"] is True
     assert body["expired"] is False

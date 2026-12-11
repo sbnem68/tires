@@ -216,7 +216,7 @@ def _when(moment, tz_name: str) -> str:
         f" {label}" if label and label not in ("UTC", "GMT") else "")
 
 
-def driver_quote_text(lead, quote, city_name: str,
+def driver_quote_text(lead, quote, shop_name: str, city_name: str,
                       tz_name: str = "America/Toronto",
                       inclusions: Optional[list] = None, checked: Optional[dict] = None) -> str:
     """The approved wording for the quote. Only what the shop confirmed, and no promise beyond it.
@@ -225,17 +225,17 @@ def driver_quote_text(lead, quote, city_name: str,
     hours, nothing is paid, and accepting tells us to expect the driver. The copy never says locked,
     reserved or booked, because the shop still fits the tires when the driver arrives.
 
-    The shop is not named here, and deliberately so: the quote reaches the driver before the visit is
-    booked, and a name is enough to find a street. The name, address and phone travel in the release
-    message instead, which is sent when the desk books the visit.
+    The shop is named, because the driver picked this offer from a card that already carried the name
+    and a quote that hides it is a worse product without being a safer one. The address and the phone
+    are what wait: they travel in the release message, sent when the desk books the visit, and the
+    copy below says so rather than leaving the driver to wonder where the shop is.
     """
     price = f"${quote.price_all_in_cents / 100:,.2f}"
     vehicle = vehicle_summary(lead)
-    where = f"A tire shop in {city_name}" if city_name else "A tire shop"
     lines = [
         f"Hi {lead.first_name or 'there'},",
         "",
-        f"{where} has confirmed this set at this price"
+        f"{shop_name} has confirmed this set at this price"
         + (f" for your {vehicle}" if vehicle else "") + ":",
         "",
         f"- {quote.tire_count} tires, {quote.brand}, {quote.tire_size}, {quote.condition}",
@@ -265,24 +265,24 @@ def driver_quote_text(lead, quote, city_name: str,
         f"The price holds until {_when(quote.expires_at, tz_name)}. Accepting tells us you're coming; it "
         "isn't a payment and it isn't a checkout. You pay the shop when you're there.",
         "",
-        "The shop's name, address and phone are sent as soon as we book your visit. Reply to this "
-        "message if you'd like a different time.",
+        "The shop's address and phone are sent as soon as we book your visit. Reply to this message "
+        "if you'd like a different time.",
         "",
         "— Sam, Tires4Today",
     ]
     return "\n".join(lines)
 
 
-def send_driver_quote(lead, quote, city_name: str,
+def send_driver_quote(lead, quote, shop_name: str, city_name: str,
                       tz_name: str = "America/Toronto",
                       inclusions: Optional[list] = None, checked: Optional[dict] = None) -> dict:
     """Emails the quote link. A lead with no email gets a clear refusal, not a silent no-op."""
     if not lead.email:
         return {"to": "", "subject": "", "transport": transport_name(), "ok": False,
                 "error": "no email address on file"}
-    body = driver_quote_text(lead, quote, city_name, tz_name,
+    body = driver_quote_text(lead, quote, shop_name, city_name, tz_name,
                              inclusions=inclusions, checked=checked)
-    subject = f"Your tire quote — {quote.brand} {quote.tire_size}"
+    subject = f"Your quote from {shop_name} — {quote.brand} {quote.tire_size}"
     return _send(lead.email, subject, body)
 
 
