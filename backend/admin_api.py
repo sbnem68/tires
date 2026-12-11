@@ -25,6 +25,7 @@ import leads
 import metrics as metrics_rules
 import offers
 import notifications
+import pipeline as pipeline_rules
 import desk as desk_rules
 import email_settings
 import emails as email_rules
@@ -365,6 +366,24 @@ def conversion_metrics(days: int = Query(30, ge=1, le=365),
             raise HTTPException(status_code=404, detail="City not found")
         city_id = match.id
     return metrics_rules.funnel(session, days=days, city_id=city_id, include_demo=include_demo)
+
+
+@router.get("/pipeline")
+def pipeline_board(city: str = Query("", max_length=120),
+                   limit: int = Query(200, ge=1, le=pipeline_rules.MAX_LIMIT),
+                   session: Session = Depends(get_session)):
+    """Every request in the stage it stands in, oldest first inside each stage.
+
+    Read-only and index-only: no contact detail leaves this route, so the board can be shown on a
+    second screen without putting a driver's phone number on it. The lead's own panel stays the one
+    place a lead is read in full.
+    """
+    match = None
+    if city:
+        match = session.scalar(select(City).where(City.slug == city.lower()))
+        if match is None:
+            raise HTTPException(status_code=404, detail="City not found")
+    return pipeline_rules.board(session, city=match, limit=limit)
 
 
 @router.get("/leads/{lead_id}")

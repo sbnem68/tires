@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 03:05 by AG-0122 (**the desk has a pipeline board on a branch, not deployed.** Feature 2 of the approved Admin Desk Relay Patch: `backend/pipeline.py` buckets every request by its own `status` - New, Matched, Quoted, Booked, Came in, Lost, Needs a look - oldest first inside each column, with a measured `age_minutes`, a per-column count and the age of the oldest card. `GET /api/admin/pipeline` is read-only and returns no contact detail at all, so the board can be shown on a second screen; a card links to the lead's own panel because a lead is still edited in one place. `AdminPipelinePage.jsx` renders it, linked second in the nav and noted in `docs/ADMIN_DESK_UI_PLAN.md`, which also plans the offers table that replaces the 18,750px card list, the Today priority strip, the two-pane requests screen and the shop hub's next three moves. Branch `build/desk-pipeline` from `main` `d994589`; **not merged, not deployed**. **Tests not run**: this clone has no `DATABASE_URL`, no backend Python dependencies and no `yarn` (command not found), so only `py_compile` and the log contract were run - stated in the entry and the commit. Next action: review the branch, then feature 3, one page per shop. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 02:35 by AG-0121 (**the shop-name rule is live.** Sam answered the deploy question with **Merge and deploy now**, so `fix/shop-name-rule` merged as `d994589` and Railway rebuilt. The served bundle moved `main.6bb391ae.js` -> **`main.2a204f89.js`** and carries "are sent as soon as we book your visit" and "The address and phone for", with the superseded "once your visit is booked" at **0** - the shipped build is the name-visible, street-withheld rule. `/` and the bundle keep their AG-0118 cache headers, and `/api/health` is 200 at `0020`. **Correction to my own method**: the first health poll returned 200 within seconds because the old container was still serving, not because the deploy had landed; only the bundle name changing proves a deploy, and that took about 60 seconds. Not observed: no host quote payload (no live token), and mail is still console-only, so no driver email has ever been delivered. Tests not run in this slice (docs only); the merged tree ran backend **20 failed, 581 passed** and frontend **311 across 29 suites** in AG-0120)
 - Updated (UTC): 2026-12-11 02:05 by AG-0120 (**the gate now protects the street, not the shop's name.** Sam delegated the open question with "proceed with which you think is best for the projects progress", and both options put to him turned out wrong: the name was already public on every offer card (`serialize_public_offer` returns `shop_name`, seen live in AG-0119), so hiding it protected nothing, and the middle rule - show it only when the driver picked the offer - cannot be computed because `quotes._offer()` falls back to the shop's cheapest agreed set, leaving `quote.offer_id` set either way. The shop is now named on the quote page and in the quote email from the start, while the street, postal code, phone, counter contact and arrival reference stay behind `lead.released_at` and stay **absent from the payload** - `public_state` returns `{"name": ...}` before the release and the full shop object after it. `QuotePage.jsx` gates address, phone, contact, reference and the accepted-panel copy on `released`. Five tests that asserted the old name-hiding were rewritten to the rule that now holds and one frontend test is new. Backend **20 failed, 581 passed** - the same 20 pre-existing failures as AG-0118 and AG-0119, no regression; frontend **311 across 29 suites**; build compiles. Branch `fix/shop-name-rule` from `main` `6b9141e`. Still missing: an SMTP app password, so no driver email has ever been delivered)
 - Updated (UTC): 2026-12-11 02:15 by AG-0119 (**the cache fix is live and the site no longer goes stale after a deploy.** Sam said **Merge and deploy now**, so `fix/site-cache-headers` merged as `e07519e` and Railway redeployed. Verified on the host: `/` and a deep link both answer 200 with `cache-control: no-cache, must-revalidate`, the bundle answers `public, max-age=31536000, immutable`, and a bundle name from an earlier deploy still answers **404** - which is the condition that forced the second load, now costing a stale page one reload and nothing after that. `/api/health` is 200 at `0020`. **The deploy window is real and was seen**: `/` answered 502 once during the restart, which is Railway's, not this code's, and is the other reason a link sometimes needs two tries. **Correction to AG-0118**: its claim that the ETag answers a cheap 304 is wrong - a conditional request returns 200, so the page re-downloads, but it is 828 bytes. Tests not run in this slice (documentation only); the merged tree ran **20 failed, 581 passed** in AG-0118. The most important open question is now `offers.serialize_public_offer` returning `shop_name` - seen live today as the two demo Hamilton shops - because it undermines the release gate for anyone arriving from an offer card. Still missing: an SMTP app password)
@@ -308,6 +309,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0122 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 2: the desk pipeline view - `backend/pipeline.py` (new), `GET /api/admin/pipeline` in `admin_api.py`, `AdminPipelinePage.jsx`, `lib/pipelineApi.js`, nav link and route, their tests, and `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/desk-pipeline` | 2026-12-11 03:00 | in progress, this commit |
 | AG-0121 | Perplexity Computer `/root` | The merge of `fix/shop-name-rule` and the live verification: bundle copy, cache headers, health. No code change | `main` | 2026-12-11 02:35 | done, this commit |
 | AG-0120 | Perplexity Computer `/root` | The shop-name rule on the quote: `quotes.public_state` and `send_link`, `notifications.driver_quote_text`, `QuotePage.jsx`, and the five backend tests plus one frontend test that asserted the superseded name-hiding. No schema change, no other desk feature | `fix/shop-name-rule` | 2026-12-11 02:05 | done, this commit |
 | AG-0116 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 1: the release gate - `quotes.py` (`public_state`, `book`), `models.py` + migration `0020` (`released_at`, `arrival_reference`), `notifications.py` release/booking copy, `QuotePage.jsx`, `LeadQuotePanel.jsx`, and their tests. No other desk feature in this slice | `build/admin-desk-release-gate` | 2026-12-10 23:00 | done, pushed with its entry AG-0116 |
@@ -6099,3 +6101,73 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   AG-0115, AG-0117 and AG-0119
 - Snapshot updated: yes
 - Next action: feature 2 of the approved patch, the desk pipeline view, then 3, 4 and 5
+
+### AG-0122 — 2026-12-11 03:05 UTC — The desk gets a pipeline board, and the admin UI plan is written down
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "take a look in depth to understand the current project
+  on github and supabase ... lets apply the patch for slam dunk results ... lets also plan a way to make this
+  admin board / dashboard better looking and more intuitive ... lets start with the patch and get the plan for
+  ui improvements as well"
+- Branch / base / HEAD: `build/desk-pipeline`, branched from `main` at `d994589` (AG-0121). Not merged, not
+  deployed, no migration
+- Checkpoint / authorisation: Checkpoints 9 and 11. The build of the five-feature Admin Desk Relay Patch was
+  approved by Sam in the quote recorded in AG-0116 ("i approve the build of the patches to start"); this is
+  **slice 2 of five**, feature 2, the pipeline view. Nothing in that approval authorises a merge or a deploy, so
+  neither was attempted
+- Scope claimed: feature 2 only - `backend/pipeline.py`, one read-only route in `backend/admin_api.py`,
+  `frontend/src/pages/AdminPipelinePage.jsx`, `frontend/src/lib/pipelineApi.js`, the nav link and route, the
+  tests for each, and `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature, no change to how a
+  lead is written
+- What was done:
+  - `backend/pipeline.py` puts every request in the stage it actually stands in, using the lead's own `status`
+    as the stage so the board can never disagree with the lead's panel. Seven columns in the order the work
+    moves: New, Matched, Quoted, Booked, Came in, Lost, Needs a look. Within a column, oldest first, because the
+    top of a column should be the request that has waited longest. Each column carries its count and the age of
+    its oldest card
+  - Age is measured, never estimated: `age_minutes` is the clock from `created_at` to the read, and is `None`
+    rather than `0` when there is no start to measure from. An unknown status goes into "Needs a look" instead
+    of disappearing, so a data defect is visible rather than silent
+  - The card carries reference, status, city, need, vehicle summary, size, urgency, age, the shop it is with,
+    whether an ask was sent, whether the visit was released, the arrival reference and the demo flag. It carries
+    **no phone number, no email and no contact block**: the route does not return them, so a screenshot of the
+    board cannot leak a driver's number, and the lead's own panel stays the one place a lead is read in full
+  - `GET /api/admin/pipeline` is a read-only admin route behind the existing bearer gate, with an optional city
+    filter that answers 404 for an unknown city, and a limit bounded by `pipeline.MAX_LIMIT`
+  - `AdminPipelinePage.jsx` renders the board: seven horizontally scrolling columns rather than a stacked list,
+    a card that opens `/admin/leads?lead=<id>`, tags for recheck asked, released, asked and demo, and a notice
+    instead of an empty board when the read fails. `AdminNav` gains "Pipeline" directly after "Today", and its
+    two pinned tests are updated to the new order
+  - `docs/ADMIN_DESK_UI_PLAN.md` records what each admin screen is today, the defect the capture of
+    `/admin/offers` shows (18,750px of card list for forty offers), the design principles the repo already
+    binds, and a seven-slice sequence: pipeline (this slice), an offers table with row expansion, a Today
+    priority strip, a two-pane requests screen, shop grouping, the shop hub's next three moves, and a daily call
+    list for prospects. It also answers the "back end our clients want" question with what already exists - a
+    tokenised link, no login - and names the three missing pieces: a way back in, one page answering "how am I
+    doing", and a printable counter card
+- Files changed: `backend/pipeline.py` (new), `backend/admin_api.py`, `backend/tests/test_checkpoint11_desk_pipeline.py`
+  (new), `frontend/src/pages/AdminPipelinePage.jsx` (new), `frontend/src/pages/AdminPipelinePage.test.jsx` (new),
+  `frontend/src/lib/pipelineApi.js` (new), `frontend/src/components/admin/AdminNav.jsx`,
+  `frontend/src/components/admin/AdminNav.test.jsx`, `frontend/src/App.js`, `docs/ADMIN_DESK_UI_PLAN.md` (new),
+  `ROADMAP.md`, `WORKSPACE_STATE.md`, `AGENT_LOG.md`
+- Commands run: `git clone`, `gh api user`, `gh repo view`, `python3 -m py_compile` on `backend/pipeline.py`,
+  `backend/admin_api.py` and the new test module, `python3 scripts/agent_log_check.py`, `git push origin
+  build/desk-pipeline`
+- Tests: **not run in this slice.** This clone has no `DATABASE_URL`, no backend Python dependencies
+  (`sqlalchemy` is not installed) and no `yarn` (`yarn: command not found`), so the backend suite cannot reach a
+  database and the frontend suite cannot start. What was run is `python3 -m py_compile` on every changed Python
+  file (clean) and the log contract. The new tests are written and unexecuted; the next agent with a working
+  environment should run `cd backend && python -m pytest -n 0 -q tests/test_checkpoint11_desk_pipeline.py` and
+  `cd frontend && CI=true yarn test --watchAll=false AdminPipelinePage AdminNav` first, and treat any failure as
+  mine rather than as pre-existing
+- Blockers / risks: the unexecuted tests are the main risk, and the entry says so rather than implying green.
+  The board reads at most 200 leads by default with `truncated` telling the screen when the bound bit, which is
+  honest but means a very long history needs paging later. `line-clamp-2` on a card relies on the Tailwind
+  version in the frontend; if it is not supported the title simply wraps instead of clamping - cosmetic, not
+  broken. Nothing here changes a driver-facing screen, a quote, a booking or any email
+- Decisions / approvals: built under the standing approval for the Admin Desk Relay Patch recorded in AG-0116;
+  no merge or deploy was requested or performed. Stage keys are the lead's own `status` values on purpose, so
+  there is one vocabulary rather than a board-only one
+- Snapshot updated: yes
+- Next action: run the two commands above in an environment with dependencies, review the branch, then merge on
+  Sam's word; after that, feature 3 of the patch, one page per shop, which `docs/ADMIN_DESK_UI_PLAN.md` places
+  with the Shops screen. Still missing: an SMTP app password, so no driver email has ever been delivered
