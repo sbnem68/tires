@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 01:25 by AG-0117 (**the release gate is merged and the host is at `0020`.** Sam chose **Merge into main**, so `build/admin-desk-release-gate` merged as `4ec5120` and Railway redeployed; its start command ran `alembic upgrade head`, so migration `0020` is on the hosted database. `/api/health` answers 200 with `migration_revision: "0020"`, `environment: "staging"` and the console mailbox - the host was `0019` before, so the migration is evidenced, not assumed. The served bundle moved to `main.6bb391ae.js` and carries `Book and release`, `arrival reference`, `once your visit is booked` and `A shop has confirmed these tires`, while `call the shop directly` and `Book the visit` count zero - the release gate is the shipped build. **Not observed**: no quote was released on the host, which needs an admin token no session here holds, so the gate rests on the eight backend tests, the frontend tests and the bundle. Tests not re-run in this slice (documentation only); the merged tree ran **20 failed, 576 passed** and **310 across 29 suites** in AG-0116. Features 2-5 of the patch are still unbuilt. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 23:45 by AG-0116 (**the quote stops naming the shop until the desk books the visit.** Slice 1 of the approved Admin Desk Relay Patch, on `build/admin-desk-release-gate` from `main` `8674e30` - not merged, not deployed, hosted Supabase read-only. The leak the plan named is closed: `quotes.public_state` returned the shop's name, street, postal code and phone on the driver's page before any booking, and the quote email named the shop and told the driver to call it. `shop` is now `null` unless `lead.released_at` is set, so the information is absent from the payload rather than hidden; the payload gains `released`, `released_at`, `arrival_reference` and `area` (first three postal characters, never a guess). `book()` itself is the release: it stamps `released_at` once, mints a unique `T4T-` arrival reference, sends the driver where-to-go directions and the shop a heads-up with no driver contact, and records both events; a mail failure never reverses a booking. Migration **`0020_the_release_gate.py`** adds two nullable columns and a unique index, additively, with a rollback that drops exactly those. Backend **20 failed, 576 passed** - the same 20 pre-existing failures as before the slice (by-design refusals, four offer-photo 401s, one date-boundary flake), so no regression; frontend **310 across 29 suites** and the build compiles. **Features 2-5 of the plan are not built.** Open question for Sam: `offers.serialize_public_offer` still returns `shop_name`, so a driver who arrives on a specific offer card knows the shop before any quote exists - that weakens the gate for that inflow and changing it touches the approved CP6 display. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 19:40 by AG-0115 (**#29 is merged and the card is live on the host.** `main` is `66bf05e`; Railway redeployed, and during the restart `/api/health` answered 502 before returning 200 with `0019`, `environment: "staging"` and the console mailbox. The deployed bundle moved from `main.0f2dd6b0.js` to `main.32e0fdbb.js` and carries "Your shop details", "There is no email on file" and "Check or change", so the card is the shipped build and not a cached one. `GET /api/shop/<token>` now carries `profile` with `has_email` false, `has_address` and `has_phone` true, capacity 4. The save path was walked on the host, through the same `POST /profile` the card posts to: an email returned 200 and flipped `has_email` true and the step 0 -> 1, clearing it returned 200 and `has_email` false, and the step was set back to 0 by SQL so the row is exactly as AG-0114 created it. **Not observed**: `/api/admin/nudges/due` needs an admin token this session does not hold, so the reason moving from `no email address` to `nothing waiting on this shop` is asserted by the code path and its three tests, not seen on the host. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 19:30 by AG-0114 (**the fifth shop now exists on the hosted database, and the host is one merge behind it.** The Supabase connector was connected this session, so `test-shop-hamilton` was written straight into the hosted project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, an address, a phone, capacity 4, `nudge_opt_in`, a blank email and a 32-character url-safe link minted at creation - under `on conflict (slug) do nothing`, so a re-run adds nothing and rotates nothing. The token was never printed. Verified on the host, not locally: `GET /api/shop/<token>` returns 200 for the shop, `GET /shop/<token>` returns 200, `/api/health` is `0019`, `environment: "staging"`, `email` console-only. What that does **not** prove is the walk: the response has no `profile` key, so the host still serves `main` and the details card from **#29** is not deployed - the hosted row is necessary but not sufficient until #29 merges. Also corrects AG-0113: the host reports `staging`, so the seed's production guard was never the obstacle, the missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`). Still missing: an SMTP app password)
@@ -5834,3 +5835,48 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: feature 2 of the plan, the desk pipeline view, on this branch or stacked on it - then 3, 4
   and 5. Before any of that, Sam's answer on `serialize_public_offer` and its `shop_name`
+
+### AG-0117 — 2026-12-10 20:25 EST (01:25 UTC, 2026-12-11) — The release gate is merged and live at `0020`
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "apply the patch" answered with **Merge into main**
+- Branch / base / HEAD: `main`, now `4ec5120`, the merge commit of `build/admin-desk-release-gate` (head
+  `4c1b061`) into `8674e30`. The branch is kept, not deleted
+- Checkpoint / authorisation: Sam asked for the patch to be applied, and when told that merging deploys the
+  live host and runs the migration on the hosted database, chose **Merge into main**. That is the deploy
+  authorisation this repository reserves for him. It is the first deploys of the Admin Desk Relay Patch;
+  features 2-5 of that plan are still unbuilt and this deploy does not pretend otherwise
+- Scope claimed: the merge, the deploy verification, and this record. No code change after the merge
+- What was done:
+  - `git merge --no-ff build/admin-desk-release-gate` -> `4ec5120`, message stating the commit is slice 1 of
+    the approved patch and carrying the test counts. Pushed `8674e30..4ec5120` to `main`
+  - Railway redeployed on the merge, and its start command ran `alembic upgrade head`, so migration **0020**
+    is applied to the hosted database. Nothing was written to Supabase by hand in this slice
+- Verified on the host, with real output:
+  - `/api/health` -> **200**, `{"status":"ok","database":"connected","migration_revision":"0020",
+    "environment":"staging","email":{"transport":"console","delivers":false}}`. The host was at `0019`
+    before this merge, so `0020` is evidence the additive migration ran, not an assumption
+  - The served bundle moved to `main.6bb391ae.js` and contains the new copy: `Book and release`,
+    `arrival reference`, `once your visit is booked`, `A shop has confirmed these tires`. The old copy is
+    gone from it: `call the shop directly` and `Book the visit` both count zero. So the release gate is the
+    shipped build and not a cached one
+- What was **not** observed, and is therefore not claimed: no quote was created or released on the host,
+  because that needs an admin bearer token no session here holds. The gate itself is evidenced by the eight
+  tests in `test_checkpoint11_release_gate.py`, the frontend tests, and the bundle above - not by a host
+  payload. Mail is still `console` only, so no directions email has actually left
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. Nothing in `backend/` or `frontend/` after the merge
+- Commands run: `git merge --no-ff`, `git push origin main`, `curl /api/health`, `curl /` and the bundle,
+  `grep -c -F` for each string above, `python3 scripts/agent_log_check.py`
+- Tests: **not run in this slice**; no code changed after the merge. The evidence for the merged tree is the
+  suite that ran on it in AG-0116 - backend **20 failed, 576 passed** (the same 20 pre-existing failures),
+  frontend **310 across 29 suites**, build compiling - and the merge commit message says so
+- Blockers / risks: the deploy applies migrations automatically, so anything merged to `main` from here
+  changes the hosted schema without a second gate. Mail remains `console` until an SMTP app password exists,
+  which means a release today records the directions email rather than delivering it - the desk must read the
+  details down the phone in that window. The open question from AG-0116 still stands: `offers.
+  serialize_public_offer` returns `shop_name`, so a driver arriving from a public offer card already knows
+  the shop before any quote exists
+- Decisions / approvals: merged on Sam's explicit choice of **Merge into main**, after the deploy side effect
+  was put in front of him in plain terms. The feature branch is kept rather than deleted, matching AG-0115
+- Snapshot updated: yes
+- Next action: feature 2 of the approved patch - the desk pipeline view - then 3, 4 and 5. Sam also owes a
+  decision on `serialize_public_offer`'s `shop_name`, and an SMTP app password before any driver email is real
