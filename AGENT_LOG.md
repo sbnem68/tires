@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 02:35 by AG-0121 (**the shop-name rule is live.** Sam answered the deploy question with **Merge and deploy now**, so `fix/shop-name-rule` merged as `d994589` and Railway rebuilt. The served bundle moved `main.6bb391ae.js` -> **`main.2a204f89.js`** and carries "are sent as soon as we book your visit" and "The address and phone for", with the superseded "once your visit is booked" at **0** - the shipped build is the name-visible, street-withheld rule. `/` and the bundle keep their AG-0118 cache headers, and `/api/health` is 200 at `0020`. **Correction to my own method**: the first health poll returned 200 within seconds because the old container was still serving, not because the deploy had landed; only the bundle name changing proves a deploy, and that took about 60 seconds. Not observed: no host quote payload (no live token), and mail is still console-only, so no driver email has ever been delivered. Tests not run in this slice (docs only); the merged tree ran backend **20 failed, 581 passed** and frontend **311 across 29 suites** in AG-0120)
 - Updated (UTC): 2026-12-11 02:05 by AG-0120 (**the gate now protects the street, not the shop's name.** Sam delegated the open question with "proceed with which you think is best for the projects progress", and both options put to him turned out wrong: the name was already public on every offer card (`serialize_public_offer` returns `shop_name`, seen live in AG-0119), so hiding it protected nothing, and the middle rule - show it only when the driver picked the offer - cannot be computed because `quotes._offer()` falls back to the shop's cheapest agreed set, leaving `quote.offer_id` set either way. The shop is now named on the quote page and in the quote email from the start, while the street, postal code, phone, counter contact and arrival reference stay behind `lead.released_at` and stay **absent from the payload** - `public_state` returns `{"name": ...}` before the release and the full shop object after it. `QuotePage.jsx` gates address, phone, contact, reference and the accepted-panel copy on `released`. Five tests that asserted the old name-hiding were rewritten to the rule that now holds and one frontend test is new. Backend **20 failed, 581 passed** - the same 20 pre-existing failures as AG-0118 and AG-0119, no regression; frontend **311 across 29 suites**; build compiles. Branch `fix/shop-name-rule` from `main` `6b9141e`. Still missing: an SMTP app password, so no driver email has ever been delivered)
 - Updated (UTC): 2026-12-11 02:15 by AG-0119 (**the cache fix is live and the site no longer goes stale after a deploy.** Sam said **Merge and deploy now**, so `fix/site-cache-headers` merged as `e07519e` and Railway redeployed. Verified on the host: `/` and a deep link both answer 200 with `cache-control: no-cache, must-revalidate`, the bundle answers `public, max-age=31536000, immutable`, and a bundle name from an earlier deploy still answers **404** - which is the condition that forced the second load, now costing a stale page one reload and nothing after that. `/api/health` is 200 at `0020`. **The deploy window is real and was seen**: `/` answered 502 once during the restart, which is Railway's, not this code's, and is the other reason a link sometimes needs two tries. **Correction to AG-0118**: its claim that the ETag answers a cheap 304 is wrong - a conditional request returns 200, so the page re-downloads, but it is 828 bytes. Tests not run in this slice (documentation only); the merged tree ran **20 failed, 581 passed** in AG-0118. The most important open question is now `offers.serialize_public_offer` returning `shop_name` - seen live today as the two demo Hamilton shops - because it undermines the release gate for anyone arriving from an offer card. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 01:55 by AG-0118 (**the two-load site is diagnosed and fixed on a branch, not yet deployed.** The host served the page HTML with no `Cache-Control` at all, and every deploy deletes the old bundle - `main.32e0fdbb.js` and `main.0f2dd6b0.js` both answer 404 today - so a browser reusing yesterday's page asks for a script that is gone and the app cannot start until the page is requested again. It is not an unstable server: 24 requests over two minutes were 24 x 200 with no deploy in flight. `server.py`'s static block is now `mount_site`, serving the page `no-cache, must-revalidate` (cheap, ETag 304) and the hashed bundle `immutable`; a stale bundle name stays a 404. Backend **20 failed, 581 passed** - the same 20 pre-existing failures plus five new passing tests, no regression; frontend not run because nothing in it changed. Branch `fix/site-cache-headers` from `main` `f8d7e09`, **unmerged and undeployed** - roadmap rule 18 makes that Sam's word. Also records the approved Admin Desk Relay Patch in `ROADMAP.md`'s change log, where it was missing. Still missing: an SMTP app password)
@@ -307,6 +308,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0121 | Perplexity Computer `/root` | The merge of `fix/shop-name-rule` and the live verification: bundle copy, cache headers, health. No code change | `main` | 2026-12-11 02:35 | done, this commit |
 | AG-0120 | Perplexity Computer `/root` | The shop-name rule on the quote: `quotes.public_state` and `send_link`, `notifications.driver_quote_text`, `QuotePage.jsx`, and the five backend tests plus one frontend test that asserted the superseded name-hiding. No schema change, no other desk feature | `fix/shop-name-rule` | 2026-12-11 02:05 | done, this commit |
 | AG-0116 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 1: the release gate - `quotes.py` (`public_state`, `book`), `models.py` + migration `0020` (`released_at`, `arrival_reference`), `notifications.py` release/booking copy, `QuotePage.jsx`, `LeadQuotePanel.jsx`, and their tests. No other desk feature in this slice | `build/admin-desk-release-gate` | 2026-12-10 23:00 | done, pushed with its entry AG-0116 |
 | AG-0049 | Perplexity Computer `/root` | documentation sync after AG-0048: `README.md` and `AGENTS.md` now describe named accounts, verified the repo state end to end | `main` | 2026-12-09 08:05 | done, pushed with its entry |
@@ -6051,5 +6053,49 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: Sam delegated this call with "proceed with which you think is best for the projects
   progress". The reasoning above is recorded in comments beside the code so the next agent reads why the
   line is drawn at the street and does not re-litigate it from the AG-0116 text
+- Snapshot updated: yes
+- Next action: feature 2 of the approved patch, the desk pipeline view, then 3, 4 and 5
+
+### AG-0121 — 2026-12-11 02:35 UTC — The shop-name rule is merged and live, and the live bundle proves it
+
+- Agent / session: Perplexity Computer `/root`, on Sam answering the deploy question with **Merge and deploy
+  now**
+- Branch / base / HEAD: `main`, now `d994589`, the merge commit of `fix/shop-name-rule` (head `9d899f3`)
+  into `6b9141e`. The branch is kept
+- Checkpoint / authorisation: Sam's explicit deploy approval, given after the deploy consequence was put in
+  front of him in a form that named the live redeploy. Roadmap rule 18 satisfied by that word
+- Scope claimed: the merge, the live verification below, and this record. No code change after the merge
+- What was done: `git merge --no-ff fix/shop-name-rule` -> `d994589`, pushed, Railway rebuilt the image.
+  The merge carries no migration, so the schema stays at `0020`
+- Verified on the host, with real output:
+  - The served bundle moved from `main.6bb391ae.js` to **`main.2a204f89.js`** and carries the new copy:
+    "are sent as soon as we book your visit" and "The address and phone for" each count **1**, while
+    "once your visit is booked" - the superseded wording - counts **0**. So the rule that shipped is the
+    name-visible, street-withheld one and not a cached earlier build
+  - `/` still answers **200** with `cache-control: no-cache, must-revalidate` and the bundle still answers
+    `public, max-age=31536000, immutable`, so the AG-0118 fix survived this deploy
+  - `/api/health` -> **200**, `migration_revision: "0020"`, `environment: "staging"`, console mailbox
+- **One correction to my own method, recorded so the next agent does not repeat it**: my first health poll
+  returned 200 within seconds and I nearly read that as "deployed". It was the previous container still
+  serving - a Railway deploy never makes health fail, it only swaps the container when the new one is
+  ready. The real evidence is the bundle name changing, which took about 60 seconds. A health check can
+  prove a host is up; it cannot prove a deploy landed
+- What was **not** observed, and is therefore not claimed: no quote payload was read on the host, because
+  that needs a live quote token this session does not hold. The `{"name": ...}` shape is evidenced by the
+  rewritten backend tests and the merged code, not by a host response. Mail is still `console` only, so the
+  quote email's new opening line has been verified in tests and never delivered
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. Nothing in `backend/` or `frontend/` after the merge
+- Commands run: `git merge --no-ff`, `git push origin main`, `curl` on `/` to read the bundle name in a
+  bounded poll, `curl` on the new bundle with `grep -c -F` for each string above, `curl -D` on `/` and the
+  bundle for the cache headers, `/api/health`, `python3 scripts/agent_log_check.py`
+- Tests: **not run in this slice** - documentation only, no code change after the merge. The merged tree ran
+  backend **20 failed, 581 passed** (the same 20 pre-existing failures) and frontend **311 across 29
+  suites** with a compiling build in AG-0120, and the merge commit message says so
+- Blockers / risks: a driver with a quote link opened before this deploy keeps the page they loaded, which
+  still hides the shop name until they reload - harmless, and the next load corrects it. Railway's brief
+  502 window during the swap remains, unchanged and not fixable here. The product gap this decision does
+  **not** close: mail is console-only, so nothing in this relay has ever reached a driver's inbox
+- Decisions / approvals: merged on Sam's **Merge and deploy now**. The feature branch is kept, matching
+  AG-0115, AG-0117 and AG-0119
 - Snapshot updated: yes
 - Next action: feature 2 of the approved patch, the desk pipeline view, then 3, 4 and 5
