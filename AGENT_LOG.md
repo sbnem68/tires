@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 04:05 by AG-0124 (**one page per shop sits on a branch, not deployed.** Feature 3 of the approved Admin Desk Relay Patch, on `build/shop-page` from `main` `5a0a3f4`. The supply list says what a shop has live; it never said what a shop has done, so a shop's record had to be rebuilt from memory a lead at a time. `GET /api/admin/shops/{shop_id}` now returns the list's own row plus `history` - six counts, the open requests the shop holds, the last ten prices it stood behind, and its activity trail - and `/admin/shops/:shopId` renders it, linked from every card on the Shops screen. Every count is defined beside the query that makes it in `backend/shop_history.py`: an ask is a lead **currently** assigned with an ask timestamp, so a lead that moves shop leaves the count; a price stays with the shop that stood behind it; an expired price counts as sent and not accepted; a no-show never merges into an install; and the trail follows the lead, so one request never splits between two shops. `lead_created` noise stays off the page. Read-only: capacity and status keep their single control on the list, and an open request links to the lead's own panel because a lead is edited in one place. **Tests not run** - no `DATABASE_URL`, no backend dependencies, no `yarn` in this clone; the changed Python compiles and the changed JSX parses, which is syntax and not behaviour, and both the entry and the commit say so. The command that would run them is `cd backend && python -m pytest -n 0 -q tests/test_checkpoint11_shop_page.py`. Nothing merged, nothing deployed, no migration, hosted Supabase untouched. Testing against `t4.up.railway.app` needs Sam's merge word first. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:50 by AG-0123 (**the pipeline board is merged and live.** Sam said **Merge PR #32 and deploy it to Railway**, so `build/desk-pipeline` merged as `d59e301` and Railway rebuilt the image. The served bundle moved `main.2a204f89.js` -> **`main.31798156.js`** and contains "Every request in the stage it stands in" and `pipeline-card`, so the board is the shipped build and not a cached one. `/api/admin/pipeline` answers **401** without a token - the route exists and is gated - and `/admin/pipeline` answers **200**, so the SPA route is served. One **502** window was observed mid-swap, which is Railway's normal behaviour and not a fault in this code. `/api/health` -> **200**, `migration_revision: "0020"`, `environment: "staging"`, console mailbox: this merge carried no migration, so the schema is unchanged. **Not observed**: no authenticated board payload was read, because no session here holds an admin token, so the columns and cards rest on the new tests, which were **not executed** (no `DATABASE_URL`, no backend dependencies, no `yarn` in this clone). Next action: feature 3 of the patch, one page per shop. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:05 by AG-0122 (**the desk has a pipeline board on a branch, not deployed.** Feature 2 of the approved Admin Desk Relay Patch: `backend/pipeline.py` buckets every request by its own `status` - New, Matched, Quoted, Booked, Came in, Lost, Needs a look - oldest first inside each column, with a measured `age_minutes`, a per-column count and the age of the oldest card. `GET /api/admin/pipeline` is read-only and returns no contact detail at all, so the board can be shown on a second screen; a card links to the lead's own panel because a lead is still edited in one place. `AdminPipelinePage.jsx` renders it, linked second in the nav and noted in `docs/ADMIN_DESK_UI_PLAN.md`, which also plans the offers table that replaces the 18,750px card list, the Today priority strip, the two-pane requests screen and the shop hub's next three moves. Branch `build/desk-pipeline` from `main` `d994589`; **not merged, not deployed**. **Tests not run**: this clone has no `DATABASE_URL`, no backend Python dependencies and no `yarn` (command not found), so only `py_compile` and the log contract were run - stated in the entry and the commit. Next action: review the branch, then feature 3, one page per shop. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 02:35 by AG-0121 (**the shop-name rule is live.** Sam answered the deploy question with **Merge and deploy now**, so `fix/shop-name-rule` merged as `d994589` and Railway rebuilt. The served bundle moved `main.6bb391ae.js` -> **`main.2a204f89.js`** and carries "are sent as soon as we book your visit" and "The address and phone for", with the superseded "once your visit is booked" at **0** - the shipped build is the name-visible, street-withheld rule. `/` and the bundle keep their AG-0118 cache headers, and `/api/health` is 200 at `0020`. **Correction to my own method**: the first health poll returned 200 within seconds because the old container was still serving, not because the deploy had landed; only the bundle name changing proves a deploy, and that took about 60 seconds. Not observed: no host quote payload (no live token), and mail is still console-only, so no driver email has ever been delivered. Tests not run in this slice (docs only); the merged tree ran backend **20 failed, 581 passed** and frontend **311 across 29 suites** in AG-0120)
@@ -310,6 +311,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0124 | Perplexity Computer `/root` | Admin Desk Relay Patch, feature 3: one page per shop - `backend/shop_history.py` (new), `GET /api/admin/shops/{shop_id}` in `admin_api.py`, `AdminShopPage.jsx` and its test, `adminGetShop` in `lib/shopsApi.js`, route plus a History link on the shop cards, `backend/tests/test_checkpoint11_shop_page.py`, `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/shop-page` | 2026-12-11 03:55 | done, this commit |
 | AG-0123 | Perplexity Computer `/root` | The merge of #32 and its live verification: bundle copy, health, the gated route. No code change | `main` | 2026-12-11 03:50 | done, this commit |
 | AG-0122 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 2: the desk pipeline view - `backend/pipeline.py` (new), `GET /api/admin/pipeline` in `admin_api.py`, `AdminPipelinePage.jsx`, `lib/pipelineApi.js`, nav link and route, their tests, and `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/desk-pipeline` | 2026-12-11 03:00 | done, pushed as `3b97725`, merged as `d59e301` |
 | AG-0121 | Perplexity Computer `/root` | The merge of `fix/shop-name-rule` and the live verification: bundle copy, cache headers, health. No code change | `main` | 2026-12-11 02:35 | done, this commit |
@@ -6221,3 +6223,59 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: feature 3 of the approved patch, one page per shop, which `docs/ADMIN_DESK_UI_PLAN.md` places
   with the Shops screen; then features 4 and 5. Still missing: an SMTP app password
+
+### AG-0124 — 2026-12-11 04:05 UTC — One page per shop, so a shop's record is read as one shop
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **Start feature 3, one page per shop, alongside the Shops screen**
+- Branch / base / HEAD: `build/shop-page`, branched from `main` `5a0a3f4`. Not merged, not deployed
+- Checkpoint / authorisation: feature 3 of the approved Admin Desk Relay Patch, started on Sam's explicit word.
+  No merge and no deploy were asked for, so neither happened: merging is what deploys
+- Scope claimed: `backend/shop_history.py` (new), `GET /api/admin/shops/{shop_id}` in `admin_api.py`,
+  `AdminShopPage.jsx` and its test, `adminGetShop` in `lib/shopsApi.js`, the route in `App.js`, a History link
+  on each shop card, `backend/tests/test_checkpoint11_shop_page.py`, `docs/ADMIN_DESK_UI_PLAN.md`, and this
+  record. No schema change, no other desk feature, nothing shop-facing touched
+- What was built: the supply list says what a shop has live. It cannot say what the shop has done, so an
+  operator rebuilt that from memory across a lead at a time. `GET /api/admin/shops/{shop_id}` now returns the
+  same row the list shows plus `history`: six counts, the open requests the shop is holding, the last ten
+  prices it stood behind, and its activity trail. `/admin/shops/:shopId` renders that, linked from every card
+  in the Shops screen. Read-only on purpose - capacity and status keep their one control on the list, and a
+  lead is still changed only on its own panel; the open-request rows link there
+- How each number is defined, because a count whose meaning lives in the operator's head is a defect:
+  - asks sent = leads **currently assigned** to the shop with an ask timestamp, so a lead that moves shop
+    leaves the count; it is the live relationship, not an audit of everyone ever rung
+  - prices sent / accepted = rows in `quotes` for the shop and how many the driver accepted; expired counts
+    as sent and not accepted, which is the truth. A price stays with the shop that stood behind it even if
+    the lead later moves
+  - booked = leads here in `booked` or `completed`; came in = installs recorded for the shop, so a no-show
+    never merges into an install
+  - activity = the audit trail of the leads the shop holds now, filtered to the sixteen shop-work event
+    types, newest first. `lead_created` and attribution chatter stay off: the page is the record between us
+    and the shop, not a copy of the driver's file. The trail follows the lead, so one request's story never
+    splits between two shops
+- The definitions live in `backend/shop_history.py` beside the query that makes each one, not in the screen,
+  so the screen cannot drift from the meaning. Labels for new event types fall back to humanised snake_case
+  rather than a blank
+- Files changed: `backend/shop_history.py` (new), `backend/admin_api.py`, `backend/tests/test_checkpoint11_shop_page.py`
+  (new, 8 tests), `frontend/src/pages/AdminShopPage.jsx` (new), `frontend/src/pages/AdminShopPage.test.jsx`
+  (new, 6 tests), `frontend/src/lib/shopsApi.js`, `frontend/src/pages/AdminShopsPage.jsx`, `frontend/src/App.js`,
+  `docs/ADMIN_DESK_UI_PLAN.md`, `AGENT_LOG.md`
+- Commands run: `git checkout -b build/shop-page`, `python3 -m py_compile` on the three touched Python files,
+  `npx --yes esbuild@0.21.5` on the four touched JSX/JS files, `python3 scripts/agent_log_check.py`
+- Tests: **not run in this session.** This clone still has no `DATABASE_URL`, no backend Python dependencies
+  and no `yarn`, exactly as AG-0122 and AG-0123 record. What did run is syntax only: every changed Python file
+  compiles and every changed JSX/JS file parses. That is not behaviour, and this commit says so. The tests to
+  run are `cd backend && python -m pytest -n 0 -q tests/test_checkpoint11_shop_page.py` and
+  `cd frontend && CI=true yarn test --watchAll=false AdminShopPage AdminShopsPage`
+- Blockers / risks: unexecuted tests are the main one, as with feature 2. The activity trail is built by
+  joining `lead_events` to the lead's current shop, which is a deliberate choice argued above and pinned in
+  the tests, but it does mean a reassigned lead's earlier shop loses that trail from its page while keeping
+  the price it sent. `open_leads` and the two recent lists are capped (25, 10, 20) with no paging yet, so a
+  very busy shop shows its most recent slice
+- Decisions / approvals: built on a branch only. Nothing merged, nothing deployed, no migration, no hosted
+  database write. Sam's live-testing request against `t4.up.railway.app` is addressed in the handoff below
+- Snapshot updated: yes
+- Next action: Sam's word on merging this PR is what would put feature 3 on the host, and merging runs
+  `alembic upgrade head` (this slice adds no migration, so the schema stays at `0020`). Testing against the
+  live build needs that merge first; the anonymous reachable checks are the 401 on the new route and the 200
+  on the SPA route, and an authenticated read needs an admin token this session does not hold. Then features 4
+  and 5. Still missing: an SMTP app password
