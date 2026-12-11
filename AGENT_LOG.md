@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 04:15 by AG-0131 (**feature 4 is merged and live, and the bundle proves it.** Sam said **Merge PR #35 and deploy it to Railway**, so `build/missed-demand` merged as `1d2e86a` and Railway rebuilt. The served bundle moved `main.1fc0c338.js` -> **`main.21babce4.js`** (923,977 bytes) and carries the new screen's own copy - "Missed demand" twice, "No tracking, no estimates, and no driver contact on this screen.", "City (blank = all)" - with feature 2's pipeline copy and feature 3's "All shops" still present, so the shipped build is this slice on top of the last one. A **502** window on `/api/health` and the page at check 3 of 9, then 200s, is Railway's container swap at a time matching the merge - circumstantial, and this entry does not claim more. Afterwards `/api/health` is 200 at `0020`, `staging`, console mail; `/`, `/admin/shops`, `/admin/pipeline`, `/admin/missed-demand` and a deep link under it are 200; `/api/admin/missed-demand` and the other three admin routes are 401, so the new route exists and is gated; and `GET /` still answers `no-cache, must-revalidate`, so AG-0118's cache fix holds. **Not observed**: no authenticated payload was read - no admin token here, and minting one is a write nobody asked for - so the counts and the summary sentence rest on the tests and the bundle strings, not a host response. No deployment id or sha was read from Railway. The merge carried no migration. The merged tree's own run is **1 failed, 617 passed, 14 deselected**, the single failure being the pre-existing `test_checkpoint9_shop_reply` date assertion, with the passed count up from `main`'s 601 because feature 4's sixteen tests now run there - so no new failure. Next action: feature 5, the shop readiness check, the last of the five. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:55 by AG-0130 (**feature 4's backend tests have now run against a database, and three of them were wrong.** AG-0129 left the 16 new tests unexecuted because this sandbox has no PostgreSQL; CI's backend job runs the suite on PostgreSQL 16 after migrations to `0020` and the seed, and its first run came back **4 failed, 614 passed, 14 deselected**. Three failures were mine: the tests asserting a size is covered called `row_for()`, which needs a city row, and a city whose every size is covered is deliberately omitted from the report - an empty gap list is not worth a row. They now read the gaps through a `gap_sizes()` helper that returns an empty list, which is what a covered size looks like; the module was not changed, because the omission is the intended behaviour. The fourth failure is pre-existing and unrelated - `test_checkpoint9_shop_reply`'s appointment date assertion compares UTC dates and fails at this hour; `main`'s own run failed on the same test with 1 failed, 601 passed. After the correction the re-run is **1 failed, 617 passed, 14 deselected**, only that pre-existing assertion, with the three corrected tests green; frontend CI passed unchanged at 325 across 32 suites. `SKIP_AGENT_LOG=1` was used on `d35212e` because the pre-commit guard refuses changed build files without a log entry and an entry written before the re-run could not state its result - this is the promised record. Nothing merged, nothing deployed, no migration, hosted Supabase untouched. Next action: Sam's merge word on PR #35, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:50 by AG-0129 (**feature 4, the missed-demand signal, is built on a branch, not merged.** The desk could say what one shop was missing and where drivers were waiting for a shop to exist, but not where drivers asked for a size nobody in their city sells - the one signal that turns a recruiting call into a specific one. `backend/missed_demand.py` counts it from leads the product already writes: per city and size, how many drivers asked in the window, how many ended without an install, and how many are still open, with a size counted as served only when a driver could actually see the price - active, confirmed this week, non-demo, and behind a shop that passes the visibility gate. The two figures are never added together, because "nobody sells it" and "a driver went elsewhere" are different facts. `GET /api/admin/missed-demand` is read-only and carries no contact detail; `AdminMissedDemandPage.jsx` renders it at `/admin/missed-demand`, linked in the nav after Shops to call. **Tests: frontend 325 across 32 suites pass** (`CI=true npx craco test --watchAll=false`), and the production build compiles; **backend tests not run** - this sandbox has no PostgreSQL (no root, no docker, no installable wheel for Python 3.14), so `backend/tests/test_checkpoint11_missed_demand.py`'s 16 tests are written and `py_compile`-checked only, and that is the risk this entry leaves. No schema change, no migration, hosted Supabase untouched. Next action: run the backend suite where a database exists, then Sam's merge word; then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 05:40 by AG-0128 (**the test fix is merged and deployed, and the bundle is honestly unchanged.** Sam said **Merge PR #34 and deploy it to Railway**, so `fix/shop-page-tests` merged as `ca58ae7` and Railway rebuilt. **The proof is weaker than AG-0126's and this entry says so**: a test-only change ships no browser bytes, so the served bundle stayed **`main.1fc0c338.js`** throughout and proves nothing either way. What the host did show is a **502** window on `/` and `/api/health` at check 3 of 9, then 200s from check 4 - Railway's container swap, at a time matching this merge, which is circumstantial evidence a deploy ran and is not claimed as more. Afterwards `/api/health` is 200 at `0020`, `staging`, console mail; `/`, `/admin/shops` and `/admin/shops/<uuid>` are 200, `/api/admin/shops/<uuid>` and `/api/admin/pipeline` are 401, and the bundle still carries "All shops", so AG-0126's page is still what is served. No deployment id, build log or commit sha was read from Railway, because this session has no Railway access. The merge carried no migration. **Tests not run** in this slice (merge and verification only); the tests it carries were run in AG-0127 - 8 backend and 13 frontend passed at `0020`. `main` and the branch now agree on the corrected tests, so AG-0127's false failures cannot mislead the next session. Full suites still unrun. Next action: feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password)
@@ -317,6 +318,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0131 | Perplexity Computer `/root` | The merge of #35 and its live verification on `t4.up.railway.app`: the merge commit, health, the bundle identity, the new `/admin/missed-demand` route and the gated API route, and the limits of what can be observed without an admin token. No code change | `main` | 2026-12-11 04:08 | done, this commit |
 | AG-0130 | Perplexity Computer `/root` | Three test-side corrections in `backend/tests/test_checkpoint11_missed_demand.py` - a `gap_sizes()` helper so the absence tests stop requiring a city row the report deliberately omits - plus this log entry and `WORKSPACE_STATE.md`. No product code, no other desk feature | `build/missed-demand` | 2026-12-11 03:50 | done, this commit |
 | AG-0129 | Perplexity Computer `/root` | Admin Desk Relay Patch, feature 4: the missed-demand signal - `backend/missed_demand.py` (new), `GET /api/admin/missed-demand` in `admin_api.py`, `AdminMissedDemandPage.jsx`, `lib/missedDemandApi.js`, nav link and route, their tests, `docs/ADMIN_DESK_UI_PLAN.md`, `ROADMAP.md`, `AGENT_PROGRESS.md`. No schema change, no other desk feature | `build/missed-demand` | 2026-12-11 03:30 | done, this commit |
 | AG-0128 | Perplexity Computer `/root` | The merge of #34 and its verification: the swap window, health, the five routes, bundle identity - and the limits of what a test-only deploy can prove. No code change | `main` | 2026-12-11 05:35 | done, this commit |
@@ -6577,3 +6579,56 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: Sam's merge word on PR #35, then feature 5, the shop readiness check. Still missing: an SMTP app
   password
+
+### AG-0131 — 2026-12-11 04:15 UTC — The missed-demand signal is merged and live, and the bundle proves it
+
+- Agent / session: Perplexity Computer `/root`, after AG-0130
+- Branch / base / HEAD: `build/missed-demand` merged into `main` as `1d2e86a` (`Merge pull request #35 from
+  sbnem68/build/missed-demand`, 04:09:03Z per GitHub); the branch is kept. This entry's commit is the first
+  on `main` after the merge
+- Checkpoint / authorisation: **Sam said "Merge PR #35 and deploy it to Railway"** on 2026-12-11 04:08 UTC,
+  which is the explicit word roadmap rule 18 requires, because merging is what deploys. The Admin Desk Relay
+  Patch, approved 2026-12-10, feature 4. No new checkpoint opened and nothing here touches the product model
+  in `ROADMAP.md` section 1a
+- Scope claimed: the merge of PR #35 and read-only verification of what the host now serves, plus this entry
+  and the state documents. No code change
+- What was done: PR #35 merged to `main` as `1d2e86a` with a merge commit, matching how #33 and #34 landed.
+  Railway rebuilt, and **the served bundle moved** - the page referenced `main.1fc0c338.js` before and
+  references **`main.21babce4.js`** (923,977 bytes) now, which is the clearest single piece of evidence that a
+  new build is being served. The bundle carries the new screen's own copy: "Missed demand" twice (the nav
+  label and the page), "No tracking, no estimates, and no driver contact on this screen.", "City (blank = all)"
+  and "size has drivers waiting and no live price." - strings that exist nowhere else. Feature 2's "Every
+  request in the stage it stands in" and feature 3's "All shops" are still present, so the shipped build is
+  this slice on top of the last one and nothing adjacent regressed. A **502 window** appeared on `/api/health`
+  and the page at check 3 of 9, then 200s from check 4 onward: Railway's container swap, at a time matching
+  this merge, which is circumstantial evidence a deploy ran and is not claimed as more. Afterwards:
+  `/api/health` is **200** at `migration_revision: 0020`, `environment: staging`, console mail; `/`,
+  `/admin/shops`, `/admin/pipeline`, `/admin/missed-demand` and `/admin/missed-demand/abc` are **200**, so the
+  new SPA route resolves and the catch-all still serves deep links; `/api/admin/missed-demand`,
+  `/api/admin/shops`, `/api/admin/pipeline` and `/api/admin/leads` are **401**, so the new admin route exists
+  and its dependency refuses an anonymous caller. `GET /` still answers `no-cache, must-revalidate` with
+  `text/html`, so AG-0118's cache fix still holds under this build
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md` only. No product code in this slice
+- Commands run: `gh pr merge 35 --merge`, `gh run list` and `gh run view --log-failed` on the post-merge run,
+  `curl` against `/api/health`, the five SPA routes, the four admin API routes and the served bundle, plus
+  `python3 scripts/agent_log_check.py`
+- Tests: not run in this slice, which is merge and verification only. The merged tree's own run
+  (`48711058697`, push to `main` at `1d2e86a`) came back **1 failed, 617 passed, 14 deselected** - the single
+  failure is the pre-existing `test_checkpoint9_shop_reply` UTC-date assertion recorded in AG-0130, and the
+  count rose from `main`'s previous 601 passed to 617, which is feature 4's sixteen tests now running on
+  `main`. Frontend passed at 325 across 32 suites. So the merge introduced no new failure and the pre-existing
+  one is unchanged
+- Blockers / risks: **no authenticated payload was read.** This session holds no admin token and minting one
+  is a write nobody asked for, so the counts, the gap list and the one-sentence summary rest on the tests and
+  the bundle strings, not on a host response; the documented 404 for an unknown `city` parameter is likewise
+  unobserved. No deployment id, build log or commit sha was read from Railway, because this session has no
+  Railway access - bundle identity and the swap window are inference, not a deploy record. The merge carried
+  no migration, so the host is still at `0020`. `main` remains red at this hour of the day on the
+  pre-existing date assertion, which is a real defect in that test and is still not fixed. One oddity
+  recorded rather than chased: a `HEAD` request to `/` answered `content-type: application/json` while the
+  `GET` answered `text/html`, which is probably how the server handles `HEAD` and is not investigated here
+- Decisions / approvals: merged and deployed on Sam's explicit instruction. The branch was kept, as the
+  previous feature branches were
+- Snapshot updated: yes
+- Next action: feature 5, the shop readiness check, which is the last of the five. Still missing: an SMTP app
+  password, so mail remains console-only and no driver email has been delivered
