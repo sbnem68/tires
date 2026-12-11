@@ -6,6 +6,7 @@ import { readAdminSession } from "@/lib/adminSession";
 // deliberately short: an admin nav that grows is a product that has not decided what it is for.
 const LINKS = [
   { to: "/admin/desk", label: "Today" },
+  { to: "/admin/pipeline", label: "Pipeline" },
   { to: "/admin/leads", label: "Requests" },
   { to: "/admin/offers", label: "Offers" },
   { to: "/admin/shops", label: "Shops" },

@@ -1592,8 +1592,12 @@ Use this template for future entries:
 - Status: **feature 1, the release gate, is built, merged and deployed** (AG-0116 to AG-0117): migration
   `0020` (`leads.released_at`, `leads.arrival_reference`), `quotes.public_state` gates the shop on the
   release, `quotes.book()` releases the driver with an arrival reference and sends both messages, and the
-  driver's page and the desk panel follow. Host verified at `0020` with the new bundle. **Features 2 to 5
-  are not built.** AG-0118 adds a serving-layer cache fix, still undeployed pending Sam's word.
+  driver's page and the desk panel follow. Host verified at `0020` with the new bundle. AG-0118 adds a
+  serving-layer cache fix, deployed in AG-0119. **Feature 2, the desk pipeline view, is built on
+  `build/desk-pipeline` (AG-0122) and is not merged or deployed**: `backend/pipeline.py` and
+  `GET /api/admin/pipeline` bucket every request by its own status, oldest first, and
+  `AdminPipelinePage.jsx` renders the board; `docs/ADMIN_DESK_UI_PLAN.md` plans the rest of the admin and
+  shop-facing interface work. **Features 3 to 5 are not built.**
 
 ## 9. Agent Session Protocol
 
