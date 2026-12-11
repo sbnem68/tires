@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 02:15 by AG-0119 (**the cache fix is live and the site no longer goes stale after a deploy.** Sam said **Merge and deploy now**, so `fix/site-cache-headers` merged as `e07519e` and Railway redeployed. Verified on the host: `/` and a deep link both answer 200 with `cache-control: no-cache, must-revalidate`, the bundle answers `public, max-age=31536000, immutable`, and a bundle name from an earlier deploy still answers **404** - which is the condition that forced the second load, now costing a stale page one reload and nothing after that. `/api/health` is 200 at `0020`. **The deploy window is real and was seen**: `/` answered 502 once during the restart, which is Railway's, not this code's, and is the other reason a link sometimes needs two tries. **Correction to AG-0118**: its claim that the ETag answers a cheap 304 is wrong - a conditional request returns 200, so the page re-downloads, but it is 828 bytes. Tests not run in this slice (documentation only); the merged tree ran **20 failed, 581 passed** in AG-0118. The most important open question is now `offers.serialize_public_offer` returning `shop_name` - seen live today as the two demo Hamilton shops - because it undermines the release gate for anyone arriving from an offer card. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 01:55 by AG-0118 (**the two-load site is diagnosed and fixed on a branch, not yet deployed.** The host served the page HTML with no `Cache-Control` at all, and every deploy deletes the old bundle - `main.32e0fdbb.js` and `main.0f2dd6b0.js` both answer 404 today - so a browser reusing yesterday's page asks for a script that is gone and the app cannot start until the page is requested again. It is not an unstable server: 24 requests over two minutes were 24 x 200 with no deploy in flight. `server.py`'s static block is now `mount_site`, serving the page `no-cache, must-revalidate` (cheap, ETag 304) and the hashed bundle `immutable`; a stale bundle name stays a 404. Backend **20 failed, 581 passed** - the same 20 pre-existing failures plus five new passing tests, no regression; frontend not run because nothing in it changed. Branch `fix/site-cache-headers` from `main` `f8d7e09`, **unmerged and undeployed** - roadmap rule 18 makes that Sam's word. Also records the approved Admin Desk Relay Patch in `ROADMAP.md`'s change log, where it was missing. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 01:25 by AG-0117 (**the release gate is merged and the host is at `0020`.** Sam chose **Merge into main**, so `build/admin-desk-release-gate` merged as `4ec5120` and Railway redeployed; its start command ran `alembic upgrade head`, so migration `0020` is on the hosted database. `/api/health` answers 200 with `migration_revision: "0020"`, `environment: "staging"` and the console mailbox - the host was `0019` before, so the migration is evidenced, not assumed. The served bundle moved to `main.6bb391ae.js` and carries `Book and release`, `arrival reference`, `once your visit is booked` and `A shop has confirmed these tires`, while `call the shop directly` and `Book the visit` count zero - the release gate is the shipped build. **Not observed**: no quote was released on the host, which needs an admin token no session here holds, so the gate rests on the eight backend tests, the frontend tests and the bundle. Tests not re-run in this slice (documentation only); the merged tree ran **20 failed, 576 passed** and **310 across 29 suites** in AG-0116. Features 2-5 of the patch are still unbuilt. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 23:45 by AG-0116 (**the quote stops naming the shop until the desk books the visit.** Slice 1 of the approved Admin Desk Relay Patch, on `build/admin-desk-release-gate` from `main` `8674e30` - not merged, not deployed, hosted Supabase read-only. The leak the plan named is closed: `quotes.public_state` returned the shop's name, street, postal code and phone on the driver's page before any booking, and the quote email named the shop and told the driver to call it. `shop` is now `null` unless `lead.released_at` is set, so the information is absent from the payload rather than hidden; the payload gains `released`, `released_at`, `arrival_reference` and `area` (first three postal characters, never a guess). `book()` itself is the release: it stamps `released_at` once, mints a unique `T4T-` arrival reference, sends the driver where-to-go directions and the shop a heads-up with no driver contact, and records both events; a mail failure never reverses a booking. Migration **`0020_the_release_gate.py`** adds two nullable columns and a unique index, additively, with a rollback that drops exactly those. Backend **20 failed, 576 passed** - the same 20 pre-existing failures as before the slice (by-design refusals, four offer-photo 401s, one date-boundary flake), so no regression; frontend **310 across 29 suites** and the build compiles. **Features 2-5 of the plan are not built.** Open question for Sam: `offers.serialize_public_offer` still returns `shop_name`, so a driver who arrives on a specific offer card knows the shop before any quote exists - that weakens the gate for that inflow and changing it touches the approved CP6 display. Still missing: an SMTP app password)
@@ -5935,3 +5936,52 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: Sam's approval to merge `fix/site-cache-headers` and deploy it; then verify the two headers
   on `t4.up.railway.app` and load the site once to confirm. Features 2-5 of the desk patch remain unbuilt
+
+### AG-0119 — 2026-12-11 02:15 UTC — The cache fix is merged and live, and one claim in AG-0118 was overstated
+
+- Agent / session: Perplexity Computer `/root`, on Sam answering **Merge and deploy now**
+- Branch / base / HEAD: `main`, now `e07519e`, the merge commit of `fix/site-cache-headers` (head
+  `3dbab34`) into `f8d7e09`. The branch is kept
+- Checkpoint / authorisation: Sam's explicit deploy approval, given after the deploy consequence was put in
+  front of him. Roadmap rule 18 satisfied by that word and not assumed
+- Scope claimed: the merge, the deploy verification, the correction below, and this record. No code change
+  after the merge
+- What was done: `git merge --no-ff fix/site-cache-headers` -> `e07519e`, pushed, Railway redeployed. The
+  merge carries no migration, so the schema stays at `0020`
+- Verified on the host, with real output:
+  - `/` -> **200** with `cache-control: no-cache, must-revalidate` and an ETag. Before this deploy the same
+    request carried no `cache-control` at all, which is the fault this fixes
+  - A deep link (`/quote/xyz`) -> **200** with the same policy, so a driver landing on any route gets a page
+    that is revalidated rather than one that can go stale
+  - The bundle (`main.6bb391ae.js`, unchanged because nothing in `frontend/` moved) -> **200** with
+    `cache-control: public, max-age=31536000, immutable`
+  - A bundle name from an earlier deploy (`main.32e0fdbb.js`) -> **404**, which is the condition that made
+    the site need a second load: it now costs a stale page one reload after the fix, and nothing after that
+  - `/api/health` -> **200**, `migration_revision: "0020"`, `database: connected`, the console mailbox
+  - **The deploy window is real and was observed**: during the restart `/` answered **502** once before
+    returning 200. That is the second cause of "I have to load it twice", it belongs to Railway rather than
+    to this code, and it is why several pushes in an hour feel like a site that will not open
+- **Correction to AG-0118, which overstated one thing**: that entry said the ETag "makes the revalidation a
+  cheap 304". Measured now, a conditional request with `If-None-Match` returns **200**, not 304 - Starlette's
+  `FileResponse` does not answer conditional GETs. The cost is therefore a re-download of the page, which is
+  **828 bytes**: negligible, and far cheaper than a broken site, but the entry claimed a mechanism that is not
+  there. The behaviour the fix delivers is unchanged; only the explanation was wrong
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. Nothing in `backend/` or `frontend/` after the merge
+- Commands run: `git merge --no-ff`, `git push origin main`, `curl -D` on `/`, `/quote/xyz` and the bundle,
+  `curl` on a stale bundle name, `curl` with `If-None-Match`, `/api/health`, `python3
+  scripts/agent_log_check.py`
+- Tests: **not run in this slice** - documentation only, no code change after the merge. The merged tree ran
+  backend **20 failed, 581 passed** (the same 20 pre-existing failures, five new tests) in AG-0118, and the
+  merge commit message says so
+- Blockers / risks: Railway's redeploy still drops the first request for a few seconds, so a link opened
+  exactly during a deploy fails once regardless of this fix; nothing in the app can prevent that. The
+  open product question from AG-0116 and AG-0118 stands and is now the most important one on the desk:
+  `offers.serialize_public_offer` returns `shop_name`, verified live today as "Demo Hamilton Tire North" and
+  "Demo Hamilton Tire South" on a public offers query, so the release gate is undermined for any driver who
+  arrives from an offer card
+- Decisions / approvals: merged on Sam's **Merge and deploy now**. The feature branch is kept, matching
+  AG-0115 and AG-0117
+- Snapshot updated: yes
+- Next action: Sam's decision on `serialize_public_offer` before features 2-5 of the desk patch, since they
+  build on the gate; then feature 2, the desk pipeline view. An SMTP app password is still the one thing
+  standing between the product and a real driver email
