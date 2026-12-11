@@ -39,11 +39,14 @@ afterEach(async () => {
 test("an owner sees every screen, in the order the day runs", async () => {
   await renderAs({ token: "t", name: "Owner", role: "owner" });
   expect(labels()).toEqual([
-    "Today", "Pipeline", "Requests", "Offers", "Shops", "Shops to call", "Accounts", "Email",
+    "Today", "Pipeline", "Requests", "Offers", "Shops", "Shops to call", "Missed demand",
+    "Accounts", "Email",
   ]);
 });
 
-test("an operator gets the five they can use, not the two that would fail", async () => {
+test("an operator gets the screens they can use, not the owner's two", async () => {
   await renderAs({ token: "t", name: "Operator", role: "operator" });
-  expect(labels()).toEqual(["Today", "Pipeline", "Requests", "Offers", "Shops", "Shops to call"]);
+  expect(labels()).toEqual([
+    "Today", "Pipeline", "Requests", "Offers", "Shops", "Shops to call", "Missed demand",
+  ]);
 });

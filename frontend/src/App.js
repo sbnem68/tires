@@ -6,6 +6,7 @@ import AccessPage from "@/pages/AccessPage";
 import AdminGate from "@/components/admin/AdminGate";
 import AdminAccountsPage from "@/pages/AdminAccountsPage";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
+import AdminMissedDemandPage from "@/pages/AdminMissedDemandPage";
 import AdminPipelinePage from "@/pages/AdminPipelinePage";
 import AdminDeskPage from "@/pages/AdminDeskPage";
 import AdminOffersPage from "@/pages/AdminOffersPage";
@@ -40,6 +41,7 @@ function App() {
           <Route path="/admin/desk" element={<AdminGate><AdminDeskPage /></AdminGate>} />
           <Route path="/admin/offers" element={<AdminGate><AdminOffersPage /></AdminGate>} />
           <Route path="/admin/pipeline" element={<AdminGate><AdminPipelinePage /></AdminGate>} />
+          <Route path="/admin/missed-demand" element={<AdminGate><AdminMissedDemandPage /></AdminGate>} />
           <Route path="/admin/leads" element={<AdminGate><AdminLeadsPage /></AdminGate>} />
           <Route path="/admin/prospects" element={<AdminGate><AdminProspectsPage /></AdminGate>} />
           <Route path="/admin/shops" element={<AdminGate><AdminShopsPage /></AdminGate>} />

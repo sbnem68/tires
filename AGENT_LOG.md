@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 03:50 by AG-0129 (**feature 4, the missed-demand signal, is built on a branch, not merged.** The desk could say what one shop was missing and where drivers were waiting for a shop to exist, but not where drivers asked for a size nobody in their city sells - the one signal that turns a recruiting call into a specific one. `backend/missed_demand.py` counts it from leads the product already writes: per city and size, how many drivers asked in the window, how many ended without an install, and how many are still open, with a size counted as served only when a driver could actually see the price - active, confirmed this week, non-demo, and behind a shop that passes the visibility gate. The two figures are never added together, because "nobody sells it" and "a driver went elsewhere" are different facts. `GET /api/admin/missed-demand` is read-only and carries no contact detail; `AdminMissedDemandPage.jsx` renders it at `/admin/missed-demand`, linked in the nav after Shops to call. **Tests: frontend 325 across 32 suites pass** (`CI=true npx craco test --watchAll=false`), and the production build compiles; **backend tests not run** - this sandbox has no PostgreSQL (no root, no docker, no installable wheel for Python 3.14), so `backend/tests/test_checkpoint11_missed_demand.py`'s 16 tests are written and `py_compile`-checked only, and that is the risk this entry leaves. No schema change, no migration, hosted Supabase untouched. Next action: run the backend suite where a database exists, then Sam's merge word; then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 05:40 by AG-0128 (**the test fix is merged and deployed, and the bundle is honestly unchanged.** Sam said **Merge PR #34 and deploy it to Railway**, so `fix/shop-page-tests` merged as `ca58ae7` and Railway rebuilt. **The proof is weaker than AG-0126's and this entry says so**: a test-only change ships no browser bytes, so the served bundle stayed **`main.1fc0c338.js`** throughout and proves nothing either way. What the host did show is a **502** window on `/` and `/api/health` at check 3 of 9, then 200s from check 4 - Railway's container swap, at a time matching this merge, which is circumstantial evidence a deploy ran and is not claimed as more. Afterwards `/api/health` is 200 at `0020`, `staging`, console mail; `/`, `/admin/shops` and `/admin/shops/<uuid>` are 200, `/api/admin/shops/<uuid>` and `/api/admin/pipeline` are 401, and the bundle still carries "All shops", so AG-0126's page is still what is served. No deployment id, build log or commit sha was read from Railway, because this session has no Railway access. The merge carried no migration. **Tests not run** in this slice (merge and verification only); the tests it carries were run in AG-0127 - 8 backend and 13 frontend passed at `0020`. `main` and the branch now agree on the corrected tests, so AG-0127's false failures cannot mislead the next session. Full suites still unrun. Next action: feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 05:10 by AG-0127 (**the shop page tests ran, and two of them were wrong.** Sam asked for them to be run in an environment with a database and yarn, so this session built one: PostgreSQL 18.7 local on 5432, `pip install -r requirements.txt` against Python 3.14, and `corepack yarn@1.22.22 install --frozen-lockfile` (yarn is still not on PATH; the corepack form works, as `README.md` says). Schema from `alembic upgrade head` through **`0020`**, then `python seed.py` for 45 cities - local only, hosted Supabase untouched. **First run: 2 failed, 6 passed, and both failures were defects in the tests I wrote, not the product.** `test_counts_are_the_rows_that_make_them` asserted `asks_sent == 3` while building only two asked leads; `test_installs_count_what_came_in` omitted `statement_week_start`, which is `NOT NULL`, so it raised before asserting. Both corrected, and the product code is unchanged. After the fix: backend `tests/test_checkpoint11_shop_page.py` **8 passed in 0.92s**; frontend `AdminShopPage AdminShopsPage` **2 suites, 13 tests passed**. Feature 2's tests, unrun since AG-0122, were run while the environment exists: **7 passed** and **2 suites, 6 tests passed**, closing that risk too. The full suites were not run, so the 20 pre-existing backend failures are neither confirmed nor cleared. Fixes sit on `fix/shop-page-tests`, **not merged** - `main` still carries the two faulty tests, which is test-only and does not affect the deployed build. Next action: Sam's word on merging the test fix; then feature 4, then 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:45 by AG-0126 (**the shop page is merged and live, and the route proves it.** Sam said **Merge PR #33 and deploy it to Railway**, so `build/shop-page` merged as `477d3b6` and Railway rebuilt the image. The served bundle moved `main.31798156.js` -> **`main.1fc0c338.js`** (917,715 bytes) and carries "All shops" and "Nothing has happened with this shop yet", with feature 2's "Every request in the stage it stands in" still present, so the shipped build is this slice on top of the last one. The clearest evidence is the route itself: `/api/admin/shops/<uuid>` answers **401** where AG-0125 measured **404** - the endpoint now exists and its admin dependency refuses an anonymous caller - and `/admin/shops/<uuid>` answers **200**, so the new SPA route resolves. `/api/admin/shops`, `/api/admin/pipeline` and `/admin/shops` still answer 401, 401 and 200, so nothing adjacent regressed; `/api/health` is 200 at `0020`, `staging`, console mail. The merge carried no migration. **Not observed**: no authenticated shop payload was read - no admin token in this session, and minting one is a write nobody asked for - so the counts, open requests, prices and trail rest on the tests and the bundle strings, not a host response. **Tests not run** in this slice (merge and verification only), and feature 3's own suites have never been executed here (no `DATABASE_URL`, no backend dependencies, no `yarn`); that risk now sits on `main`. Next action: feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password)
@@ -315,6 +316,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0129 | Perplexity Computer `/root` | Admin Desk Relay Patch, feature 4: the missed-demand signal - `backend/missed_demand.py` (new), `GET /api/admin/missed-demand` in `admin_api.py`, `AdminMissedDemandPage.jsx`, `lib/missedDemandApi.js`, nav link and route, their tests, `docs/ADMIN_DESK_UI_PLAN.md`, `ROADMAP.md`, `AGENT_PROGRESS.md`. No schema change, no other desk feature | `build/missed-demand` | 2026-12-11 03:30 | done, this commit |
 | AG-0128 | Perplexity Computer `/root` | The merge of #34 and its verification: the swap window, health, the five routes, bundle identity - and the limits of what a test-only deploy can prove. No code change | `main` | 2026-12-11 05:35 | done, this commit |
 | AG-0127 | Perplexity Computer `/root` | Running the shop page tests in a real environment: local PostgreSQL 18, backend requirements, `corepack yarn` install, migrations to `0020`, seed; two test-side corrections in `backend/tests/test_checkpoint11_shop_page.py`; no product code | `fix/shop-page-tests` | 2026-12-11 05:00 | done, this commit |
 | AG-0126 | Perplexity Computer `/root` | The merge of #33 and its live verification: bundle identity and copy, the shop route going 404 to 401, the SPA route, health, adjacent admin routes. No code change | `main` | 2026-12-11 04:40 | done, this commit |
@@ -6476,3 +6478,50 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: feature 4 of the approved patch, the missed-demand signal, then feature 5, the shop readiness
   check. Still missing: an SMTP app password
+
+
+### AG-0129 — 2026-12-11 03:50 UTC — The demand nobody sells, counted where it happened
+
+- Agent / session: Perplexity Computer `/root`, continuing the approved Admin Desk Relay Patch after AG-0128
+- Branch / base / HEAD: `build/missed-demand`, branched from `main` at `1e534e1` (AG-0128). Not merged, not
+  deployed
+- Checkpoint / authorisation: the Admin Desk Relay Patch, approved by Sam on 2026-12-10 for five features;
+  features 1-3 are merged and feature 4 was named as the next slice in AG-0128's next action. No checkpoint
+  beyond 8 was opened, and nothing here touches the product model in `ROADMAP.md` section 1a
+- Scope claimed: feature 4 only - the missed-demand signal, its route, its screen, its tests, and the
+  documents that describe them
+- What was done: the desk could already say what one shop was missing (`admin_api._demand`) and where drivers
+  were waiting for a shop to exist (`interest.demand_by_city`), but not where drivers asked for a size that
+  nobody in their city sells. `backend/missed_demand.py` answers that from `leads`, which the product writes
+  anyway. Per city and tire size it counts drivers who asked in the window, how many ended without an install
+  (`lost`), and how many are still open - and a size counts as served only when a driver could actually see a
+  price: the offer is active, confirmed this week, belongs to a non-demo shop, and that shop passes
+  `offers.shop_visibility_reason`. The two figures are reported side by side and never summed, because "nobody
+  sells it" and "a driver went elsewhere" are different facts and a single "missed" number would be a guess
+  dressed as a measurement. Demo rows and `shop_organic` leads are excluded: neither is demand the marketplace
+  failed to serve. `GET /api/admin/missed-demand?days=&city=` is read-only, admin-gated, bounded (1-365 days,
+  default 30) and carries no contact detail. `AdminMissedDemandPage.jsx` renders the top gap as one sentence,
+  then one block per city with the sizes nobody prices; the nav gains "Missed demand" after "Shops to call"
+- Files changed: `backend/missed_demand.py` (new), `backend/admin_api.py` (import and route),
+  `backend/tests/test_checkpoint11_missed_demand.py` (new), `frontend/src/lib/missedDemandApi.js` (new),
+  `frontend/src/pages/AdminMissedDemandPage.jsx` (new), `frontend/src/pages/AdminMissedDemandPage.test.jsx`
+  (new), `frontend/src/App.js` (route), `frontend/src/components/admin/AdminNav.jsx` and its test, plus
+  `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `ROADMAP.md`, `AGENT_PROGRESS.md`, `docs/ADMIN_DESK_UI_PLAN.md`
+- Commands run: `corepack yarn@1.22.22 install --frozen-lockfile`, `CI=true npx craco test --watchAll=false`
+  (full suite), `CI=true npx craco test --watchAll=false --testPathPattern="(AdminMissedDemandPage|AdminNav)"`,
+  `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`, `python3 -m py_compile` on the three backend files,
+  `python3 scripts/agent_log_check.py`
+- Tests: **frontend 325 passed across 32 suites**, including the new page's 4 tests and the updated nav test;
+  the production build compiles. **The backend's 16 new tests were not run**: this sandbox has no PostgreSQL
+  and no way to install one (not root, no docker, no 3.14-compatible bundled wheel), so they are written and
+  `py_compile`-checked only. That is unproven code and this entry says so rather than calling it green
+- Blockers / risks: the backend module and its tests have never executed against a database; the first run
+  belongs in an environment like AG-0127's local PostgreSQL, at migration `0020` with the seed. The frontend
+  suite passing does not prove the payload shape - it is mocked there. No migration, so the host is unchanged
+  at `0020`
+- Decisions / approvals: built on a branch, unmerged. Merging is what deploys, so it waits on Sam's explicit
+  word for this PR. The nav is one link longer; it was kept because the signal is a daily recruiting question,
+  not a detail page
+- Snapshot updated: yes
+- Next action: run `backend/tests/test_checkpoint11_missed_demand.py` where a database exists, then Sam's
+  merge word; then feature 5, the shop readiness check. Still missing: an SMTP app password
