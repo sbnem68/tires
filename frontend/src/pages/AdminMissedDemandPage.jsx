@@ -1,0 +1,184 @@
+import { useCallback, useEffect, useState } from "react";
+import AdminNav from "@/components/admin/AdminNav";
+import { adminMissedDemand } from "@/lib/missedDemandApi";
+import { readAdminToken } from "@/lib/adminSession";
+
+const msg = (error) => {
+  const detail = error?.response?.data?.detail;
+  if (error?.response?.status === 401) return "Admin token rejected.";
+  return Array.isArray(detail) ? detail.join(" ") : typeof detail === "string" ? detail : "Request failed.";
+};
+
+const WINDOWS = [
+  { days: 30, label: "Last 30 days" },
+  { days: 60, label: "Last 60 days" },
+  { days: 90, label: "Last 90 days" },
+];
+
+const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+
+const count = (value) => (value === 1 ? "1" : String(value ?? 0));
+
+// One city, one table: the sizes nobody prices, and the two figures that must never be read as one.
+function CityBlock({ row }) {
+  return (
+    <section data-testid="missed-demand-city" className="mt-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="text-lg font-semibold">{row.city}</h2>
+        <p className="text-sm text-muted-foreground">
+          {count(row.asked)} request{row.asked === 1 ? "" : "s"} in the window
+          {" · "}
+          {count(row.lost)} ended without an install
+          {" · "}
+          {count(row.open)} still open
+        </p>
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {row.unpriced_sizes === 1
+          ? "1 size has drivers waiting and no live price."
+          : `${row.unpriced_sizes} sizes have drivers waiting and no live price.`}
+        {row.priced_sizes > 0
+          ? ` ${row.priced_sizes} other size${row.priced_sizes === 1 ? " is" : "s are"} priced.`
+          : ""}
+      </p>
+
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[36rem] border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-muted text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <th scope="col" className="py-2 pr-3 font-medium">Size</th>
+              <th scope="col" className="py-2 pr-3 text-right font-medium">Drivers asked</th>
+              <th scope="col" className="py-2 pr-3 text-right font-medium">Ended without an install</th>
+              <th scope="col" className="py-2 text-right font-medium">Still open</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row.gaps.map((gap) => (
+              <tr key={gap.tire_size} data-testid="missed-gap" className="border-b border-muted/60">
+                <th scope="row" className="py-2 pr-3 text-left font-medium tabular-nums">{gap.tire_size}</th>
+                <td className="py-2 pr-3 text-right tabular-nums">{count(gap.asked)}</td>
+                <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{count(gap.lost)}</td>
+                <td className="py-2 text-right tabular-nums text-muted-foreground">{count(gap.open)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+// The demand this marketplace could not serve, by city and size. Read-only: a gap is closed by
+// calling a shop, not by changing a number here, and the two figures are never added together.
+export default function AdminMissedDemandPage() {
+  const [token] = useState(readAdminToken);
+  const [days, setDays] = useState(30);
+  const [city, setCity] = useState("");
+  const [applied, setApplied] = useState({ days: 30, city: "" });
+  const [report, setReport] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async (query = applied) => {
+    if (!token) {
+      setNotice("Enter the admin token to read the signal.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      setReport(await adminMissedDemand(token, query));
+    } catch (error) {
+      setNotice(msg(error));
+      setReport(null);
+    } finally {
+      setBusy(false);
+    }
+  }, [token, applied]);
+
+  // A signed-in tab opens on the signal itself, the way the board opens on every request.
+  useEffect(() => {
+    if (token) load({ days: 30, city: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const apply = (event) => {
+    event.preventDefault();
+    const query = { days: Number(days) || 30, city: city.trim() };
+    setApplied(query);
+    load(query);
+  };
+
+  const cities = report?.cities || [];
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-8" data-testid="admin-missed-demand">
+      <meta name="robots" content="noindex" />
+      <AdminNav />
+      <h1 className="text-2xl font-semibold">Missed demand</h1>
+      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+        Sizes drivers asked for that no shop in their city has a live price for. A gap is demand one
+        call can close. Requests that ended without an install are shown beside it and never added to
+        it: one is about supply today, the other is history.
+      </p>
+
+      <form onSubmit={apply} className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <label className="sr-only" htmlFor="missed-days">Window</label>
+        <select
+          id="missed-days"
+          className={`${input} sm:max-w-[12rem]`}
+          value={days}
+          onChange={(event) => setDays(Number(event.target.value))}
+          data-testid="missed-demand-days"
+        >
+          {WINDOWS.map((window) => (
+            <option key={window.days} value={window.days}>{window.label}</option>
+          ))}
+        </select>
+        <input
+          className={`${input} sm:max-w-[14rem]`}
+          placeholder="City (blank = all)"
+          value={city}
+          onChange={(event) => setCity(event.target.value)}
+          data-testid="missed-demand-city-filter"
+        />
+        <button
+          type="submit"
+          disabled={busy}
+          className="t4t-focus min-h-11 rounded-lg bg-foreground px-4 font-medium text-background disabled:opacity-50"
+        >
+          {busy ? "Loading..." : "Load signal"}
+        </button>
+      </form>
+
+      {notice ? <p className="mt-3 text-sm" data-testid="missed-demand-notice">{notice}</p> : null}
+
+      {report?.sentence ? (
+        <p
+          className="t4t-panel mt-5 p-4 text-base"
+          data-testid="missed-demand-sentence"
+        >
+          {report.sentence}
+        </p>
+      ) : null}
+
+      {report && cities.length === 0 ? (
+        <p className="mt-5 text-sm text-muted-foreground" data-testid="missed-demand-empty">
+          No size in this window has drivers waiting without a live price.
+        </p>
+      ) : null}
+
+      {cities.map((row) => <CityBlock key={row.city_slug} row={row} />)}
+
+      {report ? (
+        <p className="mt-6 text-xs text-muted-foreground" data-testid="missed-demand-scope">
+          {`Counted from the requests this product already records, in the last ${report.days} days. `
+            + `${count(report.totals?.unpriced_sizes)} unpriced size`
+            + `${report.totals?.unpriced_sizes === 1 ? "" : "s"} across `
+            + `${count(report.totals?.cities)} ${report.totals?.cities === 1 ? "city" : "cities"}. `
+            + "No tracking, no estimates, and no driver contact on this screen."}
+        </p>
+      ) : null}
+    </main>
+  );
+}

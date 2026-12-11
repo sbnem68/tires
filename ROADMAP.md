@@ -1603,7 +1603,12 @@ Use this template for future entries:
   is read-only - capacity and status keep their single control on the list, and a lead is still edited only
   on its own panel. `docs/ADMIN_DESK_UI_PLAN.md` plans the rest of the admin and shop-facing interface work.
   The live route `/api/admin/shops/<uuid>` answers 401 and `/admin/shops/<uuid>` 200 on the host, and the
-  merged bundle carries the page. **Features 4 and 5 are not built.**
+  merged bundle carries the page. **Feature 4, the missed-demand signal, is built on a branch and not
+  merged** (AG-0129): `backend/missed_demand.py` counts, per city and tire size, the drivers who asked
+  for a size no shop there can show a live price for, beside - never added to - the requests that ended
+  without an install; `GET /api/admin/missed-demand` is read-only and contact-free, and
+  `AdminMissedDemandPage.jsx` renders it at `/admin/missed-demand`. The frontend suite is green; the
+  backend tests have not run against a database. **Feature 5 is not built.**
 
 ## 9. Agent Session Protocol
 

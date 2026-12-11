@@ -183,7 +183,9 @@ Every slice obeys the same three rules: tokens before inline styles, no invented
   ordering and density, which are countable on the screen.
 - The 18,750px measurement is of `/admin/offers` on the hosted demo data as captured on 2026-12-10; a
   different data set changes the height, not the cause.
-- Feature 4 (missed-demand signal) and feature 5 (shop readiness check) of the approved Admin Desk Relay
-  Patch remain unbuilt; items 5 and 6 above say where they fit. Feature 3 (one page per shop) is
+- Feature 4 (the missed-demand signal) is built at `/admin/missed-demand` on `build/missed-demand`,
+  AG-0129, unmerged: it answers where drivers asked for a size no shop in their city prices, which is
+  the recruiting question behind items 5 and 6. Feature 5 (shop readiness check) of the approved Admin
+  Desk Relay Patch remains unbuilt. Feature 3 (one page per shop) is
   delivered at `/admin/shops/:shopId`, read-only, with its counts defined beside the queries that make
   them in `backend/shop_history.py`.

@@ -25,6 +25,7 @@ import leads
 import metrics as metrics_rules
 import offers
 import notifications
+import missed_demand as missed_demand_rules
 import pipeline as pipeline_rules
 import desk as desk_rules
 import email_settings
@@ -385,6 +386,26 @@ def pipeline_board(city: str = Query("", max_length=120),
         if match is None:
             raise HTTPException(status_code=404, detail="City not found")
     return pipeline_rules.board(session, city=match, limit=limit)
+
+
+@router.get("/missed-demand")
+def missed_demand(days: int = Query(missed_demand_rules.DEFAULT_DAYS, ge=1,
+                                   le=missed_demand_rules.MAX_DAYS),
+                  city: str = Query("", max_length=120),
+                  session: Session = Depends(get_session)):
+    """Where drivers asked for a size and no shop in their city has a live price for it.
+
+    Read-only and count-only: a size, a city and how many drivers asked. No contact detail leaves this
+    route, so the signal can sit on a second screen. Two figures are returned and never added together -
+    sizes nobody prices today, and requests that ended without an install in the window - because only
+    the first is a supply gap the desk can close with a phone call.
+    """
+    match = None
+    if city:
+        match = session.scalar(select(City).where(City.slug == city.lower()))
+        if match is None:
+            raise HTTPException(status_code=404, detail="City not found")
+    return missed_demand_rules.report(session, days=days, city=match)
 
 
 @router.get("/leads/{lead_id}")

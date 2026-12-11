@@ -688,3 +688,20 @@ non-owner role would return zero rows silently rather than failing.
 locations list every fifteen minutes. Its first manual run went red on a 502 that was the service restarting
 for the very deploy that added the workflow; each check now retries three times before it is called a
 failure, because a redeploy lasts seconds and a real outage does not.
+
+
+## AG-0122 to AG-0129 - the desk patch: a pipeline, one page per shop, and the demand nobody sells (2026-12-11)
+
+The approved Admin Desk Relay Patch put five features on the desk. Three are shipped and one now waits on a
+merge. The pipeline board (`backend/pipeline.py`, `/admin/pipeline`) puts every request in the stage its own
+status names, oldest first, and invents no second vocabulary. One page per shop
+(`backend/shop_history.py`, `/admin/shops/:shopId`) answers what a shop has done - asks, prices sent and
+accepted, bookings, installs, no-shows - with each count defined beside the query that makes it. Both are
+read-only; a lead is still edited on its own panel, and capacity and status keep their one control on the
+list. The third, built on `build/missed-demand` and unmerged, is the missed-demand signal: `missed_demand.py`
+counts, per city and tire size, the drivers who asked for a size that no shop there can show a live price
+for, because that is the sentence that turns a recruiting call into a specific one. It measures supply the
+way a driver meets it - active, confirmed this week, non-demo, past the shop gate - and it reports requests
+that ended without an install beside that count rather than adding them into a single "missed" figure, since
+one is a supply gap and the other is history. The frontend suite is green at 325 across 32 suites; the
+signal's 16 backend tests have not run against a database, and the log says so.

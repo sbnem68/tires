@@ -2,8 +2,9 @@ import { NavLink } from "react-router-dom";
 import { readAdminSession } from "@/lib/adminSession";
 
 // The day in order: the desk first, then the requests themselves, then the prices, then the shops those
-// prices belong to, then the shops not yet in - and last, who is allowed to do any of it. Kept
-// deliberately short: an admin nav that grows is a product that has not decided what it is for.
+// prices belong to, then the shops not yet in, then what nobody is selling - and last, who is allowed
+// to do any of it. Kept deliberately short: an admin nav that grows is a product that has not decided
+// what it is for.
 const LINKS = [
   { to: "/admin/desk", label: "Today" },
   { to: "/admin/pipeline", label: "Pipeline" },
@@ -11,6 +12,7 @@ const LINKS = [
   { to: "/admin/offers", label: "Offers" },
   { to: "/admin/shops", label: "Shops" },
   { to: "/admin/prospects", label: "Shops to call" },
+  { to: "/admin/missed-demand", label: "Missed demand" },
   { to: "/admin/accounts", label: "Accounts", ownerOnly: true },
   { to: "/admin/settings", label: "Email", ownerOnly: true },
 ];
