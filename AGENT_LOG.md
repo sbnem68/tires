@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 04:45 by AG-0126 (**the shop page is merged and live, and the route proves it.** Sam said **Merge PR #33 and deploy it to Railway**, so `build/shop-page` merged as `477d3b6` and Railway rebuilt the image. The served bundle moved `main.31798156.js` -> **`main.1fc0c338.js`** (917,715 bytes) and carries "All shops" and "Nothing has happened with this shop yet", with feature 2's "Every request in the stage it stands in" still present, so the shipped build is this slice on top of the last one. The clearest evidence is the route itself: `/api/admin/shops/<uuid>` answers **401** where AG-0125 measured **404** - the endpoint now exists and its admin dependency refuses an anonymous caller - and `/admin/shops/<uuid>` answers **200**, so the new SPA route resolves. `/api/admin/shops`, `/api/admin/pipeline` and `/admin/shops` still answer 401, 401 and 200, so nothing adjacent regressed; `/api/health` is 200 at `0020`, `staging`, console mail. The merge carried no migration. **Not observed**: no authenticated shop payload was read - no admin token in this session, and minting one is a write nobody asked for - so the counts, open requests, prices and trail rest on the tests and the bundle strings, not a host response. **Tests not run** in this slice (merge and verification only), and feature 3's own suites have never been executed here (no `DATABASE_URL`, no backend dependencies, no `yarn`); that risk now sits on `main`. Next action: feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:25 by AG-0125 (**the live build is tested, and feature 3 is measurably not on it.** Sam asked for everything to be tested against `t4.up.railway.app`; this slice is read-only probing plus this record, no code change. `/api/health` is **200** at `0020`, `staging`, console mail. `/`, `/admin/shops` and `/admin/pipeline` are **200**; `/api/admin/pipeline`, `/api/admin/shops` and `/api/admin/leads` are **401**, so the admin routes are present and closed. The page references `/static/js/main.31798156.js` (910,298 bytes) and that bundle carries "Every request in the stage it stands in" and `pipeline-card` once each, so the live build is feature 2's. **Feature 3 is absent, measured not assumed**: `/api/admin/shops/<uuid>` is **404** where a gated route answers 401, and neither "History" nor "All shops" appears in the bundle (both 0). `/api/config` and `/api/locations` also answer **404** - recorded, not investigated, and nothing in this slice touched them. **Not observed**: no authenticated admin payload, because no session here holds an admin token and minting one is a write nobody asked for, so both boards' contents rest on tests and bundle strings. Tests not run (no code change; suites still cannot run here). Nothing merged, nothing deployed. Next action: Sam's word on #33, then the checks named in the entry. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:05 by AG-0124 (**one page per shop sits on a branch, not deployed.** Feature 3 of the approved Admin Desk Relay Patch, on `build/shop-page` from `main` `5a0a3f4`. The supply list says what a shop has live; it never said what a shop has done, so a shop's record had to be rebuilt from memory a lead at a time. `GET /api/admin/shops/{shop_id}` now returns the list's own row plus `history` - six counts, the open requests the shop holds, the last ten prices it stood behind, and its activity trail - and `/admin/shops/:shopId` renders it, linked from every card on the Shops screen. Every count is defined beside the query that makes it in `backend/shop_history.py`: an ask is a lead **currently** assigned with an ask timestamp, so a lead that moves shop leaves the count; a price stays with the shop that stood behind it; an expired price counts as sent and not accepted; a no-show never merges into an install; and the trail follows the lead, so one request never splits between two shops. `lead_created` noise stays off the page. Read-only: capacity and status keep their single control on the list, and an open request links to the lead's own panel because a lead is edited in one place. **Tests not run** - no `DATABASE_URL`, no backend dependencies, no `yarn` in this clone; the changed Python compiles and the changed JSX parses, which is syntax and not behaviour, and both the entry and the commit say so. The command that would run them is `cd backend && python -m pytest -n 0 -q tests/test_checkpoint11_shop_page.py`. Nothing merged, nothing deployed, no migration, hosted Supabase untouched. Testing against `t4.up.railway.app` needs Sam's merge word first. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:50 by AG-0123 (**the pipeline board is merged and live.** Sam said **Merge PR #32 and deploy it to Railway**, so `build/desk-pipeline` merged as `d59e301` and Railway rebuilt the image. The served bundle moved `main.2a204f89.js` -> **`main.31798156.js`** and contains "Every request in the stage it stands in" and `pipeline-card`, so the board is the shipped build and not a cached one. `/api/admin/pipeline` answers **401** without a token - the route exists and is gated - and `/admin/pipeline` answers **200**, so the SPA route is served. One **502** window was observed mid-swap, which is Railway's normal behaviour and not a fault in this code. `/api/health` -> **200**, `migration_revision: "0020"`, `environment: "staging"`, console mailbox: this merge carried no migration, so the schema is unchanged. **Not observed**: no authenticated board payload was read, because no session here holds an admin token, so the columns and cards rest on the new tests, which were **not executed** (no `DATABASE_URL`, no backend dependencies, no `yarn` in this clone). Next action: feature 3 of the patch, one page per shop. Still missing: an SMTP app password)
@@ -312,6 +313,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0126 | Perplexity Computer `/root` | The merge of #33 and its live verification: bundle identity and copy, the shop route going 404 to 401, the SPA route, health, adjacent admin routes. No code change | `main` | 2026-12-11 04:40 | done, this commit |
 | AG-0125 | Perplexity Computer `/root` | Live verification of `t4.up.railway.app` after Sam's testing request: health, SPA routes, admin-route gating, bundle identity and the absence of feature 3. No code change | `build/shop-page` | 2026-12-11 04:20 | done, this commit |
 | AG-0124 | Perplexity Computer `/root` | Admin Desk Relay Patch, feature 3: one page per shop - `backend/shop_history.py` (new), `GET /api/admin/shops/{shop_id}` in `admin_api.py`, `AdminShopPage.jsx` and its test, `adminGetShop` in `lib/shopsApi.js`, route plus a History link on the shop cards, `backend/tests/test_checkpoint11_shop_page.py`, `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/shop-page` | 2026-12-11 03:55 | done, this commit |
 | AG-0123 | Perplexity Computer `/root` | The merge of #32 and its live verification: bundle copy, health, the gated route. No code change | `main` | 2026-12-11 03:50 | done, this commit |
@@ -6323,3 +6325,51 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   going from 404 to 401, `/admin/shops/<uuid>` answering 200, and the served bundle name changing and carrying
   "All shops" - a health check alone cannot prove a deploy landed. Then features 4 and 5. Still missing: an
   SMTP app password
+
+### AG-0126 — 2026-12-11 04:45 UTC — The shop page is merged and live, and the route proves it
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **Merge PR #33 and deploy it to Railway**
+- Branch / base / HEAD: `main`, now `477d3b6`, the merge commit of `build/shop-page` (head `7eb62e2`) into
+  `5a0a3f4`. The branch is kept
+- Checkpoint / authorisation: Sam's explicit word naming both the merge and Railway, given after AG-0125
+  stated plainly that merging is what deploys and that testing feature 3 live was impossible until then
+- Scope claimed: the merge, the live verification below, and this record. No code change after the merge
+- What was done: `gh pr merge 33 --merge` -> `477d3b6`, pulled to `main`, pushed. Railway rebuilt the image.
+  The slice carries no migration, so the schema stays at `0020`
+- Verified on the host, with real output:
+  - The served bundle moved `main.31798156.js` -> **`main.1fc0c338.js`** (917,715 bytes), and it carries
+    "All shops" **1** and "Nothing has happened with this shop yet" **1** - the page's own copy - while the
+    pipeline board's "Every request in the stage it stands in" is still **1**. So the build that shipped is
+    this slice on top of feature 2, not a cached earlier one
+  - `/api/admin/shops/<uuid>` now answers **401**, where AG-0125 measured **404**. That is the route
+    existing and its admin dependency refusing an anonymous caller: the clearest evidence this endpoint
+    deployed
+  - `/admin/shops/<uuid>` answers **200**, so the new SPA route resolves instead of falling through
+  - `/api/admin/shops`, `/api/admin/pipeline` and `/admin/shops` all still answer **401**, **401** and
+    **200**: nothing adjacent regressed
+  - `/api/health` -> **200**, `database: connected`, `migration_revision: "0020"`, `environment: "staging"`,
+    `email: {"transport": "console", "delivers": false}`
+- What was **not** observed, and is therefore not claimed: no authenticated shop payload was read, because no
+  session here holds an admin token and minting one is a consequential write nobody asked for. So the counts,
+  the open requests, the prices and the activity trail rest on the six frontend and eight backend tests and on
+  the bundle's own strings, not on a host response. Mail is still console-only, so nothing in this relay has
+  ever reached a driver's or a shop's inbox
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `ROADMAP.md`. Nothing in `backend/` or `frontend/`
+- Commands run: `gh pr merge 33 --merge`, `git pull --ff-only`, a bounded poll of `/` for the bundle name
+  (seven checks, ten seconds apart, changed on the seventh), `curl` on the new bundle with `grep -c -F` per
+  string, `curl -o /dev/null -w` across the six routes above, `python3 scripts/agent_log_check.py`
+- Tests: **not run in this slice** - merge and verification only, no code change. Feature 3's own tests were
+  never executed either: this clone has no `DATABASE_URL`, no backend Python dependencies and no `yarn`, which
+  AG-0124 and AG-0125 record plainly. Before the merge only compilation and JSX parsing were checked, which is
+  syntax, not behaviour
+- Blockers / risks: the unexecuted tests are now on `main` and are the real risk on this feature - the page's
+  counts are defined correctly by reading, but nobody has watched them against a live row set. The first
+  session with a working environment should run `cd backend && python -m pytest -n 0 -q
+  tests/test_checkpoint11_shop_page.py` and `cd frontend && CI=true yarn test --watchAll=false AdminShopPage
+  AdminShopsPage`, and treat any failure as new rather than pre-existing. The page reads at most 25 open
+  requests, 10 prices and 20 events with no paging yet
+- Decisions / approvals: merged and deployed on Sam's explicit word. The feature branch is kept, matching
+  AG-0115, AG-0117, AG-0119, AG-0121 and AG-0123
+- Snapshot updated: yes
+- Next action: feature 4 of the approved patch, the missed-demand signal, then feature 5, the shop readiness
+  check. Still missing: an SMTP app password
