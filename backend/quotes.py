@@ -378,8 +378,69 @@ def book(session: Session, lead: Lead, body: Optional[dict] = None,
                "appointment_at": appointment.isoformat(),
                "lead_status": "booked",
            })
+    # Booking is the release. One action, no second confirmation: the shop already said it has the
+    # set, the driver already accepted, and the time is in the future, or the gate above refused.
+    release_visit(session, lead, quote, appointment, actor=actor)
     session.flush()
     return state(session, lead)
+
+
+def _arrival_reference(session: Session) -> str:
+    """A short code a driver can say at a counter. No 0/O or 1/I, because it is read aloud and
+    written on a job sheet. Uniqueness is in the database; this only avoids the obvious collision."""
+    alphabet = "ACDEFGHJKLMNPQRSTUVWXYZ23456789"
+    for _ in range(8):
+        code = "T4T-" + "".join(secrets.choice(alphabet) for _ in range(6))
+        if session.scalar(select(Lead.id).where(Lead.arrival_reference == code)) is None:
+            return code
+    raise QuoteError("Could not mint an arrival reference. Try booking again.", 409)
+
+
+def release_visit(session: Session, lead: Lead, quote: Quote, appointment: datetime,
+                  actor: str = "operator") -> dict:
+    """Tell the driver where to go, and tell the shop they are coming.
+
+    Called once by `book()`, after every gate has passed. Idempotent in the sense that matters: a
+    lead already released keeps its first release time and its first arrival reference, so a retried
+    booking cannot send a second set of directions with a different code.
+    """
+    import notifications
+
+    shop = session.get(Shop, quote.shop_id)
+    city = session.get(City, lead.requested_city_id)
+    city_name = city.name if city else ""
+
+    if lead.released_at is None:
+        lead.released_at = _now()
+        lead.arrival_reference = _arrival_reference(session)
+
+    _event(session, lead, "driver_released", actor=actor,
+           notes=f"driver told where to go; arrival reference {lead.arrival_reference}",
+           payload={
+               "quote_id": str(quote.id), "shop_id": str(quote.shop_id),
+               "arrival_reference": lead.arrival_reference,
+               "appointment_at": _aware(appointment).isoformat() if appointment else None,
+               "released_at": _aware(lead.released_at).isoformat(),
+           })
+
+    driver_result = {"ok": False, "error": "no shop"}
+    shop_result = {"ok": False, "error": "no shop"}
+    if shop is not None:
+        driver_result = notifications.send_driver_release(
+            lead, quote, shop.name, city_name, shop.address, shop.phone,
+            lead.arrival_reference or "", appointment,
+            quote.counter_contact_name or shop.counter_contact_name)
+        shop_result = notifications.send_shop_booking(
+            shop, lead, quote, city_name, lead.arrival_reference or "", appointment)
+
+    # A failed email never reverses a booking: the desk still sees the release and can read the
+    # details down the phone. The outcome is recorded so it is not silently lost.
+    _event(session, lead, "release_notified", actor=actor,
+           notes=None if driver_result.get("ok") else "driver message not delivered",
+           payload={"driver": driver_result, "shop": shop_result})
+    return {"released_at": _aware(lead.released_at).isoformat(),
+            "arrival_reference": lead.arrival_reference,
+            "driver_message": driver_result, "shop_message": shop_result}
 
 
 def state(session: Session, lead: Lead) -> dict:
@@ -404,7 +465,11 @@ def state(session: Session, lead: Lead) -> dict:
         "current_quote": serialize(current) if current else None,
         "quotes": [serialize(q) for q in rows],
         "booking_blocked": blocked,
+        # Booking and release are one action. The desk shows the reference it just handed over, so
+        # an operator reading the screen to a driver and a shop is reading the same code.
         "can_book": blocked is None,
+        "released_at": _aware(lead.released_at).isoformat() if lead.released_at else None,
+        "arrival_reference": lead.arrival_reference,
         "quote_ttl_hours": QUOTE_TTL_HOURS,
         # The desk's copy of the driver's one-tap request: when they last asked for a fresh check.
         "recheck": recheck_state(session, current, lead) if current else None,
@@ -438,12 +503,12 @@ def send_link(session: Session, quote: Quote) -> dict:
     if quote.status == "accepted":
         raise QuoteError("The driver has already accepted this quote.", 409)
 
-    shop = session.get(Shop, quote.shop_id)
     city = session.get(City, lead.requested_city_id)
-    shop_name = shop.name if shop else "the shop"
     offer = session.get(ShopOffer, quote.offer_id) if quote.offer_id else None
+    # No shop name is passed: the message that carries the quote must not name the shop before the
+    # visit is booked. The release message is the one that does.
     delivery = notifications.send_driver_quote(
-        lead, quote, shop_name, city.name if city else "",
+        lead, quote, city.name if city else "",
         city.timezone if city and city.timezone else "America/Toronto",
         inclusions=inclusions(offer), checked=checked(session, lead))
 
@@ -604,8 +669,29 @@ def by_token(session: Session, token: str) -> Quote:
     return quote
 
 
+def area_of(shop: Optional[Shop]) -> Optional[str]:
+    """The general area a driver may see before release: the first three characters of the postal
+    code, which names a neighbourhood and not a street. Never the full postal code, never the
+    address. A shop with no postal code gets nothing rather than a guess."""
+    if shop is None or not shop.postal_code:
+        return None
+    code = str(shop.postal_code).replace(" ", "").upper()
+    return code[:3] if len(code) >= 3 else None
+
+
+def released(lead: Optional[Lead]) -> bool:
+    """The one condition for naming the shop to the driver: the desk booked and released the visit."""
+    return lead is not None and lead.released_at is not None
+
+
 def public_state(session: Session, quote: Quote) -> dict:
-    """What the driver sees. No lead contact details, no other shops, no pipeline state."""
+    """What the driver sees. No lead contact details, no other shops, no pipeline state.
+
+    Until the visit is booked the shop is not named, its street is not given and its phone does not
+    appear: the page carries the set, the price, the city and the general area, and says plainly that
+    the exact location follows the booking. That is the product model, not a display choice - a
+    driver who learns the address early can walk in before the shop expects them.
+    """
     lead = session.get(Lead, quote.lead_id)
     if lead is not None:
         expire_stale(session, lead)
@@ -614,6 +700,7 @@ def public_state(session: Session, quote: Quote) -> dict:
     expires_at = _aware(quote.expires_at)
     seconds_left = int((expires_at - _now()).total_seconds()) if expires_at else None
     live = quote.status == "sent" and (seconds_left is None or seconds_left > 0)
+    is_released = released(lead)
     return {
         "status": quote.status,
         "accepted": quote.status == "accepted",
@@ -638,11 +725,19 @@ def public_state(session: Session, quote: Quote) -> dict:
         "expires_at": expires_at.isoformat() if expires_at else None,
         "expires_in_seconds": seconds_left,
         "accepted_at": _aware(quote.accepted_at).isoformat() if quote.accepted_at else None,
-        "shop": None if shop is None else {
+        # The gate. `released` is the desk's booking, never the page's guess: with it false the
+        # `shop` key is null and no name, street, postal code or phone is in the payload at all, so
+        # the information is absent rather than merely hidden by the screen.
+        "released": is_released,
+        "released_at": _aware(lead.released_at).isoformat() if is_released else None,
+        "arrival_reference": lead.arrival_reference if is_released else None,
+        "shop": None if (shop is None or not is_released) else {
             "name": shop.name, "address": shop.address, "postal_code": shop.postal_code,
             "phone": shop.phone, "counter_contact_name": quote.counter_contact_name
             or shop.counter_contact_name,
         },
+        # What a driver may see before the release: where, roughly, without naming the shop.
+        "area": area_of(shop),
         "city": city.name if city else None,
         # The shop's pictures of the set, so the driver sees what they are agreeing to.
         "photos": photo_rules.photo_strip(session, quote.offer_id) if quote.offer_id else [],

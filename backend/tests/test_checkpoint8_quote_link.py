@@ -122,7 +122,13 @@ def accept(client, quote):
 
 # ---------------------------------------------------------------------- what the driver can see
 
-def test_the_quote_link_shows_the_set_the_price_and_where_to_go(client, session):
+def test_before_the_release_the_link_shows_the_set_and_the_area_but_not_the_shop(client, session):
+    """The gate, from the driver's side: a set, a price, a city and an area - and no shop.
+
+    A driver who has the name can find the street and walk in before the shop is expecting them, so
+    before the desk books the visit the shop object is absent from the payload entirely, not hidden
+    by the page (AG-0116).
+    """
     lead, shop = make_confirmed_lead(session)
     quote = make_quote(session, lead, shop)
     response = view(client, quote)
@@ -133,11 +139,29 @@ def test_the_quote_link_shows_the_set_the_price_and_where_to_go(client, session)
     assert body["package_label"] == "Set of 4"
     assert body["tire_size"] == SIZE
     assert body["brand"] == "Toyo"
-    assert body["shop"]["name"] == "Bytown Commercial Tires"
-    assert body["shop"]["address"] == "3165 Swansea Crescent"
+    assert body["released"] is False
+    assert body["shop"] is None
+    assert body["arrival_reference"] is None
     assert body["city"] == "Ottawa"
+    # The first three characters of the postal code: a neighbourhood, not a street.
+    assert body["area"] == shop.postal_code.replace(" ", "").upper()[:3]
+    for withheld in (shop.name, shop.address, shop.phone, shop.postal_code):
+        assert withheld not in str(body), withheld
     assert body["can_accept"] is True
     assert body["expired"] is False
+
+
+def test_after_the_release_the_link_names_the_shop_and_the_arrival_reference(client, session):
+    lead, shop = make_confirmed_lead(session)
+    quote = make_quote(session, lead, shop)
+    lead.released_at = datetime.now(timezone.utc)
+    lead.arrival_reference = "T4T-ABC234"
+    session.flush()
+    body = view(client, quote).json()
+    assert body["released"] is True
+    assert body["shop"]["name"] == shop.name
+    assert body["shop"]["address"] == shop.address
+    assert body["arrival_reference"] == "T4T-ABC234"
 
 
 def test_the_link_carries_nothing_about_the_pipeline(client, session):
@@ -153,6 +177,9 @@ def test_the_link_carries_nothing_about_the_pipeline(client, session):
         "status", "accepted", "can_accept", "expired", "package_label", "tire_count", "brand",
         "condition", "tire_size", "price_all_in_cents", "price_display", "appointment_at",
         "expires_at", "expires_in_seconds", "accepted_at", "shop", "city",
+        # The release gate (AG-0116): whether the desk has booked and released, when, the code the
+        # driver says at the counter, and the general area that stands in for the shop until then.
+        "released", "released_at", "arrival_reference", "area",
         # The shop's pictures of the set the driver is accepting. Public by design, and the only
         # addition since this allow-list was written.
         "photos",

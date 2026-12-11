@@ -276,3 +276,28 @@ test("a recorded no-show is shown in its own words and cannot be recorded again"
   expect(container.querySelector('[data-testid="admin-visit-came"]')).toBeNull();
   expect(container.querySelector('[data-testid="admin-visit-no-show"]')).toBeNull();
 });
+
+test("the booking action is named for what it does: book and release", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    current_quote: { ...QUOTE, status: "accepted", accepted_at: "2026-12-08T16:00:00+00:00" },
+    booking_blocked: null, can_book: true,
+  }));
+  await render();
+  const button = container.querySelector('[data-testid="admin-quote-book"]');
+  expect(button.textContent).toContain("Book and release");
+  expect(text()).toContain("arrival reference");
+});
+
+test("a released lead shows the reference the desk read to the driver", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    lead_status: "booked",
+    current_quote: { ...QUOTE, status: "accepted" },
+    booking_blocked: "This lead is booked.", can_book: false,
+    released_at: "2026-12-10T18:00:00+00:00",
+    arrival_reference: "T4T-ABC234",
+  }));
+  await render();
+  const badge = container.querySelector('[data-testid="admin-quote-booked"]');
+  expect(badge.textContent).toContain("Released");
+  expect(badge.textContent).toContain("T4T-ABC234");
+});

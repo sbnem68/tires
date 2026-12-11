@@ -197,7 +197,12 @@ def test_the_whole_relay_from_the_drivers_ask_to_the_shops_referral(client, sess
     public = client.get(f"/api/public/quotes/{quote.public_token}")
     assert public.status_code == 200, public.text
     body = public.json()
-    assert body["shop"]["name"] == "Mountain Tire Centre"
+    # The release gate: the quote names the set and the price, and not the shop. The driver has
+    # accepted nothing and the desk has booked nothing, so a name here would send them to a counter
+    # that is not expecting them (AG-0116).
+    assert body["released"] is False
+    assert body["shop"] is None
+    assert "Mountain Tire Centre" not in str(body)
     assert body["price_all_in_cents"] == 52000
     assert body["expires_at"] and body["can_accept"] is True
     assert body["appointment_at"]
@@ -216,6 +221,16 @@ def test_the_whole_relay_from_the_drivers_ask_to_the_shops_referral(client, sess
                          json={"appointment_at": appointment}, headers=ADMIN)
     assert booked.status_code == 200, booked.text
     assert booked.json()["lead_status"] == "booked"
+    # Booking is the release: the same action hands the driver the address and a reference.
+    assert booked.json()["released_at"]
+    assert booked.json()["arrival_reference"].startswith("T4T-")
+    released_page = client.get(f"/api/public/quotes/{quote.public_token}").json()
+    assert released_page["released"] is True
+    assert released_page["shop"]["name"] == "Mountain Tire Centre"
+    release_mail = [m for m in notifications.OUTBOX if "Where to go" in m["subject"]]
+    assert release_mail, "the driver was released but not told where to go"
+    assert "Mountain Tire Centre" in release_mail[-1]["body"]
+    assert booked.json()["arrival_reference"] in release_mail[-1]["body"]
 
     # 11. The driver came. That is the only moment a referral is owed.
     visit = client.post(f"/api/admin/leads/{lead_id}/visit", json={"came": True}, headers=ADMIN)

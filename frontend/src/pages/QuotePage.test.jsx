@@ -274,3 +274,33 @@ test("says nothing about notice once the shop has named a time", async () => {
   expect(container.querySelector('[data-testid="quote-appointment"]').textContent)
     .toContain("Friday, December 11");
 });
+
+test("keeps the shop to itself until the desk books the visit", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    shop: null, released: false, released_at: null, arrival_reference: null,
+    area: "K1G", checked: { confirmed_at: "2026-12-09T14:12:00+00:00", confirmed_by: "shop", note: null },
+  }) });
+  await render();
+  // The address is absent from the payload, so the page cannot print it even by accident.
+  expect(text()).not.toContain("Bytown Commercial Tires");
+  expect(text()).not.toContain("3165 Swansea Crescent");
+  expect(container.querySelector('[data-testid="quote-shop"]')).toBeNull();
+  expect(container.querySelector('[data-testid="quote-area"]').textContent).toContain("K1G");
+  expect(container.querySelector('[data-testid="quote-release-note"]').textContent)
+    .toContain("once your visit is booked");
+  // The quote is still decidable: the set and the price are there.
+  expect(text()).toContain("$565.00");
+  expect(container.querySelector('[data-testid="quote-accept"]')).not.toBeNull();
+});
+
+test("names the shop, the street and the arrival reference once released", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    released: true, released_at: "2026-12-10T18:00:00+00:00", arrival_reference: "T4T-ABC234",
+  }) });
+  await render();
+  expect(text()).toContain("Bytown Commercial Tires");
+  expect(text()).toContain("3165 Swansea Crescent");
+  expect(container.querySelector('[data-testid="quote-arrival-reference"]').textContent)
+    .toContain("T4T-ABC234");
+  expect(container.querySelector('[data-testid="quote-release-note"]')).toBeNull();
+});
