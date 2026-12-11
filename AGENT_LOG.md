@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 12:05 by AG-0132 (**the clone is already in sync, and the test `main` keeps failing on is wrong, not the product.** Asking to update the repository and logs found little to update: `main` at `20972d1` equals `origin/main` with a clean tree, the host still serves AG-0131's build (`main.21babce4.js`, health 200, `/admin/missed-demand` 200), and the only open pull requests are #31 (`feat/quote-email-resend`) and #30 (`review/ag-0116`, measurement-only, not for merge), neither from this work. So the value in the slice is the diagnosis: `main`'s three most recent push runs all failed on one test, and reading the code shows why. `shop_reply.resolve_window` returns a **Toronto-aware** instant (tomorrow 09:00, `America/Toronto`), `routing._now()` stamps `shop_confirmed_at` in **UTC**, and the assertion compares `appointment_at.date()` against `shop_confirmed_at.date()` - a Toronto date against a UTC date. Between 20:00 and midnight in Toronto the UTC date is already the local tomorrow, so both sides are equal and `>` fails, which is exactly when the failures appear. **The product is correct and the test is wrong**; this corrects the wording of AG-0130 and AG-0131, which called it a defect in the test's date handling without naming the zone mismatch. Recorded, **not fixed** - fixing it is a code change and this slice was asked to update the repository and logs. Until it is fixed, `main` goes red for part of every day, which masks real regressions in that window. Next action: compare both sides in one zone, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:15 by AG-0131 (**feature 4 is merged and live, and the bundle proves it.** Sam said **Merge PR #35 and deploy it to Railway**, so `build/missed-demand` merged as `1d2e86a` and Railway rebuilt. The served bundle moved `main.1fc0c338.js` -> **`main.21babce4.js`** (923,977 bytes) and carries the new screen's own copy - "Missed demand" twice, "No tracking, no estimates, and no driver contact on this screen.", "City (blank = all)" - with feature 2's pipeline copy and feature 3's "All shops" still present, so the shipped build is this slice on top of the last one. A **502** window on `/api/health` and the page at check 3 of 9, then 200s, is Railway's container swap at a time matching the merge - circumstantial, and this entry does not claim more. Afterwards `/api/health` is 200 at `0020`, `staging`, console mail; `/`, `/admin/shops`, `/admin/pipeline`, `/admin/missed-demand` and a deep link under it are 200; `/api/admin/missed-demand` and the other three admin routes are 401, so the new route exists and is gated; and `GET /` still answers `no-cache, must-revalidate`, so AG-0118's cache fix holds. **Not observed**: no authenticated payload was read - no admin token here, and minting one is a write nobody asked for - so the counts and the summary sentence rest on the tests and the bundle strings, not a host response. No deployment id or sha was read from Railway. The merge carried no migration. The merged tree's own run is **1 failed, 617 passed, 14 deselected**, the single failure being the pre-existing `test_checkpoint9_shop_reply` date assertion, with the passed count up from `main`'s 601 because feature 4's sixteen tests now run there - so no new failure. Next action: feature 5, the shop readiness check, the last of the five. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:55 by AG-0130 (**feature 4's backend tests have now run against a database, and three of them were wrong.** AG-0129 left the 16 new tests unexecuted because this sandbox has no PostgreSQL; CI's backend job runs the suite on PostgreSQL 16 after migrations to `0020` and the seed, and its first run came back **4 failed, 614 passed, 14 deselected**. Three failures were mine: the tests asserting a size is covered called `row_for()`, which needs a city row, and a city whose every size is covered is deliberately omitted from the report - an empty gap list is not worth a row. They now read the gaps through a `gap_sizes()` helper that returns an empty list, which is what a covered size looks like; the module was not changed, because the omission is the intended behaviour. The fourth failure is pre-existing and unrelated - `test_checkpoint9_shop_reply`'s appointment date assertion compares UTC dates and fails at this hour; `main`'s own run failed on the same test with 1 failed, 601 passed. After the correction the re-run is **1 failed, 617 passed, 14 deselected**, only that pre-existing assertion, with the three corrected tests green; frontend CI passed unchanged at 325 across 32 suites. `SKIP_AGENT_LOG=1` was used on `d35212e` because the pre-commit guard refuses changed build files without a log entry and an entry written before the re-run could not state its result - this is the promised record. Nothing merged, nothing deployed, no migration, hosted Supabase untouched. Next action: Sam's merge word on PR #35, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:50 by AG-0129 (**feature 4, the missed-demand signal, is built on a branch, not merged.** The desk could say what one shop was missing and where drivers were waiting for a shop to exist, but not where drivers asked for a size nobody in their city sells - the one signal that turns a recruiting call into a specific one. `backend/missed_demand.py` counts it from leads the product already writes: per city and size, how many drivers asked in the window, how many ended without an install, and how many are still open, with a size counted as served only when a driver could actually see the price - active, confirmed this week, non-demo, and behind a shop that passes the visibility gate. The two figures are never added together, because "nobody sells it" and "a driver went elsewhere" are different facts. `GET /api/admin/missed-demand` is read-only and carries no contact detail; `AdminMissedDemandPage.jsx` renders it at `/admin/missed-demand`, linked in the nav after Shops to call. **Tests: frontend 325 across 32 suites pass** (`CI=true npx craco test --watchAll=false`), and the production build compiles; **backend tests not run** - this sandbox has no PostgreSQL (no root, no docker, no installable wheel for Python 3.14), so `backend/tests/test_checkpoint11_missed_demand.py`'s 16 tests are written and `py_compile`-checked only, and that is the risk this entry leaves. No schema change, no migration, hosted Supabase untouched. Next action: run the backend suite where a database exists, then Sam's merge word; then feature 5. Still missing: an SMTP app password)
@@ -318,6 +319,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0132 | Perplexity Computer `/root` | A sync and state refresh: local tree versus `origin/main`, open pull requests, three `main` CI runs, the deployed bundle, and the diagnosis of the pre-existing `test_checkpoint9_shop_reply` failure as a UTC-versus-Toronto date comparison in the test rather than a product defect. No code change | `main` | 2026-12-11 12:00 | done, this commit |
 | AG-0131 | Perplexity Computer `/root` | The merge of #35 and its live verification on `t4.up.railway.app`: the merge commit, health, the bundle identity, the new `/admin/missed-demand` route and the gated API route, and the limits of what can be observed without an admin token. No code change | `main` | 2026-12-11 04:08 | done, this commit |
 | AG-0130 | Perplexity Computer `/root` | Three test-side corrections in `backend/tests/test_checkpoint11_missed_demand.py` - a `gap_sizes()` helper so the absence tests stop requiring a city row the report deliberately omits - plus this log entry and `WORKSPACE_STATE.md`. No product code, no other desk feature | `build/missed-demand` | 2026-12-11 03:50 | done, this commit |
 | AG-0129 | Perplexity Computer `/root` | Admin Desk Relay Patch, feature 4: the missed-demand signal - `backend/missed_demand.py` (new), `GET /api/admin/missed-demand` in `admin_api.py`, `AdminMissedDemandPage.jsx`, `lib/missedDemandApi.js`, nav link and route, their tests, `docs/ADMIN_DESK_UI_PLAN.md`, `ROADMAP.md`, `AGENT_PROGRESS.md`. No schema change, no other desk feature | `build/missed-demand` | 2026-12-11 03:30 | done, this commit |
@@ -6632,3 +6634,50 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: feature 5, the shop readiness check, which is the last of the five. Still missing: an SMTP app
   password, so mail remains console-only and no driver email has been delivered
+
+### AG-0132 — 2026-12-11 12:05 UTC — The repo is in sync, and the red test is a calendar bug in the test
+
+- Agent / session: Perplexity Computer `/root`, asked to update the repository and logs after AG-0131
+- Branch / base / HEAD: `main` at `20972d1`, equal to `origin/main` and the working tree clean. Nothing to pull
+  and no local-only commit
+- Checkpoint / authorisation: no new work authorised here and none opened. This is a state refresh after the
+  merge in AG-0131, not a feature
+- Scope claimed: verifying that the local clone, the remote, the deployed host and the log all agree, and
+  diagnosing the pre-existing failure `main` keeps failing on. No code change
+- What was done: fetched and pruned, and **the clone is already identical to `origin/main` at `20972d1`** with
+  a clean tree, so there was nothing to update in the repository itself. Two pull requests are open and neither
+  is from this line of work: **#31** (`feat/quote-email-resend`, the quote page's email resend) and **#30**
+  (`review/ag-0116`, marked measurement-only and not for merge). Both were left untouched. The host still
+  serves the build AG-0131 verified - `/api/health` is 200 and the page references `main.21babce4.js`, with
+  `/admin/missed-demand` answering 200 - so nothing has been deployed over it. `main`'s three most recent push
+  runs (`48707199969` at `1e534e1`, `48711058697` at `1d2e86a` and `48711592112` at `20972d1`) all failed on
+  the same single test, while the recent scheduled runs - uptime and the mail jobs - all succeeded. **Then the
+  failure itself was traced instead of re-recorded.** `backend/shop_reply.py`'s `resolve_window` returns a
+  Toronto-aware instant: local tomorrow at 09:00 with `America/Toronto` attached. `backend/routing.py` stamps
+  `lead.shop_confirmed_at` from `datetime.now(timezone.utc)`. The test then asserts
+  `quote.appointment_at.date() > lead.shop_confirmed_at.date()`, which takes the date in *each value's own
+  zone* - a Toronto date on the left and a UTC date on the right. Between 20:00 and midnight in Toronto the
+  UTC date has already rolled over to the local tomorrow, so both sides yield the same date and `>` is false.
+  That is exactly the window the failures have appeared in. **So the product is right and the test is wrong**:
+  the appointment really is tomorrow morning, and the assertion compares two different calendars. This
+  corrects the phrasing of AG-0130, AG-0131 and the two snapshots, which called it "a real defect in that
+  test's date handling" - true as far as it went, but it is a zone mismatch between the two sides of one
+  comparison, not a defect in how the product dates an appointment
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md` only
+- Commands run: `git fetch --prune`, `git status`, `git rev-parse`, `gh pr list --state open`, `gh run list`,
+  `gh run view --log-failed`, `curl` against `/api/health`, the page and `/admin/missed-demand`, and reading
+  `shop_reply.resolve_window`, `routing._now` and the test
+- Tests: not run, because this slice changes no code and this sandbox still has no PostgreSQL. The evidence is
+  `main`'s own CI runs, whose failure counts are identical across three heads: 1 failed, 617 passed, 14
+  deselected
+- Blockers / risks: the diagnosis is from reading the code, not from reproducing the failure at a chosen hour -
+  the window it predicts matches every observed failure, but that is agreement rather than a controlled test.
+  The test is **not fixed here**, because fixing it is a code change and this slice was asked to update the
+  repository and logs; until it is fixed `main` will keep going red for part of every day, which masks real
+  regressions in that window
+- Decisions / approvals: nothing merged, nothing deployed, no branch created. The fix is recommended, not
+  taken
+- Snapshot updated: yes
+- Next action: correct that assertion so both sides are compared in one zone - the smallest honest fix is to
+  compare `appointment_at` against `shop_confirmed_at` in the shop's zone rather than stripping each to its own
+  date - and then feature 5, the shop readiness check. Still missing: an SMTP app password
