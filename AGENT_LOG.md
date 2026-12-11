@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 05:10 by AG-0127 (**the shop page tests ran, and two of them were wrong.** Sam asked for them to be run in an environment with a database and yarn, so this session built one: PostgreSQL 18.7 local on 5432, `pip install -r requirements.txt` against Python 3.14, and `corepack yarn@1.22.22 install --frozen-lockfile` (yarn is still not on PATH; the corepack form works, as `README.md` says). Schema from `alembic upgrade head` through **`0020`**, then `python seed.py` for 45 cities - local only, hosted Supabase untouched. **First run: 2 failed, 6 passed, and both failures were defects in the tests I wrote, not the product.** `test_counts_are_the_rows_that_make_them` asserted `asks_sent == 3` while building only two asked leads; `test_installs_count_what_came_in` omitted `statement_week_start`, which is `NOT NULL`, so it raised before asserting. Both corrected, and the product code is unchanged. After the fix: backend `tests/test_checkpoint11_shop_page.py` **8 passed in 0.92s**; frontend `AdminShopPage AdminShopsPage` **2 suites, 13 tests passed**. Feature 2's tests, unrun since AG-0122, were run while the environment exists: **7 passed** and **2 suites, 6 tests passed**, closing that risk too. The full suites were not run, so the 20 pre-existing backend failures are neither confirmed nor cleared. Fixes sit on `fix/shop-page-tests`, **not merged** - `main` still carries the two faulty tests, which is test-only and does not affect the deployed build. Next action: Sam's word on merging the test fix; then feature 4, then 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:45 by AG-0126 (**the shop page is merged and live, and the route proves it.** Sam said **Merge PR #33 and deploy it to Railway**, so `build/shop-page` merged as `477d3b6` and Railway rebuilt the image. The served bundle moved `main.31798156.js` -> **`main.1fc0c338.js`** (917,715 bytes) and carries "All shops" and "Nothing has happened with this shop yet", with feature 2's "Every request in the stage it stands in" still present, so the shipped build is this slice on top of the last one. The clearest evidence is the route itself: `/api/admin/shops/<uuid>` answers **401** where AG-0125 measured **404** - the endpoint now exists and its admin dependency refuses an anonymous caller - and `/admin/shops/<uuid>` answers **200**, so the new SPA route resolves. `/api/admin/shops`, `/api/admin/pipeline` and `/admin/shops` still answer 401, 401 and 200, so nothing adjacent regressed; `/api/health` is 200 at `0020`, `staging`, console mail. The merge carried no migration. **Not observed**: no authenticated shop payload was read - no admin token in this session, and minting one is a write nobody asked for - so the counts, open requests, prices and trail rest on the tests and the bundle strings, not a host response. **Tests not run** in this slice (merge and verification only), and feature 3's own suites have never been executed here (no `DATABASE_URL`, no backend dependencies, no `yarn`); that risk now sits on `main`. Next action: feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:25 by AG-0125 (**the live build is tested, and feature 3 is measurably not on it.** Sam asked for everything to be tested against `t4.up.railway.app`; this slice is read-only probing plus this record, no code change. `/api/health` is **200** at `0020`, `staging`, console mail. `/`, `/admin/shops` and `/admin/pipeline` are **200**; `/api/admin/pipeline`, `/api/admin/shops` and `/api/admin/leads` are **401**, so the admin routes are present and closed. The page references `/static/js/main.31798156.js` (910,298 bytes) and that bundle carries "Every request in the stage it stands in" and `pipeline-card` once each, so the live build is feature 2's. **Feature 3 is absent, measured not assumed**: `/api/admin/shops/<uuid>` is **404** where a gated route answers 401, and neither "History" nor "All shops" appears in the bundle (both 0). `/api/config` and `/api/locations` also answer **404** - recorded, not investigated, and nothing in this slice touched them. **Not observed**: no authenticated admin payload, because no session here holds an admin token and minting one is a write nobody asked for, so both boards' contents rest on tests and bundle strings. Tests not run (no code change; suites still cannot run here). Nothing merged, nothing deployed. Next action: Sam's word on #33, then the checks named in the entry. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:05 by AG-0124 (**one page per shop sits on a branch, not deployed.** Feature 3 of the approved Admin Desk Relay Patch, on `build/shop-page` from `main` `5a0a3f4`. The supply list says what a shop has live; it never said what a shop has done, so a shop's record had to be rebuilt from memory a lead at a time. `GET /api/admin/shops/{shop_id}` now returns the list's own row plus `history` - six counts, the open requests the shop holds, the last ten prices it stood behind, and its activity trail - and `/admin/shops/:shopId` renders it, linked from every card on the Shops screen. Every count is defined beside the query that makes it in `backend/shop_history.py`: an ask is a lead **currently** assigned with an ask timestamp, so a lead that moves shop leaves the count; a price stays with the shop that stood behind it; an expired price counts as sent and not accepted; a no-show never merges into an install; and the trail follows the lead, so one request never splits between two shops. `lead_created` noise stays off the page. Read-only: capacity and status keep their single control on the list, and an open request links to the lead's own panel because a lead is edited in one place. **Tests not run** - no `DATABASE_URL`, no backend dependencies, no `yarn` in this clone; the changed Python compiles and the changed JSX parses, which is syntax and not behaviour, and both the entry and the commit say so. The command that would run them is `cd backend && python -m pytest -n 0 -q tests/test_checkpoint11_shop_page.py`. Nothing merged, nothing deployed, no migration, hosted Supabase untouched. Testing against `t4.up.railway.app` needs Sam's merge word first. Still missing: an SMTP app password)
@@ -313,6 +314,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0127 | Perplexity Computer `/root` | Running the shop page tests in a real environment: local PostgreSQL 18, backend requirements, `corepack yarn` install, migrations to `0020`, seed; two test-side corrections in `backend/tests/test_checkpoint11_shop_page.py`; no product code | `fix/shop-page-tests` | 2026-12-11 05:00 | done, this commit |
 | AG-0126 | Perplexity Computer `/root` | The merge of #33 and its live verification: bundle identity and copy, the shop route going 404 to 401, the SPA route, health, adjacent admin routes. No code change | `main` | 2026-12-11 04:40 | done, this commit |
 | AG-0125 | Perplexity Computer `/root` | Live verification of `t4.up.railway.app` after Sam's testing request: health, SPA routes, admin-route gating, bundle identity and the absence of feature 3. No code change | `build/shop-page` | 2026-12-11 04:20 | done, this commit |
 | AG-0124 | Perplexity Computer `/root` | Admin Desk Relay Patch, feature 3: one page per shop - `backend/shop_history.py` (new), `GET /api/admin/shops/{shop_id}` in `admin_api.py`, `AdminShopPage.jsx` and its test, `adminGetShop` in `lib/shopsApi.js`, route plus a History link on the shop cards, `backend/tests/test_checkpoint11_shop_page.py`, `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/shop-page` | 2026-12-11 03:55 | done, this commit |
@@ -6373,3 +6375,60 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: feature 4 of the approved patch, the missed-demand signal, then feature 5, the shop readiness
   check. Still missing: an SMTP app password
+
+### AG-0127 — 2026-12-11 05:10 UTC — The shop page tests finally ran, and found two faults in themselves
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **Run the shop page tests in an environment with a
+  database and yarn**
+- Branch / base / HEAD: `fix/shop-page-tests`, branched from `main` `74f3942`. Not merged, not deployed
+- Checkpoint / authorisation: Sam's explicit request to run these tests in a working environment. No merge, no
+  deploy, no hosted database touched
+- Scope claimed: the environment (a local PostgreSQL 18 cluster, the backend's pinned requirements, the
+  frontend's `yarn.lock`), the runs below, the two test-side fixes they forced, and this record. **No product
+  code changed** - `backend/shop_history.py`, `admin_api.py` and `AdminShopPage.jsx` are exactly as deployed
+- Environment built, because every previous entry said it did not exist here:
+  - `postgresql` 18.7 installed from Ubuntu 26.04, cluster `18/main` online on 5432, role `tires` and database
+    `tires_test` created for this run only. Credentials are throwaway locals and are not in any file
+  - `pip install -r requirements.txt` completed (the pinned lock, Python 3.14), so `sqlalchemy`, `psycopg`,
+    `fastapi` and the rest are present
+  - `corepack yarn@1.22.22 install --frozen-lockfile` completed in 35s, so the frontend's own lockfile is
+    installed. `yarn` is still not on PATH; `corepack yarn@1.22.22 <command>` is the working form, exactly as
+    `README.md` says
+  - Schema built by the migration chain, `alembic upgrade head` through **`0020`**, then `python seed.py` for
+    the location directory (45 cities, 14 market groups). This is a local database, so nothing about the
+    hosted Supabase project changed
+- **The first run failed, 2 of 8, and both failures were defects in the tests I wrote, not in the product**:
+  - `test_counts_are_the_rows_that_make_them` asserted `asks_sent == 3` while building only two asked leads and
+    one that was never asked. The code was right and my arithmetic was wrong; the assertion now says 2 and
+    names why - two of three assigned leads were asked, the third never was
+  - `test_installs_count_what_came_in` inserted an `Install` without `statement_week_start`, which is
+    `NOT NULL`, so it raised `NotNullViolation` before any assertion ran. The fixture now sets it to the
+    Monday of the current week, which is what the column means
+  - Worth stating plainly: this is the failure mode the log kept flagging, and it landed where I predicted -
+    in the test harness, not the feature. Had these tests been trusted unrun, the counts test would have
+    reported a defect that did not exist
+- Results, after the fix, with real output:
+  - `cd backend && python -m pytest -n 0 -q tests/test_checkpoint11_shop_page.py` -> **8 passed in 0.92s**
+  - `cd frontend && CI=true corepack yarn@1.22.22 test --watchAll=false AdminShopPage AdminShopsPage` ->
+    **2 suites passed, 13 tests passed**
+  - Because the same missing environment left feature 2's tests unrun in AG-0122 and AG-0123, they were run
+    while it exists: `tests/test_checkpoint11_desk_pipeline.py` -> **7 passed**, and
+    `AdminPipelinePage AdminNav` -> **2 suites, 6 tests passed**. So the pipeline board's tests are green too,
+    which closes that open risk rather than leaving it to the next session
+- What was **not** run: the full backend and frontend suites. This session ran the four suites the log had
+  named as unexecuted, not the whole project, so the 20 pre-existing backend failures the log records are
+  neither confirmed nor cleared here
+- Files changed: `backend/tests/test_checkpoint11_shop_page.py` (the two test corrections), `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+- Commands run: `sudo apt-get install postgresql`, `pg_ctlcluster 18 main start`, `createdb`, `pip3 install -r
+  requirements.txt`, `corepack yarn@1.22.22 install --frozen-lockfile`, `python -m alembic upgrade head`,
+  `python seed.py`, the four `pytest` and `jest` runs above, `python3 scripts/agent_log_check.py`
+- Tests: **the shop page's 8 backend and 6 frontend tests pass**, once two faults in the tests themselves were
+  corrected; feature 2's 7 backend and its frontend suites also pass. The product code needed no change
+- Blockers / risks: the fixes are on a branch, so `main` still carries the two faulty tests until this is
+  merged - they are test-only, so the deployed build is unaffected, but the next session to run them from
+  `main` would see the same two false failures. The local cluster is disposable and not part of the repo
+- Decisions / approvals: test-only changes, on a branch, unmerged. Nothing deployed
+- Snapshot updated: yes
+- Next action: Sam's word on merging this test fix, which is what would put the corrected tests on `main`.
+  Then feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password

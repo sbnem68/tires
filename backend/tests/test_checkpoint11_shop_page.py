@@ -112,7 +112,7 @@ def test_counts_are_the_rows_that_make_them(client, session):
     body = client.get(f"/api/admin/shops/{shop.id}", headers=ADMIN).json()
     counts = body["history"]["counts"]
 
-    assert counts["asks_sent"] == 3, "three of the four assigned leads were asked"
+    assert counts["asks_sent"] == 2, "two of the three assigned leads were asked, the third never was"
     assert counts["quotes_sent"] == 2
     assert counts["quotes_accepted"] == 1, "sent is not accepted"
     assert counts["bookings"] == 1
@@ -172,9 +172,11 @@ def test_installs_count_what_came_in(client, session):
     shop = make_shop(session)
     lead = make_lead(session, shop, status="completed")
     quote = make_quote(session, lead, shop, accepted=True, status="accepted")
+    now = datetime.now(timezone.utc)
     session.add(Install(lead_id=lead.id, quote_id=quote.id, shop_id=shop.id, package_type="set_of_4",
                         tire_size=SIZE, install_value_cents=55900, referral_fee_cents=2500,
-                        completed_at=datetime.now(timezone.utc), is_demo=False))
+                        completed_at=now, statement_week_start=now - timedelta(days=now.weekday()),
+                        is_demo=False))
     session.flush()
 
     body = client.get(f"/api/admin/shops/{shop.id}", headers=ADMIN).json()
