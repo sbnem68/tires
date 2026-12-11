@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 01:55 by AG-0118 (**the two-load site is diagnosed and fixed on a branch, not yet deployed.** The host served the page HTML with no `Cache-Control` at all, and every deploy deletes the old bundle - `main.32e0fdbb.js` and `main.0f2dd6b0.js` both answer 404 today - so a browser reusing yesterday's page asks for a script that is gone and the app cannot start until the page is requested again. It is not an unstable server: 24 requests over two minutes were 24 x 200 with no deploy in flight. `server.py`'s static block is now `mount_site`, serving the page `no-cache, must-revalidate` (cheap, ETag 304) and the hashed bundle `immutable`; a stale bundle name stays a 404. Backend **20 failed, 581 passed** - the same 20 pre-existing failures plus five new passing tests, no regression; frontend not run because nothing in it changed. Branch `fix/site-cache-headers` from `main` `f8d7e09`, **unmerged and undeployed** - roadmap rule 18 makes that Sam's word. Also records the approved Admin Desk Relay Patch in `ROADMAP.md`'s change log, where it was missing. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 01:25 by AG-0117 (**the release gate is merged and the host is at `0020`.** Sam chose **Merge into main**, so `build/admin-desk-release-gate` merged as `4ec5120` and Railway redeployed; its start command ran `alembic upgrade head`, so migration `0020` is on the hosted database. `/api/health` answers 200 with `migration_revision: "0020"`, `environment: "staging"` and the console mailbox - the host was `0019` before, so the migration is evidenced, not assumed. The served bundle moved to `main.6bb391ae.js` and carries `Book and release`, `arrival reference`, `once your visit is booked` and `A shop has confirmed these tires`, while `call the shop directly` and `Book the visit` count zero - the release gate is the shipped build. **Not observed**: no quote was released on the host, which needs an admin token no session here holds, so the gate rests on the eight backend tests, the frontend tests and the bundle. Tests not re-run in this slice (documentation only); the merged tree ran **20 failed, 576 passed** and **310 across 29 suites** in AG-0116. Features 2-5 of the patch are still unbuilt. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 23:45 by AG-0116 (**the quote stops naming the shop until the desk books the visit.** Slice 1 of the approved Admin Desk Relay Patch, on `build/admin-desk-release-gate` from `main` `8674e30` - not merged, not deployed, hosted Supabase read-only. The leak the plan named is closed: `quotes.public_state` returned the shop's name, street, postal code and phone on the driver's page before any booking, and the quote email named the shop and told the driver to call it. `shop` is now `null` unless `lead.released_at` is set, so the information is absent from the payload rather than hidden; the payload gains `released`, `released_at`, `arrival_reference` and `area` (first three postal characters, never a guess). `book()` itself is the release: it stamps `released_at` once, mints a unique `T4T-` arrival reference, sends the driver where-to-go directions and the shop a heads-up with no driver contact, and records both events; a mail failure never reverses a booking. Migration **`0020_the_release_gate.py`** adds two nullable columns and a unique index, additively, with a rollback that drops exactly those. Backend **20 failed, 576 passed** - the same 20 pre-existing failures as before the slice (by-design refusals, four offer-photo 401s, one date-boundary flake), so no regression; frontend **310 across 29 suites** and the build compiles. **Features 2-5 of the plan are not built.** Open question for Sam: `offers.serialize_public_offer` still returns `shop_name`, so a driver who arrives on a specific offer card knows the shop before any quote exists - that weakens the gate for that inflow and changing it touches the approved CP6 display. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 19:40 by AG-0115 (**#29 is merged and the card is live on the host.** `main` is `66bf05e`; Railway redeployed, and during the restart `/api/health` answered 502 before returning 200 with `0019`, `environment: "staging"` and the console mailbox. The deployed bundle moved from `main.0f2dd6b0.js` to `main.32e0fdbb.js` and carries "Your shop details", "There is no email on file" and "Check or change", so the card is the shipped build and not a cached one. `GET /api/shop/<token>` now carries `profile` with `has_email` false, `has_address` and `has_phone` true, capacity 4. The save path was walked on the host, through the same `POST /profile` the card posts to: an email returned 200 and flipped `has_email` true and the step 0 -> 1, clearing it returned 200 and `has_email` false, and the step was set back to 0 by SQL so the row is exactly as AG-0114 created it. **Not observed**: `/api/admin/nudges/due` needs an admin token this session does not hold, so the reason moving from `no email address` to `nothing waiting on this shop` is asserted by the code path and its three tests, not seen on the host. Still missing: an SMTP app password)
@@ -5880,3 +5881,57 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: feature 2 of the approved patch - the desk pipeline view - then 3, 4 and 5. Sam also owes a
   decision on `serialize_public_offer`'s `shop_name`, and an SMTP app password before any driver email is real
+
+### AG-0118 — 2026-12-10 20:55 EST (01:55 UTC, 2026-12-11) — The site stops needing two loads, and the desk patch is recorded in the roadmap
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "fix the issue of when i place the link for the
+  site in a browser i need to do it 2x before it loads" and "review the entire roadmap and current state.
+  are we on track"
+- Branch / base / HEAD: `fix/site-cache-headers`, branched from `main` at `f8d7e09`. **Not merged and not
+  deployed**: the roadmap's rule 18 makes a deploy Sam's explicit approval, and this session has it for
+  the release gate, not for this
+- Checkpoint / authorisation: a defect in the deployed serving layer, fixed inside the existing approved
+  work. No new feature, no schema change, no scope claimed beyond the cache policy on the built site and
+  the missing roadmap record of the approved desk patch
+- Scope claimed: `backend/server.py` static serving, one new test file, and a `ROADMAP.md` change-log entry
+  recording the Admin Desk Relay Patch that Sam approved. Nothing else touched
+- The diagnosis, with the evidence that makes it a diagnosis and not a guess:
+  1. The page HTML carried **no `Cache-Control` at all** on the host - only `etag` and `last-modified` -
+     so a browser is free to reuse it without asking (RFC 9111 heuristic freshness)
+  2. Every deploy renames the bundle and **deletes the old one**: `main.32e0fdbb.js` -> **404** and
+     `main.0f2dd6b0.js` -> **404** on the host today, while `main.6bb391ae.js` -> 200. So a cached page
+     points at a script that is gone, the app cannot start, and the only way out is to request the page
+     again and get a fresh one - which is exactly the reported "twice"
+  3. It is not a flaky server: **24 requests over two minutes were 24 x 200**, no 502s and no slow answers,
+     with no deploy in flight. And `AG-0025` had already recorded the same symptom once ("the first
+     browser load after the deploy still ran the old bundle from cache") without fixing the cause
+- What was done: the static block in `server.py` became `mount_site(target, root)`, the same behaviour
+  plus an explicit policy. The page and anything served in its place answer
+  `Cache-Control: no-cache, must-revalidate`, so the browser revalidates every load and its ETag makes
+  that a cheap 304. The hashed bundle under `/static/` answers
+  `public, max-age=31536000, immutable`, which is safe precisely because the name changes with the
+  content. A stale bundle name stays a 404 rather than being answered with the page
+- Files changed: `backend/server.py`, `backend/tests/test_checkpoint11_static_cache.py` (new, 5 tests),
+  `ROADMAP.md` (change-log entry for the approved Admin Desk Relay Patch, which was not recorded there),
+  plus this log and `WORKSPACE_STATE.md`
+- Commands run: `curl` with `-D` on the host to read the headers; `curl` on three bundle names to prove the
+  old ones 404; a 24-request burst five seconds apart to rule out an unstable server; `python3 -m pytest
+  tests/test_checkpoint11_static_cache.py -q`; the full `python3 -m pytest -q`; `python3
+  scripts/agent_log_check.py`
+- Tests: backend **20 failed, 581 passed** - the same 20 pre-existing failures as before this slice, with
+  five new passing tests, so no regression. The five assert the page is revalidated, a deep link gets the
+  page with the same policy, the bundle is cached hard, a stale bundle name stays a 404 and is not answered
+  with HTML, and `/api/...` is never answered with the page. Frontend **not run**: nothing in it changed
+- Blockers / risks: **the live site still behaves as before until this is deployed**, because deploying
+  needs Sam's word. One consequence worth stating plainly: a browser that already holds a stale page from
+  an earlier deploy may still need one reload after the fix ships - the fault is removed for every deploy
+  after that one. Docs-only commits also redeploy the host and open a short window where the first request
+  fails; that is Railway, not this code, and it is why several pushes in an hour feel like a site that
+  needs two loads
+- Decisions / approvals: fixed at the serving layer rather than by adding a version query or a service
+  worker, because the header is the smallest thing that removes the cause for every future deploy. The
+  roadmap change log now records the Admin Desk Relay Patch that Sam approved, which it did not before,
+  so the next agent reading the canonical document sees the scope rather than only the log
+- Snapshot updated: yes
+- Next action: Sam's approval to merge `fix/site-cache-headers` and deploy it; then verify the two headers
+  on `t4.up.railway.app` and load the site once to confirm. Features 2-5 of the desk patch remain unbuilt

@@ -135,26 +135,49 @@ app.add_middleware(
 # A single-service deployment (the preview on Railway) sets STATIC_DIR to the built React
 # bundle. The same process then answers the site and the API from one origin, so the
 # browser's relative /api calls resolve with no CORS and no second host to keep in sync.
-# Left unset, this block does nothing: local development keeps using the dev server proxy.
-_static_root = os.environ.get("STATIC_DIR", "").strip()
-if _static_root and os.path.isdir(_static_root):
+# Left unset, this does nothing: local development keeps using the dev server proxy.
+#
+# The cache policy is not decoration. Every deploy renames `main.<hash>.js` and deletes the old
+# one, so a browser that keeps `index.html` from the previous deploy asks for a script that now
+# 404s: the site appears not to load until the page is requested a second time, and every deploy
+# brings the fault back. So the HTML is revalidated on every request - cheap, because its ETag
+# answers 304 - while the hashed bundle is cached hard, which is safe precisely because its name
+# changes with its content. A stale bundle name stays a 404 rather than being answered with HTML.
+_HTML_CACHE = "no-cache, must-revalidate"
+_ASSET_CACHE = "public, max-age=31536000, immutable"
+
+
+def mount_site(target, root: str) -> None:
+    """Serve a built React bundle from `root`, with a cache policy that survives a deploy."""
     from fastapi.staticfiles import StaticFiles
     from starlette.responses import FileResponse
 
-    _asset_dir = os.path.join(_static_root, "static")
-    if os.path.isdir(_asset_dir):
-        app.mount("/static", StaticFiles(directory=_asset_dir), name="static")
+    asset_dir = os.path.join(root, "static")
+    if os.path.isdir(asset_dir):
+        target.mount("/static", StaticFiles(directory=asset_dir), name="static")
 
-    _static_root_abs = os.path.abspath(_static_root)
-    _index_file = os.path.join(_static_root_abs, "index.html")
+        @target.middleware("http")
+        async def _hashed_assets_are_immutable(request, call_next):
+            response = await call_next(request)
+            if request.url.path.startswith("/static/") and "cache-control" not in response.headers:
+                response.headers["cache-control"] = _ASSET_CACHE
+            return response
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    root_abs = os.path.abspath(root)
+    index_file = os.path.join(root_abs, "index.html")
+
+    @target.get("/{full_path:path}", include_in_schema=False)
     def serve_site(full_path: str):
         """Serve a built file when it exists, otherwise let the React router take over."""
         if full_path.startswith(("api/", "static/")):
             raise HTTPException(status_code=404, detail="Not found")
         if full_path:
-            candidate = os.path.abspath(os.path.join(_static_root_abs, full_path))
-            if candidate.startswith(_static_root_abs + os.sep) and os.path.isfile(candidate):
-                return FileResponse(candidate)
-        return FileResponse(_index_file)
+            candidate = os.path.abspath(os.path.join(root_abs, full_path))
+            if candidate.startswith(root_abs + os.sep) and os.path.isfile(candidate):
+                return FileResponse(candidate, headers={"Cache-Control": _HTML_CACHE})
+        return FileResponse(index_file, headers={"Cache-Control": _HTML_CACHE})
+
+
+_static_root = os.environ.get("STATIC_DIR", "").strip()
+if _static_root and os.path.isdir(_static_root):
+    mount_site(app, _static_root)
