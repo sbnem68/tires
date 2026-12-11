@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 03:50 by AG-0123 (**the pipeline board is merged and live.** Sam said **Merge PR #32 and deploy it to Railway**, so `build/desk-pipeline` merged as `d59e301` and Railway rebuilt the image. The served bundle moved `main.2a204f89.js` -> **`main.31798156.js`** and contains "Every request in the stage it stands in" and `pipeline-card`, so the board is the shipped build and not a cached one. `/api/admin/pipeline` answers **401** without a token - the route exists and is gated - and `/admin/pipeline` answers **200**, so the SPA route is served. One **502** window was observed mid-swap, which is Railway's normal behaviour and not a fault in this code. `/api/health` -> **200**, `migration_revision: "0020"`, `environment: "staging"`, console mailbox: this merge carried no migration, so the schema is unchanged. **Not observed**: no authenticated board payload was read, because no session here holds an admin token, so the columns and cards rest on the new tests, which were **not executed** (no `DATABASE_URL`, no backend dependencies, no `yarn` in this clone). Next action: feature 3 of the patch, one page per shop. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:05 by AG-0122 (**the desk has a pipeline board on a branch, not deployed.** Feature 2 of the approved Admin Desk Relay Patch: `backend/pipeline.py` buckets every request by its own `status` - New, Matched, Quoted, Booked, Came in, Lost, Needs a look - oldest first inside each column, with a measured `age_minutes`, a per-column count and the age of the oldest card. `GET /api/admin/pipeline` is read-only and returns no contact detail at all, so the board can be shown on a second screen; a card links to the lead's own panel because a lead is still edited in one place. `AdminPipelinePage.jsx` renders it, linked second in the nav and noted in `docs/ADMIN_DESK_UI_PLAN.md`, which also plans the offers table that replaces the 18,750px card list, the Today priority strip, the two-pane requests screen and the shop hub's next three moves. Branch `build/desk-pipeline` from `main` `d994589`; **not merged, not deployed**. **Tests not run**: this clone has no `DATABASE_URL`, no backend Python dependencies and no `yarn` (command not found), so only `py_compile` and the log contract were run - stated in the entry and the commit. Next action: review the branch, then feature 3, one page per shop. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 02:35 by AG-0121 (**the shop-name rule is live.** Sam answered the deploy question with **Merge and deploy now**, so `fix/shop-name-rule` merged as `d994589` and Railway rebuilt. The served bundle moved `main.6bb391ae.js` -> **`main.2a204f89.js`** and carries "are sent as soon as we book your visit" and "The address and phone for", with the superseded "once your visit is booked" at **0** - the shipped build is the name-visible, street-withheld rule. `/` and the bundle keep their AG-0118 cache headers, and `/api/health` is 200 at `0020`. **Correction to my own method**: the first health poll returned 200 within seconds because the old container was still serving, not because the deploy had landed; only the bundle name changing proves a deploy, and that took about 60 seconds. Not observed: no host quote payload (no live token), and mail is still console-only, so no driver email has ever been delivered. Tests not run in this slice (docs only); the merged tree ran backend **20 failed, 581 passed** and frontend **311 across 29 suites** in AG-0120)
 - Updated (UTC): 2026-12-11 02:05 by AG-0120 (**the gate now protects the street, not the shop's name.** Sam delegated the open question with "proceed with which you think is best for the projects progress", and both options put to him turned out wrong: the name was already public on every offer card (`serialize_public_offer` returns `shop_name`, seen live in AG-0119), so hiding it protected nothing, and the middle rule - show it only when the driver picked the offer - cannot be computed because `quotes._offer()` falls back to the shop's cheapest agreed set, leaving `quote.offer_id` set either way. The shop is now named on the quote page and in the quote email from the start, while the street, postal code, phone, counter contact and arrival reference stay behind `lead.released_at` and stay **absent from the payload** - `public_state` returns `{"name": ...}` before the release and the full shop object after it. `QuotePage.jsx` gates address, phone, contact, reference and the accepted-panel copy on `released`. Five tests that asserted the old name-hiding were rewritten to the rule that now holds and one frontend test is new. Backend **20 failed, 581 passed** - the same 20 pre-existing failures as AG-0118 and AG-0119, no regression; frontend **311 across 29 suites**; build compiles. Branch `fix/shop-name-rule` from `main` `6b9141e`. Still missing: an SMTP app password, so no driver email has ever been delivered)
@@ -309,7 +310,8 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0122 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 2: the desk pipeline view - `backend/pipeline.py` (new), `GET /api/admin/pipeline` in `admin_api.py`, `AdminPipelinePage.jsx`, `lib/pipelineApi.js`, nav link and route, their tests, and `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/desk-pipeline` | 2026-12-11 03:00 | in progress, this commit |
+| AG-0123 | Perplexity Computer `/root` | The merge of #32 and its live verification: bundle copy, health, the gated route. No code change | `main` | 2026-12-11 03:50 | done, this commit |
+| AG-0122 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 2: the desk pipeline view - `backend/pipeline.py` (new), `GET /api/admin/pipeline` in `admin_api.py`, `AdminPipelinePage.jsx`, `lib/pipelineApi.js`, nav link and route, their tests, and `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/desk-pipeline` | 2026-12-11 03:00 | done, pushed as `3b97725`, merged as `d59e301` |
 | AG-0121 | Perplexity Computer `/root` | The merge of `fix/shop-name-rule` and the live verification: bundle copy, cache headers, health. No code change | `main` | 2026-12-11 02:35 | done, this commit |
 | AG-0120 | Perplexity Computer `/root` | The shop-name rule on the quote: `quotes.public_state` and `send_link`, `notifications.driver_quote_text`, `QuotePage.jsx`, and the five backend tests plus one frontend test that asserted the superseded name-hiding. No schema change, no other desk feature | `fix/shop-name-rule` | 2026-12-11 02:05 | done, this commit |
 | AG-0116 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 1: the release gate - `quotes.py` (`public_state`, `book`), `models.py` + migration `0020` (`released_at`, `arrival_reference`), `notifications.py` release/booking copy, `QuotePage.jsx`, `LeadQuotePanel.jsx`, and their tests. No other desk feature in this slice | `build/admin-desk-release-gate` | 2026-12-10 23:00 | done, pushed with its entry AG-0116 |
@@ -6171,3 +6173,51 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: run the two commands above in an environment with dependencies, review the branch, then merge on
   Sam's word; after that, feature 3 of the patch, one page per shop, which `docs/ADMIN_DESK_UI_PLAN.md` places
   with the Shops screen. Still missing: an SMTP app password, so no driver email has ever been delivered
+
+### AG-0123 — 2026-12-11 03:50 UTC — The pipeline board is merged and live, and the bundle proves it
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **Merge PR #32 and deploy it to Railway**
+- Branch / base / HEAD: `main`, now `d59e301`, the merge commit of `build/desk-pipeline` (head `3b97725`)
+  into `ad94c2f`. The branch is kept
+- Checkpoint / authorisation: Sam's explicit deploy approval, naming both the merge and Railway. Roadmap rule
+  18 satisfied by that word, given after the deploy consequence had been put in front of him in AG-0122's
+  handoff and the answer two turns earlier
+- Scope claimed: the merge, the live verification below, and this record. No code change after the merge
+- What was done: `gh pr merge 32 --merge` -> `d59e301`, pulled to `main`, pushed. Railway rebuilt the image.
+  The merge carries no migration, so the schema stays at `0020`
+- Verified on the host, with real output:
+  - The served bundle moved from `main.2a204f89.js` to **`main.31798156.js`** and carries the board's own
+    copy: "Every request in the stage it stands in" counts **1**, and `pipeline-card` counts **1**. So the
+    build that shipped is this slice, not a cached earlier one
+  - `/api/admin/pipeline` answers **401** without a token: the route is present and closed, which is what a
+    new admin route should say to an anonymous caller
+  - `/admin/pipeline` answers **200**, so the SPA route resolves instead of 404-ing through the catch-all
+  - `/api/health` -> **200**, `database: connected`, `migration_revision: "0020"`, `environment: "staging"`,
+    `email: {"transport": "console", "delivers": false}`
+  - One **502** ("Application failed to respond") was observed during the swap, then health returned 200.
+    That is Railway's container swap, recorded here so the next agent does not read it as a regression
+- What was **not** observed, and is therefore not claimed: no authenticated board payload was read, because
+  no session here holds an admin token. So the seven columns, the counts and the card contents rest on the
+  new tests and the shipped bundle string, not on a host response. The stage labels ("Needs a look" among
+  them) come from the API, not the bundle, so their absence from the bundle is expected and not evidence
+  either way
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `ROADMAP.md`. Nothing in `backend/` or `frontend/`
+  after the merge
+- Commands run: `gh pr merge 32 --merge`, `git pull --ff-only`, a bounded poll of `/` for the bundle name and
+  `/api/health` for the revision, `curl` on the new bundle with `grep -c -F` for each string above, `curl -o
+  /dev/null -w` for the 401 and the 200, `python3 scripts/agent_log_check.py`
+- Tests: **not run in this slice** - documentation and merge only, no code change. The branch's own tests were
+  never executed either: this clone has no `DATABASE_URL`, no backend Python dependencies and no `yarn`, which
+  AG-0122 records plainly. What was checked before the merge is that every changed Python file compiles and
+  every changed JSX file parses; that is syntax, not behaviour
+- Blockers / risks: the unexecuted tests remain the real risk on this feature, and they now sit on `main`. The
+  first session with a working environment should run `cd backend && python -m pytest -n 0 -q
+  tests/test_checkpoint11_desk_pipeline.py` and `cd frontend && CI=true yarn test --watchAll=false
+  AdminPipelinePage AdminNav`, and treat any failure as new rather than pre-existing. The board reads at most
+  200 leads with `truncated` saying so; a very long history needs paging later. Mail is still console-only, so
+  nothing in this relay has ever reached a driver's inbox
+- Decisions / approvals: merged and deployed on Sam's explicit word. The feature branch is kept, matching
+  AG-0115, AG-0117, AG-0119 and AG-0121
+- Snapshot updated: yes
+- Next action: feature 3 of the approved patch, one page per shop, which `docs/ADMIN_DESK_UI_PLAN.md` places
+  with the Shops screen; then features 4 and 5. Still missing: an SMTP app password
