@@ -111,8 +111,8 @@ Restructure into three groups, in the operator's order of concern:
 3. **Not started** — intake link issued, nothing filled in.
 
 Each row keeps the intake link, the receipt action and the demand figure; nothing is removed, only
-grouped. This is where a shop's own history should eventually be readable as one shop (feature 3 of the
-approved patch), which is the same grouping taken one level down.
+grouped. Feature 3 of the approved patch, one page per shop, is now delivered at `/admin/shops/:shopId`
+and linked from every row here; the grouping above is that same idea taken one level up.
 
 ### 6. Shops to call — one job per screen
 
@@ -170,7 +170,7 @@ the desk does that work.
 | 2 | Offers table with row expansion, import collapsed | S | The 18,750px page is the worst screen in the product |
 | 3 | Today priority strip and one primary action | S | Makes the desk's own order visible |
 | 4 | Requests two-pane, status chips | M | Same vocabulary as the pipeline, one list less |
-| 5 | Shops grouping (and feature 3, one page per shop) | M | Pairs with the approved patch's next feature |
+| 5 | Shops grouping (feature 3, one page per shop, already delivered at `/admin/shops/:shopId`) | M | Pairs with the approved patch's next feature |
 | 6 | Shop hub: bookmark line, resend link, "how am I doing", counter card | M | The client-facing half of the same question |
 | 7 | Prospects daily call list | S | Turns 1,500 rows into a morning |
 
@@ -183,5 +183,7 @@ Every slice obeys the same three rules: tokens before inline styles, no invented
   ordering and density, which are countable on the screen.
 - The 18,750px measurement is of `/admin/offers` on the hosted demo data as captured on 2026-12-10; a
   different data set changes the height, not the cause.
-- Feature 3 (one page per shop), feature 4 (missed-demand signal) and feature 5 (shop readiness check)
-  of the approved Admin Desk Relay Patch remain unbuilt; items 5 and 6 above say where they fit.
+- Feature 4 (missed-demand signal) and feature 5 (shop readiness check) of the approved Admin Desk Relay
+  Patch remain unbuilt; items 5 and 6 above say where they fit. Feature 3 (one page per shop) is
+  delivered at `/admin/shops/:shopId`, read-only, with its counts defined beside the queries that make
+  them in `backend/shop_history.py`.

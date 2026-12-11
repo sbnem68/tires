@@ -11,6 +11,10 @@ const admin = (token) => ({ headers: { Authorization: `Bearer ${token}` } });
 export const adminListShops = (token, { city = "", status = "" } = {}) =>
   axios.get(`${API}/admin/shops`, { ...admin(token), params: { city, status } }).then((r) => r.data);
 
+// One shop with its history: counts, open requests, recent prices and the activity trail. Read-only.
+export const adminGetShop = (token, shopId) =>
+  axios.get(`${API}/admin/shops/${shopId}`, admin(token)).then((r) => r.data);
+
 // Capacity and status in one call. `status: "active"` is the launch switch; it publishes nothing.
 export const adminUpdateShop = (token, shopId, body) =>
   axios.patch(`${API}/admin/shops/${shopId}`, body, admin(token)).then((r) => r.data);

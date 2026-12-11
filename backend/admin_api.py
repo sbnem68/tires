@@ -35,6 +35,7 @@ import prospects as prospect_rules
 import receipt as receipt_rules
 import quotes as quote_rules
 import routing
+import shop_history
 import throttle
 import visits as visit_rules
 
@@ -821,6 +822,24 @@ def list_shops(city: str = Query("", max_length=120), status: str = Query("", ma
     out = [_shop_row(session, shop, now) for shop in shops]
     return {"shops": out, "count": len(out),
             "window_days": offers.FRESHNESS_WINDOW_DAYS, "checked_at": now.isoformat()}
+
+
+@router.get("/shops/{shop_id}")
+def get_shop(shop_id: UUID, session: Session = Depends(get_session)):
+    """One shop, with its whole history readable as one shop.
+
+    The supply list says what is live; this says what happened. Counts are defined in
+    `shop_history` beside the query that makes each one, so the screen cannot show a number whose meaning
+    lives only in the operator's head. Read-only: the two things an operator may change about a shop
+    (capacity and status) stay on the list, where they already have a control and a confirmation.
+    """
+    shop = session.scalar(
+        select(Shop).options(joinedload(Shop.city), joinedload(Shop.offers)).where(Shop.id == shop_id)
+    )
+    if shop is None:
+        raise HTTPException(status_code=404, detail="Shop not found")
+    now = datetime.now(timezone.utc)
+    return {**_shop_row(session, shop, now), "history": shop_history.history(session, shop, now)}
 
 
 @router.patch("/shops/{shop_id}")

@@ -1596,8 +1596,13 @@ Use this template for future entries:
   serving-layer cache fix, deployed in AG-0119. **Feature 2, the desk pipeline view, is built, merged and deployed** (AG-0122 to
   AG-0123): `backend/pipeline.py` and `GET /api/admin/pipeline` bucket every request by its own status,
   oldest first, and `AdminPipelinePage.jsx` renders the board at `/admin/pipeline`; the live bundle
-  `main.31798156.js` carries it. `docs/ADMIN_DESK_UI_PLAN.md` plans the rest of the admin and shop-facing
-  interface work. **Features 3 to 5 are not built.**
+  `main.31798156.js` carries it. **Feature 3, one page per shop, is built on `build/shop-page` and not
+  merged** (AG-0124): `backend/shop_history.py` defines each of the page's counts beside the query that
+  makes it, `GET /api/admin/shops/{shop_id}` returns a shop's row with its history, and
+  `AdminShopPage.jsx` renders it at `/admin/shops/:shopId`, linked from every card on the Shops screen. It
+  is read-only - capacity and status keep their single control on the list, and a lead is still edited only
+  on its own panel. `docs/ADMIN_DESK_UI_PLAN.md` plans the rest of the admin and shop-facing interface work.
+  **Features 4 and 5 are not built.**
 
 ## 9. Agent Session Protocol
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import { adminIssueIntakeLink, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
 import { readAdminToken } from "@/lib/adminSession";
@@ -91,6 +91,13 @@ function ShopCard({ shop, token, highlighted, onChanged }) {
           {shop.name}
           <span className="ml-2 text-sm font-normal text-muted-foreground">{shop.city || ""}</span>
         </h2>
+        <Link
+          to={`/admin/shops/${shop.id}`}
+          className="t4t-focus text-xs font-medium text-muted-foreground underline hover:text-foreground"
+          data-testid="admin-shop-history-link"
+        >
+          History
+        </Link>
         <span className="text-xs font-medium text-muted-foreground" data-testid="admin-shop-counts">
           {shop.showing} of {shop.active_offers} published price{shop.active_offers === 1 ? "" : "s"}{" "}
           showing to drivers
