@@ -116,9 +116,10 @@ def test_the_driver_is_emailed_the_link_and_the_price(client, session, outbox):
     assert message["to"] == "dana@example.com"
     assert f"/q/{quote.public_token}" in message["body"]
     assert "$565.00" in message["body"]
-    # The shop is not named before the visit is booked: a name is enough to find a street, and the
-    # driver must not be able to walk in before the shop expects them (AG-0116).
-    assert "Bytown Commercial Tires" not in message["body"]
+    # The shop is named and the street is not (AG-0120): the driver picked this offer from a card
+    # that carried the name, and what must not reach them before the shop expects them is the
+    # address and the phone.
+    assert "Bytown Commercial Tires" in message["body"]
     assert "3165 Swansea Crescent" not in message["body"]
     assert "we book your visit" in message["body"]
     assert "225/45R17" in message["body"]

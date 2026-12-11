@@ -33,6 +33,10 @@ const quote = (overrides = {}) => ({
     phone: "+16135550100",
     counter_contact_name: "Marc",
   },
+  // Pre-release: the name is there, the location is not (AG-0120).
+  released: false,
+  released_at: null,
+  arrival_reference: null,
   city: "Ottawa",
   inclusions: [
     { label: "The tires", included: true },
@@ -77,15 +81,17 @@ const render = async () => {
 
 const text = () => container.textContent;
 
-test("shows the set, the all-in price and where to go", async () => {
+test("shows the set, the all-in price and the shop", async () => {
   axios.get.mockResolvedValueOnce({ data: quote() });
   await render();
   expect(axios.get).toHaveBeenCalledWith(`/api/public/quotes/${token}`);
   expect(text()).toContain("$565.00");
   expect(text()).toContain("Set of 4");
   expect(text()).toContain("225/45R17");
+  // The shop is named from the start; the street waits for the booking (AG-0120).
   expect(text()).toContain("Bytown Commercial Tires");
-  expect(text()).toContain("3165 Swansea Crescent");
+  expect(text()).not.toContain("3165 Swansea Crescent");
+  expect(text()).toContain("Ottawa");
   expect(container.querySelector('[data-testid="quote-accept"]')).not.toBeNull();
 });
 
@@ -233,7 +239,7 @@ test("the page stores nothing in the browser and sets no cookie", async () => {
 });
 
 test("shows the shop's phone readably and calls the time the shop's, not the driver's", async () => {
-  axios.get.mockResolvedValueOnce({ data: quote() });
+  axios.get.mockResolvedValueOnce({ data: quote({ released: true, released_at: "2026-12-10T18:00:00+00:00" }) });
   await render();
   // The number the shop gave us is shown the way a person would say it, not as raw digits.
   expect(container.querySelector('[data-testid="quote-phone"]').textContent).toBe("(613) 555-0100");
@@ -275,7 +281,7 @@ test("says nothing about notice once the shop has named a time", async () => {
     .toContain("Friday, December 11");
 });
 
-test("keeps the shop to itself until the desk books the visit", async () => {
+test("keeps where the shop is to itself until the desk books the visit", async () => {
   axios.get.mockResolvedValueOnce({ data: quote({
     shop: null, released: false, released_at: null, arrival_reference: null,
     area: "K1G", checked: { confirmed_at: "2026-12-09T14:12:00+00:00", confirmed_by: "shop", note: null },
@@ -287,10 +293,33 @@ test("keeps the shop to itself until the desk books the visit", async () => {
   expect(container.querySelector('[data-testid="quote-shop"]')).toBeNull();
   expect(container.querySelector('[data-testid="quote-area"]').textContent).toContain("K1G");
   expect(container.querySelector('[data-testid="quote-release-note"]').textContent)
-    .toContain("once your visit is booked");
+    .toContain("as soon as we book your visit");
   // The quote is still decidable: the set and the price are there.
   expect(text()).toContain("$565.00");
   expect(container.querySelector('[data-testid="quote-accept"]')).not.toBeNull();
+});
+
+test("names the shop but keeps the street back until the visit is booked", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({
+    shop: { name: "Bytown Commercial Tires" }, released: false, released_at: null,
+    arrival_reference: null, area: "K1G",
+  }) });
+  await render();
+  // No shop records all its data at once: the name comes through, nothing else does.
+  expect(container.querySelector('[data-testid="quote-shop"]').textContent)
+    .toBe("Bytown Commercial Tires");
+  expect(text()).not.toContain("3165 Swansea Crescent");
+  expect(text()).not.toContain("K1G 3W5");
+  expect(text()).not.toContain("(613) 555-0100");
+  expect(text()).not.toContain("Marc");
+  expect(container.querySelector('[data-testid="quote-phone"]')).toBeNull();
+  expect(container.querySelector('[data-testid="quote-address"]')).toBeNull();
+  expect(container.querySelector('[data-testid="quote-contact"]')).toBeNull();
+  expect(container.querySelector('[data-testid="quote-arrival-reference"]')).toBeNull();
+  // It says when the rest arrives, and names the shop it is coming from.
+  expect(container.querySelector('[data-testid="quote-release-note"]').textContent)
+    .toContain("Bytown Commercial Tires");
+  expect(text()).toContain("$565.00");
 });
 
 test("names the shop, the street and the arrival reference once released", async () => {

@@ -504,11 +504,13 @@ def send_link(session: Session, quote: Quote) -> dict:
         raise QuoteError("The driver has already accepted this quote.", 409)
 
     city = session.get(City, lead.requested_city_id)
+    shop = session.get(Shop, quote.shop_id)
     offer = session.get(ShopOffer, quote.offer_id) if quote.offer_id else None
-    # No shop name is passed: the message that carries the quote must not name the shop before the
-    # visit is booked. The release message is the one that does.
+    # The shop is named: the driver reached this quote from an offer card that carried it, and a
+    # quote that will not say which shop confirmed the price is a worse product, not a safer one.
+    # The address and the phone are what wait for the booking, and the copy says so.
     delivery = notifications.send_driver_quote(
-        lead, quote, city.name if city else "",
+        lead, quote, shop.name if shop else "the shop", city.name if city else "",
         city.timezone if city and city.timezone else "America/Toronto",
         inclusions=inclusions(offer), checked=checked(session, lead))
 
@@ -687,10 +689,13 @@ def released(lead: Optional[Lead]) -> bool:
 def public_state(session: Session, quote: Quote) -> dict:
     """What the driver sees. No lead contact details, no other shops, no pipeline state.
 
-    Until the visit is booked the shop is not named, its street is not given and its phone does not
-    appear: the page carries the set, the price, the city and the general area, and says plainly that
-    the exact location follows the booking. That is the product model, not a display choice - a
-    driver who learns the address early can walk in before the shop expects them.
+    The shop is named. The street, the postal code, the phone, the person at the counter and the
+    arrival reference are not: those arrive when the desk books the visit. That is the product model
+    in `ROADMAP.md` section 1a, and the line is drawn at location rather than identity on purpose.
+    The driver reached this quote from an offer card that already carried the shop's name, so a page
+    that answered "which shop?" with "a shop" would be a worse product without being a safer one -
+    and it would take the one trust signal away at the moment the driver decides. What actually
+    protects the shop is that nobody learns the street before the shop expects a visit.
     """
     lead = session.get(Lead, quote.lead_id)
     if lead is not None:
@@ -725,18 +730,22 @@ def public_state(session: Session, quote: Quote) -> dict:
         "expires_at": expires_at.isoformat() if expires_at else None,
         "expires_in_seconds": seconds_left,
         "accepted_at": _aware(quote.accepted_at).isoformat() if quote.accepted_at else None,
-        # The gate. `released` is the desk's booking, never the page's guess: with it false the
-        # `shop` key is null and no name, street, postal code or phone is in the payload at all, so
-        # the information is absent rather than merely hidden by the screen.
+        # The gate. `released` is the desk's booking, never the page's guess. Before it, the shop
+        # object carries the name and nothing else, so the street, the postal code, the phone and
+        # the person at the counter are absent from the payload rather than merely hidden by the
+        # screen - and the arrival reference, which is what ties a visit to the referral, is absent
+        # too. After it, the same object carries everything the driver needs to arrive.
         "released": is_released,
         "released_at": _aware(lead.released_at).isoformat() if is_released else None,
         "arrival_reference": lead.arrival_reference if is_released else None,
-        "shop": None if (shop is None or not is_released) else {
-            "name": shop.name, "address": shop.address, "postal_code": shop.postal_code,
-            "phone": shop.phone, "counter_contact_name": quote.counter_contact_name
-            or shop.counter_contact_name,
-        },
-        # What a driver may see before the release: where, roughly, without naming the shop.
+        "shop": None if shop is None else (
+            {
+                "name": shop.name, "address": shop.address, "postal_code": shop.postal_code,
+                "phone": shop.phone, "counter_contact_name": quote.counter_contact_name
+                or shop.counter_contact_name,
+            } if is_released else {"name": shop.name}
+        ),
+        # Where, roughly, before the release: the first three postal characters, never a guess.
         "area": area_of(shop),
         "city": city.name if city else None,
         # The shop's pictures of the set, so the driver sees what they are agreeing to.
