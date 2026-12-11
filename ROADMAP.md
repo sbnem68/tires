@@ -1573,6 +1573,28 @@ Use this template for future entries:
   deployed. Supabase is at `0010` with RLS off, so `0012` is proved but unapplied until that project's
   database URL is supplied; SMTP is console-only and SMS remains blocked outside code.
 
+### 2026-12-10 — The Admin Desk Relay Patch, and the release gate (AG-0116 to AG-0118)
+
+- Checkpoint: 9 and 11 — the quote, booking and operator desk area. Requested directly by Sam in the
+  working thread rather than through a checkpoint gate.
+- Type: Scope addition, approved by Sam: "looks good lets build it. make sure its in line with what
+  currently is in the repo, and if not, make sure you wire it as enhancements where see fit. i do not want
+  to add things that are unnecessary ... i approve the build of the patches to start".
+- Reason: the desk is where the product's promise is either kept or broken, and three things in it did not
+  serve it. The quote named the shop, its street and its phone before anything was booked, so a driver
+  could arrive at a shop that was not expecting them - the exact opposite of the model in section 1a. The
+  desk had no single view of where each lead stood, so chasing was a memory exercise. And a shop's history
+  was spread across a lead at a time rather than being readable as one shop.
+- Impact: five features were approved - the release gate, a pipeline view, one page per shop, a
+  missed-demand signal, and a shop readiness check - wired where they fit the existing architecture, with
+  no deposits, no text messages, no tracking, email as the only channel, demo data kept labelled and out of
+  real figures, and the database change additive only.
+- Status: **feature 1, the release gate, is built, merged and deployed** (AG-0116 to AG-0117): migration
+  `0020` (`leads.released_at`, `leads.arrival_reference`), `quotes.public_state` gates the shop on the
+  release, `quotes.book()` releases the driver with an arrival reference and sends both messages, and the
+  driver's page and the desk panel follow. Host verified at `0020` with the new bundle. **Features 2 to 5
+  are not built.** AG-0118 adds a serving-layer cache fix, still undeployed pending Sam's word.
+
 ## 9. Agent Session Protocol
 
 **At the start of every session**
