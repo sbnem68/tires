@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 04:25 by AG-0125 (**the live build is tested, and feature 3 is measurably not on it.** Sam asked for everything to be tested against `t4.up.railway.app`; this slice is read-only probing plus this record, no code change. `/api/health` is **200** at `0020`, `staging`, console mail. `/`, `/admin/shops` and `/admin/pipeline` are **200**; `/api/admin/pipeline`, `/api/admin/shops` and `/api/admin/leads` are **401**, so the admin routes are present and closed. The page references `/static/js/main.31798156.js` (910,298 bytes) and that bundle carries "Every request in the stage it stands in" and `pipeline-card` once each, so the live build is feature 2's. **Feature 3 is absent, measured not assumed**: `/api/admin/shops/<uuid>` is **404** where a gated route answers 401, and neither "History" nor "All shops" appears in the bundle (both 0). `/api/config` and `/api/locations` also answer **404** - recorded, not investigated, and nothing in this slice touched them. **Not observed**: no authenticated admin payload, because no session here holds an admin token and minting one is a write nobody asked for, so both boards' contents rest on tests and bundle strings. Tests not run (no code change; suites still cannot run here). Nothing merged, nothing deployed. Next action: Sam's word on #33, then the checks named in the entry. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:05 by AG-0124 (**one page per shop sits on a branch, not deployed.** Feature 3 of the approved Admin Desk Relay Patch, on `build/shop-page` from `main` `5a0a3f4`. The supply list says what a shop has live; it never said what a shop has done, so a shop's record had to be rebuilt from memory a lead at a time. `GET /api/admin/shops/{shop_id}` now returns the list's own row plus `history` - six counts, the open requests the shop holds, the last ten prices it stood behind, and its activity trail - and `/admin/shops/:shopId` renders it, linked from every card on the Shops screen. Every count is defined beside the query that makes it in `backend/shop_history.py`: an ask is a lead **currently** assigned with an ask timestamp, so a lead that moves shop leaves the count; a price stays with the shop that stood behind it; an expired price counts as sent and not accepted; a no-show never merges into an install; and the trail follows the lead, so one request never splits between two shops. `lead_created` noise stays off the page. Read-only: capacity and status keep their single control on the list, and an open request links to the lead's own panel because a lead is edited in one place. **Tests not run** - no `DATABASE_URL`, no backend dependencies, no `yarn` in this clone; the changed Python compiles and the changed JSX parses, which is syntax and not behaviour, and both the entry and the commit say so. The command that would run them is `cd backend && python -m pytest -n 0 -q tests/test_checkpoint11_shop_page.py`. Nothing merged, nothing deployed, no migration, hosted Supabase untouched. Testing against `t4.up.railway.app` needs Sam's merge word first. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:50 by AG-0123 (**the pipeline board is merged and live.** Sam said **Merge PR #32 and deploy it to Railway**, so `build/desk-pipeline` merged as `d59e301` and Railway rebuilt the image. The served bundle moved `main.2a204f89.js` -> **`main.31798156.js`** and contains "Every request in the stage it stands in" and `pipeline-card`, so the board is the shipped build and not a cached one. `/api/admin/pipeline` answers **401** without a token - the route exists and is gated - and `/admin/pipeline` answers **200**, so the SPA route is served. One **502** window was observed mid-swap, which is Railway's normal behaviour and not a fault in this code. `/api/health` -> **200**, `migration_revision: "0020"`, `environment: "staging"`, console mailbox: this merge carried no migration, so the schema is unchanged. **Not observed**: no authenticated board payload was read, because no session here holds an admin token, so the columns and cards rest on the new tests, which were **not executed** (no `DATABASE_URL`, no backend dependencies, no `yarn` in this clone). Next action: feature 3 of the patch, one page per shop. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 03:05 by AG-0122 (**the desk has a pipeline board on a branch, not deployed.** Feature 2 of the approved Admin Desk Relay Patch: `backend/pipeline.py` buckets every request by its own `status` - New, Matched, Quoted, Booked, Came in, Lost, Needs a look - oldest first inside each column, with a measured `age_minutes`, a per-column count and the age of the oldest card. `GET /api/admin/pipeline` is read-only and returns no contact detail at all, so the board can be shown on a second screen; a card links to the lead's own panel because a lead is still edited in one place. `AdminPipelinePage.jsx` renders it, linked second in the nav and noted in `docs/ADMIN_DESK_UI_PLAN.md`, which also plans the offers table that replaces the 18,750px card list, the Today priority strip, the two-pane requests screen and the shop hub's next three moves. Branch `build/desk-pipeline` from `main` `d994589`; **not merged, not deployed**. **Tests not run**: this clone has no `DATABASE_URL`, no backend Python dependencies and no `yarn` (command not found), so only `py_compile` and the log contract were run - stated in the entry and the commit. Next action: review the branch, then feature 3, one page per shop. Still missing: an SMTP app password)
@@ -311,6 +312,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0125 | Perplexity Computer `/root` | Live verification of `t4.up.railway.app` after Sam's testing request: health, SPA routes, admin-route gating, bundle identity and the absence of feature 3. No code change | `build/shop-page` | 2026-12-11 04:20 | done, this commit |
 | AG-0124 | Perplexity Computer `/root` | Admin Desk Relay Patch, feature 3: one page per shop - `backend/shop_history.py` (new), `GET /api/admin/shops/{shop_id}` in `admin_api.py`, `AdminShopPage.jsx` and its test, `adminGetShop` in `lib/shopsApi.js`, route plus a History link on the shop cards, `backend/tests/test_checkpoint11_shop_page.py`, `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/shop-page` | 2026-12-11 03:55 | done, this commit |
 | AG-0123 | Perplexity Computer `/root` | The merge of #32 and its live verification: bundle copy, health, the gated route. No code change | `main` | 2026-12-11 03:50 | done, this commit |
 | AG-0122 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 2: the desk pipeline view - `backend/pipeline.py` (new), `GET /api/admin/pipeline` in `admin_api.py`, `AdminPipelinePage.jsx`, `lib/pipelineApi.js`, nav link and route, their tests, and `docs/ADMIN_DESK_UI_PLAN.md`. No schema change, no other desk feature | `build/desk-pipeline` | 2026-12-11 03:00 | done, pushed as `3b97725`, merged as `d59e301` |
@@ -6279,3 +6281,45 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   live build needs that merge first; the anonymous reachable checks are the 401 on the new route and the 200
   on the SPA route, and an authenticated read needs an admin token this session does not hold. Then features 4
   and 5. Still missing: an SMTP app password
+
+### AG-0125 — 2026-12-11 04:25 UTC — The live build tested, and feature 3 is proved absent from it
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **i want you to test all against the live build on t4.up.railway.app**
+- Branch / base / HEAD: `build/shop-page`, HEAD `7d17488`. No code change in this slice, so nothing new was
+  built to test
+- Checkpoint / authorisation: read-only probing of the public host. No merge, no deploy, no database write, no
+  admin token used or minted
+- Scope claimed: live HTTP checks against `t4.up.railway.app` and this record. Nothing in `backend/` or `frontend/`
+- What was tested, with the host's own answers:
+  - `/api/health` -> **200**, `{"status":"ok","database":"connected","migration_revision":"0020",
+    "environment":"staging","email":{"transport":"console","delivers":false}}`. The host is healthy, the schema
+    is at `0020` and mail is still console-only, so no driver email has ever left
+  - `/` -> **200**, `/admin/shops` -> **200**, `/admin/pipeline` -> **200**: the SPA and its deep links are served
+  - The page references `/static/js/main.31798156.js`; that file is **910,298 bytes** and contains "Every request
+    in the stage it stands in" **1** and `pipeline-card` **1**, so the live bundle is feature 2's build
+  - `/api/admin/pipeline` -> **401**, `/api/admin/shops` -> **401**, `/api/admin/leads` -> **401**: the admin
+    routes are present and closed to an anonymous caller, which is what they should say
+  - **Feature 3 is not on the host**, and this is measured rather than assumed: `/api/admin/shops/<uuid>` ->
+    **404** (the route does not exist yet; a gated route answers 401, as the three above do), and neither
+    "History" nor "All shops" appears in the live bundle, both **0**
+  - `/api/config` and `/api/locations` -> **404**. Recorded because they are not what I expected: this slice
+    never touched them, and the frontend still loads, so whatever serves configuration on this host is not at
+    those paths. Not investigated here and not claimed to be a defect - it is simply outside this check
+- What was **not** observed: no authenticated admin payload, because no session here holds an admin token and
+  minting one would be a consequential write nobody asked for. So the pipeline board's contents and the shop
+  page's contents remain unproven on the host; the pipeline's presence rests on the bundle strings and its
+  route's 401
+- Files changed: `AGENT_LOG.md` only
+- Commands run: `curl` with `-o /dev/null -w '%{http_code}'` across the paths above, `curl` of the health
+  document, `curl` of `/static/js/main.31798156.js` with `grep -c -F` per string, `python3 scripts/agent_log_check.py`
+- Tests: **none run** - no code changed, and the suites still cannot run here (no `DATABASE_URL`, no backend
+  dependencies, no `yarn`). Feature 3's eight backend and six frontend tests remain unexecuted, as AG-0124 says
+- Blockers / risks: testing feature 3 against the live build is impossible until it is merged and deployed, and
+  merging is what deploys, so that needs Sam's explicit word for this PR. The unexecuted tests are still the
+  real risk on both features 2 and 3
+- Decisions / approvals: read-only. Nothing merged, nothing deployed
+- Snapshot updated: yes
+- Next action: Sam's word on **#33**. After a merge, the checks that would prove it are `/api/admin/shops/<uuid>`
+  going from 404 to 401, `/admin/shops/<uuid>` answering 200, and the served bundle name changing and carrying
+  "All shops" - a health check alone cannot prove a deploy landed. Then features 4 and 5. Still missing: an
+  SMTP app password
