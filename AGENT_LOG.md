@@ -302,6 +302,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0116 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 1: the release gate - `quotes.py` (`public_state`, `book`), `models.py` + migration `0020` (`released_at`, `arrival_reference`), `notifications.py` release/booking copy, `QuotePage.jsx`, `LeadQuotePanel.jsx`, and their tests. No other desk feature in this slice | `build/admin-desk-release-gate` | 2026-12-10 23:00 | in progress |
 | AG-0049 | Perplexity Computer `/root` | documentation sync after AG-0048: `README.md` and `AGENTS.md` now describe named accounts, verified the repo state end to end | `main` | 2026-12-09 08:05 | done, pushed with its entry |
 | AG-0050 | Perplexity Computer `/root` | Wheel-Size attribution demoted from `h3` to a 14px credit line; component and its test | `main` | 2026-12-09 08:15 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0051 | Perplexity Computer `/root` | Monday receipt scheduler: workflow, `scheduler` role, migration `0011`, gate in `require_admin`, 7 tests | `main` | 2026-12-09 08:30 | done, pushed with its entry (row recorded late - see AG-0053) |
