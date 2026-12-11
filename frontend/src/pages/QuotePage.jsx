@@ -173,9 +173,13 @@ export default function QuotePage() {
               {quote.accepted ? "Thanks — you’ve accepted" : "Your quote"}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground" data-testid="quote-intro">
-              {quote.accepted
-                ? `${shop ? shop.name : "The shop"} has your acceptance and will expect you at your appointment. Pay the shop when you arrive.`
-                : `${shop ? shop.name : "The shop"} confirmed these tires and this price. Nothing is paid yet.`}
+              {shop
+                ? (quote.accepted
+                  ? `${shop.name} has your acceptance and will expect you at your appointment. Pay the shop when you arrive.`
+                  : `${shop.name} confirmed these tires and this price. Nothing is paid yet.`)
+                : (quote.accepted
+                  ? "The shop confirmed these tires and this price, and we have your acceptance. Your visit is being booked — the shop's name, address and phone follow as soon as it is."
+                  : "A shop has confirmed these tires and this price. Nothing is paid yet, and you can accept the quote below.")}
             </p>
 
             <section className="mt-6 rounded-2xl border bg-card p-6" aria-labelledby="quote-set">
@@ -203,18 +207,40 @@ export default function QuotePage() {
 
             <section className="mt-4 rounded-2xl border bg-card p-6" aria-labelledby="quote-where">
               <h2 id="quote-where" className="font-heading text-lg font-semibold">Where and when</h2>
-              <p className="mt-3 text-sm font-medium" data-testid="quote-shop">{shop?.name}</p>
-              {shop?.address && (
-                <p className="mt-1 flex items-start gap-2 text-sm text-muted-foreground" data-testid="quote-address">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{[shop.address, quote.city, shop.postal_code].filter(Boolean).join(", ")}</span>
-                </p>
-              )}
-              {shop?.phone && (
-                <p className="mt-1 flex items-center gap-2 text-sm">
-                  <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <a className="underline" href={`tel:${shop.phone}`} data-testid="quote-phone">{formatPhone(shop.phone)}</a>
-                </p>
+              {shop ? (
+                <>
+                  <p className="mt-3 text-sm font-medium" data-testid="quote-shop">{shop.name}</p>
+                  {shop.address && (
+                    <p className="mt-1 flex items-start gap-2 text-sm text-muted-foreground" data-testid="quote-address">
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{[shop.address, quote.city, shop.postal_code].filter(Boolean).join(", ")}</span>
+                    </p>
+                  )}
+                  {shop.phone && (
+                    <p className="mt-1 flex items-center gap-2 text-sm">
+                      <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <a className="underline" href={`tel:${shop.phone}`} data-testid="quote-phone">{formatPhone(shop.phone)}</a>
+                    </p>
+                  )}
+                  {quote.arrival_reference && (
+                    <Row label="Arrival reference" value={quote.arrival_reference} testId="quote-arrival-reference" />
+                  )}
+                </>
+              ) : (
+                <>
+                  {/* Before the release the shop is not named, so the page gives the area and says
+                      plainly when the rest arrives. The address is absent from the payload, not
+                      merely hidden here. */}
+                  <Row label="City" value={quote.city} testId="quote-city" />
+                  {quote.area && <Row label="Area" value={quote.area} testId="quote-area" />}
+                  <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground" data-testid="quote-release-note">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      The shop has confirmed this set and price. Its name, address and phone are sent
+                      once your visit is booked — accepting the quote is the next step.
+                    </span>
+                  </p>
+                </>
               )}
               <Row label="Time the shop offered" value={when(quote.appointment_at)} testId="quote-appointment" />
               {/* Only while the shop has not named a time. The sentence is the backend's, so the
@@ -224,7 +250,7 @@ export default function QuotePage() {
                   No time set yet. {quote.earliest_notice.line}
                 </p>
               )}
-              <Row label="Contact at the shop" value={shop?.counter_contact_name} testId="quote-contact" />
+              {shop && <Row label="Contact at the shop" value={shop.counter_contact_name} testId="quote-contact" />}
             </section>
 
             {!quote.accepted && (canAskForCheck || askedBefore) && (
@@ -234,8 +260,8 @@ export default function QuotePage() {
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {askedBefore
-                    ? `We have your request and we’ll come back to you as soon as ${shop?.name || "the shop"} confirms. Nothing to do until then.`
-                    : `${shop?.name || "The shop"} confirmed this ${recheck?.age_hours ? `${recheck.age_hours} hours` : "a while"} ago. Prices move, so one tap asks us to confirm it again before you drive over.`}
+                    ? `We have your request and we’ll come back to you as soon as the shop confirms. Nothing to do until then.`
+                    : `The shop confirmed this ${recheck?.age_hours ? `${recheck.age_hours} hours` : "a while"} ago. Prices move, so one tap asks us to confirm it again before you drive over.`}
                 </p>
                 {canAskForCheck && !askedBefore && (
                   <button
@@ -263,8 +289,9 @@ export default function QuotePage() {
                   Accepted{quote.accepted_at ? ` ${when(quote.accepted_at)}` : ""}
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Bring the vehicle to the shop at the time above. If you need to move it, call the
-                  shop first — they set the time, not us. Nothing has been charged.
+                  {shop
+                    ? "Bring the vehicle to the shop at the time above. If you need to move it, call the shop first — they set the time, not us. Nothing has been charged."
+                    : "We have your acceptance and the desk is booking your visit. As soon as it is booked, the shop's name, address, phone and your arrival reference arrive by email and appear here. Nothing has been charged."}
                 </p>
               </div>
             ) : quote.can_accept ? (
@@ -305,7 +332,7 @@ export default function QuotePage() {
 
             <p className="mt-6 text-xs text-muted-foreground">
               The shop fits the tires and takes payment. If anything about the tires or the price looks
-              wrong, call them before you drive over.
+              wrong, tell us before you drive over.
             </p>
           </>
         )}

@@ -474,6 +474,15 @@ class Lead(Base, Timestamps):
     shop_confirmation: Mapped[Optional[dict]] = mapped_column(JSONB)
     lost_reason: Mapped[Optional[str]] = mapped_column(String(200))
 
+    # Release. Set once, by the desk, at the moment the visit is booked: it is what turns a quote
+    # that names a set and a price into directions. Before it exists the driver's page carries the
+    # city and the general area and nothing that identifies the shop, because a driver who knows the
+    # street can walk in before the shop is expecting them and the referral cannot be tied to a visit.
+    released_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # The short code the driver says at the counter, and the shop reads on the booking notice. Unique
+    # so two drivers can never arrive with the same one; null until release.
+    arrival_reference: Mapped[Optional[str]] = mapped_column(String(16), unique=True)
+
     # Two location concepts need explicit foreign keys; both point at cities.
     requested_city: Mapped["City"] = relationship(foreign_keys=[requested_city_id])
     landing_city: Mapped[Optional["City"]] = relationship(foreign_keys=[landing_city_id])

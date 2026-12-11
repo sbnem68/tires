@@ -116,7 +116,8 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
         <h3 className="text-base font-bold">Quote and booking</h3>
         {booked ? (
           <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold" data-testid="admin-quote-booked">
-            Booked {current?.appointment_at ? when(current.appointment_at) : ""}
+            {state?.released_at ? "Released" : "Booked"} {current?.appointment_at ? when(current.appointment_at) : ""}
+            {state?.arrival_reference ? ` · ${state.arrival_reference}` : ""}
           </span>
         ) : (
           <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="admin-quote-blocked">
@@ -214,8 +215,12 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
                 disabled={busy || !state?.can_book}
                 data-testid="admin-quote-book"
               >
-                Book the visit
+                Book and release
               </button>
+              <p className="text-xs text-muted-foreground">
+                Booking sends the driver the shop's name, address, phone and an arrival reference in
+                one message, and tells the shop a driver is coming. No driver contact detail is passed on.
+              </p>
             </div>
           )}
         </div>

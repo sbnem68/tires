@@ -116,7 +116,11 @@ def test_the_driver_is_emailed_the_link_and_the_price(client, session, outbox):
     assert message["to"] == "dana@example.com"
     assert f"/q/{quote.public_token}" in message["body"]
     assert "$565.00" in message["body"]
-    assert "Bytown Commercial Tires" in message["body"]
+    # The shop is not named before the visit is booked: a name is enough to find a street, and the
+    # driver must not be able to walk in before the shop expects them (AG-0116).
+    assert "Bytown Commercial Tires" not in message["body"]
+    assert "3165 Swansea Crescent" not in message["body"]
+    assert "we book your visit" in message["body"]
     assert "225/45R17" in message["body"]
     assert "Honda Civic" in message["body"]
 
@@ -216,6 +220,6 @@ def test_quote_text_calls_the_time_the_shops_not_the_drivers(session):
     """The driver never picked an appointment; the shop offered one after we asked. Say so."""
     lead, shop, quote = make_lead_and_quote(session, status="sent", hours=72)
     body = notifications.driver_quote_text(
-        lead, quote, shop.name, "Ottawa", "America/Toronto")
+        lead, quote, "Ottawa", "America/Toronto")
     assert "Time the shop offered:" in body
     assert "asked for" not in body

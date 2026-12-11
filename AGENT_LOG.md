@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-10 23:45 by AG-0116 (**the quote stops naming the shop until the desk books the visit.** Slice 1 of the approved Admin Desk Relay Patch, on `build/admin-desk-release-gate` from `main` `8674e30` - not merged, not deployed, hosted Supabase read-only. The leak the plan named is closed: `quotes.public_state` returned the shop's name, street, postal code and phone on the driver's page before any booking, and the quote email named the shop and told the driver to call it. `shop` is now `null` unless `lead.released_at` is set, so the information is absent from the payload rather than hidden; the payload gains `released`, `released_at`, `arrival_reference` and `area` (first three postal characters, never a guess). `book()` itself is the release: it stamps `released_at` once, mints a unique `T4T-` arrival reference, sends the driver where-to-go directions and the shop a heads-up with no driver contact, and records both events; a mail failure never reverses a booking. Migration **`0020_the_release_gate.py`** adds two nullable columns and a unique index, additively, with a rollback that drops exactly those. Backend **20 failed, 576 passed** - the same 20 pre-existing failures as before the slice (by-design refusals, four offer-photo 401s, one date-boundary flake), so no regression; frontend **310 across 29 suites** and the build compiles. **Features 2-5 of the plan are not built.** Open question for Sam: `offers.serialize_public_offer` still returns `shop_name`, so a driver who arrives on a specific offer card knows the shop before any quote exists - that weakens the gate for that inflow and changing it touches the approved CP6 display. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 19:40 by AG-0115 (**#29 is merged and the card is live on the host.** `main` is `66bf05e`; Railway redeployed, and during the restart `/api/health` answered 502 before returning 200 with `0019`, `environment: "staging"` and the console mailbox. The deployed bundle moved from `main.0f2dd6b0.js` to `main.32e0fdbb.js` and carries "Your shop details", "There is no email on file" and "Check or change", so the card is the shipped build and not a cached one. `GET /api/shop/<token>` now carries `profile` with `has_email` false, `has_address` and `has_phone` true, capacity 4. The save path was walked on the host, through the same `POST /profile` the card posts to: an email returned 200 and flipped `has_email` true and the step 0 -> 1, clearing it returned 200 and `has_email` false, and the step was set back to 0 by SQL so the row is exactly as AG-0114 created it. **Not observed**: `/api/admin/nudges/due` needs an admin token this session does not hold, so the reason moving from `no email address` to `nothing waiting on this shop` is asserted by the code path and its three tests, not seen on the host. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 19:30 by AG-0114 (**the fifth shop now exists on the hosted database, and the host is one merge behind it.** The Supabase connector was connected this session, so `test-shop-hamilton` was written straight into the hosted project with SQL matching `TEST_SHOP` field for field - non-demo, onboarding, an address, a phone, capacity 4, `nudge_opt_in`, a blank email and a 32-character url-safe link minted at creation - under `on conflict (slug) do nothing`, so a re-run adds nothing and rotates nothing. The token was never printed. Verified on the host, not locally: `GET /api/shop/<token>` returns 200 for the shop, `GET /shop/<token>` returns 200, `/api/health` is `0019`, `environment: "staging"`, `email` console-only. What that does **not** prove is the walk: the response has no `profile` key, so the host still serves `main` and the details card from **#29** is not deployed - the hosted row is necessary but not sufficient until #29 merges. Also corrects AG-0113: the host reports `staging`, so the seed's production guard was never the obstacle, the missing `DATABASE_URL` was. Tests not run this commit (documents only; no `DATABASE_URL`, no `node_modules`). Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-10 20:05 by AG-0113 (**a shop that can actually be walked into existence.** Every router and every reminder skips a demo shop, so the four demo partners can never prove the hub works: `seed.py --with-test-shop` now creates one non-demo staging shop, `test-shop-hamilton`, onboarding, with an address, a phone, a sets-a-day figure and a link minted at creation. Its email is blank on purpose - filling that line in on its own page is the first thing the hub is for - and the seed never prints the token, because the link is the shop's whole credential and a seed's output is usually kept. Verified on a local build: the page opened with the details card open and the line "There is no email on file, so the one message a week has nowhere to go", saving an address moved the preview's reason for that shop from `no email address` to `nothing waiting on this shop`. PR **#27 merged** as `d30216d`; the hub PR was auto-closed with its base branch and reopened as **#29** into `main`. Backend **573 passed / 14 by-design**, frontend **306 across 29 suites**. Still missing: an SMTP app password, and a run of this seed against the hosted database)
@@ -302,6 +303,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0116 | Perplexity Computer `/root` | Admin Desk Relay Patch, slice 1: the release gate - `quotes.py` (`public_state`, `book`), `models.py` + migration `0020` (`released_at`, `arrival_reference`), `notifications.py` release/booking copy, `QuotePage.jsx`, `LeadQuotePanel.jsx`, and their tests. No other desk feature in this slice | `build/admin-desk-release-gate` | 2026-12-10 23:00 | done, pushed with its entry AG-0116 |
 | AG-0049 | Perplexity Computer `/root` | documentation sync after AG-0048: `README.md` and `AGENTS.md` now describe named accounts, verified the repo state end to end | `main` | 2026-12-09 08:05 | done, pushed with its entry |
 | AG-0050 | Perplexity Computer `/root` | Wheel-Size attribution demoted from `h3` to a 14px credit line; component and its test | `main` | 2026-12-09 08:15 | done, pushed with its entry (row recorded late - see AG-0053) |
 | AG-0051 | Perplexity Computer `/root` | Monday receipt scheduler: workflow, `scheduler` role, migration `0011`, gate in `require_admin`, 7 tests | `main` | 2026-12-09 08:30 | done, pushed with its entry (row recorded late - see AG-0053) |
@@ -5754,3 +5756,81 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: put an SMTP app password into `/admin/settings` and press **Send a test**, then let one
   real reminder leave for a shop that has an address and something waiting
+
+### AG-0116 — 2026-12-10 18:45 EST (23:45 UTC) — The release gate: a quote stops naming the shop until the desk books the visit
+
+- Agent / session: Perplexity Computer `/root`, on Sam's "looks good lets build it ... i approve the build of
+  the patches to start" and "take a look at the entire repository then continue with the build that is
+  half-written and what comes next"
+- Branch / base / HEAD: `build/admin-desk-release-gate`, branched from `main` at `8674e30` (AG-0115). Never
+  merged to `main`, never pushed to the live host, and the hosted Supabase project was read-only in this
+  slice. This is **slice 1 of five** in the approved Admin Desk Relay Patch
+- Checkpoint / authorisation: Sam approved the build of the patch in the quote above. Nothing in the plan
+  authorised a merge or a deploy, so neither happened. The database change is additive only and was applied
+  to the local test database, not to the host
+- Scope claimed: feature 1 of the plan, the release-to-driver gate, end to end - the model columns, one
+  additive migration, the public payload, the booking path, both new emails, the driver's page, the desk
+  panel, and the tests that encode the old leaky behaviour. The other four features (pipeline view,
+  one page per shop, missed-demand signal, shop readiness check) are **not** in this slice and remain to do
+- What was done:
+  - The central defect the plan named is confirmed and closed: `quotes.public_state` returned the shop's
+    name, address, postal code and phone on the driver's quote page *before* the visit was booked, and the
+    quote email named the shop and told the driver to call it. A driver could therefore walk into a shop
+    that was not expecting them, which is the one thing the product model exists to prevent
+  - `quotes.public_state` now gates `shop` on `released(lead)`: with no release the key is `null`, so the
+    name, street, postal code and phone are **absent from the payload**, not merely hidden by the screen.
+    It gains `released`, `released_at`, `arrival_reference` and `area`, where `area` is the first three
+    characters of the postal code and nothing more (`area_of`), and is `null` rather than a guess when a
+    shop has no postal code
+  - `quotes.book()` now calls `release_visit()` after every existing gate has passed: it stamps
+    `released_at` once, mints a unique `arrival_reference` (`T4T-` plus six characters, no 0/O/1/I because
+    it is read aloud), records a `driver_released` event, sends the driver the directions and sends the
+    shop a heads-up, then records a `release_notified` event with both delivery outcomes. A failed email
+    never reverses a booking: the desk still sees the release and can read the details down the phone.
+    A retried booking keeps the first release time and the first reference, so no driver gets two codes
+  - `notifications.py`: `driver_quote_text` no longer takes or prints a shop name - it says "A tire shop in
+    {city}", drops the "call the shop" line, and says the name, address and phone arrive when the visit is
+    booked. New `driver_release_text` / `send_driver_release` (the where-to-go message: shop, street, phone,
+    who to ask for, time, arrival reference, set and price, a map link; subject "Where to go — ...") and
+    `shop_booking_text` / `send_shop_booking` (reference, vehicle, set, agreed price, time, and explicitly
+    no driver contact details; subject "A driver has booked — {reference}")
+  - `QuotePage.jsx`: a "Where and when" section that shows the shop's name, address and phone **only** when
+    released, plus the arrival reference; before release it shows the city, the area and a plain sentence
+    that the exact location follows the booking. Recheck copy, accepted-panel copy and the footer were
+    made neutral about the shop for the same reason
+  - `LeadQuotePanel.jsx`: the booking action is renamed "Book and release" with one line saying that the
+    driver is sent the address and a reference at that moment; the booked badge shows "Released" and the
+    arrival reference so the operator reads the same code to the driver and the shop
+- Files changed: `backend/models.py` (two nullable columns on `Lead`), `backend/alembic/versions/
+  0020_the_release_gate.py` (new), `backend/quotes.py`, `backend/notifications.py`,
+  `frontend/src/pages/QuotePage.jsx`, `frontend/src/components/admin/LeadQuotePanel.jsx`,
+  `backend/tests/test_checkpoint8_quote_link.py`, `backend/tests/test_checkpoint8_quote_notify.py`,
+  `backend/tests/test_relay_end_to_end.py`, `backend/tests/test_checkpoint11_release_gate.py` (new, 8
+  tests), `frontend/src/pages/QuotePage.test.jsx`, `frontend/src/components/admin/LeadQuotePanel.test.jsx`,
+  plus this log, `WORKSPACE_STATE.md` and the claim row
+- Commands run: `alembic upgrade head` to `0020` against a local PostgreSQL 18 with
+  `seed.py --review-cities-only --with-demo-offers --with-test-shop`; `python3 -m pytest -q` in
+  `backend/`; `CI=true yarn test --watchAll=false` and `CI=true yarn build` in `frontend/`;
+  `python3 scripts/agent_log_check.py`
+- Tests: backend **20 failed, 576 passed** (was 20 failed / 567 passed on the same database before this
+  slice, so nine more passing and **no new failure**). The 20 are the pre-existing set: the documented
+  by-design refusals, four `test_checkpoint8_offer_photos` 401s caused by a live owner account in the
+  seeded database, and one date-boundary flake in `test_checkpoint9_shop_reply`. Frontend **310 passed
+  across 29 suites** (was 306), and `yarn build` compiles. The eight new backend tests and four new
+  frontend tests cover the gated payload, the release, both emails, the arrival reference, the page before
+  and after release, and the desk panel's rename
+- Blockers / risks: **one open inconsistency the gate does not close, and it needs Sam's decision.**
+  `offers.serialize_public_offer` still returns `shop_name`, so a driver who arrives on a specific public
+  offer card already knows the shop before any quote exists. Changing it would change the approved CP6
+  public marketplace display broadly, so it was left alone rather than decided here. Also still true: mail
+  is `console` only until an SMTP app password exists, so the release message is composed and recorded
+  rather than delivered; and no driver-facing person has read the new copy yet
+- Decisions / approvals: the release gate is implemented as **the booking itself**, with no second
+  confirmation step, because the shop has already confirmed the set, the driver has already accepted, and
+  the time is in the future or the existing gate refuses - a second press would only add a way to leave a
+  driver booked and uninformed. `area` never guesses: no postal code means no area. The copy says "as soon
+  as we book your visit" rather than "is booked", because an existing test forbids promising a booking the
+  shop has not made
+- Snapshot updated: yes
+- Next action: feature 2 of the plan, the desk pipeline view, on this branch or stacked on it - then 3, 4
+  and 5. Before any of that, Sam's answer on `serialize_public_offer` and its `shop_name`
