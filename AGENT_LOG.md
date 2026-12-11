@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 05:40 by AG-0128 (**the test fix is merged and deployed, and the bundle is honestly unchanged.** Sam said **Merge PR #34 and deploy it to Railway**, so `fix/shop-page-tests` merged as `ca58ae7` and Railway rebuilt. **The proof is weaker than AG-0126's and this entry says so**: a test-only change ships no browser bytes, so the served bundle stayed **`main.1fc0c338.js`** throughout and proves nothing either way. What the host did show is a **502** window on `/` and `/api/health` at check 3 of 9, then 200s from check 4 - Railway's container swap, at a time matching this merge, which is circumstantial evidence a deploy ran and is not claimed as more. Afterwards `/api/health` is 200 at `0020`, `staging`, console mail; `/`, `/admin/shops` and `/admin/shops/<uuid>` are 200, `/api/admin/shops/<uuid>` and `/api/admin/pipeline` are 401, and the bundle still carries "All shops", so AG-0126's page is still what is served. No deployment id, build log or commit sha was read from Railway, because this session has no Railway access. The merge carried no migration. **Tests not run** in this slice (merge and verification only); the tests it carries were run in AG-0127 - 8 backend and 13 frontend passed at `0020`. `main` and the branch now agree on the corrected tests, so AG-0127's false failures cannot mislead the next session. Full suites still unrun. Next action: feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 05:10 by AG-0127 (**the shop page tests ran, and two of them were wrong.** Sam asked for them to be run in an environment with a database and yarn, so this session built one: PostgreSQL 18.7 local on 5432, `pip install -r requirements.txt` against Python 3.14, and `corepack yarn@1.22.22 install --frozen-lockfile` (yarn is still not on PATH; the corepack form works, as `README.md` says). Schema from `alembic upgrade head` through **`0020`**, then `python seed.py` for 45 cities - local only, hosted Supabase untouched. **First run: 2 failed, 6 passed, and both failures were defects in the tests I wrote, not the product.** `test_counts_are_the_rows_that_make_them` asserted `asks_sent == 3` while building only two asked leads; `test_installs_count_what_came_in` omitted `statement_week_start`, which is `NOT NULL`, so it raised before asserting. Both corrected, and the product code is unchanged. After the fix: backend `tests/test_checkpoint11_shop_page.py` **8 passed in 0.92s**; frontend `AdminShopPage AdminShopsPage` **2 suites, 13 tests passed**. Feature 2's tests, unrun since AG-0122, were run while the environment exists: **7 passed** and **2 suites, 6 tests passed**, closing that risk too. The full suites were not run, so the 20 pre-existing backend failures are neither confirmed nor cleared. Fixes sit on `fix/shop-page-tests`, **not merged** - `main` still carries the two faulty tests, which is test-only and does not affect the deployed build. Next action: Sam's word on merging the test fix; then feature 4, then 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:45 by AG-0126 (**the shop page is merged and live, and the route proves it.** Sam said **Merge PR #33 and deploy it to Railway**, so `build/shop-page` merged as `477d3b6` and Railway rebuilt the image. The served bundle moved `main.31798156.js` -> **`main.1fc0c338.js`** (917,715 bytes) and carries "All shops" and "Nothing has happened with this shop yet", with feature 2's "Every request in the stage it stands in" still present, so the shipped build is this slice on top of the last one. The clearest evidence is the route itself: `/api/admin/shops/<uuid>` answers **401** where AG-0125 measured **404** - the endpoint now exists and its admin dependency refuses an anonymous caller - and `/admin/shops/<uuid>` answers **200**, so the new SPA route resolves. `/api/admin/shops`, `/api/admin/pipeline` and `/admin/shops` still answer 401, 401 and 200, so nothing adjacent regressed; `/api/health` is 200 at `0020`, `staging`, console mail. The merge carried no migration. **Not observed**: no authenticated shop payload was read - no admin token in this session, and minting one is a write nobody asked for - so the counts, open requests, prices and trail rest on the tests and the bundle strings, not a host response. **Tests not run** in this slice (merge and verification only), and feature 3's own suites have never been executed here (no `DATABASE_URL`, no backend dependencies, no `yarn`); that risk now sits on `main`. Next action: feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:25 by AG-0125 (**the live build is tested, and feature 3 is measurably not on it.** Sam asked for everything to be tested against `t4.up.railway.app`; this slice is read-only probing plus this record, no code change. `/api/health` is **200** at `0020`, `staging`, console mail. `/`, `/admin/shops` and `/admin/pipeline` are **200**; `/api/admin/pipeline`, `/api/admin/shops` and `/api/admin/leads` are **401**, so the admin routes are present and closed. The page references `/static/js/main.31798156.js` (910,298 bytes) and that bundle carries "Every request in the stage it stands in" and `pipeline-card` once each, so the live build is feature 2's. **Feature 3 is absent, measured not assumed**: `/api/admin/shops/<uuid>` is **404** where a gated route answers 401, and neither "History" nor "All shops" appears in the bundle (both 0). `/api/config` and `/api/locations` also answer **404** - recorded, not investigated, and nothing in this slice touched them. **Not observed**: no authenticated admin payload, because no session here holds an admin token and minting one is a write nobody asked for, so both boards' contents rest on tests and bundle strings. Tests not run (no code change; suites still cannot run here). Nothing merged, nothing deployed. Next action: Sam's word on #33, then the checks named in the entry. Still missing: an SMTP app password)
@@ -314,6 +315,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0128 | Perplexity Computer `/root` | The merge of #34 and its verification: the swap window, health, the five routes, bundle identity - and the limits of what a test-only deploy can prove. No code change | `main` | 2026-12-11 05:35 | done, this commit |
 | AG-0127 | Perplexity Computer `/root` | Running the shop page tests in a real environment: local PostgreSQL 18, backend requirements, `corepack yarn` install, migrations to `0020`, seed; two test-side corrections in `backend/tests/test_checkpoint11_shop_page.py`; no product code | `fix/shop-page-tests` | 2026-12-11 05:00 | done, this commit |
 | AG-0126 | Perplexity Computer `/root` | The merge of #33 and its live verification: bundle identity and copy, the shop route going 404 to 401, the SPA route, health, adjacent admin routes. No code change | `main` | 2026-12-11 04:40 | done, this commit |
 | AG-0125 | Perplexity Computer `/root` | Live verification of `t4.up.railway.app` after Sam's testing request: health, SPA routes, admin-route gating, bundle identity and the absence of feature 3. No code change | `build/shop-page` | 2026-12-11 04:20 | done, this commit |
@@ -6432,3 +6434,45 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: Sam's word on merging this test fix, which is what would put the corrected tests on `main`.
   Then feature 4, the missed-demand signal, then 5. Still missing: an SMTP app password
+
+### AG-0128 — 2026-12-11 05:40 UTC — The test fix is merged and deployed, and the bundle is honestly unchanged
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **Merge PR #34 and deploy it to Railway**
+- Branch / base / HEAD: `main`, now `ca58ae7`, the merge commit of `fix/shop-page-tests` (head `4e2f5e8`)
+  into `74f3942`. The branch is kept
+- Checkpoint / authorisation: Sam's explicit word naming both the merge and Railway, given after AG-0127 said
+  the fixes were test-only, unmerged, and that merging is what deploys
+- Scope claimed: the merge, the verification below, and this record. No code change after the merge
+- What was done: `gh pr merge 34 --merge` -> `ca58ae7`, pulled to `main`, pushed. Railway rebuilt the image.
+  The slice carries no migration, so the schema stays at `0020`
+- **The verification is weaker than AG-0126's, and that is the honest outcome, not a shortcut.** A test-only
+  change ships no bytes to the browser, so the served bundle name cannot move: it stayed
+  **`main.1fc0c338.js`** across every check, which is exactly what should happen and therefore proves nothing
+  either way. What the host did show:
+  - A **502** window at check 3 of 9, on both `/` and `/api/health`, then 200s from check 4 onward. That is
+    Railway's container swap, and its timing matches this merge - so a deploy did run. It is circumstantial:
+    a 502 could in principle be anything, and this entry does not claim otherwise
+  - `/api/health` -> **200**, `database: connected`, `migration_revision: "0020"`, `environment: "staging"`,
+    `email: {"transport": "console", "delivers": false}`
+  - `/` -> **200**, `/admin/shops` -> **200**, `/admin/shops/<uuid>` -> **200**, `/api/admin/shops/<uuid>` ->
+    **401**, `/api/admin/pipeline` -> **401**: the shop page and its gated endpoint are still serving as AG-0126
+    left them
+  - The bundle still carries "All shops" **1**, so the page shipped in AG-0126 is still the one being served
+- What this slice cannot claim: no deployment id, build log or commit sha was read from Railway, because this
+  session has no Railway access. The claim is that the merge landed, the host restarted once around that time,
+  and it is healthy and serving the same build afterwards
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. Nothing in `backend/` or `frontend/`
+- Commands run: `gh pr merge 34 --merge`, `git pull --ff-only`, a nine-check poll of `/` and `/api/health` ten
+  seconds apart, `curl -o /dev/null -w` across the five routes, `grep -c -F` on the bundle,
+  `python3 scripts/agent_log_check.py`
+- Tests: **not run in this slice** - merge and verification only, no code change. The tests this merge carries
+  were run in AG-0127 against a local PostgreSQL 18 at `0020`: 8 backend and 13 frontend passed, after the two
+  test-side corrections. They are not re-run here
+- Blockers / risks: `main` and the branch now agree on the corrected tests, so the false failures AG-0127
+  found cannot mislead the next session. The full suites remain unrun, so the 20 pre-existing backend failures
+  are still neither confirmed nor cleared. Mail is still console-only
+- Decisions / approvals: merged and deployed on Sam's explicit word. The feature branch is kept, matching
+  AG-0115, AG-0117, AG-0119, AG-0121, AG-0123 and AG-0126
+- Snapshot updated: yes
+- Next action: feature 4 of the approved patch, the missed-demand signal, then feature 5, the shop readiness
+  check. Still missing: an SMTP app password
