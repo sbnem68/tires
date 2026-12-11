@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-11 12:30 by AG-0134 (**the shop reply date assertion reads one clock now.** Sam asked for the Toronto-versus-UTC comparison to be fixed, and it was the whole of that test's failure: `appointment_at` is stored Toronto-aware from `shop_reply.resolve_window` while `shop_confirmed_at` is stamped in UTC, and taking each `.date()` in its own zone compared a Toronto date against a UTC one, so through the Toronto evening both sides were equal and `>` was false. Both sides now go through a `_shop_clock` helper that reads them in the shop's zone, treating a naive value as UTC; the assertion still requires the appointment to fall on a later day. **The PR's own run cannot prove it**: at 12:08 UTC - Toronto morning - the old assertion passed too, and the run came back 2 failed, 616 passed, with the shop reply test green and only AG-0133's pre-existing hardcoded-date pair red. The discriminator is a direct evaluation of the real `resolve_window`: at `2026-12-11T03:53Z` the old comparison yields `2026-12-11 > 2026-12-11` -> False, the exact text from the CI failure, and the new one yields `2026-12-11 > 2026-12-10` -> True, while at 12:00Z both give True. **No CI run has exercised the fix in the hours that were broken**; a run between 01:00 and 05:00 UTC would confirm it end to end. Test-only, no product code, and the checkpoint 8 hardcoded dates are deliberately untouched. On a branch, unmerged - merging needs Sam's word. Next action: Sam's word on #36, then those checkpoint 8 dates, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 12:20 by AG-0133 (**the zone diagnosis held, and a worse failure was behind it.** AG-0132's push made `main`'s suite run at 12:00 UTC, an hour the previous runs had not covered: **2 failed, 616 passed, 14 deselected**. First, **AG-0132 was right and it is now observed, not just read** - `test_checkpoint9_shop_reply`'s date test, red on every run between 03:37 and 04:14 UTC, **passed** in the Toronto morning, exactly as the UTC-versus-Toronto mismatch predicted. Second, two different tests failed instead, and they are worse: `test_checkpoint8_quote_booking.py`'s `test_an_accepted_quote_unlocks_the_booking` returns "That appointment is in the past" and `test_the_booking_carries_the_appointment_and_the_price` fails on its event list, both because `ask_and_confirm` defaults `appointment="2026-12-11T09:30:00"` and one test asserts the booking carries that exact stamp. The date has arrived, the product correctly refuses a past appointment, and **these two do not heal with the hour - they are permanently red from 2026-12-11 09:30 UTC on**, where the shop-reply failure was only hourly. Searching for the pattern rather than for what CI shouted about, the hardcoded `2026-12-1x` stamp appears **7 times across 5 test files**, of which those two fail today and the rest are the same rot waiting. This sharpens AG-0132, which said the recent runs had all failed on one test: the suite has **two distinct pre-existing failure modes**, one hourly and one now permanent. Neither is fixed here - both are code changes and this slice was asked to update the repository and logs. A permanently red `main` is what teaches the next agent to ignore CI, so it is the most actionable thing recorded. Next action: compute the appointment instead of hardcoding it, and compare both sides of the shop-reply assertion in one zone; then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 12:05 by AG-0132 (**the clone is already in sync, and the test `main` keeps failing on is wrong, not the product.** Asking to update the repository and logs found little to update: `main` at `20972d1` equals `origin/main` with a clean tree, the host still serves AG-0131's build (`main.21babce4.js`, health 200, `/admin/missed-demand` 200), and the only open pull requests are #31 (`feat/quote-email-resend`) and #30 (`review/ag-0116`, measurement-only, not for merge), neither from this work. So the value in the slice is the diagnosis: `main`'s three most recent push runs all failed on one test, and reading the code shows why. `shop_reply.resolve_window` returns a **Toronto-aware** instant (tomorrow 09:00, `America/Toronto`), `routing._now()` stamps `shop_confirmed_at` in **UTC**, and the assertion compares `appointment_at.date()` against `shop_confirmed_at.date()` - a Toronto date against a UTC date. Between 20:00 and midnight in Toronto the UTC date is already the local tomorrow, so both sides are equal and `>` fails, which is exactly when the failures appear. **The product is correct and the test is wrong**; this corrects the wording of AG-0130 and AG-0131, which called it a defect in the test's date handling without naming the zone mismatch. Recorded, **not fixed** - fixing it is a code change and this slice was asked to update the repository and logs. Until it is fixed, `main` goes red for part of every day, which masks real regressions in that window. Next action: compare both sides in one zone, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-11 04:15 by AG-0131 (**feature 4 is merged and live, and the bundle proves it.** Sam said **Merge PR #35 and deploy it to Railway**, so `build/missed-demand` merged as `1d2e86a` and Railway rebuilt. The served bundle moved `main.1fc0c338.js` -> **`main.21babce4.js`** (923,977 bytes) and carries the new screen's own copy - "Missed demand" twice, "No tracking, no estimates, and no driver contact on this screen.", "City (blank = all)" - with feature 2's pipeline copy and feature 3's "All shops" still present, so the shipped build is this slice on top of the last one. A **502** window on `/api/health` and the page at check 3 of 9, then 200s, is Railway's container swap at a time matching the merge - circumstantial, and this entry does not claim more. Afterwards `/api/health` is 200 at `0020`, `staging`, console mail; `/`, `/admin/shops`, `/admin/pipeline`, `/admin/missed-demand` and a deep link under it are 200; `/api/admin/missed-demand` and the other three admin routes are 401, so the new route exists and is gated; and `GET /` still answers `no-cache, must-revalidate`, so AG-0118's cache fix holds. **Not observed**: no authenticated payload was read - no admin token here, and minting one is a write nobody asked for - so the counts and the summary sentence rest on the tests and the bundle strings, not a host response. No deployment id or sha was read from Railway. The merge carried no migration. The merged tree's own run is **1 failed, 617 passed, 14 deselected**, the single failure being the pre-existing `test_checkpoint9_shop_reply` date assertion, with the passed count up from `main`'s 601 because feature 4's sixteen tests now run there - so no new failure. Next action: feature 5, the shop readiness check, the last of the five. Still missing: an SMTP app password)
@@ -320,6 +321,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0134 | Perplexity Computer `/root` | The Toronto-versus-UTC date comparison in `backend/tests/test_checkpoint9_shop_reply.py::test_a_yes_can_carry_a_time_and_the_driver_gets_a_real_date`, fixed by reading both sides on the shop's clock. Test-only, no product code | `fix/shop-reply-date-zone` | 2026-12-11 12:10 | done, this commit |
 | AG-0133 | Perplexity Computer `/root` | What the CI run triggered by AG-0132 proved: empirical confirmation of the `test_checkpoint9_shop_reply` zone diagnosis, plus a second pre-existing failure found behind it - stale hardcoded `2026-12-11T09:30` stamps in `test_checkpoint8_quote_booking.py`, 7 occurrences across 5 test files. No code change | `main` | 2026-12-11 12:15 | done, this commit |
 | AG-0132 | Perplexity Computer `/root` | A sync and state refresh: local tree versus `origin/main`, open pull requests, three `main` CI runs, the deployed bundle, and the diagnosis of the pre-existing `test_checkpoint9_shop_reply` failure as a UTC-versus-Toronto date comparison in the test rather than a product defect. No code change | `main` | 2026-12-11 12:00 | done, this commit |
 | AG-0131 | Perplexity Computer `/root` | The merge of #35 and its live verification on `t4.up.railway.app`: the merge commit, health, the bundle identity, the new `/admin/missed-demand` route and the gated API route, and the limits of what can be observed without an admin token. No code change | `main` | 2026-12-11 04:08 | done, this commit |
@@ -6728,3 +6730,52 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Next action: replace the hardcoded `2026-12-11T09:30` stamps with an appointment computed from the current
   time, and fix the shop-reply comparison so both sides are read in one zone; then feature 5, the shop
   readiness check. Still missing: an SMTP app password
+
+### AG-0134 — 2026-12-11 12:30 UTC — The shop reply date assertion reads one clock now
+
+- Agent / session: Perplexity Computer `/root`, asked to fix the Toronto-versus-UTC comparison after AG-0133
+- Branch / base / HEAD: `fix/shop-reply-date-zone`, from `main` at `fe3bdc5` (AG-0133). Not merged, not
+  deployed
+- Checkpoint / authorisation: **Sam asked for this fix directly**: "Fix the Toronto versus UTC date comparison in
+  the shop reply test". Test-only, so it changes no product behaviour and needs no checkpoint. No checkpoint
+  beyond 8 opened and nothing here touches the product model in `ROADMAP.md` section 1a
+- Scope claimed: the one date comparison in
+  `backend/tests/test_checkpoint9_shop_reply.py::test_a_yes_can_carry_a_time_and_the_driver_gets_a_real_date`,
+  plus this entry and the state documents. No product code, and **not** the separate stale hardcoded
+  `2026-12-11T09:30` dates in the checkpoint 8 tests, which AG-0133 recorded and which remain untouched
+- What was done: the assertion was `quote.appointment_at.date() > lead.shop_confirmed_at.date()`, and each
+  `.date()` is taken in that value's own zone. The two values do not share one: `shop_reply.resolve_window`
+  returns a Toronto-aware instant (local tomorrow at 09:00 with `America/Toronto` attached), while
+  `routing._now()` stamps `shop_confirmed_at` from `datetime.now(timezone.utc)`. So the comparison put a Toronto
+  date on the left against a UTC date on the right, and through the Toronto evening the UTC date has already
+  rolled to the local tomorrow, making both sides equal and `>` false. Both sides now go through a small
+  `_shop_clock` helper that reads a stored timestamp in `shop_reply.SHOP_TZ` - the clock the window was resolved
+  on - treating a naive value as UTC so the helper cannot silently depend on the host's zone. The assertion's
+  meaning is unchanged: the appointment is still required to fall on a later day than the confirmation
+- Files changed: `backend/tests/test_checkpoint9_shop_reply.py` (the `_shop_clock` helper and the one
+  assertion), `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `pip install sqlalchemy` in this sandbox so `shop_reply` would import, then a direct evaluation
+  of `shop_reply.resolve_window` at two instants; `git push`; `gh pr create`; `gh run watch` and
+  `gh run view --log-failed` on the PR's run; `python3 scripts/agent_log_check.py`
+- Tests: PR #36's run `48779309703` came back **2 failed, 616 passed, 14 deselected**, and **the shop reply
+  test passed**. The two failures are the pre-existing hardcoded-date pair from AG-0133
+  (`test_checkpoint8_quote_booking.py::test_an_accepted_quote_unlocks_the_booking` and
+  `::test_the_booking_carries_the_appointment_and_the_price`), untouched by this change. **That run cannot by
+  itself prove the fix**: it ran at 12:08 UTC, the Toronto morning, which is a window where the old assertion
+  also passed. The discriminator is a direct evaluation of the real `resolve_window`: at
+  `2026-12-11T03:53Z` it returns an appointment of `2026-12-11T09:00-05:00` against a confirmation dated
+  `2026-12-10` on the shop's clock, so the old comparison gives `2026-12-11 > 2026-12-11` -> False - which is
+  the exact assertion text in the CI failure - and the new one gives `2026-12-11 > 2026-12-10` -> True; at
+  `2026-12-11T12:00Z` both old and new give True. So the fix holds in the window that used to fail and is
+  unchanged in the window that used to pass
+- Blockers / risks: **no CI run has exercised this fix in the hours it was broken.** The evidence is the
+  arithmetic reproduction above, which matches the observed failure exactly, plus the fact that the mixed-zone
+  comparison is gone by construction; a run between 01:00 and 05:00 UTC would confirm it end to end, and this
+  session cannot wait for one. The backend suite still cannot run locally - no PostgreSQL here - so the only
+  execution is CI's
+- Decisions / approvals: on a branch, unmerged. Merging is what deploys and needs Sam's explicit word for this
+  PR, as with every other merge
+- Snapshot updated: yes
+- Next action: Sam's word on #36; then the stale hardcoded dates in the checkpoint 8 tests, which are the pair
+  still failing in CI and which will redden `main` from 2026-12-11 09:30 UTC on, then feature 5. Still missing:
+  an SMTP app password
