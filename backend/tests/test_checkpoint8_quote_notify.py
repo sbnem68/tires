@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import appointments  # noqa: E402
 import notifications  # noqa: E402
 import offers as offer_rules  # noqa: E402
 import server  # noqa: E402
@@ -84,14 +85,14 @@ def make_lead_and_quote(session, email="dana@example.com", hours=72, status="sen
         consent_at=now, assigned_shop_id=shop.id, routing_reason="operator_review",
         shop_alert_sent_at=now, shop_confirmed_at=now,
         shop_confirmation={"outcome": "confirmed", "price_all_in_cents": 56500,
-                           "appointment_at": "2026-12-11T14:30:00+00:00"})
+                           "appointment_at": appointments.at(hour=14, minute=30).isoformat()})
     session.add(lead)
     session.flush()
     quote = Quote(
         lead_id=lead.id, shop_id=shop.id, public_token=uuid.uuid4().hex + uuid.uuid4().hex[:8],
         status=status, package_type="set_of_4", tire_count=4, brand="Toyo", condition="new",
         tire_size=SIZE, price_all_in_cents=56500,
-        appointment_at=datetime(2026, 12, 11, 14, 30, tzinfo=timezone.utc),
+        appointment_at=appointments.at(hour=14, minute=30),
         sent_at=now, expires_at=now + timedelta(hours=hours),
         counter_contact_name="Marc")
     session.add(quote)

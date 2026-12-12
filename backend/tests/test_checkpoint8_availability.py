@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import appointments  # noqa: E402
 import notifications  # noqa: E402
 import offers as offer_rules  # noqa: E402
 import routing  # noqa: E402
@@ -25,6 +26,7 @@ from models import City, Lead, LeadEvent, Shop, ShopOffer  # noqa: E402
 TOKEN = "availability-test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 SIZE = "225/45R17"
+APPOINTMENT = appointments.iso()
 
 
 @pytest.fixture()
@@ -394,12 +396,12 @@ def test_a_confirmed_answer_unlocks_the_booking_gate(client, session):
     ask(client, lead)
     assert state(client, lead)["can_book"] is False
     response = answer(client, lead, outcome="confirmed", price_all_in_cents=56000,
-                      appointment_at="2026-12-11T09:30:00")
+                      appointment_at=APPOINTMENT)
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["can_book"] is True and body["booking_blocked"] is None
     assert body["confirmation"]["price_all_in_cents"] == 56000
-    assert body["confirmation"]["appointment_at"].startswith("2026-12-11T09:30")
+    assert body["confirmation"]["appointment_at"].startswith(APPOINTMENT[:16])
     session.refresh(lead)
     assert lead.shop_confirmed_at is not None
     # The yes draws its own quote now (AG-0038): the driver should not wait for an operator to
