@@ -19,12 +19,15 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import appointments  # noqa: E402
 import notifications  # noqa: E402
 import offers as offer_rules  # noqa: E402
 import quotes as quote_rules  # noqa: E402
 import server  # noqa: E402
 from db import engine, get_session  # noqa: E402
 from models import City, Lead, LeadEvent, Quote, Shop, ShopOffer  # noqa: E402
+
+APPOINTMENT = appointments.iso()
 
 TOKEN = "quote-test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -97,7 +100,7 @@ def make_lead(session, need="buy_4", size=SIZE, **kw):
     return lead
 
 
-def ask_and_confirm(client, lead, price=56000, appointment="2026-12-11T09:30:00"):
+def ask_and_confirm(client, lead, price=56000, appointment=APPOINTMENT):
     assert client.post(f"/api/admin/leads/{lead.id}/assign", headers=AUTH, json={}).status_code == 200
     assert client.post(f"/api/admin/leads/{lead.id}/ask", headers=AUTH, json={}).status_code == 200
     response = client.post(f"/api/admin/leads/{lead.id}/availability", headers=AUTH,
@@ -295,7 +298,7 @@ def test_the_booking_carries_the_appointment_and_the_price(client, session):
     booking = [e for e in events if e["type"] == "booking_confirmed"]
     assert booking, [e["type"] for e in events]
     assert booking[0]["payload"]["price_all_in_cents"] == 56500
-    assert booking[0]["payload"]["appointment_at"].startswith("2026-12-11T09:30")
+    assert booking[0]["payload"]["appointment_at"].startswith(APPOINTMENT[:16])
     assert body["lead_status"] == "booked"
 
 

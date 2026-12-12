@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import adminauth  # noqa: E402
+import appointments  # noqa: E402
 import metrics  # noqa: E402
 import notifications  # noqa: E402
 import offers as offer_rules  # noqa: E402
@@ -275,7 +276,7 @@ def test_the_funnel_reads_the_events_the_pipeline_actually_writes(client, sessio
 
     response = client.post(f"/api/admin/leads/{lead.id}/availability", headers=auth,
                            json={"outcome": "confirmed", "price_all_in_cents": 56000,
-                                 "appointment_at": "2026-12-11T09:30:00"})
+                                 "appointment_at": appointments.iso()})
     assert response.status_code == 200, response.text
 
     confirmed = metrics.funnel(session, days=30)
