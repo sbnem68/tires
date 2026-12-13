@@ -243,6 +243,13 @@ def test_yes_confirms_at_the_listed_price_and_names_the_shop_as_the_actor(client
     assert event.actor == "shop"
 
 
+def _shop_clock(value):
+    """A stored timestamp read on the shop's own clock, so that two of them compare as dates."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(shop_reply.SHOP_TZ)
+
+
 def test_a_yes_can_carry_a_time_and_the_driver_gets_a_real_date(client, session):
     shop, lead = asked_lead(session)
     # "Tomorrow morning" must become a date at the moment it is picked, not a word that drifts.
@@ -257,7 +264,10 @@ def test_a_yes_can_carry_a_time_and_the_driver_gets_a_real_date(client, session)
     assert lead.shop_confirmation["appointment_at"]
     quote = session.scalars(select(Quote).where(Quote.lead_id == lead.id)).one()
     assert quote.appointment_at is not None
-    assert quote.appointment_at.date() > lead.shop_confirmed_at.date()
+    # Both sides are read on the shop's clock, which is the clock the window was picked on. Stripping
+    # each value to its own date compares a Toronto date against a UTC one, so this failed through the
+    # Toronto evening, when UTC had already rolled over to the local tomorrow (AG-0132, AG-0133).
+    assert _shop_clock(quote.appointment_at).date() > _shop_clock(lead.shop_confirmed_at).date()
 
 
 def test_a_time_is_optional_and_only_an_offered_one_is_accepted(client, session):
