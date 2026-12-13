@@ -8,9 +8,36 @@ import { ATTRIBUTION_KEYS, clearAttribution, getAttributionRecord } from "@/lib/
 
 /**
  * Staging-only internal tools. Rendered only when the API reports preview_enabled
- * (never in production). Lets a reviewer preview each city state without changing the
- * database, and inspect the attribution captured in this browser.
+ * (never in production) *and* someone has asked for them with `?review=1`. Lets a reviewer
+ * preview each city state without changing the database, and inspect the attribution
+ * captured in this browser.
+ *
+ * The bar is off for everyone else on purpose (AG-0166): a visitor reading a city page, and a
+ * shop owner opening their own private link, were being shown a dark strip headed "internal
+ * review tools". Those tools are for us, not for them, so the default is hidden and the flag is
+ * the opt-in. The flag is remembered in session storage because it lives in a query string and
+ * navigating from page to page would otherwise drop it on every click; `?review=0` turns it off.
  */
+const REVIEW_KEY = "t4t.review-tools";
+
+/** Whether the review bar should show for this URL, given somewhere to remember the answer. */
+export const reviewToolsOn = (search, storage) => {
+  const asked = new URLSearchParams(search || "").get("review");
+  try {
+    if (asked === "1") {
+      storage?.setItem(REVIEW_KEY, "1");
+      return true;
+    }
+    if (asked === "0") {
+      storage?.removeItem(REVIEW_KEY);
+      return false;
+    }
+    return storage?.getItem(REVIEW_KEY) === "1";
+  } catch {
+    // Storage can be denied; the flag then works for this page view only, never by default.
+    return asked === "1";
+  }
+};
 export const ReviewBar = () => {
   const { previewEnabled, previewState, setPreviewState, findCity, selectedCitySlug } = useSite();
   const location = useLocation();
@@ -22,6 +49,7 @@ export const ReviewBar = () => {
   }, [location, open]);
 
   if (!previewEnabled) return null;
+  if (!reviewToolsOn(location.search, window.sessionStorage)) return null;
 
   const city = findCity(location.pathname.split("/").filter(Boolean)[0]);
   const original = record?.original || {};

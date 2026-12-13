@@ -289,7 +289,10 @@ Only cities with `public_listing_enabled` have a page; all others return "not fo
 
 **Staging review tools.** When `APP_ENV=staging`, a dark bar at the top lets a reviewer preview any
 state without changing the database (or use `?preview_state=live|planned|onboarding|paused|actual`)
-and inspect captured attribution. The API disables these tools in production.
+and inspect captured attribution. The bar is hidden by default, including on city pages and on a
+shop's own private link; it appears only when a reviewer adds `?review=1` to the address, and stays
+for that tab so paging through cities does not drop it. `?review=0` hides it again. The API disables
+these tools in production.
 
 **Attribution.** `city, source, campaign, shop, package, price, utm_source, utm_medium, utm_campaign,
 referrer_url, landing_url` are captured on first landing into local storage and never overwritten by
