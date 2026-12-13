@@ -39,7 +39,6 @@ export const INITIAL_WIZARD_STATE = {
 export const PRIORITY_OPTIONS = [
   { value: "lowest_price", label: "Lowest price" },
   { value: "known_brand", label: "Known brand" },
-  { value: "quality_used", label: "Quality used option" },
   { value: "fastest_appointment", label: "Fastest appointment" },
   { value: "best_value", label: "Best value" },
 ];

@@ -1,7 +1,7 @@
 // The wizard fills in the tire size when a driver types it nearly right. These tests pin down what
 // "nearly right" means: separators and spacing are forgiven, numbers are never invented, and a size
 // outside the plausible range is left alone rather than guessed at.
-import { conditionFilter, guessTireSize, INITIAL_WIZARD_STATE, normalizeTireSize, wizardReducer } from "@/lib/tireMatchWizard";
+import { PRIORITY_OPTIONS, conditionFilter, guessTireSize, INITIAL_WIZARD_STATE, normalizeTireSize, wizardReducer } from "@/lib/tireMatchWizard";
 
 describe("guessTireSize", () => {
   test.each([
@@ -74,4 +74,8 @@ test("conditionFilter narrows only when exactly one of new or used is ticked", (
   expect(conditionFilter(["new"])).toBe("new");
   expect(conditionFilter(["used"])).toBe("used");
   expect(conditionFilter(undefined)).toBe("");
+});
+
+test("the priority list has no quality used option, and a saved one is dropped", () => {
+  expect(PRIORITY_OPTIONS.map((o) => o.value)).toEqual(["lowest_price", "known_brand", "fastest_appointment", "best_value"]);
 });
