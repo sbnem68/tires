@@ -39,5 +39,13 @@ test("the sandbox grants exactly what the embed's code needs", () => {
 test("no link of our own leaves the page, and the vendor is gone", () => {
   expect(host.querySelectorAll("a")).toHaveLength(0);
   expect(host.textContent).not.toMatch(/wheel-?size/i);
-  expect(host.textContent).toContain("Typing it yourself always works");
+  expect(host.textContent).not.toContain("Typing it yourself always works");
+});
+
+test("the credit is small plain text, not a link, and the frame's own credit strip is covered", () => {
+  const credit = host.querySelector('[data-testid="tire-size-lookup-credit"]');
+  expect(credit.textContent).toBe("Powered by TireShopper.com");
+  expect(credit.querySelector("a")).toBeNull();
+  expect(credit.className).toContain("text-[11px]");
+  expect(host.querySelector('[data-testid="tire-size-lookup-cover"]')).not.toBeNull();
 });

@@ -107,16 +107,22 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
           <TireSizeLookup />
           <div>
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor="wizard-tire-size" className={labelClass}>Tire size</label>
-              <span className="mb-2 text-xs text-[hsl(var(--t4t-slate))]">Example: 225/65R17</span>
+              <label htmlFor="wizard-tire-size" className={`${labelClass} text-base`}>Enter tire size</label>
+              <span className="mb-2 text-xs font-medium text-[hsl(var(--t4t-slate))]">Required · Example: 225/65R17</span>
             </div>
             <input ref={sizeInput} id="wizard-tire-size" type="text" autoComplete="off" maxLength={40}
               placeholder="205/55R16" className={`${fieldClass} t4t-price h-14 text-lg font-semibold tracking-[0.02em]`} value={tireSize} onChange={update("tireSize")}
               onBlur={handleBlur}
               aria-describedby={`wizard-size-help${invalid ? " wizard-size-error" : ""}`} aria-invalid={invalid} required />
-            <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Look for a size like 205/55R16 on the sidewall. To check the recommended size, see the label inside the driver’s door or your owner’s manual.
+            <p className="mt-2 text-sm text-muted-foreground" data-testid="size-still-required">
+              The lookup above is only a guide. Type the size here to continue.
             </p>
+            <details className="mt-2 rounded-lg border border-[hsl(var(--t4t-hairline))] px-3 py-2" data-testid="size-help-details">
+              <summary className="t4t-focus cursor-pointer text-sm font-semibold">Where do I find my tire size?</summary>
+              <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Look for a size like 205/55R16 on the sidewall. To check the recommended size, see the label inside the driver’s door or your owner’s manual.
+              </p>
+            </details>
             {repairNote}
             {invalid && (
               <p id="wizard-size-error" role="alert" className="mt-2 text-sm font-semibold text-destructive">

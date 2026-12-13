@@ -13,6 +13,10 @@
 export const LOOKUP_THEME = "dark";
 export const LOOKUP_SRC = `https://tireshopper.com/embed/tire-size?theme=${LOOKUP_THEME}`;
 
+// The frame's own page is this colour in dark mode, so a strip of it can sit over the frame's bottom
+// edge without showing as a box.
+const FRAME_GROUND = "#161a1c";
+
 export default function TireSizeLookup() {
   return (
     <section aria-labelledby="size-lookup-heading" data-testid="tire-size-lookup"
@@ -22,19 +26,27 @@ export default function TireSizeLookup() {
         <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[hsl(var(--t4t-slate))]">Optional</span>
       </div>
       <div className="mt-3 flex justify-center">
-        <iframe
-          src={LOOKUP_SRC}
-          width="100%"
-          height="460"
-          style={{ border: 0, maxWidth: 420 }}
-          title="Tire size lookup by TireShopper"
-          loading="lazy"
-          sandbox="allow-scripts allow-same-origin"
-          referrerPolicy="no-referrer"
-          data-testid="tire-size-lookup-frame"
-        />
+        {/* The strip covers the frame's bottom edge, where its own credit link sits, and takes the
+            click so nothing under it can be pressed. The credit is restated below as plain text. */}
+        <div className="relative w-full" style={{ maxWidth: 420 }}>
+          <iframe
+            src={LOOKUP_SRC}
+            width="100%"
+            height="460"
+            style={{ border: 0, maxWidth: 420, display: "block" }}
+            title="Tire size lookup by TireShopper"
+            loading="lazy"
+            sandbox="allow-scripts allow-same-origin"
+            referrerPolicy="no-referrer"
+            data-testid="tire-size-lookup-frame"
+          />
+          <div aria-hidden="true" data-testid="tire-size-lookup-cover"
+            className="absolute inset-x-0 bottom-0" style={{ height: 48, background: FRAME_GROUND }} />
+        </div>
       </div>
-      <p className="mt-2 text-sm text-[hsl(var(--t4t-slate))]">Then type the size below. Typing it yourself always works.</p>
+      <p className="mt-2 text-center text-[11px] text-[hsl(var(--t4t-slate))]" data-testid="tire-size-lookup-credit">
+        Powered by TireShopper.com
+      </p>
     </section>
   );
 }
