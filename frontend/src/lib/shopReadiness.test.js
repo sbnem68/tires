@@ -30,6 +30,30 @@ test("each gate is measured on its own fact, and the missing one is named", () =
   });
 });
 
+test("a blank address is no address, and an address with spaces round it is one", () => {
+  expect(readiness({ ...READY, email: "   " }).missing.map((gate) => gate.key)).toEqual(["email"]);
+  expect(readiness({ ...READY, email: " shop@example.com " }).ready).toBe(true);
+});
+
+test("a link counts when the shop has its url, even if the flag has not caught up", () => {
+  const check = readiness({ ...READY, has_intake_link: false, intake_url: "https://t4.up.railway.app/shop/tok" });
+  expect(check.missing.map((gate) => gate.key)).not.toContain("link");
+});
+
+test("the price gate repeats the shop's own reason rather than inventing one", () => {
+  const paused = readiness({ ...READY, showing: 0, not_showing_reason: "The shop is paused, so no price can show yet." });
+  expect(paused.missing[0].key).toBe("price");
+  expect(paused.missing[0].why).toBe("The shop is paused, so no price can show yet.");
+  const silent = readiness({ ...READY, showing: 0, not_showing_reason: "" });
+  expect(silent.missing[0].why).toContain("published price");
+});
+
+test("the email gate says a call still reaches the shop, because the ask route does", () => {
+  const check = readiness({ ...READY, email: "" });
+  expect(check.missing[0].key).toBe("email");
+  expect(check.missing[0].why).toContain("phoned");
+});
+
 test("a shop with no record at all is not ready, and does not throw", () => {
   const check = readiness(null);
   expect(check.ready).toBe(false);
