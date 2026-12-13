@@ -629,7 +629,7 @@ Example closing copy: “Quote valid until [Date and Time]. Reply YES to lock it
 
 **Approval gate:** Sam approves multi-city functionality.
 
-**Current status:** Not started.
+**Current status:** Built; awaiting Sam's approval. Toronto Tire Centre and its four offers are seeded as demo data, both demo shops hold separate intake links, and the multi-city separation is covered by `backend/tests/test_checkpoint12_toronto.py`. The staging seed has not been run against a hosted database.
 
 ### Checkpoint 13 — WordPress Embed and Deployment
 

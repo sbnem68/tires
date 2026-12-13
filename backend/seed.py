@@ -218,35 +218,58 @@ DEMO_OFFERS = [
     ("Goodyear", "well_known", "set_of_4", "205/55R16", "winter", 57000, "Same-day or next-day appointment"),
 ]
 
+# Checkpoint 12's second city. The prices are the ones written into the roadmap, and the size is the
+# same as the Ottawa demo on purpose: with size, need and tire type held equal, the only thing that can
+# separate the two result sets is the city, which is what the multi-city test is meant to prove.
+TORONTO_DEMO_SHOP = {
+    "slug": "toronto-tire-centre",
+    "name": "Toronto Tire Centre",
+    "city_slug": "toronto",
+    "status": "active",
+    "is_demo": True,
+    "sells_used_tires": True,
+    "install_capacity_per_day": 6,
+    "top_sizes": ["205/55R16"],
+    "notes": "Demo partner for the Checkpoint 12 multi-city test. Never a real production partner.",
+}
 
-def seed_demo_offers(session: Session) -> dict:
-    """ABC Auto and its four demo offers. Staging only, idempotent, and never a real partner.
+TORONTO_DEMO_OFFERS = [
+    ("Sailun", "semi_known", "pair", "205/55R16", "all_season", 24000, "Same-day or next-day appointment"),
+    ("Michelin", "well_known", "pair", "205/55R16", "all_season", 36000, "Same-day or next-day appointment"),
+    ("Laufenn", "semi_known", "set_of_4", "205/55R16", "all_season", 42000, "Same-day or next-day appointment"),
+    ("Continental", "well_known", "set_of_4", "205/55R16", "all_season", 62000, "Same-day or next-day appointment"),
+]
 
-    Every row carries is_demo=True, which the public query removes in production, and the
-    all-in check constraint means none of these can be active unless every component is included.
+
+def _seed_demo_shop(session: Session, spec: dict, offers: list) -> dict:
+    """One clearly flagged demo partner and its offers. Staging only and idempotent.
+
+    Every row carries is_demo=True, which the public query removes in production, and the all-in check
+    constraint means none of these can be active unless every component is included.
     """
     import settings
 
     if settings.is_production():
         raise RuntimeError("Refusing to seed demo partner data outside staging or development.")
 
+    import intake
     from models import Shop, ShopOffer
 
-    city = session.scalars(select(City).where(City.slug == DEMO_SHOP["city_slug"])).one_or_none()
+    city = session.scalars(select(City).where(City.slug == spec["city_slug"])).one_or_none()
     if city is None:
         raise RuntimeError("The demo shop's city is not seeded; run the location seed first.")
 
-    stmt = insert(Shop).values(city_id=city.id, **{k: v for k, v in DEMO_SHOP.items() if k != "city_slug"})
+    stmt = insert(Shop).values(city_id=city.id, **{k: v for k, v in spec.items() if k != "city_slug"})
     shop_id = session.execute(stmt.on_conflict_do_update(
         index_elements=["slug"],
-        set_={"name": DEMO_SHOP["name"], "status": DEMO_SHOP["status"], "is_demo": True,
-              "sells_used_tires": DEMO_SHOP["sells_used_tires"],
-              "install_capacity_per_day": DEMO_SHOP["install_capacity_per_day"],
-              "top_sizes": DEMO_SHOP["top_sizes"], "notes": DEMO_SHOP["notes"],
+        set_={"name": spec["name"], "status": spec["status"], "is_demo": True,
+              "sells_used_tires": spec["sells_used_tires"],
+              "install_capacity_per_day": spec["install_capacity_per_day"],
+              "top_sizes": spec["top_sizes"], "notes": spec["notes"],
               "updated_at": func.now()},
     ).returning(Shop.id)).scalar_one()
 
-    for brand, tier, package, size, tire_type, price, note in DEMO_OFFERS:
+    for brand, tier, package, size, tire_type, price, note in offers:
         offer = session.scalars(
             select(ShopOffer).where(
                 ShopOffer.shop_id == shop_id,
@@ -282,7 +305,29 @@ def seed_demo_offers(session: Session) -> dict:
             for key, value in values.items():
                 setattr(offer, key, value)
     session.flush()
-    return {"shop": DEMO_SHOP["slug"], "offers": len(DEMO_OFFERS)}
+
+    # A shop's link is its own credential, and the Checkpoint 12 test needs a Toronto-specific one.
+    # Minted only when absent, so re-running the seed never rotates a link someone already has.
+    shop = session.get(Shop, shop_id)
+    minted = False
+    if not shop.intake_token:
+        intake.issue_token(session, shop)
+        minted = True
+    session.flush()
+    return {"shop": spec["slug"], "offers": len(offers), "token_minted": minted}
+
+
+def seed_demo_offers(session: Session) -> dict:
+    """ABC Auto in Ottawa and Toronto Tire Centre in Toronto, each with four demo offers.
+
+    Both are staging-only, idempotent and never real partners, and each holds its own intake link so
+    the multi-city test can talk to one city's shop without touching the other's.
+    """
+    shops = [
+        _seed_demo_shop(session, DEMO_SHOP, DEMO_OFFERS),
+        _seed_demo_shop(session, TORONTO_DEMO_SHOP, TORONTO_DEMO_OFFERS),
+    ]
+    return {"shops": shops}
 
 
 # A non-demo shop that exists for one reason: so a real notification can be walked end to end to the hub.
