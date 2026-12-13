@@ -774,3 +774,56 @@ so the host's transport is the console with `delivers: false` and no mail leaves
 an admin token, so the authenticated screens are proven by the deploy, the routes and the bundle's own strings
 rather than by being rendered with real rows. The CI run has been green on all three jobs before and after every
 merge in this stretch.
+
+## AG-0159 to AG-0181 - three checkpoints close, Toronto splits the map, and the embed lands (2026-12-13)
+
+The desk and the supply side were already built; this stretch was mostly about making the repository tell the
+truth about it and then closing the checkpoints that had been waiting. AG-0159 refreshed this file's sibling
+documents against measurements rather than memory, AG-0160 read the supply logic end to end and found where
+activation, visibility, readiness and the relay disagreed, AG-0161 fixed the one that mattered to a phone-only
+shop (the readiness email gate became a channel gate), and AG-0163 built the bulk intake-link path for the 342
+onboarding shops with a preview and a two-press confirm that never rotates an existing link. #51 merged, and
+AG-0165 verified it on the host rather than trusting the merge.
+
+The staging review bar stopped being public. Sam asked for the notification on the staging host to be corrected,
+and AG-0166 made the bar render only when a reviewer adds `?review=1`, remembered for that tab and cleared by
+`?review=0`; AG-0167 merged #53 and confirmed `t4t.review-tools` in the served bundle, which is the closest this
+sandbox can get to watching the bar appear.
+
+Checkpoints 9 and 10 were then audited and checkpoint 11 finished (AG-0168), on Sam's instruction to double check
+the first two and finish the third. The audit found CP9 complete except that a quote never named the vehicle the
+lead had stored, and CP10 with its install row and fee defaults but no workflow, so the payment-status route, the
+Friday reconciliation view and the weekly statement generator were built; CP11 gained `/admin/referrals` and
+`/admin/locations`, with the expansion gate held at five active partners and ten completed non-demo installs in the
+last full week and no auto-launch. CI then found four defects in that work (AG-0169) and a fifth, the public quote
+payload's allow-list, behind them (AG-0170) - each corrected rather than papered over, which is why the suite counts
+in this stretch are worth trusting.
+
+Sam's answer on the three checkpoints was to confirm them complete if they were good to go, and they were: AG-0174
+recorded the approval in `CHECKPOINTS.md`, `ROADMAP.md`, `plan.md` and the audit document with its date and its two
+honest limits - CP11's phone pass was never performed in a browser, and `REFERRAL_PAYMENT_INSTRUCTIONS` is still
+unset, so statements say so instead of inventing payment details. The first fully green run of the audited code
+measured backend 664 passed with 14 deselected and frontend 382 across 38 suites.
+
+Checkpoint 12 needed data and proof rather than plumbing, because the city page was already city-generic and routing
+already refused a shop outside the lead's city. AG-0175 seeded Toronto Tire Centre beside ABC Auto with the four
+roadmap offers and its own intake link, and wrote the suite that proves the cities never mix; AG-0176 and AG-0177
+then fixed the two stale assumptions CI found in it - the API's need vocabulary is `buy_2_tires`/`buy_4_tires`, and
+the "city with no offers" example had to move twice, to Burlington in the end, because each city named before it had
+quietly acquired a demo partner. Checkpoint 12 is built, merged as #56 and still unapproved: approval is Sam's, and
+the staging seed and browser walk in `docs/CHECKPOINT_12_TORONTO.md` have not been run.
+
+Checkpoint 13 splits cleanly in two. Its embed half is finished: AG-0178 wrote a WordPress plugin registering
+`[tires4today_tire_match]` with the production match address fixed in code so a staging host cannot be embedded
+publicly, escaped output, slug validation and a titled, lazy, referrer-limited frame, plus six source tests and
+`docs/CHECKPOINT_13_DEPLOYMENT.md` as the runbook. Its deployment half - production host, custom domain, separate
+production database, live WordPress test and production lead flow - has not been touched, because the roadmap forbids
+it without Sam's explicit approval, and the runbook says exactly that. The plugin has never been activated on a real
+WordPress site and the sandbox has no PHP binary to syntax-check it, so its rendering is unproven until someone does.
+
+The merge sequence closed the stretch: #54 and #55 as `c803756` and `077aa96` with the button verified in the served
+bundle, #56 as `fc6f6d5` with the checkpoint 12 suite running on `main`, and #57 as `ab11736` with the six embed
+tests. `main` ended green at backend 676 passed with 14 deselected and frontend 384 across 39 suites. Two things
+still block a real walkthrough, unchanged from before: no SMTP app password, so the staging host's transport is the
+console and no mail leaves it, and no session here has held an admin token, so the authenticated screens are proven
+by routes, tests and bundle strings rather than by being rendered with real rows.

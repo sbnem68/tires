@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-13, 07:40 EST (12:40 UTC 2026-12-13, AG-0182 - **the documents match the repository and the host again.** Sam asked for the logs and repository to be updated; the baseline still named `main` at `11c2e3f` and a bundle from PR #53, the README and ROADMAP tables still called checkpoints 12 and 13 "Not started", and ROADMAP rows 8-11 still described approved checkpoints as pending. `main` is now `8da703b`, green at backend **676 passed / 14 deselected** and frontend **384 across 39 suites**, and the host still serves `main.ba7220bf.js` (963,104 bytes) because neither merge touched frontend source - all re-measured for this pass. `AGENT_PROGRESS.md` gained the narrative for AG-0159 to AG-0181. Documents only)
+
 Updated: 2026-12-13, 07:10 EST (12:10 UTC 2026-12-13, AG-0181 - **PR #57 is merged and checkpoint 13's embed is on `main`.** Sam authorised merging it once reviewed; the review confirmed the match address is a fixed constant rather than a setting, the city slug is validated, output is escaped, and the runbook states that nothing in it was executed. It squash-merged as `ab11736`, and `main` is green there - backend **676 passed / 14 deselected**, frontend **384 across 39 suites**. The deployment half of checkpoint 13 is still undone and blocked on Sam's explicit approval; checkpoint 12 is still unapproved)
 
 Updated: 2026-12-13, 06:35 EST (11:35 UTC 2026-12-13, AG-0180 - **PR #56 is merged and PR #57 targets `main`.** Sam authorised merging #56 once green; it was green on all three jobs, the review confirmed the demo seed is production-guarded and the prices match the roadmap, and it squash-merged as `fc6f6d5`. `main` is green there - backend **670 passed / 14 deselected**, frontend **384 across 39 suites** - the first `main` run carrying the checkpoint 12 suite. This branch was replayed onto `main` as `74d536f`, retargeted, and is green in run 49079112996. Nothing deployed; checkpoint 12 unapproved, checkpoint 13's deployment half blocked)
@@ -505,25 +507,22 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current state (2026-12-13, AG-0167): `main` at `11c2e3f`, carrying the PR #53 squash merge (`617724f`, AG-0166's review
-  bar hidden behind `?review=1`) plus AG-0167's documentation commit. No pull request is open for merge; the only open one is
-  **#30**, a draft marked measurement-only. AG-0168's checkpoint 9/10/11 work sits on `audit/checkpoints-9-10-11`, pushed but
-  not merged. Forty-nine branch heads exist on the remote, most kept for history
-- Test state (2026-12-13, AG-0169): on the unmerged `audit/checkpoints-9-10-11` branch the frontend suite ran locally at
-  **379 across 37 suites, all green** and passed CI, and `CI=false yarn build` compiles; the new backend cases did **not**
-  run here (no `sqlalchemy`, no `DATABASE_URL`). CI's first backend run failed on four defects of AG-0168 (misplaced
-  `vehicle` field, lead fixtures missing a contact channel, an undeclared write route, seed assumptions); AG-0169 fixes
-  them and its re-run is the evidence to read. On `main` (2026-12-13, AG-0159): the `Tests` run on `main` at `1ec0c21` completed successfully on all three jobs
-  (backend, frontend, log), as did the run on `18b90b5` before it. The last counted measurement is AG-0143's, on `main` at
-  `ed423b9`: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**, log gate clean; the 14 deselected
-  are the documented by-design ones. Neither suite has been re-run since, because every commit since has been
-  documentation only. The failures that made `main` red for part of every day are gone: appointments are computed rather
-  than pinned (AG-0134), the shop reply date is read on one clock (AG-0135), and a date literal in a test now has to state
-  why it is safe to pin (AG-0137)
-- Deploy state (2026-12-13, AG-0167): the host at `t4.up.railway.app` serves bundle **`main.a6edfb35.js`**, the build
-  Railway produced from the PR #53 merge, carrying `t4t.review-tools` so the `?review=1` gate is deployed; `GET /api/health`
-  answers 200 with revision `0020`, environment staging, and mail transport console with `delivers` false, so no mail
-  leaves that host and the quote page says so rather than pretending
+- Current state (2026-12-13, AG-0182): `main` at `8da703b`, carrying the squash merges of PR #54 (`c803756`, the checkpoint
+  9/10/11 audit), #55 (`077aa96`, the Find my tire button), #56 (`fc6f6d5`, the checkpoint 12 Toronto multi-city test) and #57
+  (`ab11736`, the checkpoint 13 WordPress embed), plus AG-0181's log commit. No pull request is open for merge; the only open
+  one is **#30**, a draft marked measurement-only. Fifty-eight branch heads exist on the remote, most kept for history
+- Test state (2026-12-13, AG-0182): the `Tests` run on `main` at `ab11736` completed successfully on all three jobs, with
+  backend **676 passed / 14 deselected** and frontend **384 passed across 39 suites**; the log gate was clean. The 14
+  deselected are the documented by-design ones, and 676 is the audited baseline's 664 plus the six checkpoint 12 cases and
+  the six checkpoint 13 source tests. The AG-0181 log commit on top was green as well (run 49080045815). No suite runs in
+  this sandbox - there is no `pytest` and no `sqlalchemy` - so CI is the only place the backend suite executes. The failures
+  that made `main` red for part of every day are gone: appointments are computed rather than pinned (AG-0134), the shop
+  reply date is read on one clock (AG-0135), and a date literal in a test now has to state why it is safe to pin (AG-0137)
+- Deploy state (2026-12-13, AG-0182): the host at `t4.up.railway.app` serves bundle **`main.ba7220bf.js`** (963,104 bytes),
+  unchanged since AG-0173 verified it - the two merges after it changed only backend tests, a WordPress plugin, documents and
+  the log, so the frontend build hash could not move. It still carries `Find my tire` and `how-it-works-find-tire`, and
+  `GET /api/health` answers 200 with revision `0020`, environment staging, and mail transport console with `delivers` false,
+  so no mail leaves that host and the quote page says so rather than pretending
 - Database (measured 2026-12-13, AG-0157, read directly from the hosted project): `alembic_version` is **`0020`**, matching
   the repository head `0020_the_release_gate.py`; 23 tables in `public`, 22 of them with row level security, 0 policies;
   **347 shops**, **1,511 prospects**, 45 cities, 1 lead, 0 quotes and 0 installs. The five-shop figure earlier snapshots
@@ -861,11 +860,12 @@ record messages as `held` in full rather than dropping them.
 Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this section had drifted badly
 (they said "no service" and a 404 on a different hostname).
 
-**Re-measured 2026-12-13 by AG-0142, AG-0143, AG-0157, AG-0159 and AG-0167, so the figures in the bullets below are
-historical:** `GET /api/health` -> 200 with `migration_revision` `0020`, `environment` staging and mail transport console
-with `delivers` false; `GET /` -> 200 serving bundle `main.a6edfb35.js` (the PR #53 merge); the page is served `no-cache, must-revalidate`
-with an ETag and the hashed bundle `immutable`. The hosted database is at `0020` with 23 public tables, 22 of them
-with row level security and 0 policies - the `0012` and 17-of-18 figures below predate six migrations.
+**Re-measured 2026-12-13 by AG-0142, AG-0143, AG-0157, AG-0159, AG-0167 and AG-0182, so the figures in the bullets
+below are historical:** `GET /api/health` -> 200 with `migration_revision` `0020`, `environment` staging and mail transport
+console with `delivers` false; `GET /` -> 200 serving bundle `main.ba7220bf.js` (963,104 bytes, the PR #55 button build,
+unchanged through the #56 and #57 merges because neither touched frontend source); the page is served
+`no-cache, must-revalidate` with an ETag and the hashed bundle `immutable`. The hosted database is at `0020` with 23 public
+tables, 22 of them with row level security and 0 policies - the `0012` and 17-of-18 figures below predate six migrations.
 
 
 - Live host: `https://t4.up.railway.app` (note: `t4`, not `t4t`, which is the hostname older notes name

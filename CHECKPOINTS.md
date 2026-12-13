@@ -14,7 +14,7 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 5 | Shop and offer database, admin | Approved; demo data only | 2026-12-08 |
 | 6 | Offer matching and display | Approved | 2026-12-08 |
 | 7 | Lead capture and operator alert | Approved, conditional on driver conversion and shop onboarding | 2026-12-08 |
-| 8 | Lead routing and shop workflow | Built: prospects, availability conversation, operator screen, quote card, quote link and booking. Approval still pending | 2026-12-08 |
+| 8 | Lead routing and shop workflow | Approved 2026-12-08; built and merged: prospects, availability conversation, operator screen, quote card, quote link and booking | 2026-12-08 |
 | 9 | Quote card and booking | Approved; built and merged | 2026-12-13 |
 | 10 | Install and referral reconciliation | Approved; built and merged | 2026-12-13 |
 | 11 | Admin dashboard polish | Approved; built and merged | 2026-12-13 |

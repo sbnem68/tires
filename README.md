@@ -26,12 +26,12 @@ The system is built in approval-gated checkpoints. See [CHECKPOINTS.md](./CHECKP
 | 5 | Shop and offer database, admin API and page | Approved 2026-12-08; demo data only, admin access is now named accounts (AG-0048) |
 | 6 | Offer matching and display | Approved 2026-12-08 |
 | 7 | Lead capture, driver confirmation, operator alert, admin lead inbox | Approved 2026-12-08, conditional on driver conversion |
-| 8 | Lead routing and shop workflow | Built (all five deliverables), awaiting approval |
-| 9 | Quote card and booking | Built (quote, 72-hour expiry, acceptance, booking, visit outcome), awaiting approval |
-| 10 | Install and referral reconciliation | Partly built: the install and the shop's referral term are recorded when a driver is marked as arrived, and the receipt reports owed and paid; bulk reconciliation is not built |
-| 11 | Admin dashboard polish | Partly built: the operator's Today, the conversion funnel, the accounts screen, the shop screen and the shop's own first ten minutes exist |
-| 12 | Toronto multi-city test | Not started |
-| 13 | WordPress embed and deployment | Not started; a Railway staging host serves `main` and is not approved for production traffic |
+| 8 | Lead routing and shop workflow | Approved 2026-12-08; all five deliverables built and merged |
+| 9 | Quote card and booking | Approved 2026-12-13; built and merged (quote, 72-hour expiry, acceptance, booking, visit outcome) |
+| 10 | Install and referral reconciliation | Approved 2026-12-13; built and merged: the install and the shop's referral term are recorded when a driver is marked as arrived, the receipt reports owed and paid, and the payment-status route, Friday reconciliation view and weekly statement generator followed in the audit |
+| 11 | Admin dashboard polish | Approved 2026-12-13; built and merged: the operator's Today, the conversion funnel, the accounts screen, the shop screen and the shop's own first ten minutes, plus the referrals and locations views and the expansion gate added in the audit |
+| 12 | Toronto multi-city test | Built and merged (PR #56); awaiting Sam's approval |
+| 13 | WordPress embed and deployment | Embed built and merged (PR #57); deployment blocked on Sam's approval, and a Railway staging host serves `main` and is not approved for production traffic |
 | 14 | Final end-to-end test | Not started |
 
 ## Stack
