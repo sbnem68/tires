@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
+import { readiness } from "@/lib/shopReadiness";
 import { adminIssueIntakeLink, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
 import { readAdminToken } from "@/lib/adminSession";
 
@@ -60,6 +61,16 @@ const NEEDS = [
 
 const needFor = (key) => NEEDS.find((need) => need.key === key);
 const firstBlocking = (shop) => NEEDS.find((need) => need.key !== "live" && need.test(shop)) || null;
+
+// The row's next step agrees with the shop's own page: a bucket blocker if there is one, otherwise the
+// first readiness gate still failing, otherwise nothing is left to do before a driver can be served.
+const nextStep = (shop) => {
+  const blocking = firstBlocking(shop);
+  if (blocking) return { label: blocking.label, done: false };
+  const check = readiness(shop);
+  if (check.ready) return { label: "Ready to receive leads", done: true };
+  return { label: check.missing[0].short, done: false };
+};
 const isLive = (shop) => shop.showing > 0;
 
 function SortHeader({ label, k, sort, onSort, className = "" }) {
@@ -482,7 +493,7 @@ export default function AdminShopsPage() {
             </thead>
             <tbody>
               {visible.map((shop) => {
-                const blocking = firstBlocking(shop);
+                const step = nextStep(shop);
                 const open = openId === shop.id;
                 return (
                   <Fragment key={shop.id}>
@@ -507,9 +518,12 @@ export default function AdminShopsPage() {
                           : <span>{shop.showing} of {shop.active_offers}</span>}
                       </td>
                       <td className="py-2 pr-3">
-                        {blocking
-                          ? <span className="text-xs font-medium text-amber-700" data-testid="admin-shop-need">{blocking.label}</span>
-                          : <span className="text-xs font-medium text-emerald-700" data-testid="admin-shop-need">Nothing missing</span>}
+                        <span
+                          className={`text-xs font-medium ${step.done ? "text-emerald-700" : "text-amber-700"}`}
+                          data-testid="admin-shop-need"
+                        >
+                          {step.label}
+                        </span>
                       </td>
                       <td className="whitespace-nowrap py-2 text-right">
                         <button type="button" onClick={() => setOpenId(open ? "" : shop.id)}

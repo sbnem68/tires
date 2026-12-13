@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import { adminGetShop } from "@/lib/shopsApi";
+import { readiness } from "@/lib/shopReadiness";
 import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
@@ -65,6 +66,7 @@ export default function AdminShopPage() {
 
   const history = shop?.history;
   const counts = history?.counts || {};
+  const check = shop ? readiness(shop) : null;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8" data-testid="admin-shop-page">
@@ -91,6 +93,40 @@ export default function AdminShopPage() {
           {shop.not_showing_reason ? (
             <p className="mt-1 text-sm font-medium text-amber-700">{shop.not_showing_reason}</p>
           ) : null}
+
+          <Section
+            testId="shop-readiness"
+            title="Ready to receive leads"
+            note="Four gates, each read from this shop's own record. A shop that passes all four can be sent a driver's request without anyone checking it by hand."
+          >
+            <p
+              className={`text-sm font-medium ${check.ready ? "text-emerald-700" : "text-amber-700"}`}
+              data-testid="shop-readiness-state"
+            >
+              {check.ready
+                ? "Ready to receive leads."
+                : `Not ready yet — ${check.passed} of ${check.gates.length} gates met.`}
+            </p>
+            <ul className="mt-2 space-y-1">
+              {check.gates.map((gate) => (
+                <li
+                  key={gate.key}
+                  className="flex flex-wrap items-baseline gap-2 rounded-lg border border-muted px-3 py-2 text-sm"
+                  data-testid={`shop-readiness-${gate.key}`}
+                >
+                  <span
+                    className={`text-xs font-semibold uppercase tracking-wide ${
+                      gate.ok ? "text-emerald-700" : "text-amber-700"
+                    }`}
+                  >
+                    {gate.ok ? "Met" : "Missing"}
+                  </span>
+                  <span className="font-medium">{gate.label}</span>
+                  {gate.ok ? null : <span className="text-muted-foreground">{gate.why}</span>}
+                </li>
+              ))}
+            </ul>
+          </Section>
 
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <Count value={counts.open_requests || 0} label="Open requests" />
