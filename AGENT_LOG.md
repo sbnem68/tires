@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-13 03:02 by AG-0141 (**PR #31 is rebased and green on every job.** Run `49058935533` on `c794be7`: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**, log gate clean - the first time this branch's six email tests and its resend route have run at all, which is what AG-0116 could not do when it was written. The branch now sits on `main` `0279797` with the release gate and the date guard under it, and its conflicts are resolved. Nothing is merged: merging #31 deploys, so it waits on Sam's word. Next action: Sam's merge word on #31; feature 5 still needs Sam's definition of readiness. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:24 by AG-0140 (**CI found two defects in the rebase's conflict resolution, and both are fixed.** The run on `9abefb0` failed once per suite and neither failure was the feature: `QuotePage.test.jsx` did not parse - the hand-merge had sliced the first character off two lines, leaving `/ ---` and `est("keeps...` - and `test_the_only_public_intake_routes_are_the_lead_and_interest_routes`, an assertion `main` gained after this branch forked, did not list the resend route. Both are corrected, and the JSX is now confirmed with `@babel/parser` rather than by eye, because the first defect survived a read-through. Backend was otherwise **632 passed / 14 deselected**, frontend **306 passed** with one suite failing to parse. Next action: read the CI run on this commit. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:06 by AG-0139 (**PR #31 is rebased onto `main` and its conflicts are resolved; CI is the measurement.** `feat/quote-email-resend` - §12e slice 2, the quote page's honest email line and a token-scoped resend - now sits on `main` `0279797`, so it carries the release gate, features 3 and 4 and AG-0137's date guard it had forked away from at `8674e30`. `quotes.py` kept the branch's `_deliver_link` composer, which builds the same message `send_link` built inline, so the first send and the resend cannot drift; `QuotePage.test.jsx` kept both sides' tests, three release-gate and six email, because they describe different behaviour. The branch's own log entry reused id AG-0116, already the release-gate entry on `main`, so it was dropped and this entry is the slice's record. The new guard caught the resend suite's one pinned appointment, now computed. **Not run locally** - no PostgreSQL, no backend requirements, no `yarn` - so `py_compile`, a direct guard run and the log gate are what was measured; CI decides the suite. Rebased, so pushed with `--force-with-lease`; `main` untouched, nothing merged or deployed. Next action: read the CI result, then Sam's merge word. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 02:48 by AG-0138 (**the date guard is merged and `main` is green with it.** PR #38 merged as `7d881ce`; its run was the first time the guard tests ran under pytest rather than a direct `python3` import, and they passed. `main` at `7d881ce` is green on all three jobs - backend **620 passed / 14 deselected** (the 618 of AG-0136 plus the two guard tests), frontend **325 across 32 suites**, log gate clean. Test-only, so nothing was deployed. **Feature 5, the shop readiness check, has no written acceptance criteria in the repository** - the plan doc names it and the roadmap lists it, but neither defines what it measures or when a shop is ready - so it needs Sam's definition rather than a guess. PR #31 is still conflicting. Next action: Sam's definition of readiness, then feature 5. Still missing: an SMTP app password)
@@ -6927,3 +6928,29 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: read the CI run on this commit; if it is green, ask Sam for the merge word on #31. Still missing: an SMTP app
   password
+
+### AG-0141 — 2026-12-13 03:02 UTC — PR #31 is rebased, and its backend suite is green
+
+- Agent / session: Perplexity Computer `/root`, closing the loop on AG-0139 and AG-0140
+- Branch / base / HEAD: `feat/quote-email-resend` at `c794be7`, rebased onto `main` `0279797`
+- Checkpoint / authorisation: Sam's **"Rebase PR #31 onto main and get its backend tests green"**. No merge was asked for, and
+  merging this PR is what deploys, so it is left for Sam's word
+- Scope claimed: reading the CI result and this record. No code change
+- What was done: the run on `c794be7` came back green on all three jobs. **Reading it**: backend **633 passed, 14 deselected** in
+  24.00s, frontend **331 across 32 suites**, log job success. That number matters for a reason beyond the ticket - the branch's
+  six email tests and its resend route had never executed anywhere, since AG-0116 could not run them when it was written, so this
+  is the first evidence that the slice works rather than compiles. Two of those 633 are AG-0137's date guard, and the three new
+  email assertions per suite cover the honesty rule: `emailed` stays false on the console transport
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `gh run view 49058935533 --json jobs` (frontend, backend, log all success), `gh run view 49058935533 --log`
+  (the counts above), `python3 scripts/agent_log_check.py`
+- Tests: **backend 633 passed, 14 deselected; frontend 331 passed across 32 suites; log gate clean, all on `c794be7`.** The 14
+  deselected are the by-design ones the repository documents, unchanged by this branch. Nothing was run in this sandbox, which
+  still has no PostgreSQL, no backend requirements and no `yarn`; the numbers above are the CI run's own
+- Blockers / risks: none in the branch. The rebase is a rewrite of Sam's own PR branch, pushed with `--force-with-lease`, so
+  nothing else moved under it. Merging #31 deploys, and the SMTP app password is still missing, which means the resend works but
+  the staging mailbox still does not deliver
+- Decisions / approvals: rebased and repaired on Sam's instruction; **not merged, not deployed, no migration, no tag**
+- Snapshot updated: yes
+- Next action: Sam's merge word on #31. Feature 5, the shop readiness check, still cannot start without Sam's definition of what
+  makes a shop ready. Still missing: an SMTP app password
