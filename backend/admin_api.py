@@ -146,6 +146,7 @@ def list_offers(status: str = "", session: Session = Depends(get_session)):
                         "price_all_in_cents": o.price_all_in_cents,
                         "valid_until": o.valid_until.date().isoformat() if o.valid_until else None,
                         "photos": photo_rules.coverage(session, o),
+                        "updated_at": o.updated_at.date().isoformat() if o.updated_at else None,
                         "why_not_public": offers.why_not_public(session, o)}
                        for o in rows]}
 
