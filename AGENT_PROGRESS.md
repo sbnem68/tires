@@ -705,3 +705,28 @@ way a driver meets it - active, confirmed this week, non-demo, past the shop gat
 that ended without an install beside that count rather than adding them into a single "missed" figure, since
 one is a supply gap and the other is history. The frontend suite is green at 325 across 32 suites; the
 signal's 16 backend tests have not run against a database, and the log says so.
+
+## AG-0130 to AG-0142 - the suite stops expiring, and the quote email lands (2026-12-11 to 2026-12-13)
+
+Three failures had been red on `main` long enough to look like the product. None were. Seven tests pinned the appointment
+`2026-12-11T09:30`, so they passed until that date arrived and then failed forever; they now come from
+`backend/tests/appointments.py`, which computes an instant two days ahead (AG-0134). The shop reply test compared a
+Toronto-aware appointment date against a UTC confirmation stamp, which is why it failed only through the Toronto evening;
+both sides now read the shop's clock (AG-0135). And because nothing stopped the next test hardcoding a date, a guard now
+fails any quoted ISO-8601 date-time in the suite that does not carry a `# fixed date:` reason (AG-0137) - a stated reason
+rather than a blanket ban, since three legitimate uses of a fixed instant exist.
+
+With the suite trustworthy again, the quote email slice could finally be measured. It had been written in AG-0116 and
+never run, because that session had no database. `feat/quote-email-resend` was rebased onto `main` after the release gate
+and the guard (AG-0139), and the rebase's own defects - a sliced character in a test file and a route list that did not know
+the new route - were caught by CI and fixed (AG-0140). Its first real run was green: backend 633 passed, frontend 331 across
+32 suites, which is the first evidence those six email tests work rather than compile (AG-0141). Merged as `ed423b9` and
+verified on the host (AG-0142): the bundle moved to `main.c3df639e.js`, it carries the resend copy, the release gate's copy
+is still there, and the resend route answers an unknown token with the product's own sentence.
+
+What the slice does matters more than the counts. The page says what actually happened to the email - "we emailed this
+quote to d•••@example.com" only when a message left by SMTP, and "we could not email this quote, so this page is your
+copy" when the transport is the console - and it offers one tap to send the identical message to the address already on the
+lead, capped at three an hour per quote so a forwarded link cannot fill an inbox. Because the host still has no mailbox, the
+honest state on staging is that it could not email anyone, which is the feature behaving correctly and the reason an SMTP app
+password is still the first blocker in every entry.

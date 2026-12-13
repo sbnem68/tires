@@ -461,14 +461,28 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current branch (2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
+- Current state (2026-12-13, AG-0143): `main` at `a9b4797`, level with `origin/main` and clean, carrying AG-0130 to
+  AG-0143. One pull request is open and it is not for merge: **#30**, a draft marked measurement-only. Forty-five branch
+  heads exist on the remote, 26 of them already merged into `main` and kept for history
+- Test state (2026-12-13, AG-0143): the CI run on `main` at `ed423b9` measured backend **633 passed / 14 deselected**,
+  frontend **331 across 32 suites**, log gate clean. The 14 deselected are the documented by-design ones. The failures that
+  made `main` red for part of every day are gone: appointments are computed rather than pinned (AG-0134), the shop reply
+  date is read on one clock (AG-0135), and a date literal in a test now has to state why it is safe to pin (AG-0137)
+- Deploy state (2026-12-13, AG-0142): the host at `t4.up.railway.app` serves bundle **`main.c3df639e.js`** and
+  `GET /api/health` answers 200 with revision `0020`, environment staging, and mail transport console with `delivers`
+  false - so no mail leaves that host, and the quote page says so rather than pretending
+- Database (measured 2026-12-13, AG-0143, read directly from the hosted project): `alembic_version` is **`0020`**, matching
+  the repository head `0020_the_release_gate.py`; 23 tables in `public`, 22 of them with row level security, 0 policies; 1
+  lead, 5 shops, 0 quotes and 0 installs. The two figures that disagree with older snapshots - `0012` and 18 tables - are
+  simply out of date
+- Current branch (previous, 2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
   (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. Two PRs are
   open and stacked: **#27** `fix/host-is-not-delivery` (one line - `can_deliver()` required a password, so
   the probe stops claiming delivery the page denies) and `feature/shop-hub` on top of it, which is this
   slice and carries AG-0111, AG-0112 and AG-0113 (the second commit is the browser-found corrections and
   the third is the walkthrough shop, each kept as its own entry because the log is append only). The stack
   existed only because log ids must stay sequential: #27 wrote AG-0110, so those entries are AG-0111 onward
-- Test state now (AG-0113): backend **573 passed / 14 by-design failed** (the documented 9 in
+- Test state (previous, AG-0113): backend **573 passed / 14 by-design failed** (the documented 9 in
   `test_checkpoint0`, 4 in `test_checkpoint1` and the staging architecture test, because the local seed is
   the three-city preview plus demo offers), frontend **306 passed across 29 suites**, `CI=true yarn build`
   compiles. Delete any local `walk-%`, `qa-%` or `test-shop-hamilton` row before the backend run or the non-demo shop
@@ -476,9 +490,9 @@ record messages as `held` in full rather than dropping them.
   emptied The frontend
   commands that work are in `frontend/UI_SYSTEM.md`: `CI=true npx craco test --watchAll=false` and
   `DISABLE_ESLINT_PLUGIN=true CI=false npx craco build`
-- Deploy state now: the host serves `main.71a56baf.js`, `GET /api/health` reports `0018` with the database
+- Deploy state (previous, AG-0113): the host serves `main.71a56baf.js`, `GET /api/health` reports `0018` with the database
   connected, and the deployed code carries the 20% / $25 / $300 self-publish band (AG-0096, AG-0097)
-- Still the one live blocker: **no shop on the host has an email address**, so `routing.send_alert`
+- Live blocker (previous, AG-0113): **no shop on the host has an email address**, so `routing.send_alert`
   refuses every ask, and the desk key is not in this session, so the hosted shop loop cannot be walked
 - Current branch (previous): `main` at `1fa4ad7` (the PR #15 merge, carrying AG-0082 and AG-0083), level with
   `origin/main` and clean, carrying AG-0073 to AG-0084. The `reconcile/state-20261209` branch is deleted; PR
@@ -793,6 +807,13 @@ record messages as `held` in full rather than dropping them.
 
 Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this section had drifted badly
 (they said "no service" and a 404 on a different hostname).
+
+**Re-measured 2026-12-13 by AG-0142 and AG-0143, so the figures in the bullets below are historical:** `GET
+/api/health` -> 200 with `migration_revision` `0020`, `environment` staging and mail transport console with
+`delivers` false; `GET /` -> 200 serving bundle `main.c3df639e.js`; the page is served `no-cache, must-revalidate`
+with an ETag and the hashed bundle `immutable`. The hosted database is at `0020` with 23 public tables, 22 of them
+with row level security and 0 policies - the `0012` and 17-of-18 figures below predate six migrations.
+
 
 - Live host: `https://t4.up.railway.app` (note: `t4`, not `t4t`, which is the hostname older notes name
   and which is not the service this repository deploys)

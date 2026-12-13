@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-13 03:26 by AG-0143 (**the documents that had drifted now say what the repository and the host actually do.** Sam asked to log everything in the repository as needed. Four things were stale and are corrected against measurement rather than memory: `README.md`'s migration history stopped at `0018` and now runs to `0020`; `ROADMAP.md` still described slice 2 as a branch waiting on a merge and still listed the quote page's resend as absent; `WORKSPACE_STATE.md`'s `Current baseline` and `Railway` sections were measured on 2026-12-10 and 2026-12-09 respectively, so both now carry today's figures - `main` at `a9b4797`, backend **633 passed / 14 deselected**, frontend **331 across 32 suites**, the host serving `main.c3df639e.js` at revision `0020`, and the hosted database at `0020` with 23 public tables, 22 with RLS and 0 policies, read directly this session. `AGENT_PROGRESS.md` gained the narrative for AG-0130 to AG-0142. No product code, so the last measured suites stand unchanged. Next action: Sam's definition of shop readiness, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:12 by AG-0142 (**#31 is merged, and the host is serving it.** Sam said **Merge PR #31 and verify the live health endpoint and bundle**; it merged as `ed423b9` and Railway redeployed. `/api/health` answers 200 with `migration_revision` `0020`, environment staging and the console mailbox, so nothing changed in the schema or the mail transport. The served bundle moved from `main.21babce4.js` to **`main.c3df639e.js`** and carries `Email it to me again`, `We emailed this quote to` and `this page is your copy`, while the release gate's `Book and release` and `arrival reference` are still there - the resend is shipped, not cached, and the gate did not regress. `POST /api/public/quotes/{token}/resend` answers an unknown token with the product's own 404 sentence, so the route is live and not a generic miss. `main`'s run on the merge is green: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**. Not observed: a real resend, which needs a live quote and would only reach the console log anyway while the SMTP password is missing. Next action: Sam's definition of shop readiness, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:02 by AG-0141 (**PR #31 is rebased and green on every job.** Run `49058935533` on `c794be7`: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**, log gate clean - the first time this branch's six email tests and its resend route have run at all, which is what AG-0116 could not do when it was written. The branch now sits on `main` `0279797` with the release gate and the date guard under it, and its conflicts are resolved. Nothing is merged: merging #31 deploys, so it waits on Sam's word. Next action: Sam's merge word on #31; feature 5 still needs Sam's definition of readiness. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:24 by AG-0140 (**CI found two defects in the rebase's conflict resolution, and both are fixed.** The run on `9abefb0` failed once per suite and neither failure was the feature: `QuotePage.test.jsx` did not parse - the hand-merge had sliced the first character off two lines, leaving `/ ---` and `est("keeps...` - and `test_the_only_public_intake_routes_are_the_lead_and_interest_routes`, an assertion `main` gained after this branch forked, did not list the resend route. Both are corrected, and the JSX is now confirmed with `@babel/parser` rather than by eye, because the first defect survived a read-through. Backend was otherwise **632 passed / 14 deselected**, frontend **306 passed** with one suite failing to parse. Next action: read the CI run on this commit. Still missing: an SMTP app password)
@@ -329,6 +330,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0143 | Perplexity Computer `/root` | A documentation pass on Sam's "log everything in the repository as needed": the migration history in `README.md`, the slice 2 status and D2 row in `ROADMAP.md`, the `Current baseline` and `Railway` sections of `WORKSPACE_STATE.md` (measured again against the host and the hosted database), and an `AGENT_PROGRESS.md` narrative for AG-0130 to AG-0142. No product code | `main` | 2026-12-13 03:22 | in progress |
 | AG-0142 | Perplexity Computer `/root` | The merge of PR #31 (`feat/quote-email-resend`, §12e slice 2) after its rebase, plus the live verification on `t4.up.railway.app`: the merge commit, `/api/health`, the bundle identity and the resend copy in the served bundle, the resend route answering for an unknown token, and the limits of what can be observed without a live quote. No code change | `main` | 2026-12-13 03:05 | done, pushed as `b7c4980` |
 | AG-0139 | Perplexity Computer `/root` | Rebase `feat/quote-email-resend` (PR #31, §12e slice 2 quote-email status and resend) onto current `main` after the release-gate merge, resolving the conflicts in `backend/quotes.py`, `backend/public_api.py`, `frontend/src/pages/QuotePage.jsx` and the three coordination documents, and get the backend suite green in CI. No new feature, no deploy, no migration | `feat/quote-email-resend` | 2026-12-13 02:56 | done, this commit |
 | AG-0134 | Perplexity Computer `/root` | Replace the seven hardcoded `2026-12-11` appointment stamps across five backend test files with dates computed from the current time (`backend/tests/appointments.py`, new), so the two permanently-red `test_checkpoint8_quote_booking` tests pass and the other five occurrences cannot rot the same way. Tests only - no product code, no schema, no deploy | `fix/stale-test-appointments` | 2026-12-12 01:14 | in progress |
@@ -6989,5 +6991,39 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
   and `delivers` is false. That is the page behaving correctly rather than a defect, but it means the feature's happy path is unproven
   on staging until mail is configured
 - Decisions / approvals: merged and deployed on Sam's explicit instruction. No migration, no tag, no schema change
+- Snapshot updated: yes
+- Next action: Sam's definition of what makes a shop ready, then feature 5. Still missing: an SMTP app password
+
+### AG-0143 — 2026-12-13 03:26 UTC — the drifted documents now match the repository and the host
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **"log everything in the repository as needed"**
+- Branch / base / HEAD: `main` from `a9b4797`; this commit adds documentation only
+- Checkpoint / authorisation: documentation only. No product code, no migration, no deploy, no approval claimed
+- Scope claimed: the four documents that carried statements contradicted by measurement - `README.md`, `ROADMAP.md`,
+  `WORKSPACE_STATE.md`, `AGENT_PROGRESS.md` - and this record. Left alone: `AGENT_LOG.md`'s existing entries, which are
+  append-only, and every other document, since nothing else was found to contradict a measurement
+- What was done: searched the repository for statements about the work of the last three days and for figures that could be
+  checked, then corrected only the ones a measurement contradicted:
+  - `README.md`: the migration history ended at `0018`, so it now runs to `0020` with what each adds
+  - `ROADMAP.md`: the slice 2 status said the quote email was a branch "not yet merged or deployed"; it now records the rebase,
+    the merge as `ed423b9` and the live verification. The D2 gap row still listed the quote page's resend as absent, so it now
+    marks that half done and leaves the unconfigured mailbox as what remains
+  - `WORKSPACE_STATE.md`: the `Current baseline` section was measured on 2026-12-10 and the `Railway` section on 2026-12-09. Both
+    gained today's measurement and the older bullets were labelled previous rather than deleted, so the history still reads.
+    New figures: `main` at `a9b4797`, the CI counts of AG-0141, the host serving `main.c3df639e.js` at revision `0020`, and the
+    hosted database's own numbers
+  - `AGENT_PROGRESS.md`: the long-form narrative stopped at AG-0129, so it gained a section for AG-0130 to AG-0142 - the
+    expiring appointments, the Toronto-versus-UTC comparison, the date guard, and the quote email's rebase, merge and verification
+- Files changed: `README.md`, `ROADMAP.md`, `WORKSPACE_STATE.md`, `AGENT_PROGRESS.md`, `AGENT_LOG.md`
+- Commands run: `rg` searches across the documents, `curl` against `/api/health` and `/` on `t4.up.railway.app`, a read-only
+  `execute_sql` against the hosted project, `git ls-remote`, `gh pr list`, `git branch -r --merged`, `python3
+  scripts/agent_log_check.py`
+- Tests: **no suite was run, and none needed to be**, because not one line of product or test code changed. The counts these
+  documents now carry are the CI run's own from AG-0141 and AG-0142: backend 633 passed / 14 deselected, frontend 331 across 32
+  suites. The database figures are this session's own query, not a copy of an older snapshot
+- Blockers / risks: the documents now agree with the repository and the host as measured today; they will drift again with the
+  next slice, which is what the snapshot requirement in `AGENTS.md` exists to prevent. The `Railway` section still records that
+  project ownership, backup retention and deployment intent are unknown from this sandbox, and that is unchanged
+- Decisions / approvals: documentation corrections only, on `main`, pushed with its entry. Nothing deployed or migrated
 - Snapshot updated: yes
 - Next action: Sam's definition of what makes a shop ready, then feature 5. Still missing: an SMTP app password

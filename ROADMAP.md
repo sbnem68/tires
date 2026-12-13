@@ -1695,7 +1695,7 @@ two), L (a week or more). Nothing here is a contradiction of the product model i
 | # | Shortcoming | Evidence | What "available" means | Effort |
 |---|---|---|---|---|
 | D1 | Every offer is demo data. There is no signed shop, so the five results a Hamilton driver sees are invented. | live `/api/public/offers?city=hamilton&need=buy_4_tires&size=205/55R16` returns `Demo Hamilton Tire South/North`; `seed.py` `is_demo` | one real partner with three published prices, `is_demo = false`, and a receipt cycle it has agreed to | L, commercial more than technical |
-| D2 | The quote link reaches the driver only by email. If SMTP is unset, production records the message as skipped and the driver has no way back to the price. **PARTLY DONE AG-0090**: the transport, From, Reply-To, desk address and public app URL are now editable at `/admin/settings` by an owner, with a test-send that goes through the real wire, so configuring a mailbox no longer needs a redeploy. Still absent: an actual configured mailbox on the host, and a visible "we emailed it to you" with a resend on the quote page. | `email_settings.py`, `notifications.py`, `public_api.py` `/quotes/{token}` | SMTP configured and a delivery confirmed end to end, plus a resend | S |
+| D2 | The quote link reaches the driver only by email. If SMTP is unset, production records the message as skipped and the driver has no way back to the price. **PARTLY DONE AG-0090**: the transport, From, Reply-To, desk address and public app URL are now editable at `/admin/settings` by an owner, with a test-send that goes through the real wire, so configuring a mailbox no longer needs a redeploy. Still absent: an actual configured mailbox on the host. **The resend half is done (AG-0142)**: the quote page says what happened to the email, masks the address, and offers a token-scoped resend, merged and live - and it says it could not email while the transport is the console, which is the honest sentence rather than a missing one. | `email_settings.py`, `notifications.py`, `public_api.py` `/quotes/{token}` | SMTP configured and a delivery confirmed end to end, plus a resend | S |
 | D3 | No text message, on a product used at the roadside by people who are not watching email. | `SMS_*` commented out in `backend/.env.example`; Twilio A2P registration not started | Canadian A2P registration, Twilio credentials, a `sms` transport beside `smtp` | L, external |
 | D4 | ~~Public write routes have no abuse control.~~ **DONE AG-0063**: both public POSTs now share `throttle.public_writes`, 20 submissions per connection per 10 minutes, counted per form so one cannot block the other, answered as 429 with `Retry-After`. A bot check (Turnstile or similar) is still absent and is the remaining half. | `throttle.py`, `public_api.py` | remaining: a cheap bot check on the two forms | S |
 | D5 | A driver cannot correct or withdraw a request (wrong phone, changed mind); there is no route and no UI for it. | no `DELETE`/`PATCH` on a lead in `admin_api.py`; quote page offers accept and recheck only | a "change or cancel this request" action on the quote page, token-scoped, recorded as an event | M |
@@ -1818,12 +1818,14 @@ costs a shop its visibility for a day. The obvious fix (keep the old price live 
 needs a pending-price column and therefore a migration, so it is deliberately not done. It is a decision,
 not a defect: AG-0094 raised it and it is still unanswered.
 
-**Status against these three (2026-12-10, AG-0116):** slice 2 is built on `feat/quote-email-resend` and
-not yet merged or deployed. `GET /api/public/quotes/<token>` now carries an `email` block (masked address,
-whether a message actually left, when) and `POST /api/public/quotes/<token>/resend` sends the identical
-link again, rate limited per quote. "Emailed" is true only for a message that left by SMTP, so the page
-never claims a delivery the console transport only logged. Slice 1 is still blocked on the SMTP app
-password and remains first in order; slice 3 is unchanged.
+**Status against these three (2026-12-10, AG-0116; updated 2026-12-13, AG-0142):** slice 2 was rebased onto
+`main` after the release gate, merged as `ed423b9` and is **live on the host** - the served bundle carries
+its copy and `POST /api/public/quotes/<token>/resend` answers. It is no longer a branch waiting on a merge.
+`GET /api/public/quotes/<token>` now carries an `email` block (masked address, whether a message actually
+left, when) and `POST /api/public/quotes/<token>/resend` sends the identical link again, rate limited per
+quote. "Emailed" is true only for a message that left by SMTP, so the page never claims a delivery the
+console transport only logged. Slice 1 is still blocked on the SMTP app password and remains first in order;
+slice 3 is unchanged.
 
 ## Recovery implementation note (2026-12-09)
 
