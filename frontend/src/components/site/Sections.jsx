@@ -1,5 +1,7 @@
-import { CalendarCheck, Car, MapPin, Receipt } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight, CalendarCheck, Car, MapPin, Receipt } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { useCarry } from "@/components/site/PageShell";
 
 const STEPS = [
   { icon: Car, title: "Tell us your vehicle and tire needs", desc: "A short form with just the essentials, so we can match you correctly." },
@@ -8,37 +10,52 @@ const STEPS = [
   { icon: CalendarCheck, title: "The shop confirms your appointment", desc: "Your appointment is set only after the shop confirms availability and timing." },
 ];
 
-export const HowItWorks = () => (
-  <section className="t4t-container py-12 sm:py-16" data-testid="how-it-works-section" aria-labelledby="how-it-works-title">
-    <div className="max-w-2xl">
-      <p className="t4t-eyebrow">The process</p>
-      <h2 id="how-it-works-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">How it works</h2>
-      <p className="mt-2 text-base text-[hsl(var(--t4t-slate))]">
-        Four steps, about two minutes of your time. Only the last one asks for a name.
-      </p>
-    </div>
-    <ol className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-hairline))] sm:grid-cols-2 lg:grid-cols-4">
-      {STEPS.map(({ icon: Icon, title, desc }, index) => (
-        <li
-          key={title}
-          className="group relative bg-card p-6 transition-colors duration-200 hover:bg-[hsl(var(--t4t-surface-2))]"
-          data-testid={`how-it-works-step-${index + 1}`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))]">
-              <Icon className="h-5 w-5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-            </span>
-            <span className="t4t-price text-sm font-semibold text-muted-foreground/70">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-          </div>
-          <h3 className="mt-5 text-base font-semibold leading-snug">{title}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">{desc}</p>
-        </li>
-      ))}
-    </ol>
-  </section>
-);
+export const HowItWorks = () => {
+  const carry = useCarry();
+  return (
+    <section className="t4t-container py-12 sm:py-16" data-testid="how-it-works-section" aria-labelledby="how-it-works-title">
+      <div className="max-w-2xl">
+        <p className="t4t-eyebrow">The process</p>
+        <h2 id="how-it-works-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">How it works</h2>
+        <p className="mt-2 text-base text-[hsl(var(--t4t-slate))]">
+          Four steps, about two minutes of your time. Only the last one asks for a name.
+        </p>
+      </div>
+      <ol className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-hairline))] sm:grid-cols-2 lg:grid-cols-4">
+        {STEPS.map(({ icon: Icon, title, desc }, index) => (
+          <li
+            key={title}
+            className="group relative bg-card p-6 transition-colors duration-200 hover:bg-[hsl(var(--t4t-surface-2))]"
+            data-testid={`how-it-works-step-${index + 1}`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))]">
+                <Icon className="h-5 w-5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+              </span>
+              <span className="t4t-price text-sm font-semibold text-muted-foreground/70">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+            </div>
+            <h3 className="mt-5 text-base font-semibold leading-snug">{title}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">{desc}</p>
+            {/* The first step is the one the driver takes, so it carries the action rather than
+                describing it. The carried search keeps the city they were already looking at. */}
+            {index === 0 && (
+              <Link
+                to={carry("/tire-match")}
+                className="t4t-btn-primary t4t-focus mt-4 inline-flex w-full items-center justify-center gap-2 sm:w-auto"
+                data-testid="how-it-works-find-tire"
+              >
+                Find my tire
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+};
 
 const FAQS = [
   {
