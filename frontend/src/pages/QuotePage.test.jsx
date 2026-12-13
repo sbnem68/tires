@@ -281,7 +281,7 @@ test("says nothing about notice once the shop has named a time", async () => {
     .toContain("Friday, December 11");
 });
 
-est("keeps where the shop is to itself until the desk books the visit", async () => {
+test("keeps where the shop is to itself until the desk books the visit", async () => {
   axios.get.mockResolvedValueOnce({ data: quote({
     shop: null, released: false, released_at: null, arrival_reference: null,
     area: "K1G", checked: { confirmed_at: "2026-12-09T14:12:00+00:00", confirmed_by: "shop", note: null },
@@ -334,7 +334,7 @@ test("names the shop, the street and the arrival reference once released", async
   expect(container.querySelector('[data-testid="quote-release-note"]')).toBeNull();
 });
 
-/ ------------------------------------------------------- what happened to the email (AG-0116)
+// ------------------------------------------------------- what happened to the email (AG-0116)
 
 const emailed = (overrides = {}) => ({
   on_file: true,

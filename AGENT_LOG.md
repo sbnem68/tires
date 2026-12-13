@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-13 03:24 by AG-0140 (**CI found two defects in the rebase's conflict resolution, and both are fixed.** The run on `9abefb0` failed once per suite and neither failure was the feature: `QuotePage.test.jsx` did not parse - the hand-merge had sliced the first character off two lines, leaving `/ ---` and `est("keeps...` - and `test_the_only_public_intake_routes_are_the_lead_and_interest_routes`, an assertion `main` gained after this branch forked, did not list the resend route. Both are corrected, and the JSX is now confirmed with `@babel/parser` rather than by eye, because the first defect survived a read-through. Backend was otherwise **632 passed / 14 deselected**, frontend **306 passed** with one suite failing to parse. Next action: read the CI run on this commit. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:06 by AG-0139 (**PR #31 is rebased onto `main` and its conflicts are resolved; CI is the measurement.** `feat/quote-email-resend` - §12e slice 2, the quote page's honest email line and a token-scoped resend - now sits on `main` `0279797`, so it carries the release gate, features 3 and 4 and AG-0137's date guard it had forked away from at `8674e30`. `quotes.py` kept the branch's `_deliver_link` composer, which builds the same message `send_link` built inline, so the first send and the resend cannot drift; `QuotePage.test.jsx` kept both sides' tests, three release-gate and six email, because they describe different behaviour. The branch's own log entry reused id AG-0116, already the release-gate entry on `main`, so it was dropped and this entry is the slice's record. The new guard caught the resend suite's one pinned appointment, now computed. **Not run locally** - no PostgreSQL, no backend requirements, no `yarn` - so `py_compile`, a direct guard run and the log gate are what was measured; CI decides the suite. Rebased, so pushed with `--force-with-lease`; `main` untouched, nothing merged or deployed. Next action: read the CI result, then Sam's merge word. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 02:48 by AG-0138 (**the date guard is merged and `main` is green with it.** PR #38 merged as `7d881ce`; its run was the first time the guard tests ran under pytest rather than a direct `python3` import, and they passed. `main` at `7d881ce` is green on all three jobs - backend **620 passed / 14 deselected** (the 618 of AG-0136 plus the two guard tests), frontend **325 across 32 suites**, log gate clean. Test-only, so nothing was deployed. **Feature 5, the shop readiness check, has no written acceptance criteria in the repository** - the plan doc names it and the roadmap lists it, but neither defines what it measures or when a shop is ready - so it needs Sam's definition rather than a guess. PR #31 is still conflicting. Next action: Sam's definition of readiness, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 02:44 by AG-0137 (**a date literal must now say why it is safe to pin.** `backend/tests/test_no_unmarked_fixed_dates.py` fails on any quoted ISO-8601 date-time in a test file without a `# fixed date: <why>` marker, which is the durable guard AG-0134 and AG-0136 both recorded as missing. A blanket ban was rejected after inspection: three legitimate uses of fixed instants exist - the past appointment that must be refused, pure-function clock inputs in the checkpoint 9/10 tests, and offer validity windows - so the rule enforces a stated reason rather than forbidding the literal. The one legitimately pinned literal gained its marker; both guard tests pass when executed directly under `python3` and the scan reports 0 unmarked offenders, but pytest and the backend suite cannot run in this sandbox, so CI is the confirmation. On a branch, unmerged. Next action: merge this, then feature 5, which has no written acceptance criteria and needs Sam's definition of ready. Still missing: an SMTP app password)
@@ -6893,3 +6894,36 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: read the CI run on this branch; if the backend job is red, fix what it names, and if it is green, ask
   Sam for the merge word on #31. Still missing: an SMTP app password
+
+### AG-0140 — 2026-12-13 03:24 UTC — CI caught two defects in the rebase, and both are fixed
+
+- Agent / session: Perplexity Computer `/root`, continuing AG-0139 on Sam's rebase request
+- Branch / base / HEAD: `feat/quote-email-resend`, from `main` `0279797`; `9abefb0` carried the two failures below, and this
+  commit fixes them
+- Checkpoint / authorisation: the same instruction as AG-0139; test-side fixes only, no product code
+- Scope claimed: the two failures the CI run on `9abefb0` named, and this record. Nothing else in the branch was touched
+- What was done: run `49058683869` came back with one failure in each suite, and **both were defects in the rebase's
+  conflict resolution, not in the feature.** First, `frontend/src/pages/QuotePage.test.jsx` failed to parse - Jest reported
+  `Unterminated regular expression` at line 337 - because the hand-merge had sliced the first character off two lines: the
+  section comment became `/ ---` and one test opened as `est("keeps where the shop is to itself...`. Second,
+  `test_the_only_public_intake_routes_are_the_lead_and_interest_routes` asserts the exact list of public intake routes, an
+  assertion `main` gained after this branch forked, so it did not know about `/api/public/quotes/{token}/resend`; the route
+  is now in that list with the reason the other two lists already carry. Because the first defect survived a careful read,
+  the JSX was checked with a parser instead of by eye
+- Files changed: `frontend/src/pages/QuotePage.test.jsx`, `backend/tests/test_checkpoint2_no_writes.py`, `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+- Commands run: `gh run view 49058683869 --json jobs` (frontend and backend failed, log job passed), `gh run view
+  --log-failed` (the two errors above), `npm install @babel/parser` in a scratch directory outside the repository and a
+  `node` parse of both `QuotePage.jsx` and `QuotePage.test.jsx` (both OK), `python3 -m py_compile` on the corrected test,
+  `python3 scripts/agent_log_check.py`
+- Tests: on `9abefb0` the backend job was **1 failed, 632 passed, 14 deselected** - only the route-list assertion - and the
+  frontend was **306 passed with one suite failing to parse**, which is why its six new email tests never ran. Neither suite
+  runs in this sandbox (no PostgreSQL, no backend requirements, no `yarn`), so the CI run on this commit is the measurement
+  and this entry does not claim a pass
+- Blockers / risks: the fix is unproven until that run finishes. The route-list assertion is the third place a new public
+  route has to be declared, which is worth knowing for the next one
+- Decisions / approvals: test-side corrections only, on the same branch, pushed on Sam's rebase instruction. Nothing merged,
+  deployed or migrated
+- Snapshot updated: yes
+- Next action: read the CI run on this commit; if it is green, ask Sam for the merge word on #31. Still missing: an SMTP app
+  password

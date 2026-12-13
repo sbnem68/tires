@@ -231,7 +231,10 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
     admin = sorted({r.path for r in intake_routes if r.path.startswith("/api/admin/")})
     assert public == ["/api/public/interest", "/api/public/leads",
                       "/api/public/quotes/{token}", "/api/public/quotes/{token}/accept",
-                      "/api/public/quotes/{token}/recheck"], public
+                      "/api/public/quotes/{token}/recheck",
+                      # The driver asking for the same link again (AG-0116): same message, same
+                      # address, and it can only cause an email to a lead that exists.
+                      "/api/public/quotes/{token}/resend"], public
     assert admin == [
         "/api/admin/interest", "/api/admin/leads", "/api/admin/leads/{lead_id}",
         "/api/admin/leads/{lead_id}/ask",
