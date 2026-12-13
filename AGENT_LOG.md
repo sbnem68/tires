@@ -72,6 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-13 03:02 by AG-0141 (**PR #31 is rebased and green on every job.** Run `49058935533` on `c794be7`: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**, log gate clean - the first time this branch's six email tests and its resend route have run at all, which is what AG-0116 could not do when it was written. The branch now sits on `main` `0279797` with the release gate and the date guard under it, and its conflicts are resolved. Nothing is merged: merging #31 deploys, so it waits on Sam's word. Next action: Sam's merge word on #31; feature 5 still needs Sam's definition of readiness. Still missing: an SMTP app password)
+- Updated (UTC): 2026-12-13 03:24 by AG-0140 (**CI found two defects in the rebase's conflict resolution, and both are fixed.** The run on `9abefb0` failed once per suite and neither failure was the feature: `QuotePage.test.jsx` did not parse - the hand-merge had sliced the first character off two lines, leaving `/ ---` and `est("keeps...` - and `test_the_only_public_intake_routes_are_the_lead_and_interest_routes`, an assertion `main` gained after this branch forked, did not list the resend route. Both are corrected, and the JSX is now confirmed with `@babel/parser` rather than by eye, because the first defect survived a read-through. Backend was otherwise **632 passed / 14 deselected**, frontend **306 passed** with one suite failing to parse. Next action: read the CI run on this commit. Still missing: an SMTP app password)
+- Updated (UTC): 2026-12-13 03:06 by AG-0139 (**PR #31 is rebased onto `main` and its conflicts are resolved; CI is the measurement.** `feat/quote-email-resend` - §12e slice 2, the quote page's honest email line and a token-scoped resend - now sits on `main` `0279797`, so it carries the release gate, features 3 and 4 and AG-0137's date guard it had forked away from at `8674e30`. `quotes.py` kept the branch's `_deliver_link` composer, which builds the same message `send_link` built inline, so the first send and the resend cannot drift; `QuotePage.test.jsx` kept both sides' tests, three release-gate and six email, because they describe different behaviour. The branch's own log entry reused id AG-0116, already the release-gate entry on `main`, so it was dropped and this entry is the slice's record. The new guard caught the resend suite's one pinned appointment, now computed. **Not run locally** - no PostgreSQL, no backend requirements, no `yarn` - so `py_compile`, a direct guard run and the log gate are what was measured; CI decides the suite. Rebased, so pushed with `--force-with-lease`; `main` untouched, nothing merged or deployed. Next action: read the CI result, then Sam's merge word. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 02:48 by AG-0138 (**the date guard is merged and `main` is green with it.** PR #38 merged as `7d881ce`; its run was the first time the guard tests ran under pytest rather than a direct `python3` import, and they passed. `main` at `7d881ce` is green on all three jobs - backend **620 passed / 14 deselected** (the 618 of AG-0136 plus the two guard tests), frontend **325 across 32 suites**, log gate clean. Test-only, so nothing was deployed. **Feature 5, the shop readiness check, has no written acceptance criteria in the repository** - the plan doc names it and the roadmap lists it, but neither defines what it measures or when a shop is ready - so it needs Sam's definition rather than a guess. PR #31 is still conflicting. Next action: Sam's definition of readiness, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 02:44 by AG-0137 (**a date literal must now say why it is safe to pin.** `backend/tests/test_no_unmarked_fixed_dates.py` fails on any quoted ISO-8601 date-time in a test file without a `# fixed date: <why>` marker, which is the durable guard AG-0134 and AG-0136 both recorded as missing. A blanket ban was rejected after inspection: three legitimate uses of fixed instants exist - the past appointment that must be refused, pure-function clock inputs in the checkpoint 9/10 tests, and offer validity windows - so the rule enforces a stated reason rather than forbidding the literal. The one legitimately pinned literal gained its marker; both guard tests pass when executed directly under `python3` and the scan reports 0 unmarked offenders, but pytest and the backend suite cannot run in this sandbox, so CI is the confirmation. On a branch, unmerged. Next action: merge this, then feature 5, which has no written acceptance criteria and needs Sam's definition of ready. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 02:39 by AG-0136 (**both fixes are merged and `main` is green in the window that used to fail.** #37 merged as `43591c9`, turning the two permanently-red `test_checkpoint8_quote_booking` tests green; #36 was brought up to date - its log entry renumbered `AG-0134` to `AG-0135` - and merged as `ea1e993` after its own run `48911881673` passed all three jobs at 01:18 UTC, inside the 01:00-05:00 UTC window where the mixed-zone assertion failed daily. `main`'s run `49057375127` at 02:38 UTC is the measurement: **backend 618 passed / 14 deselected, frontend 325 across 32 suites, log gate clean, all success** - the first green `main` run since the failures began. Both merges were test-only, so the deployed bundle is unchanged and nothing was deployed. No lint rule yet stops a future test hardcoding a date. Next action: feature 5, the shop readiness check. Still missing: an SMTP app password)
@@ -325,6 +328,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0139 | Perplexity Computer `/root` | Rebase `feat/quote-email-resend` (PR #31, §12e slice 2 quote-email status and resend) onto current `main` after the release-gate merge, resolving the conflicts in `backend/quotes.py`, `backend/public_api.py`, `frontend/src/pages/QuotePage.jsx` and the three coordination documents, and get the backend suite green in CI. No new feature, no deploy, no migration | `feat/quote-email-resend` | 2026-12-13 02:56 | done, this commit |
 | AG-0134 | Perplexity Computer `/root` | Replace the seven hardcoded `2026-12-11` appointment stamps across five backend test files with dates computed from the current time (`backend/tests/appointments.py`, new), so the two permanently-red `test_checkpoint8_quote_booking` tests pass and the other five occurrences cannot rot the same way. Tests only - no product code, no schema, no deploy | `fix/stale-test-appointments` | 2026-12-12 01:14 | in progress |
 | AG-0137 | Perplexity Computer `/root` | A guard against the class of failure AG-0133/AG-0134 fixed: any ISO-8601 date-time literal in `backend/tests/` must carry a `# fixed date:` reason so it cannot rot silently, plus the one marker the existing past-appointment test needs. New `backend/tests/test_no_unmarked_fixed_dates.py`. Tests only - no product code | `build/no-expiring-dates-guard` | 2026-12-13 02:44 | in progress |
 | AG-0135 | Perplexity Computer `/root` | The Toronto-versus-UTC date comparison in `backend/tests/test_checkpoint9_shop_reply.py::test_a_yes_can_carry_a_time_and_the_driver_gets_a_real_date`, fixed by reading both sides on the shop's clock. Test-only, no product code | `fix/shop-reply-date-zone` | 2026-12-11 12:10 | done, this commit |
@@ -6849,3 +6853,104 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: merged on the standing instruction; no deploy, no migration, no tag. The deployed bundle is unchanged by this merge, since it is test-only
 - Snapshot updated: yes
 - Next action: get Sam's definition of the shop readiness check - what "ready" means, which facts it reports, and where it lives - then build feature 5. Still missing: an SMTP app password
+
+### AG-0139 — 2026-12-13 03:06 UTC — PR #31 is rebased onto `main`, and its conflicts are resolved
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **"Rebase PR #31 onto main and get its backend tests green"**
+- Branch / base / HEAD: `feat/quote-email-resend`, rebased from `8674e30` onto `main` `0279797`; three rebased commits
+  plus the claim commit and one fixture fix. `main` itself is untouched at `0279797`
+- Checkpoint / authorisation: an existing open PR authored by Sam, named by Sam in this request. No new feature, no
+  deploy, no migration, no tag
+- Scope claimed: the rebase, the conflict resolutions below, one test fixture the new date guard caught, and this
+  record. Deliberately left alone: everything the release gate, the missed-demand signal and the shop page own, and
+  the twenty pre-existing backend failures the log records as by-design
+- What was done: the branch had forked at `8674e30`, before the release gate (`4ec5120`), features 3 and 4, and
+  AG-0137's date guard, so all of it arrived as conflicts. How each was decided:
+  - `backend/quotes.py`: kept the branch's `_deliver_link` composer in `send_link`. It builds the same message `main`
+    built inline - same shop name, city, timezone, inclusions and `checked` line - and one composer is the point of
+    the slice: a first send and a resend that drifted apart would be its own bug
+  - `frontend/src/pages/QuotePage.test.jsx`: kept both sides, the three release-gate tests and the six email tests,
+    because no two of them describe the same behaviour
+  - `AGENT_LOG.md` and `WORKSPACE_STATE.md`: took `main`'s side at every step, because the branch's additions there
+    were history `main` already holds. **The branch's own log entry was numbered AG-0116, the same id as the
+    release-gate entry on `main`**, so it was dropped rather than renumbered and this entry is the slice's record
+  - The guard AG-0137 added then caught the one thing the rebase exposed: `test_checkpoint8_quote_resend.py` pinned
+    `2026-12-11T09:30` as a shop confirmation appointment no assertion reads, so it now comes from `tests/appointments.py`
+- Files changed: `backend/quotes.py`, `backend/public_api.py`, `backend/tests/test_checkpoint8_quote_resend.py` (new),
+  `backend/tests/test_checkpoint8_quote_link.py`, `backend/tests/test_checkpoint2_no_writes.py`,
+  `frontend/src/lib/quoteApi.js`, `frontend/src/pages/QuotePage.jsx`, `frontend/src/pages/QuotePage.test.jsx`,
+  `AGENT_LOG.md`
+- Commands run: `git rebase origin/main` (conflicts in four files, all resolved and continued), `python3 -m py_compile`
+  on the five changed backend files (ok), a direct run of `test_no_unmarked_fixed_dates` (0 offenders), `npm install`
+  (failed, ERESOLVE on the lockfile's peers), `python3 scripts/agent_log_check.py` (OK)
+- Tests: **not run locally, and this entry does not claim a pass.** This sandbox has no PostgreSQL, no backend
+  requirements and no `yarn`; `npm install` refused the lockfile with ERESOLVE, so neither suite can execute here.
+  What was measured is `py_compile` on the five changed backend files, the date guard run directly at 0 unmarked
+  offenders, and the log contract at OK. The CI run on this branch is what will say whether the suite is green
+- Blockers / risks: the rebase rewrote the branch, so the push is `--force-with-lease`; `main` was never force-pushed.
+  The semantic risk the conflict resolution carries is `send_link` now going through `_deliver_link` - the composer
+  was written against `main`'s behaviour, so the message should be identical, but no run has exercised it yet
+- Decisions / approvals: rebased and force-pushed with lease on Sam's explicit instruction to rebase; nothing merged,
+  deployed or migrated. Merging PR #31 remains Sam's word
+- Snapshot updated: yes
+- Next action: read the CI run on this branch; if the backend job is red, fix what it names, and if it is green, ask
+  Sam for the merge word on #31. Still missing: an SMTP app password
+
+### AG-0140 — 2026-12-13 03:24 UTC — CI caught two defects in the rebase, and both are fixed
+
+- Agent / session: Perplexity Computer `/root`, continuing AG-0139 on Sam's rebase request
+- Branch / base / HEAD: `feat/quote-email-resend`, from `main` `0279797`; `9abefb0` carried the two failures below, and this
+  commit fixes them
+- Checkpoint / authorisation: the same instruction as AG-0139; test-side fixes only, no product code
+- Scope claimed: the two failures the CI run on `9abefb0` named, and this record. Nothing else in the branch was touched
+- What was done: run `49058683869` came back with one failure in each suite, and **both were defects in the rebase's
+  conflict resolution, not in the feature.** First, `frontend/src/pages/QuotePage.test.jsx` failed to parse - Jest reported
+  `Unterminated regular expression` at line 337 - because the hand-merge had sliced the first character off two lines: the
+  section comment became `/ ---` and one test opened as `est("keeps where the shop is to itself...`. Second,
+  `test_the_only_public_intake_routes_are_the_lead_and_interest_routes` asserts the exact list of public intake routes, an
+  assertion `main` gained after this branch forked, so it did not know about `/api/public/quotes/{token}/resend`; the route
+  is now in that list with the reason the other two lists already carry. Because the first defect survived a careful read,
+  the JSX was checked with a parser instead of by eye
+- Files changed: `frontend/src/pages/QuotePage.test.jsx`, `backend/tests/test_checkpoint2_no_writes.py`, `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+- Commands run: `gh run view 49058683869 --json jobs` (frontend and backend failed, log job passed), `gh run view
+  --log-failed` (the two errors above), `npm install @babel/parser` in a scratch directory outside the repository and a
+  `node` parse of both `QuotePage.jsx` and `QuotePage.test.jsx` (both OK), `python3 -m py_compile` on the corrected test,
+  `python3 scripts/agent_log_check.py`
+- Tests: on `9abefb0` the backend job was **1 failed, 632 passed, 14 deselected** - only the route-list assertion - and the
+  frontend was **306 passed with one suite failing to parse**, which is why its six new email tests never ran. Neither suite
+  runs in this sandbox (no PostgreSQL, no backend requirements, no `yarn`), so the CI run on this commit is the measurement
+  and this entry does not claim a pass
+- Blockers / risks: the fix is unproven until that run finishes. The route-list assertion is the third place a new public
+  route has to be declared, which is worth knowing for the next one
+- Decisions / approvals: test-side corrections only, on the same branch, pushed on Sam's rebase instruction. Nothing merged,
+  deployed or migrated
+- Snapshot updated: yes
+- Next action: read the CI run on this commit; if it is green, ask Sam for the merge word on #31. Still missing: an SMTP app
+  password
+
+### AG-0141 — 2026-12-13 03:02 UTC — PR #31 is rebased, and its backend suite is green
+
+- Agent / session: Perplexity Computer `/root`, closing the loop on AG-0139 and AG-0140
+- Branch / base / HEAD: `feat/quote-email-resend` at `c794be7`, rebased onto `main` `0279797`
+- Checkpoint / authorisation: Sam's **"Rebase PR #31 onto main and get its backend tests green"**. No merge was asked for, and
+  merging this PR is what deploys, so it is left for Sam's word
+- Scope claimed: reading the CI result and this record. No code change
+- What was done: the run on `c794be7` came back green on all three jobs. **Reading it**: backend **633 passed, 14 deselected** in
+  24.00s, frontend **331 across 32 suites**, log job success. That number matters for a reason beyond the ticket - the branch's
+  six email tests and its resend route had never executed anywhere, since AG-0116 could not run them when it was written, so this
+  is the first evidence that the slice works rather than compiles. Two of those 633 are AG-0137's date guard, and the three new
+  email assertions per suite cover the honesty rule: `emailed` stays false on the console transport
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `gh run view 49058935533 --json jobs` (frontend, backend, log all success), `gh run view 49058935533 --log`
+  (the counts above), `python3 scripts/agent_log_check.py`
+- Tests: **backend 633 passed, 14 deselected; frontend 331 passed across 32 suites; log gate clean, all on `c794be7`.** The 14
+  deselected are the by-design ones the repository documents, unchanged by this branch. Nothing was run in this sandbox, which
+  still has no PostgreSQL, no backend requirements and no `yarn`; the numbers above are the CI run's own
+- Blockers / risks: none in the branch. The rebase is a rewrite of Sam's own PR branch, pushed with `--force-with-lease`, so
+  nothing else moved under it. Merging #31 deploys, and the SMTP app password is still missing, which means the resend works but
+  the staging mailbox still does not deliver
+- Decisions / approvals: rebased and repaired on Sam's instruction; **not merged, not deployed, no migration, no tag**
+- Snapshot updated: yes
+- Next action: Sam's merge word on #31. Feature 5, the shop readiness check, still cannot start without Sam's definition of what
+  makes a shop ready. Still missing: an SMTP app password
