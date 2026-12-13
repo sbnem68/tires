@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import appointments  # noqa: E402
 import notifications  # noqa: E402
 import offers as offer_rules  # noqa: E402
 import public_api  # noqa: E402
@@ -100,7 +101,7 @@ def make_confirmed_lead(session, price=56500, email="dana@example.com"):
         routing_reason="operator_review", shop_alert_sent_at=datetime.now(timezone.utc),
         shop_confirmed_at=datetime.now(timezone.utc),
         shop_confirmation={"outcome": "confirmed", "price_all_in_cents": price,
-                           "appointment_at": "2026-12-11T09:30:00+00:00"},
+                           "appointment_at": appointments.iso()},
     )
     session.add(lead)
     session.flush()
