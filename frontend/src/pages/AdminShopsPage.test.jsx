@@ -16,12 +16,14 @@ jest.mock("@/lib/shopsApi", () => ({
   adminUpdateShop: jest.fn(),
   adminIssueIntakeLink: jest.fn(),
   adminSendWelcome: jest.fn(),
+  adminListProspectCities: jest.fn(),
 }));
 
 const SHOP = {
   id: "shop-1",
   name: "Real Tire Co",
   city: "Hamilton",
+  city_slug: "hamilton",
   status: "onboarding",
   email: "owner@realtire.example",
   phone: "+19055550123",
@@ -35,8 +37,32 @@ const SHOP = {
   intake_url: "https://t4.up.railway.app/shop/tok_123",
 };
 
+const SHOP_MISSING = {
+  id: "shop-2",
+  name: "Northside Tyres",
+  city: "Milton",
+  city_slug: "milton",
+  status: "active",
+  email: "",
+  phone: "+19055550999",
+  install_capacity_per_day: null,
+  active_offers: 0,
+  confirmed_this_week: 0,
+  stale_offers: 0,
+  showing: 0,
+  not_showing_reason: null,
+  has_intake_link: false,
+  intake_url: null,
+};
+
 let container;
 let root;
+
+const flush = async () => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+};
 
 const render = async () => {
   container = document.createElement("div");
@@ -49,10 +75,15 @@ const render = async () => {
       </MemoryRouter>,
     );
   });
+  // The list loads itself on mount; the token gate has already run in the real app.
+  await flush();
 };
 
+const q = (selector) => container.querySelector(selector);
+const qa = (selector) => [...container.querySelectorAll(selector)];
+
 const setValue = async (selector, value) => {
-  const element = container.querySelector(selector);
+  const element = q(selector);
   const setter = Object.getOwnPropertyDescriptor(element.constructor.prototype, "value")?.set;
   await act(async () => {
     if (setter) setter.call(element, value);
@@ -60,22 +91,30 @@ const setValue = async (selector, value) => {
     element.dispatchEvent(new Event("input", { bubbles: true }));
     element.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  await flush();
+};
+
+const clickEl = async (element) => {
+  await act(async () => element.click());
+  await flush();
 };
 
 const click = async (selector) => {
-  const element = container.querySelector(selector);
+  const element = q(selector);
   if (!element) throw new Error(`Missing element: ${selector}`);
-  await act(async () => element.click());
+  await clickEl(element);
 };
 
-const load = async () => {
-  await click('[data-testid="admin-shops-load"]');
+const openRow = async (index = 0) => {
+  const buttons = qa('[data-testid="admin-shop-edit"]');
+  if (!buttons[index]) throw new Error(`Missing row ${index}`);
+  await clickEl(buttons[index]);
 };
 
 beforeEach(() => {
   signIn("secret");
   jest.clearAllMocks();
-  adminListShops.mockResolvedValue({ shops: [SHOP], count: 1 });
+  adminListShops.mockResolvedValue({ shops: [SHOP, SHOP_MISSING], count: 2 });
   adminUpdateShop.mockResolvedValue({ shop: { ...SHOP, status: "active" }, changed: ["status"] });
   adminIssueIntakeLink.mockResolvedValue({ intake_url: "https://t4.up.railway.app/shop/new_tok" });
 });
@@ -89,26 +128,46 @@ afterEach(async () => {
   container = null;
 });
 
-test("a signed shop shows its link ready to send", async () => {
+test("the list loads on its own, one line per shop, and says what stops each one", async () => {
   await render();
-  await load();
-  const link = container.querySelector('[data-testid="admin-shop-link"]');
+  expect(qa('[data-testid="admin-shop"]')).toHaveLength(2);
+  const names = qa('[data-testid="admin-shop-name"]').map((node) => node.textContent);
+  expect(names).toEqual(["Northside Tyres", "Real Tire Co"]);
+  const needs = qa('[data-testid="admin-shop-need"]').map((node) => node.textContent);
+  expect(needs).toContain("No link yet");
+  expect(needs).toContain("Prices not showing");
+  // The count above the table states the whole list, not the page of it.
+  expect(q('[data-testid="admin-shops-count"]').textContent).toContain("2 shops");
+});
+
+test("a signed shop shows its link ready to send once its row is open", async () => {
+  await render();
+  await openRow(1); // Real Tire Co sits second by name
+  const link = q('[data-testid="admin-shop-link"]');
   expect(link.value).toBe("https://t4.up.railway.app/shop/tok_123");
-  expect(container.querySelector('[data-testid="admin-shop-issue"]').textContent).toContain("New link");
+  expect(q('[data-testid="admin-shop-issue"]').textContent).toContain("New link");
+});
+
+test("only the row being worked is open at a time", async () => {
+  await render();
+  await openRow(0);
+  expect(qa('[data-testid="admin-shop-link"]')).toHaveLength(1);
+  await openRow(1);
+  expect(qa('[data-testid="admin-shop-link"]')).toHaveLength(1);
+  expect(q('[data-testid="admin-shop-link"]').value).toBe("https://t4.up.railway.app/shop/tok_123");
 });
 
 test("a shop whose prices cannot show says why, and how many are published", async () => {
   await render();
-  await load();
-  expect(container.querySelector('[data-testid="admin-shop-hidden"]').textContent)
-    .toContain("no price can show yet");
-  expect(container.querySelector('[data-testid="admin-shop-counts"]').textContent)
-    .toContain("0 of 2 published prices");
+  await openRow(1);
+  expect(q('[data-testid="admin-shop-hidden"]').textContent).toContain("no price can show yet");
+  // Real Tire Co is the second row by name, and its line says what a driver can see of its two prices.
+  expect(qa('[data-testid="admin-shop-counts"]')[1].textContent).toContain("0 of 2");
 });
 
 test("switching a shop active is the launch switch, and saves the capacity beside it", async () => {
   await render();
-  await load();
+  await openRow(1);
   await setValue('[data-testid="admin-shop-capacity"]', "6");
   await click('[data-testid="admin-shop-save"]');
   expect(adminUpdateShop).toHaveBeenCalledWith("secret", "shop-1", {
@@ -123,31 +182,27 @@ test("the desk can email the link to the shop without copying anything", async (
     intake_url: "https://t4.up.railway.app/shop/tok_123",
   });
   await render();
-  await load();
+  await openRow(1);
   await click('[data-testid="admin-shop-send"]');
 
   expect(adminSendWelcome).toHaveBeenCalledWith("secret", "shop-1");
-  expect(container.querySelector('[data-testid="admin-shop-notice"]').textContent)
-    .toContain("owner@realtire.example");
+  expect(q('[data-testid="admin-shop-notice"]').textContent).toContain("owner@realtire.example");
   // Sending is a reminder, never a new link: the page the shop may already have open still works.
   expect(adminIssueIntakeLink).not.toHaveBeenCalled();
-  expect(container.querySelector('[data-testid="admin-shop-link"]').value)
-    .toBe("https://t4.up.railway.app/shop/tok_123");
+  expect(q('[data-testid="admin-shop-link"]').value).toBe("https://t4.up.railway.app/shop/tok_123");
 });
 
 test("a new link replaces the one on screen and says the old one stopped working", async () => {
   await render();
-  await load();
+  await openRow(1);
   await click('[data-testid="admin-shop-issue"]');
   expect(adminIssueIntakeLink).toHaveBeenCalledWith("secret", "shop-1");
-  expect(container.querySelector('[data-testid="admin-shop-link"]').value)
-    .toBe("https://t4.up.railway.app/shop/new_tok");
-  expect(container.querySelector('[data-testid="admin-shop-notice"]').textContent)
-    .toContain("old one stopped working");
+  expect(q('[data-testid="admin-shop-link"]').value).toBe("https://t4.up.railway.app/shop/new_tok");
+  expect(q('[data-testid="admin-shop-notice"]').textContent).toContain("old one stopped working");
 });
 
 test("a shop is told about a size drivers asked for and it does not list", async () => {
-  adminListShops.mockResolvedValueOnce({
+  adminListShops.mockResolvedValue({
     shops: [{
       ...SHOP,
       went_live_at: "2026-12-02T14:05:00+00:00",
@@ -161,8 +216,8 @@ test("a shop is told about a size drivers asked for and it does not list", async
     count: 1,
   });
   await render();
-  await load();
-  const line = container.querySelector('[data-testid="admin-shop-demand"]').textContent;
+  await openRow(0);
+  const line = q('[data-testid="admin-shop-demand"]').textContent;
   expect(line).toContain("11 drivers in Hamilton asked for 205/55R16");
   expect(line).toContain("changed 1 price itself this week");
   expect(line).toContain("Live since 2026-12-02");
@@ -170,6 +225,42 @@ test("a shop is told about a size drivers asked for and it does not list", async
 
 test("a quiet shop shows no extra line", async () => {
   await render();
-  await load();
-  expect(container.querySelector('[data-testid="admin-shop-demand"]')).toBeNull();
+  await openRow(0);
+  expect(q('[data-testid="admin-shop-demand"]')).toBeNull();
+});
+
+test("the blocker buckets filter the list to the shops that have that problem", async () => {
+  await render();
+  await click('[data-testid="admin-shops-bucket-no_link"]');
+  expect(qa('[data-testid="admin-shop-name"]')).toHaveLength(1);
+  expect(q('[data-testid="admin-shop-name"]').textContent).toBe("Northside Tyres");
+  expect(q('[data-testid="admin-shops-count"]').textContent).toContain("1 of 2 shops");
+  // Pressing the same bucket again releases the filter.
+  await click('[data-testid="admin-shops-bucket-no_link"]');
+  expect(qa('[data-testid="admin-shop-name"]')).toHaveLength(2);
+});
+
+test("search, city and status narrow the list, and clear resets all three", async () => {
+  await render();
+  await setValue('[data-testid="admin-shops-filter-search"]', "hamilton");
+  expect(qa('[data-testid="admin-shop-name"]')).toHaveLength(1);
+  expect(q('[data-testid="admin-shop-name"]').textContent).toBe("Real Tire Co");
+
+  await setValue('[data-testid="admin-shops-filter-search"]', "");
+  await setValue('[data-testid="admin-shops-filter-city"]', "milton");
+  expect(q('[data-testid="admin-shop-name"]').textContent).toBe("Northside Tyres");
+
+  await click('[data-testid="admin-shops-clear"]');
+  expect(qa('[data-testid="admin-shop-name"]')).toHaveLength(2);
+
+  await setValue('[data-testid="admin-shops-filter-status"]', "active");
+  expect(qa('[data-testid="admin-shop-name"]')).toHaveLength(1);
+  expect(q('[data-testid="admin-shop-name"]').textContent).toBe("Northside Tyres");
+});
+
+test("a filter that matches nothing says so instead of showing an empty table", async () => {
+  await render();
+  await setValue('[data-testid="admin-shops-filter-search"]', "no such shop");
+  expect(q('[data-testid="admin-shop"]')).toBeNull();
+  expect(q('[data-testid="admin-shops-nomatch"]').textContent).toContain("No shop matches");
 });

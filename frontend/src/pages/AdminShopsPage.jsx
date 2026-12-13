@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import { adminIssueIntakeLink, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
@@ -17,9 +17,71 @@ const STATUS_OPTIONS = [
   { value: "inactive", label: "Inactive" },
 ];
 
-const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+const STATUS_LABEL = Object.fromEntries(STATUS_OPTIONS.map((option) => [option.value, option.label]));
 
-function ShopCard({ shop, token, highlighted, onChanged }) {
+const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+const PAGE = 50;
+
+// The one thing that stops this shop from being useful to a driver, in the order it actually blocks:
+// a shop with prices that nobody can see is the loudest problem, then a missing link, then a missing
+// capacity, then a missing address. A shop with none of those is listed under the last bucket.
+const NEEDS = [
+  {
+    key: "not_showing",
+    label: "Prices not showing",
+    why: "It has prices and a driver sees none of them.",
+    test: (shop) => shop.showing === 0 && (shop.active_offers || 0) > 0,
+  },
+  {
+    key: "no_link",
+    label: "No link yet",
+    why: "Nobody can add or change a price until the shop has its link.",
+    test: (shop) => !shop.has_intake_link,
+  },
+  {
+    key: "no_capacity",
+    label: "No installs a day",
+    why: "A shop with no capacity shows nothing to drivers, however many prices it has.",
+    test: (shop) => !shop.install_capacity_per_day,
+  },
+  {
+    key: "no_email",
+    label: "No email",
+    why: "The link and the weekly receipt cannot be sent; a phone call is the only way.",
+    test: (shop) => !shop.email,
+  },
+  {
+    key: "live",
+    label: "Live for drivers",
+    why: "At least one of its prices shows in its city.",
+    test: (shop) => shop.showing > 0,
+  },
+];
+
+const needFor = (key) => NEEDS.find((need) => need.key === key);
+const firstBlocking = (shop) => NEEDS.find((need) => need.key !== "live" && need.test(shop)) || null;
+const isLive = (shop) => shop.showing > 0;
+
+function SortHeader({ label, k, sort, onSort, className = "" }) {
+  const active = sort.key === k;
+  return (
+    <th
+      scope="col"
+      className={`whitespace-nowrap py-2 pr-3 text-xs font-medium text-muted-foreground ${className}`}
+      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button type="button" className="t4t-focus text-left hover:text-foreground" onClick={() => onSort(k)}
+        data-testid={`admin-shops-sort-${k}`}>
+        {label}
+        <span aria-hidden="true">{active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}</span>
+      </button>
+    </th>
+  );
+}
+
+// The edit surface for one shop. It is the only place that changes a shop, and it is opened from one
+// row at a time so two operators cannot be editing the same shop in two places without noticing.
+function ShopEditor({ shop, token, onChanged }) {
   const [capacity, setCapacity] = useState(
     shop.install_capacity_per_day === null || shop.install_capacity_per_day === undefined
       ? ""
@@ -82,34 +144,13 @@ function ShopCard({ shop, token, highlighted, onChanged }) {
   };
 
   return (
-    <article
-      className={`rounded-xl border p-4 ${highlighted ? "border-foreground" : ""}`}
-      data-testid="admin-shop"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="text-base font-bold" data-testid="admin-shop-name">
-          {shop.name}
-          <span className="ml-2 text-sm font-normal text-muted-foreground">{shop.city || ""}</span>
-        </h2>
-        <Link
-          to={`/admin/shops/${shop.id}`}
-          className="t4t-focus text-xs font-medium text-muted-foreground underline hover:text-foreground"
-          data-testid="admin-shop-history-link"
-        >
-          History
-        </Link>
-        <span className="text-xs font-medium text-muted-foreground" data-testid="admin-shop-counts">
-          {shop.showing} of {shop.active_offers} published price{shop.active_offers === 1 ? "" : "s"}{" "}
-          showing to drivers
-        </span>
-      </div>
-
+    <div className="grid gap-4 lg:grid-cols-3">
       {shop.not_showing_reason ? (
-        <p className="mt-1 text-sm font-medium text-amber-700" data-testid="admin-shop-hidden">
+        <p className="text-sm font-medium text-amber-700 lg:col-span-3" data-testid="admin-shop-hidden">
           {shop.not_showing_reason}
         </p>
       ) : (
-        <p className="mt-1 text-sm text-muted-foreground" data-testid="admin-shop-visible">
+        <p className="text-sm text-muted-foreground lg:col-span-3" data-testid="admin-shop-visible">
           Drivers in {shop.city || "this city"} can see this shop&apos;s prices.
         </p>
       )}
@@ -117,7 +158,7 @@ function ShopCard({ shop, token, highlighted, onChanged }) {
       {/* One line, and only when it is worth a person's attention: a size drivers in this city asked
           for that the shop does not list, or a price the shop changed itself this week. */}
       {(shop.demand?.sentence || (shop.self_published_7d?.length || 0) > 0) && (
-        <p className="mt-1 text-sm text-muted-foreground" data-testid="admin-shop-demand">
+        <p className="text-sm text-muted-foreground lg:col-span-3" data-testid="admin-shop-demand">
           {[
             shop.demand?.sentence,
             (shop.self_published_7d?.length || 0) > 0
@@ -128,115 +169,100 @@ function ShopCard({ shop, token, highlighted, onChanged }) {
         </p>
       )}
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <label className="block text-sm sm:col-span-2 lg:col-span-2">
+        The shop&apos;s link
+        <div className="mt-1 flex flex-wrap gap-2">
+          <input
+            className={`${input} min-w-0 flex-1`}
+            readOnly
+            value={link}
+            placeholder="No link yet"
+            data-testid="admin-shop-link"
+          />
+          <button type="button" className="t4t-btn-secondary t4t-focus" onClick={copy} disabled={!link}
+            data-testid="admin-shop-copy">
+            {copied ? "Copied" : "Copy"}
+          </button>
+          <button
+            type="button"
+            className="t4t-focus rounded-lg border px-3 py-2 text-sm"
+            onClick={send}
+            disabled={busy || !shop.email}
+            title={shop.email ? `Email the link to ${shop.email}` : "Add the email the shop reads first"}
+            data-testid="admin-shop-send"
+          >
+            Email it
+          </button>
+          <button type="button" className="t4t-focus rounded-lg border px-3 py-2 text-sm" onClick={issue}
+            disabled={busy} data-testid="admin-shop-issue">
+            {link ? "New link" : "Issue link"}
+          </button>
+        </div>
+        <span className="mt-1 block text-xs text-muted-foreground">
+          No account, no password. Whoever holds this link is the shop; a new link revokes the old one.
+        </span>
+      </label>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-2">
         <label className="block text-sm">
-          The shop&apos;s link
-          <div className="mt-1 flex flex-wrap gap-2">
-            <input
-              className={`${input} flex-1`}
-              readOnly
-              value={link}
-              placeholder="No link yet"
-              data-testid="admin-shop-link"
-            />
-            <button
-              type="button"
-              className="t4t-btn-secondary t4t-focus"
-              onClick={copy}
-              disabled={!link}
-              data-testid="admin-shop-copy"
-            >
-              {copied ? "Copied" : "Copy"}
-            </button>
-            <button
-              type="button"
-              className="t4t-focus rounded-lg border px-3 py-2 text-sm"
-              onClick={send}
-              disabled={busy || !shop.email}
-              title={shop.email ? `Email the link to ${shop.email}` : "Add the email the shop reads first"}
-              data-testid="admin-shop-send"
-            >
-              Email it
-            </button>
-            <button
-              type="button"
-              className="t4t-focus rounded-lg border px-3 py-2 text-sm"
-              onClick={issue}
-              disabled={busy}
-              data-testid="admin-shop-issue"
-            >
-              {link ? "New link" : "Issue link"}
-            </button>
-          </div>
+          Installs per day
+          <input
+            className={input}
+            inputMode="numeric"
+            value={capacity}
+            onChange={(event) => setCapacity(event.target.value)}
+            data-testid="admin-shop-capacity"
+          />
+          <span className="mt-1 block text-xs text-muted-foreground">Nothing shows to drivers at zero.</span>
+        </label>
+        <label className="block text-sm">
+          Status
+          <select
+            className={input}
+            value={shop.status}
+            onChange={(event) => setStatus(event.target.value)}
+            disabled={busy}
+            data-testid="admin-shop-status"
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
           <span className="mt-1 block text-xs text-muted-foreground">
-            No account, no password. Whoever holds this link is the shop; a new link revokes the old one.
+            Active is the launch switch. It publishes no price on its own.
           </span>
         </label>
-
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block text-sm">
-            Installs per day
+        <label className="block text-sm sm:col-span-2 lg:col-span-2">
+          Email for the weekly receipt
+          <div className="mt-1 flex flex-wrap gap-2">
             <input
-              className={input}
-              inputMode="numeric"
-              value={capacity}
-              onChange={(event) => setCapacity(event.target.value)}
-              data-testid="admin-shop-capacity"
+              className={`${input} min-w-0 flex-1`}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              data-testid="admin-shop-email"
             />
-            <span className="mt-1 block text-xs text-muted-foreground">
-              Nothing shows to drivers at zero.
-            </span>
-          </label>
-          <label className="block text-sm">
-            Status
-            <select
-              className={input}
-              value={shop.status}
-              onChange={(event) => setStatus(event.target.value)}
-              disabled={busy}
-              data-testid="admin-shop-status"
-            >
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-            <span className="mt-1 block text-xs text-muted-foreground">
-              Active is the launch switch. It publishes no price on its own.
-            </span>
-          </label>
-          <label className="block text-sm sm:col-span-2">
-            Email for the weekly receipt
-            <div className="mt-1 flex flex-wrap gap-2">
-              <input
-                className={`${input} flex-1`}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                data-testid="admin-shop-email"
-              />
-              <button
-                type="button"
-                className="t4t-btn-primary t4t-focus"
-                onClick={save}
-                disabled={busy}
-                data-testid="admin-shop-save"
-              >
-                Save
-              </button>
-            </div>
-          </label>
-        </div>
+            <button type="button" className="t4t-btn-primary t4t-focus" onClick={save} disabled={busy}
+              data-testid="admin-shop-save">
+              Save
+            </button>
+          </div>
+        </label>
       </div>
 
       {notice && (
-        <p className="mt-2 text-sm text-muted-foreground" data-testid="admin-shop-notice">{notice}</p>
+        <p className="text-sm text-muted-foreground lg:col-span-3" data-testid="admin-shop-notice">{notice}</p>
       )}
-    </article>
+    </div>
   );
 }
 
 // The supply list. A shop signed on the call list lands here, and this is the only screen that hands
 // out its link and decides whether its prices can be seen - so the route from "signed" to "live for
 // drivers" happens in one place, in the order it happens in reality.
+//
+// At 347 shops one card each is a page nobody can read, so the list is one line per shop, the four
+// things that block a shop are the filters, and only the row being worked is open. Everything the old
+// card could do is still here; it is one press away instead of repeated down the page.
 export default function AdminShopsPage() {
   const [params] = useSearchParams();
   // The token is the tab's session now, verified once by the gate before this screen loads.
@@ -244,11 +270,19 @@ export default function AdminShopsPage() {
   const [shops, setShops] = useState([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [openId, setOpenId] = useState("");
+  const [query, setQuery] = useState("");
+  const [city, setCity] = useState("");
+  const [status, setStatus] = useState("");
+  const [need, setNeed] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const [sort, setSort] = useState({ key: "name", dir: "asc" });
   const focusId = params.get("shop") || "";
 
   const load = useCallback(async () => {
     if (!token) {
-      setNotice("Enter the admin token to load the shops.");
+      setNotice("Sign in again to load the shops.");
       return;
     }
     setBusy(true);
@@ -261,35 +295,161 @@ export default function AdminShopsPage() {
       setShops([]);
     } finally {
       setBusy(false);
+      setLoaded(true);
     }
   }, [token]);
 
   useEffect(() => {
-    if (token && focusId) load();
+    if (token) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, focusId]);
+  }, [token]);
+
+  useEffect(() => {
+    if (focusId && shops.some((shop) => shop.id === focusId)) setOpenId(focusId);
+  }, [focusId, shops]);
+
+  useEffect(() => setLimit(PAGE), [query, city, status, need, sort.key, sort.dir]);
+
+  const cityOptions = useMemo(() => {
+    const seen = new Map();
+    shops.forEach((shop) => {
+      if (shop.city_slug) seen.set(shop.city_slug, shop.city || shop.city_slug);
+    });
+    return [...seen.entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  }, [shops]);
+
+  const buckets = useMemo(
+    () => NEEDS.map((item) => ({ ...item, count: shops.filter(item.test).length })),
+    [shops]
+  );
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = shops.filter((shop) => {
+      if (city && shop.city_slug !== city) return false;
+      if (status && shop.status !== status) return false;
+      if (need) {
+        const item = needFor(need);
+        if (item && !item.test(shop)) return false;
+      }
+      if (q && !`${shop.name || ""} ${shop.city || ""}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const dir = sort.dir === "asc" ? 1 : -1;
+    const value = (shop) => {
+      switch (sort.key) {
+        case "city": return String(shop.city || "");
+        case "status": return String(shop.status || "");
+        case "capacity": return shop.install_capacity_per_day || 0;
+        case "showing": return shop.showing || 0;
+        default: return String(shop.name || "");
+      }
+    };
+    return filtered.sort((a, b) => {
+      const av = value(a);
+      const bv = value(b);
+      if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
+      return String(av).localeCompare(String(bv)) * dir;
+    });
+  }, [shops, city, status, need, query, sort]);
+
+  const sortBy = (key) => setSort((current) => (
+    current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }
+  ));
+
+  const clearFilters = () => {
+    setQuery("");
+    setCity("");
+    setStatus("");
+    setNeed("");
+  };
+
+  const filtering = Boolean(query || city || status || need);
+  const visible = rows.slice(0, limit);
+  const remaining = rows.length - visible.length;
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
+    <main className="mx-auto max-w-6xl px-4 py-8">
       <meta name="robots" content="noindex" />
       <AdminNav />
       <h1 className="text-2xl font-semibold">Shops</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-        A shop signed on the call list appears here. Send it its link, set how many installs a day it can
-        take, and switch it active when its prices are published. If a shop says its prices are live and
-        no driver can see them, the reason is on this page.
+      <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+        Every signed shop, one line each. Filter to the reason a shop cannot earn yet, open the row to send
+        its link or set its capacity, and open the shop to see its history.
       </p>
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
-          onClick={load}
-          disabled={busy}
-          className="t4t-focus min-h-11 rounded-lg bg-foreground px-4 font-medium text-background disabled:opacity-50"
-          data-testid="admin-shops-load"
-        >
-          {busy ? "Loading" : "Load shops"}
+      {/* The buckets are both a count and the fastest filter: press one to see exactly those shops. */}
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="admin-shops-buckets">
+        {buckets.map((bucket) => {
+          const selected = need === bucket.key;
+          return (
+            <button
+              key={bucket.key}
+              type="button"
+              onClick={() => setNeed(selected ? "" : bucket.key)}
+              aria-pressed={selected}
+              title={bucket.why}
+              className={`t4t-focus rounded-lg border px-3 py-2 text-left ${selected ? "border-foreground bg-secondary" : "hover:bg-secondary/50"}`}
+              data-testid={`admin-shops-bucket-${bucket.key}`}
+            >
+              <span className="block text-xl font-semibold tabular-nums">{bucket.count}</span>
+              <span className="block text-xs font-medium">{bucket.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_10rem_auto]">
+        <label className="block text-sm">
+          <span className="sr-only">Search shops by name or city</span>
+          <input
+            className={input}
+            type="search"
+            placeholder="Search a shop or a city"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            data-testid="admin-shops-filter-search"
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="sr-only">City</span>
+          <select className={input} value={city} onChange={(event) => setCity(event.target.value)}
+            data-testid="admin-shops-filter-city">
+            <option value="">All cities</option>
+            {cityOptions.map(([slug, name]) => (
+              <option key={slug} value={slug}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="sr-only">Status</span>
+          <select className={input} value={status} onChange={(event) => setStatus(event.target.value)}
+            data-testid="admin-shops-filter-status">
+            <option value="">Any status</option>
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={load} disabled={busy}
+          className="t4t-focus min-h-11 rounded-lg border px-4 text-sm font-medium disabled:opacity-50"
+          data-testid="admin-shops-load">
+          {busy ? "Loading" : "Refresh"}
         </button>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm text-muted-foreground" data-testid="admin-shops-count">
+          {filtering ? `${rows.length} of ${shops.length} shops` : `${shops.length} ${shops.length === 1 ? "shop" : "shops"}`}
+          {need && needFor(need) ? ` · ${needFor(need).label}` : ""}
+          {remaining > 0 ? ` · showing ${visible.length}` : ""}
+        </p>
+        {filtering && (
+          <button type="button" className="t4t-focus text-sm font-medium underline" onClick={clearFilters}
+            data-testid="admin-shops-clear">
+            Clear filters
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -298,23 +458,105 @@ export default function AdminShopsPage() {
         </p>
       )}
 
-      {shops.length > 0 && (
-        <p className="mt-4 text-sm text-muted-foreground" data-testid="admin-shops-count">
-          {shops.length} {shops.length === 1 ? "shop" : "shops"}
+      {loaded && shops.length === 0 && !notice && (
+        <p className="mt-6 text-sm text-muted-foreground" data-testid="admin-shops-empty">
+          No shop has signed yet. Shops appear here after they are signed on the call list.
         </p>
       )}
 
-      <div className="mt-3 grid gap-3">
-        {shops.map((shop) => (
-          <ShopCard
-            key={shop.id}
-            shop={shop}
-            token={token}
-            highlighted={shop.id === focusId}
-            onChanged={load}
-          />
-        ))}
-      </div>
+      {shops.length > 0 && (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[46rem] border-collapse text-left text-sm" data-testid="admin-shops-table">
+            <thead className="border-b">
+              <tr>
+                <SortHeader label="Shop" k="name" sort={sort} onSort={sortBy} />
+                <SortHeader label="City" k="city" sort={sort} onSort={sortBy} />
+                <SortHeader label="Status" k="status" sort={sort} onSort={sortBy} />
+                <SortHeader label="Installs/day" k="capacity" sort={sort} onSort={sortBy} />
+                <SortHeader label="Drivers see" k="showing" sort={sort} onSort={sortBy} />
+                <th scope="col" className="py-2 pr-3 text-xs font-medium text-muted-foreground">Next step</th>
+                <th scope="col" className="py-2 text-right text-xs font-medium text-muted-foreground">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((shop) => {
+                const blocking = firstBlocking(shop);
+                const open = openId === shop.id;
+                return (
+                  <Fragment key={shop.id}>
+                    <tr
+                      className={`border-b align-middle ${shop.id === focusId ? "bg-secondary/60" : ""} ${open ? "bg-secondary/30" : ""}`}
+                      data-testid="admin-shop"
+                    >
+                      <td className="py-2 pr-3">
+                        <span className="font-semibold" data-testid="admin-shop-name">{shop.name}</span>
+                        {shop.demand?.sentence && (
+                          <span className="ml-2 text-xs text-amber-700" title={shop.demand.sentence}>asked-for size</span>
+                        )}
+                      </td>
+                      <td className="py-2 pr-3 text-muted-foreground">{shop.city || "—"}</td>
+                      <td className="py-2 pr-3">{STATUS_LABEL[shop.status] || shop.status}</td>
+                      <td className="py-2 pr-3 tabular-nums">
+                        {shop.install_capacity_per_day ? shop.install_capacity_per_day : <span className="text-amber-700">none</span>}
+                      </td>
+                      <td className="py-2 pr-3 tabular-nums" data-testid="admin-shop-counts">
+                        {isLive(shop)
+                          ? <span className="text-emerald-700">{shop.showing} of {shop.active_offers}</span>
+                          : <span>{shop.showing} of {shop.active_offers}</span>}
+                      </td>
+                      <td className="py-2 pr-3">
+                        {blocking
+                          ? <span className="text-xs font-medium text-amber-700" data-testid="admin-shop-need">{blocking.label}</span>
+                          : <span className="text-xs font-medium text-emerald-700" data-testid="admin-shop-need">Nothing missing</span>}
+                      </td>
+                      <td className="whitespace-nowrap py-2 text-right">
+                        <button type="button" onClick={() => setOpenId(open ? "" : shop.id)}
+                          aria-expanded={open} className="t4t-focus rounded-lg border px-3 py-1.5 text-sm font-medium"
+                          data-testid="admin-shop-edit">
+                          {open ? "Close" : "Open"}
+                        </button>
+                        <Link to={`/admin/shops/${shop.id}`} className="t4t-focus ml-2 text-xs font-medium text-muted-foreground underline hover:text-foreground"
+                          data-testid="admin-shop-open">
+                          History
+                        </Link>
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr className="border-b bg-secondary/20">
+                        <td colSpan={7} className="px-1 py-4">
+                          <ShopEditor shop={shop} token={token} onChanged={load} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {remaining > 0 && (
+        <button type="button" onClick={() => setLimit((current) => current + PAGE)}
+          className="t4t-focus mt-4 min-h-11 rounded-lg border px-4 text-sm font-medium"
+          data-testid="admin-shops-more">
+          Show {Math.min(PAGE, remaining)} more · {remaining} left
+        </button>
+      )}
+
+      {loaded && shops.length > 0 && rows.length === 0 && (
+        <div className="mt-6 rounded-xl border p-4">
+          <p className="text-sm text-muted-foreground" data-testid="admin-shops-nomatch">
+            No shop matches these filters.
+          </p>
+          <button type="button" className="t4t-focus mt-2 text-sm font-medium underline" onClick={clearFilters}
+            data-testid="admin-shops-nomatch-clear">
+            Clear filters
+          </button>
+        </div>
+      )}
     </main>
   );
 }
