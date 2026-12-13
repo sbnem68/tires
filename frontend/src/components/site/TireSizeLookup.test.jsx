@@ -15,7 +15,7 @@ const frame = () => host.querySelector("iframe");
 
 test("embeds the TireShopper lookup with the approved attributes", () => {
   expect(frame().getAttribute("src")).toBe(LOOKUP_SRC);
-  expect(LOOKUP_SRC).toBe("https://tireshopper.com/embed/tire-size?theme=dark");
+  expect(LOOKUP_SRC).toBe("https://tireshopper.com/embed/tire-size?theme=light&accent=0c60c0");
   expect(frame().getAttribute("width")).toBe("100%");
   expect(frame().getAttribute("height")).toBe("460");
   expect(frame().getAttribute("title")).toBe("Tire size lookup by TireShopper");

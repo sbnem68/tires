@@ -10,12 +10,15 @@
 // allow-popups; that is withheld on purpose, so they do nothing rather than take the driver away. Typing the size below always works, with or without the frame.
 //
 // The theme is one constant so the frame can be matched to the page in one place.
-export const LOOKUP_THEME = "dark";
-export const LOOKUP_SRC = `https://tireshopper.com/embed/tire-size?theme=${LOOKUP_THEME}`;
+// Light, with the site's own button blue (hsl 214 88% 40%) as the accent, so the frame reads as part
+// of the page: TireShopper draws a strip of that colour across the top and uses it on its borders.
+export const LOOKUP_THEME = "light";
+export const LOOKUP_ACCENT = "0c60c0";
+export const LOOKUP_SRC = `https://tireshopper.com/embed/tire-size?theme=${LOOKUP_THEME}&accent=${LOOKUP_ACCENT}`;
 
-// The frame's own page is this colour in dark mode, so a strip of it can sit over the frame's bottom
+// The frame's own page is this colour in light mode, so a strip of it can sit over the frame's bottom
 // edge without showing as a box.
-const FRAME_GROUND = "#161a1c";
+const FRAME_GROUND = "#f6f7f6";
 
 export default function TireSizeLookup() {
   return (
@@ -28,7 +31,7 @@ export default function TireSizeLookup() {
       <div className="mt-3 flex justify-center">
         {/* The strip covers the frame's bottom edge, where its own credit link sits, and takes the
             click so nothing under it can be pressed. The credit is restated below as plain text. */}
-        <div className="relative w-full" style={{ maxWidth: 420 }}>
+        <div className="relative w-full overflow-hidden rounded-lg border border-[hsl(var(--t4t-hairline))] shadow-sm" style={{ maxWidth: 420, background: FRAME_GROUND }}>
           <iframe
             src={LOOKUP_SRC}
             width="100%"
