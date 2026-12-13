@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-13, 13:45 EST (18:45 UTC 2026-12-13, AG-0183 - **the Facebook prospect work is paused and handed off, not placed.** Sam asked for the repository and logs to be current before another agent continues. The working tree has three product edits for Facebook/Instagram prospect intake; `py_compile` passed, but pytest is unavailable and the frontend suite was not run. Read-only Supabase checks found 1,511 prospects, 347 shops and 10 social prospects, with zero Facebook import sources. No commit of the product edits, no deploy, no migration, no shop creation and no prospect insertion was performed. The 44-city scan and candidate counts are recorded in AG-0183; the next agent should not redo them)
+
 Updated: 2026-12-13, 07:40 EST (12:40 UTC 2026-12-13, AG-0182 - **the documents match the repository and the host again.** Sam asked for the logs and repository to be updated; the baseline still named `main` at `11c2e3f` and a bundle from PR #53, the README and ROADMAP tables still called checkpoints 12 and 13 "Not started", and ROADMAP rows 8-11 still described approved checkpoints as pending. `main` is now `8da703b`, green at backend **676 passed / 14 deselected** and frontend **384 across 39 suites**, and the host still serves `main.ba7220bf.js` (963,104 bytes) because neither merge touched frontend source - all re-measured for this pass. `AGENT_PROGRESS.md` gained the narrative for AG-0159 to AG-0181. Documents only)
 
 Updated: 2026-12-13, 07:10 EST (12:10 UTC 2026-12-13, AG-0181 - **PR #57 is merged and checkpoint 13's embed is on `main`.** Sam authorised merging it once reviewed; the review confirmed the match address is a fixed constant rather than a setting, the city slug is validated, output is escaped, and the runbook states that nothing in it was executed. It squash-merged as `ab11736`, and `main` is green there - backend **676 passed / 14 deselected**, frontend **384 across 39 suites**. The deployment half of checkpoint 13 is still undone and blocked on Sam's explicit approval; checkpoint 12 is still unapproved)
@@ -506,8 +508,9 @@ Sending still needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox; until then produc
 record messages as `held` in full rather than dropping them.
 
 ## Current baseline
+- Current state (2026-12-13, AG-0183): `main` at `bfa2fcd` plus the handoff commit for this entry; the working tree also carries the three uncommitted Facebook-intake edits described in AG-0183. No product change was committed by AG-0182; this handoff entry is the record the next agent should read first
 - Repository remote: https://github.com/sbnem68/tires
-- Current state (2026-12-13, AG-0182): `main` at `8da703b`, carrying the squash merges of PR #54 (`c803756`, the checkpoint
+- Current state (previous, 2026-12-13 AG-0182): `main` at `8da703b`, carrying the squash merges of PR #54 (`c803756`, the checkpoint
   9/10/11 audit), #55 (`077aa96`, the Find my tire button), #56 (`fc6f6d5`, the checkpoint 12 Toronto multi-city test) and #57
   (`ab11736`, the checkpoint 13 WordPress embed), plus AG-0181's log commit. No pull request is open for merge; the only open
   one is **#30**, a draft marked measurement-only. Fifty-eight branch heads exist on the remote, most kept for history
