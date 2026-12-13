@@ -23,6 +23,13 @@ export const adminUpdateShop = (token, shopId, body) =>
 export const adminIssueIntakeLink = (token, shopId) =>
   axios.post(`${API}/admin/shops/${shopId}/intake-link`, {}, admin(token)).then((r) => r.data);
 
+// Every shop without a link, in one pass. `confirm: false` is a pure read and returns the same list and
+// count without writing; `confirm: true` mints one link per shop and never replaces a link a shop already
+// holds, so a shop's page is never rotated behind it. Rotation stays a one-shop decision elsewhere.
+export const adminIssueIntakeLinks = (token, { status = "onboarding", city = "", confirm = false, limit = 500 } = {}) =>
+  axios.post(`${API}/admin/shops/intake-links`, null, { ...admin(token), params: { status, city, confirm, limit } })
+    .then((r) => r.data);
+
 // Send the shop its link, while the person who said yes is still on the phone. Same link, not a new one:
 // re-sending is a reminder, replacing the page the shop is already looking at is not.
 export const adminSendWelcome = (token, shopId) =>

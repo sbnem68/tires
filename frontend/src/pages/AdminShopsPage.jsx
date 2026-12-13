@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import { readiness } from "@/lib/shopReadiness";
-import { adminIssueIntakeLink, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
+import { adminIssueIntakeLink, adminIssueIntakeLinks, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
 import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
@@ -289,6 +289,10 @@ export default function AdminShopsPage() {
   const [need, setNeed] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [sort, setSort] = useState({ key: "name", dir: "asc" });
+  const [bulk, setBulk] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState("");
+  const [bulkCopied, setBulkCopied] = useState(false);
   const focusId = params.get("shop") || "";
 
   const load = useCallback(async () => {
@@ -375,6 +379,47 @@ export default function AdminShopsPage() {
     setNeed("");
   };
 
+  // The link is the first thing 342 shops are missing, and a call each was the only way to give them one.
+  // Preview is a read; issuing is the one write on this screen that touches more than one shop, so it
+  // takes two presses and never rotates a link that already exists.
+  const withoutLink = useMemo(() => shops.filter((shop) => !shop.has_intake_link).length, [shops]);
+
+  const previewLinks = async () => {
+    setBulkBusy(true);
+    setBulkNotice("");
+    setBulkCopied(false);
+    try {
+      setBulk(await adminIssueIntakeLinks(token, { confirm: false }));
+    } catch (error) {
+      setBulkNotice(msg(error));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const issueLinks = async () => {
+    setBulkBusy(true);
+    setBulkNotice("");
+    try {
+      const data = await adminIssueIntakeLinks(token, { confirm: true });
+      setBulk(data);
+      setBulkNotice(data.message);
+      await load();
+    } catch (error) {
+      setBulkNotice(msg(error));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const copyLinks = async () => {
+    const lines = (bulk?.shops || []).filter((shop) => shop.intake_url)
+      .map((shop) => `${shop.shop_name} - ${shop.intake_url}`);
+    if (!lines.length) return;
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(lines.join("\n"));
+    setBulkCopied(true);
+  };
+
   const filtering = Boolean(query || city || status || need);
   const visible = rows.slice(0, limit);
   const remaining = rows.length - visible.length;
@@ -409,6 +454,52 @@ export default function AdminShopsPage() {
           );
         })}
       </div>
+
+      {withoutLink > 0 && (
+        <div className="mt-3 rounded-lg border px-3 py-3" data-testid="admin-shops-bulk-links">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="max-w-3xl text-sm">
+              <span className="font-medium">{withoutLink}</span>{" "}
+              shop{withoutLink === 1 ? "" : "s"} on this list {withoutLink === 1 ? "has" : "have"} no link yet.
+              Issuing gives each one its own page and never replaces a link a shop already holds.
+              One pass covers shops still onboarding, which is where the backlog is.
+            </p>
+            <button type="button" className="t4t-btn-secondary t4t-focus" onClick={previewLinks} disabled={bulkBusy}
+              data-testid="admin-shops-issue-links">
+              {bulkBusy ? "Checking..." : "Issue links"}
+            </button>
+          </div>
+          {bulk && !bulk.confirmed && (
+            <div className="mt-3 text-sm" data-testid="admin-shops-issue-preview">
+              <p>{bulk.message}</p>
+              {bulk.eligible > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className="t4t-btn-primary t4t-focus" onClick={issueLinks} disabled={bulkBusy}
+                    data-testid="admin-shops-issue-links-confirm">
+                    Issue {bulk.eligible} link{bulk.eligible === 1 ? "" : "s"}
+                  </button>
+                  <button type="button" className="t4t-btn-secondary t4t-focus" onClick={() => setBulk(null)}
+                    data-testid="admin-shops-issue-links-cancel">
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {bulk?.confirmed && bulk.issued > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm" data-testid="admin-shops-issue-done">
+              <button type="button" className="t4t-btn-secondary t4t-focus" onClick={copyLinks}
+                data-testid="admin-shops-copy-links">
+                {bulkCopied ? "Copied" : `Copy ${bulk.issued} link${bulk.issued === 1 ? "" : "s"}`}
+              </button>
+              <span className="text-muted-foreground">One line per shop, ready for the call list.</span>
+            </div>
+          )}
+          {bulkNotice && (
+            <p className="mt-2 text-sm" data-testid="admin-shops-issue-notice">{bulkNotice}</p>
+          )}
+        </div>
+      )}
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_10rem_auto]">
         <label className="block text-sm">

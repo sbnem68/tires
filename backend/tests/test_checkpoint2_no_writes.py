@@ -125,6 +125,10 @@ def test_every_api_route_is_read_only():
                             # The link a shop is given while it is still on the phone with us.
                             "/api/admin/shops/{shop_id}/welcome",
                             "/api/admin/shops/{shop_id}/intake-link",
+                            # Every bare shop's link in one pass (AG-0163). It selects only shops with
+                            # no token, so it can add a credential but never replace one that exists,
+                            # and `confirm=false` writes nothing at all.
+                            "/api/admin/shops/intake-links",
                             "/api/admin/offers/{offer_id}/confirm",
                             # The listing a shop may hold: four prices free, more when it buys more.
                             # It changes one number on one shop - never a price, never a lead - and it
@@ -246,6 +250,9 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
         # Checkpoint 10: came or did not come, recorded once after the booking.
         "/api/admin/leads/{lead_id}/visit", "/api/admin/quotes/{quote_id}/accept",
         "/api/admin/quotes/{quote_id}/send",
+        # Every bare shop's link in one pass (AG-0163). It writes a token onto shops that have none
+        # and can never replace one that exists; with confirm=false it writes nothing.
+        "/api/admin/shops/intake-links",
         # The shop link the operator issues. It writes a token onto one shop and nothing else.
         "/api/admin/shops/{shop_id}/intake-link",
     ], admin
@@ -259,7 +266,9 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
                  # Checkpoint 10: came or did not come, recorded once after the booking.
                  "/api/admin/leads/{lead_id}/visit",
                  # Issuing a shop's own link. It writes one token onto one shop and nothing else.
-                 "/api/admin/shops/{shop_id}/intake-link"}
+                 "/api/admin/shops/{shop_id}/intake-link",
+                 # The same write for every bare shop in one pass, and only for shops with no token.
+                 "/api/admin/shops/intake-links"}
     for route in intake_routes:
         if route.path.startswith("/api/admin/") and route.path not in recording:
             assert set(route.methods) <= READ_ONLY_METHODS, f"{route.path} must stay read-only"

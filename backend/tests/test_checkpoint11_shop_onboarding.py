@@ -194,3 +194,46 @@ def test_the_operator_can_fix_an_address_a_shop_needs_for_its_receipt(client, se
                          headers=ADMIN).json()
     assert fixed["shop"]["email"] == "owner@realtire.example"
     assert session.get(Shop, uuid.UUID(shop_id)).email == "owner@realtire.example"
+
+
+# --------------------------------------------------------------------------- links for the whole list
+
+def _signed_shop(client, session, name):
+    return sign(client, make_prospect(session, name=name)).json()["shop"]["id"]
+
+
+def test_the_operator_can_see_who_has_no_link_without_writing_anything(client, session):
+    """342 shops need a link; before issuing any, the desk must be able to read the list and count."""
+    bare = _signed_shop(client, session, "Alpha Tire")
+    linked = _signed_shop(client, session, "Beta Tire")
+    existing = client.post(f"/api/admin/shops/{linked}/intake-link", headers=ADMIN).json()["intake_token"]
+
+    preview = client.post("/api/admin/shops/intake-links", headers=ADMIN).json()
+
+    assert preview["confirmed"] is False and preview["issued"] == 0
+    ids = [row["shop_id"] for row in preview["shops"]]
+    assert bare in ids
+    assert linked not in ids  # a shop that already has a page is never selected
+    assert preview["eligible"] >= 1
+    assert session.get(Shop, uuid.UUID(bare)).intake_token is None  # nothing was written
+    assert session.get(Shop, uuid.UUID(linked)).intake_token == existing
+
+
+def test_issuing_links_gives_each_bare_shop_a_page_and_never_rotates_an_existing_one(client, session):
+    bare = _signed_shop(client, session, "Gamma Tire")
+    linked = _signed_shop(client, session, "Delta Tire")
+    kept = client.post(f"/api/admin/shops/{linked}/intake-link", headers=ADMIN).json()["intake_token"]
+
+    result = client.post("/api/admin/shops/intake-links", params={"confirm": "true"}, headers=ADMIN).json()
+
+    assert result["confirmed"] is True and result["issued"] >= 1
+    row = next(row for row in result["shops"] if row["shop_id"] == bare)
+    assert row["intake_url"].endswith(session.get(Shop, uuid.UUID(bare)).intake_token)
+    assert client.get(f"/api/shop/{row['intake_url'].rsplit('/', 1)[1]}").status_code == 200
+    # The shop that already had a page keeps the page it has open.
+    assert session.get(Shop, uuid.UUID(linked)).intake_token == kept
+
+
+def test_the_bulk_link_route_refuses_a_status_it_cannot_filter_on(client):
+    refused = client.post("/api/admin/shops/intake-links", params={"status": "live"}, headers=ADMIN)
+    assert refused.status_code == 422
