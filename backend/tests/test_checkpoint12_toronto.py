@@ -151,10 +151,10 @@ def test_the_two_demo_shops_hold_separate_intake_links(session):
 def test_toronto_and_ottawa_offers_never_mix(client, session):
     seed.seed_demo_offers(session)
 
-    toronto_four = brands(client.get(f"/api/public/offers?city=toronto&need=buy_4&size={SIZE}"))
-    ottawa_four = brands(client.get(f"/api/public/offers?city=ottawa&need=buy_4&size={SIZE}"))
-    toronto_pair = brands(client.get(f"/api/public/offers?city=toronto&need=buy_2&size={SIZE}"))
-    ottawa_pair = brands(client.get(f"/api/public/offers?city=ottawa&need=buy_2&size={SIZE}"))
+    toronto_four = brands(client.get(f"/api/public/offers?city=toronto&need=buy_4_tires&size={SIZE}"))
+    ottawa_four = brands(client.get(f"/api/public/offers?city=ottawa&need=buy_4_tires&size={SIZE}"))
+    toronto_pair = brands(client.get(f"/api/public/offers?city=toronto&need=buy_2_tires&size={SIZE}"))
+    ottawa_pair = brands(client.get(f"/api/public/offers?city=ottawa&need=buy_2_tires&size={SIZE}"))
 
     assert toronto_four == ["Laufenn", "Continental"]
     assert ottawa_four == ["Sumitomo", "Goodyear"]
