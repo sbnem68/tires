@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-13 04:30 by AG-0147 (**the TireShopper embed is merged and live.** Sam said **Merge PR #40 and deploy it to Railway**; CI green on all three jobs. Served bundle `main.11da4b4f.js` -> **`main.98628d70.js`**, which contains the dark embed URL and its title and no Wheel-Size string. `/api/health` 200 at `0020`. Not observed: the embed rendering in a browser, or whether the sandbox flags let it work. Next action: Sam views it live and picks light or dark. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 04:15 by AG-0146 (**the size lookup is the TireShopper embed, on a branch, not merged.** Sam asked to replace Wheel-Size and everything related to it in the wizard with the TireShopper iframe, matched to the project's colours, with no way for a driver to be linked away. `WheelSizeWidget` and its script loader, attribution link and tests are deleted; `TireSizeLookup.jsx` renders the iframe Sam supplied with the dark theme (one constant, `LOOKUP_THEME`) and a sandbox that grants scripts, same-origin and forms but not popups, top-level navigation or downloads. Frontend **338 across 33 suites**, build not re-run; the embed was not rendered because tireshopper.com answers a bot challenge to this sandbox. Next action: Sam looks at it live and says light or dark, then merge. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:58 by AG-0145 (**the offers table is merged and live.** Sam said **Merge PR #39 and deploy it to Railway**; CI was green on all three jobs (backend, frontend, log) and it merged. The served bundle moved `main.c3df639e.js` -> **`main.11da4b4f.js`** and carries `Import offers from a CSV`, `No photo yet` and `admin-offer-table`. `/api/health` 200 at `0020`, staging, console mail; `/api/admin/offers` 401 without a token, `/admin/offers` 200. Not observed: an authenticated offers payload or the table with real data, and its density. No migration. Next action: Today priority strip (slice 3); shop readiness still needs Sam's definition. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:45 by AG-0144 (**the offers screen is a table on a branch, not merged.** Slice 2 of `docs/ADMIN_DESK_UI_PLAN.md` sequence: `/admin/offers` loads the whole catalogue on open and shows one sortable line per offer, filterable by status and shop, with a Live / Draft / Paused / No photo yet summary that does not move when a filter does. Photos, the why-not-public line and Publish/Pause open under the one row being worked, so the photo panel no longer fetches for every offer; the CSV import is a closed panel. One additive backend field, `updated_at`, on `GET /api/admin/offers`. Frontend **339 across 33 suites** and the production build compiles; backend not run (no PostgreSQL here), the change is one dict key. Not merged, not deployed, no migration. Next action: Sam's merge word, then Today priority strip (slice 3); shop readiness still needs Sam's definition. Still missing: an SMTP app password)
@@ -7077,3 +7078,19 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: Sam's instruction; the sandbox flags and `LOOKUP_THEME = "dark"` are this agent's choices and are called out
 - Snapshot updated: yes
 - Next action: Sam views it live and chooses light or dark; then Sam's merge word
+
+### AG-0147 — 2026-12-13 04:30 UTC — the TireShopper embed is merged and live
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **"Merge PR #40 and deploy it to Railway"**
+- Branch / base / HEAD: `main`; PR #40 merged, branch deleted
+- Checkpoint / authorisation: Checkpoint 3 tire-size step; merge and deploy authorised by Sam. No migration, no tag
+- Scope claimed: the merge and live check only
+- What was done: waited for CI (backend, frontend, log pass), merged, polled until the bundle changed
+- Evidence: `main.11da4b4f.js` -> `main.98628d70.js`; the new bundle holds `tireshopper.com/embed/tire-size?theme=dark` and `Tire size lookup by TireShopper`, and no `wheel-size` or `Wheel-Size`. `/api/health` 200, `0020`, staging, console mail
+- Files changed: `AGENT_LOG.md`
+- Commands run: `gh pr checks 40 --watch`, `gh pr merge 40 --merge --delete-branch`, repeated `curl`
+- Tests: CI on the branch only. Not observed: the embed rendered, or the sandbox flags' effect on it
+- Blockers / risks: dark frame on a light page is unconfirmed by Sam; the sandbox could block something the embed needs
+- Decisions / approvals: merge and deploy authorised by Sam
+- Snapshot updated: yes
+- Next action: Sam checks the live step and chooses light or dark
