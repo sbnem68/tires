@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-13, 01:20 EST (06:20 UTC 2026-12-13, AG-0167 - **#53 is merged and the host hides the review bar unless a reviewer asks.** Sam said "merge pr 53"; `fix/staging-review-bar` merged as `617724f` with CI green on backend, frontend and the log gate, and Railway's bundle moved `main.f1dbe030.js` -> `main.a6edfb35.js` (948,305 bytes) carrying `t4t.review-tools`, the storage key the new `?review=1` gate writes. `/api/health` 200 at `0020`, staging, console mail. Not observed: the bar rendered in a browser either way, so the audience rule rests on AG-0166's four tests and the bundle string. Next action: the AG-0160 live-shop-without-a-link bucketing is the nearest open defect; the SMTP app password is still missing)
+
 Updated: 2026-12-13, 00:33 EST (05:33 UTC 2026-12-13, AG-0159 - **the documents agree with the repository again.** Sam asked that all logs and the repo be brought up to date. The header above named AG-0156 and the `Current baseline` named `main` at `18b90b5`; `main` is now `1ec0c21`, carrying AG-0157's record corrections and AG-0158's claims cleanup, and both now say so. The Railway section still named bundle `main.c3df639e.js`; the host serves `main.2bc4b228.js`, measured again for this pass, with `/api/health` 200 at `0020`, staging, console mail. Four Status Snapshot bullets in `AGENT_LOG.md` that asserted current facts - `Branch / HEAD`, `Test state`, `Migration head`, `Data state` - were days of measurements out of date and now read the measured state, with the old text kept as `(previous)`. `AGENT_PROGRESS.md` gained the narrative for AG-0144 to AG-0158. No code, no test re-run, no migration, no deploy)
 
 Updated: 2026-12-13, 00:20 EST (05:20 UTC 2026-12-13, AG-0156 - **#48 is merged and the refined checklist is served.** CI green on all three jobs; `main` `e032878`; bundle `main.980b9a6e.js` -> `main.2bc4b228.js` (945,181 bytes) carrying `Ready to receive leads`, `Not ready yet`, `gates met`, `shop-readiness` and the new email sentence, with the old email sentence at zero. `/`, `/admin/shops`, a deep shop route and `/api/health` 200; `/api/admin/shops` 401. Health `0020`, staging, console mail. **Not observed**: the checklist rendered for a real shop - no admin token here. Next action: none outstanding on feature 5; Sam may overrule the email gate)
@@ -475,9 +477,9 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current state (2026-12-13, AG-0159): `main` at `1ec0c21`, carrying AG-0157 and AG-0158 on top of AG-0156's log commit and
-  the PR #48 merge, level with `origin/main` and clean, carrying AG-0130 to AG-0158. One pull request is open and it is not
-  for merge: **#30**, a draft marked measurement-only. Forty-nine branch heads exist on the remote, most kept for history
+- Current state (2026-12-13, AG-0167): `main` at `617724f`, the squash merge of **PR #53** (`fix/staging-review-bar`, AG-0166),
+  carrying the review bar hidden behind `?review=1` plus this documentation commit. No pull request is open for merge; the
+  only open one is **#30**, a draft marked measurement-only. Forty-nine branch heads exist on the remote, most kept for history
 - Test state (2026-12-13, AG-0159): the `Tests` run on `main` at `1ec0c21` completed successfully on all three jobs
   (backend, frontend, log), as did the run on `18b90b5` before it. The last counted measurement is AG-0143's, on `main` at
   `ed423b9`: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**, log gate clean; the 14 deselected
@@ -485,8 +487,8 @@ record messages as `held` in full rather than dropping them.
   documentation only. The failures that made `main` red for part of every day are gone: appointments are computed rather
   than pinned (AG-0134), the shop reply date is read on one clock (AG-0135), and a date literal in a test now has to state
   why it is safe to pin (AG-0137)
-- Deploy state (2026-12-13, AG-0159): the host at `t4.up.railway.app` still serves bundle **`main.2bc4b228.js`**, the build
-  AG-0156 merged, unchanged through three documentation commits because none touched a build input; `GET /api/health`
+- Deploy state (2026-12-13, AG-0167): the host at `t4.up.railway.app` serves bundle **`main.a6edfb35.js`**, the build
+  Railway produced from the PR #53 merge, carrying `t4t.review-tools` so the `?review=1` gate is deployed; `GET /api/health`
   answers 200 with revision `0020`, environment staging, and mail transport console with `delivers` false, so no mail
   leaves that host and the quote page says so rather than pretending
 - Database (measured 2026-12-13, AG-0157, read directly from the hosted project): `alembic_version` is **`0020`**, matching
@@ -826,9 +828,9 @@ record messages as `held` in full rather than dropping them.
 Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this section had drifted badly
 (they said "no service" and a 404 on a different hostname).
 
-**Re-measured 2026-12-13 by AG-0142, AG-0143, AG-0157 and AG-0159, so the figures in the bullets below are
+**Re-measured 2026-12-13 by AG-0142, AG-0143, AG-0157, AG-0159 and AG-0167, so the figures in the bullets below are
 historical:** `GET /api/health` -> 200 with `migration_revision` `0020`, `environment` staging and mail transport console
-with `delivers` false; `GET /` -> 200 serving bundle `main.2bc4b228.js`; the page is served `no-cache, must-revalidate`
+with `delivers` false; `GET /` -> 200 serving bundle `main.a6edfb35.js` (the PR #53 merge); the page is served `no-cache, must-revalidate`
 with an ETag and the hashed bundle `immutable`. The hosted database is at `0020` with 23 public tables, 22 of them
 with row level security and 0 policies - the `0012` and 17-of-18 figures below predate six migrations.
 
