@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import TireSizeLookup from "@/components/site/TireSizeLookup";
-import { guessTireSize, normalizeTireSize, TIRE_TYPE_OPTIONS } from "@/lib/tireMatchWizard";
+import { CONDITION_OPTIONS, guessTireSize, normalizeTireSize, TIRE_TYPE_OPTIONS } from "@/lib/tireMatchWizard";
 
 const fieldClass = "t4t-focus min-h-12 w-full rounded-xl border border-[hsl(var(--t4t-hairline))] bg-background px-3 text-base shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)]";
 const labelClass = "mb-2 block text-sm font-semibold";
@@ -102,21 +102,27 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
       ) : (
         <form className="mt-5 space-y-5" onSubmit={submit} noValidate>
           {guidanceNeeded && (
-            <p className="text-sm leading-relaxed text-muted-foreground">Not sure which type you need? Leave tire type set to Any (New / Used) and you will see both.</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">Not sure which type you need? Leave tire type on No preference and you will see every type, new and used.</p>
           )}
           <TireSizeLookup />
           <div>
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor="wizard-tire-size" className={labelClass}>Tire size</label>
-              <span className="mb-2 text-xs text-[hsl(var(--t4t-slate))]">Example: 225/65R17</span>
+              <label htmlFor="wizard-tire-size" className={`${labelClass} text-base`}>Enter tire size</label>
+              <span className="mb-2 text-xs font-medium text-[hsl(var(--t4t-slate))]">Required · Example: 225/65R17</span>
             </div>
             <input ref={sizeInput} id="wizard-tire-size" type="text" autoComplete="off" maxLength={40}
               placeholder="205/55R16" className={`${fieldClass} t4t-price h-14 text-lg font-semibold tracking-[0.02em]`} value={tireSize} onChange={update("tireSize")}
               onBlur={handleBlur}
               aria-describedby={`wizard-size-help${invalid ? " wizard-size-error" : ""}`} aria-invalid={invalid} required />
-            <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Look for a size like 205/55R16 on the sidewall. To check the recommended size, see the label inside the driver’s door or your owner’s manual.
+            <p className="mt-2 text-sm text-muted-foreground" data-testid="size-still-required">
+              The lookup above is only a guide. Type the size here to continue.
             </p>
+            <details className="mt-2 rounded-lg border border-[hsl(var(--t4t-hairline))] px-3 py-2" data-testid="size-help-details">
+              <summary className="t4t-focus cursor-pointer text-sm font-semibold">Where do I find my tire size?</summary>
+              <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Look for a size like 205/55R16 on the sidewall. To check the recommended size, see the label inside the driver’s door or your owner’s manual.
+              </p>
+            </details>
             {repairNote}
             {invalid && (
               <p id="wizard-size-error" role="alert" className="mt-2 text-sm font-semibold text-destructive">
@@ -132,6 +138,21 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
               ))}
             </select>
           </div>
+          <fieldset data-testid="condition-filter">
+            <legend className={labelClass}>New or used <span className="font-normal text-muted-foreground">(optional)</span></legend>
+            <div className="flex flex-wrap gap-4">
+              {CONDITION_OPTIONS.map((option) => (
+                <label key={option.value} className="flex min-h-12 cursor-pointer items-center gap-2 text-base">
+                  <input type="checkbox" className="h-5 w-5" data-testid={`condition-${option.value}`}
+                    checked={vehicle.conditions.includes(option.value)}
+                    onChange={(event) => dispatch({ type: "set-vehicle-field", field: "conditions",
+                      value: event.target.checked ? [...vehicle.conditions, option.value] : vehicle.conditions.filter((v) => v !== option.value) })} />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+            <p className="text-sm text-muted-foreground">Tick one to see only new or only used tires. Leave both blank to see both.</p>
+          </fieldset>
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-relaxed text-muted-foreground">Your progress is saved on this device only. Nothing is submitted.</p>
             <button type="submit" className="t4t-btn-primary w-full sm:w-auto">Save tire size</button>
