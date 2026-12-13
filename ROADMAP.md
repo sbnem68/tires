@@ -84,7 +84,7 @@ Before coding, every agent must:
 | 13 | WordPress embed and deployment | Not started; a Railway staging host serves `main`, production traffic not approved |
 | 14 | Final end-to-end test | Not started |
 
-**Current checkpoint:** Checkpoints 3, 4, 5, 6 and 7 are approved on 2026-12-08, and Checkpoint 8 on the same day (its own table row above records the review). Checkpoint 7 was approved with a condition: "approved as long as it is logical and high converting to the user(driver) towards discovery of the data the project intuitively puts in front of the user. also keep into consideration onboarding of the shops is where the revenue and reason for the flow comes". Checkpoint 2 remains approved for development only. Checkpoints 9 and 10 are built and merged but not approved; Checkpoint 11 is half built. What is actually on `main` is measured in section 12 and in `AGENT_LOG.md`, which wins for "what is happening right now". No production launch is authorized.
+**Current checkpoint:** Checkpoints 3, 4, 5, 6 and 7 are approved on 2026-12-08, and Checkpoint 8 on the same day (its own table row above records the review). Checkpoint 7 was approved with a condition: "approved as long as it is logical and high converting to the user(driver) towards discovery of the data the project intuitively puts in front of the user. also keep into consideration onboarding of the shops is where the revenue and reason for the flow comes". Checkpoint 2 remains approved for development only. Checkpoints 9, 10 and 11 are approved on 2026-12-13, after an audit that closed their gaps and a green CI run; their contents are measured in section 12 and in `AGENT_LOG.md`. What is actually on `main` is measured in section 12 and in `AGENT_LOG.md`, which wins for "what is happening right now". No production launch is authorized.
 
 ## 5. Global Build Rules
 
@@ -551,7 +551,7 @@ Example closing copy: “Quote valid until [Date and Time]. Reply YES to lock it
 
 **Approval gate:** Sam approves the quote and booking flow.
 
-**Current status:** Not started.
+**Current status:** Approved 2026-12-13; built and merged, and green in CI.
 
 ### Checkpoint 10 — Install and Referral Reconciliation
 
@@ -578,7 +578,7 @@ Example closing copy: “Quote valid until [Date and Time]. Reply YES to lock it
 
 **Approval gate:** Sam approves install and reconciliation workflow.
 
-**Current status:** Not started.
+**Current status:** Approved 2026-12-13; built and merged, and green in CI.
 
 ### Checkpoint 11 — Admin Dashboard Polish
 
@@ -604,7 +604,7 @@ Example closing copy: “Quote valid until [Date and Time]. Reply YES to lock it
 
 **Approval gate:** Sam approves the admin dashboard.
 
-**Current status:** Not started.
+**Current status:** Approved 2026-12-13; built and merged, and green in CI.
 
 ### Checkpoint 12 — Toronto Multi-City Test
 

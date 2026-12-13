@@ -21,9 +21,9 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - [x] CP6 APPROVED 2026-12-08 — Offer matching & display (exact size, package, city, condition, tire type, budget cap, no-match state); display only until CP7
 - [~] CP8 APPROVED 2026-12-08, IN PROGRESS — Lead routing and shop workflow. Built: prospect import from Sam's shop master list with the onboarding order, call recording, prospect-to-shop conversion, the availability conversation (`backend/routing.py`), the operator panel on `/admin/leads`, and the quote with its 72-hour expiry plus the booking behind an accepted quote (`backend/quotes.py`, `LeadQuotePanel`). A booking is impossible before a recorded shop confirmation and again before the driver accepts the quote. The driver's own page at `/q/{token}` is built too, with the driver acceptance as the one approved public write, and the link is emailed to the driver by the operator (email only, the link never logged). Awaiting Sam's review of CP8; the install/referral-fee cycle is not started.
 - [x] CP7 APPROVED 2026-12-08 (conditional on driver conversion and shop onboarding framing) — Lead capture (step 6), attribution, driver confirmation + operator alert (email), read-only admin lead inbox, idempotency, real coming-soon interest registration with demand-by-city for shop onboarding
-- [ ] CP9 Quote card, 72h expiry, acceptance, booking trail
-- [ ] CP10 Installs, referral fees ($45 / $22.50), Friday reconciliation, weekly statement
-- [ ] CP11 Admin dashboard polish (filters, search, mobile) + location management view + expansion gate
+- [x] CP9 APPROVED 2026-12-13 — Quote card, 72h expiry, acceptance, booking trail (audit closed the missing vehicle in the quote)
+- [x] CP10 APPROVED 2026-12-13 — Installs, referral fees ($45 / $22.50), Friday reconciliation, weekly statement (payment route, statement generator and reconciliation view added in the audit)
+- [x] CP11 APPROVED 2026-12-13 — Admin dashboard polish (filters, search, mobile) + location management view + expansion gate (referrals and locations views added in the audit)
 - [ ] CP12 Toronto multi-city test
 - [ ] CP13 Production deployment + WordPress iframe/shortcode
 - [ ] CP14 Final end-to-end test

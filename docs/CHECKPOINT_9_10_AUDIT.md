@@ -109,3 +109,18 @@ Deliberate limits recorded so a later agent does not "fix" them:
    instructions are missing, which is honest but not sendable.
 3. **CP11 phone check.** The dashboard needs one real pass on a phone before its approval gate, since
    this audit could not open a browser.
+
+## Approval, 2026-12-13
+
+Sam confirmed checkpoints 9, 10 and 11 as complete, on condition that they add value to the project.
+The approval rests on this audit plus the first fully green CI run of the audited code, run
+`49077391469` on `main` at `077aa96`: backend **664 passed / 14 deselected**, frontend **382 across 38
+suites**, log gate clean. Recorded in `AGENT_LOG.md` as AG-0174.
+
+Two limits are part of the record, not hidden by the approval:
+
+- The CP11 phone pass was never performed in a browser, here or in the audit. Its mobile layout rests
+  on the same responsive classes the other admin tables use, not on a visual check.
+- `REFERRAL_PAYMENT_INSTRUCTIONS` is still unset, so a weekly statement will say payment instructions
+  are not configured rather than invent them. The workflow is complete; the payment details are a
+  business input only Sam can supply.

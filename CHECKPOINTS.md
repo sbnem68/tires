@@ -15,9 +15,9 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 6 | Offer matching and display | Approved | 2026-12-08 |
 | 7 | Lead capture and operator alert | Approved, conditional on driver conversion and shop onboarding | 2026-12-08 |
 | 8 | Lead routing and shop workflow | Built: prospects, availability conversation, operator screen, quote card, quote link and booking. Approval still pending | 2026-12-08 |
-| 9 | Quote card and booking | Built and merged, awaiting approval: the quote drawn from a confirmation with its 72-hour expiry, the driver's token page at `/q/{token}`, acceptance, the booking gate, and the visit outcome | — |
-| 10 | Install and referral reconciliation | Partly built, unapproved: an install and the shop's referral term are recorded when a driver is marked as arrived, and the weekly receipt reports owed and paid; bulk reconciliation is not built | — |
-| 11 | Admin dashboard polish | Partly built, unapproved: the operator's Today, the conversion funnel, the accounts screen, the shop screen, the shop's first ten minutes, email records and the nudge scheduler | — |
+| 9 | Quote card and booking | Approved; built and merged | 2026-12-13 |
+| 10 | Install and referral reconciliation | Approved; built and merged | 2026-12-13 |
+| 11 | Admin dashboard polish | Approved; built and merged | 2026-12-13 |
 | 12 | Toronto multi-city test | Not started | — |
 | 13 | WordPress embed and deployment | Not started | — |
 | 14 | Final end-to-end test | Not started | — |
