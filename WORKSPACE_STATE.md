@@ -473,20 +473,22 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current state (2026-12-13, AG-0143): `main` at `a9b4797`, level with `origin/main` and clean, carrying AG-0130 to
-  AG-0143. One pull request is open and it is not for merge: **#30**, a draft marked measurement-only. Forty-five branch
-  heads exist on the remote, 26 of them already merged into `main` and kept for history
-- Test state (2026-12-13, AG-0143): the CI run on `main` at `ed423b9` measured backend **633 passed / 14 deselected**,
-  frontend **331 across 32 suites**, log gate clean. The 14 deselected are the documented by-design ones. The failures that
-  made `main` red for part of every day are gone: appointments are computed rather than pinned (AG-0134), the shop reply
-  date is read on one clock (AG-0135), and a date literal in a test now has to state why it is safe to pin (AG-0137)
-- Deploy state (2026-12-13, AG-0142): the host at `t4.up.railway.app` serves bundle **`main.c3df639e.js`** and
-  `GET /api/health` answers 200 with revision `0020`, environment staging, and mail transport console with `delivers`
-  false - so no mail leaves that host, and the quote page says so rather than pretending
-- Database (measured 2026-12-13, AG-0143, read directly from the hosted project): `alembic_version` is **`0020`**, matching
-  the repository head `0020_the_release_gate.py`; 23 tables in `public`, 22 of them with row level security, 0 policies; 1
-  lead, 5 shops, 0 quotes and 0 installs. The two figures that disagree with older snapshots - `0012` and 18 tables - are
-  simply out of date
+- Current state (2026-12-13, AG-0157): `main` at `18b90b5`, which is AG-0156's log commit on the PR #48 merge `e032878`,
+  level with `origin/main` and clean, carrying AG-0130 to AG-0156. One pull request is open and it is not for merge: **#30**,
+  a draft marked measurement-only. Forty-nine branch heads exist on the remote, most kept for history
+- Test state (2026-12-13, AG-0156): the `Tests` run on `main` at `18b90b5` completed successfully on all three jobs
+  (backend, frontend, log). The last counted measurement is AG-0143's, on `main` at `ed423b9`: backend **633 passed / 14
+  deselected**, frontend **331 across 32 suites**, log gate clean; the 14 deselected are the documented by-design ones.
+  Neither suite was re-run in this documentation-only pass. The failures that made `main` red for part of every day are
+  gone: appointments are computed rather than pinned (AG-0134), the shop reply date is read on one clock (AG-0135), and a
+  date literal in a test now has to state why it is safe to pin (AG-0137)
+- Deploy state (2026-12-13, AG-0157): the host at `t4.up.railway.app` serves bundle **`main.2bc4b228.js`** - the build
+  AG-0156 merged - and `GET /api/health` answers 200 with revision `0020`, environment staging, and mail transport console
+  with `delivers` false, so no mail leaves that host and the quote page says so rather than pretending
+- Database (measured 2026-12-13, AG-0157, read directly from the hosted project): `alembic_version` is **`0020`**, matching
+  the repository head `0020_the_release_gate.py`; 23 tables in `public`, 22 of them with row level security, 0 policies;
+  **347 shops**, **1,511 prospects**, 45 cities, 1 lead, 0 quotes and 0 installs. The five-shop figure earlier snapshots
+  carried predates the data population AG-0150 documents, and the `0012` / 18-table figures are older still
 - Current branch (previous, 2026-12-10, AG-0113): `main` at `d30216d` (#27 merged) - #24 (RLS `0019` plus the guard test) and #26
   (the provider picker, `email` on `/api/health`, `docs/EMAIL_SETUP.md`) are merged and deployed. Two PRs are
   open and stacked: **#27** `fix/host-is-not-delivery` (one line - `can_deliver()` required a password, so
