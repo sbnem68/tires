@@ -140,6 +140,21 @@ test("the list loads on its own, one line per shop, and says what stops each one
   expect(q('[data-testid="admin-shops-count"]').textContent).toContain("2 shops");
 });
 
+test("a shop with nothing in its way reads as ready, and a shop with no price a driver can see says so", async () => {
+  const ready = { ...SHOP, id: "shop-3", name: "Ready Tyres", status: "active", showing: 2, active_offers: 2 };
+  const noPrice = { ...SHOP, id: "shop-4", name: "Blank Slate Tyres", status: "active", showing: 0, active_offers: 0 };
+  adminListShops.mockResolvedValue({ shops: [ready, noPrice], count: 2 });
+  await render();
+  const rows = qa('[data-testid="admin-shop"]');
+  const names = qa('[data-testid="admin-shop-name"]').map((node) => node.textContent);
+  const needs = qa('[data-testid="admin-shop-need"]').map((node) => node.textContent);
+  expect(rows).toHaveLength(2);
+  // The row's next step uses the same four gates as the shop's own page, so a shop holding no price at
+  // all is named rather than being called ready or left under a bucket that never matched it.
+  expect(needs[names.indexOf("Ready Tyres")]).toBe("Ready to receive leads");
+  expect(needs[names.indexOf("Blank Slate Tyres")]).toBe("No price a driver can see");
+});
+
 test("a signed shop shows its link ready to send once its row is open", async () => {
   await render();
   await openRow(1); // Real Tire Co sits second by name

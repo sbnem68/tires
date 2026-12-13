@@ -22,6 +22,8 @@ const SHOP = {
   install_capacity_per_day: 4,
   active_offers: 6,
   showing: 5,
+  has_intake_link: true,
+  email: "shop@example.com",
   not_showing_reason: "",
   went_live_at: "2026-11-20T12:00:00+00:00",
   history: {
@@ -119,6 +121,28 @@ test("a shop with nothing yet says so rather than showing empty frames", async (
   expect(container.querySelector('[data-testid="shop-history-open-empty"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="shop-history-quotes-empty"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="shop-history-activity-empty"]')).not.toBeNull();
+});
+
+test("a shop that meets every gate reads as ready to receive leads", async () => {
+  await render();
+  expect(container.querySelector("[data-testid='shop-readiness-state']").textContent).toBe(
+    "Ready to receive leads.",
+  );
+  ["link", "capacity", "price", "email"].forEach((key) => {
+    expect(container.querySelector(`[data-testid='shop-readiness-${key}']`).textContent).toContain("Met");
+  });
+});
+
+test("a shop missing a gate is named, counted and told why", async () => {
+  adminGetShop.mockResolvedValue({ ...SHOP, email: "" });
+  await render();
+  expect(container.querySelector("[data-testid='shop-readiness-state']").textContent).toBe(
+    "Not ready yet — 3 of 4 gates met.",
+  );
+  const email = container.querySelector("[data-testid='shop-readiness-email']");
+  expect(email.textContent).toContain("Missing");
+  expect(email.textContent).toContain("An email for the ask and the receipt");
+  expect(container.querySelector("[data-testid='shop-readiness-link']").textContent).toContain("Met");
 });
 
 test("a shop that is not in the directory says so", async () => {
