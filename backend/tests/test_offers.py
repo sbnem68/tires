@@ -192,9 +192,9 @@ def test_city_size_condition_and_budget_filters(client, session):
     assert public(client, size="225/45R17") == []
     assert public(client, size="205 55 16") != []  # size is normalised
     assert len(public(client, max_price=200)) == 1 and public(client, max_price=100) == []
-    # A listed city with no active offers returns an empty list. (Ottawa now holds the staging demo
-    # partner from Checkpoint 5, so this uses a city that intentionally has no shops.)
-    assert client.get("/api/public/offers", params={"city": "toronto", "need": "buy_2_tires", "size": "205/55R16"}).json()["offers"] == []
+    # A city with no active offers returns an empty list. Ottawa, Hamilton and Toronto all carry demo
+    # partners in the review seed, so this uses Burlington, which has no partner shop.
+    assert client.get("/api/public/offers", params={"city": "burlington", "need": "buy_2_tires", "size": "205/55R16"}).json()["offers"] == []
 
 
 def test_tire_type_narrows_results_only_when_the_driver_names_one(client, session):

@@ -24,7 +24,7 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - [x] CP9 APPROVED 2026-12-13 — Quote card, 72h expiry, acceptance, booking trail (audit closed the missing vehicle in the quote)
 - [x] CP10 APPROVED 2026-12-13 — Installs, referral fees ($45 / $22.50), Friday reconciliation, weekly statement (payment route, statement generator and reconciliation view added in the audit)
 - [x] CP11 APPROVED 2026-12-13 — Admin dashboard polish (filters, search, mobile) + location management view + expansion gate (referrals and locations views added in the audit)
-- [ ] CP12 Toronto multi-city test
+- [~] CP12 BUILT, awaiting approval — Toronto multi-city test: Toronto Tire Centre and four demo offers, separate intake links per city, city separation covered by backend tests and a Toronto city-page test
 - [ ] CP13 Production deployment + WordPress iframe/shortcode
 - [ ] CP14 Final end-to-end test
 
