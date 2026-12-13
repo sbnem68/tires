@@ -132,20 +132,21 @@ export default function AdminProspectsPage() {
     <main className="mx-auto max-w-5xl p-4 sm:p-8" data-testid="admin-prospects">
       <meta name="robots" content="noindex" />
       <AdminNav />
-      <h1 className="text-2xl font-bold">Shop onboarding</h1>
+      <h1 className="text-2xl font-bold">Shop and seller onboarding</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-        Import a shop list, then work it in the order below. Drivers waiting with no shops yet come
-        first, because those are the cities where the funnel already has demand. An import creates call
-        list entries only: no shop is live and no offer is public until one is agreed.
+        Import a shop or private-seller list, then work it in the order below. Drivers waiting with no
+        shops yet come first, because those are the cities where the funnel already has demand. An
+        import creates call list entries only: no shop is live and no offer is public until one is agreed.
       </p>
 
 
       <section className="mt-6 rounded-xl border p-4" data-testid="admin-prospects-import">
-        <h2 className="font-bold">1. Import a shop list</h2>
+        <h2 className="font-bold">1. Import a shop or seller list</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          A shop, a city and a phone number are enough. Unknown cities are rejected with the reason, and
-          a shop already on the list for that city is skipped, so a corrected list can be imported again
-          safely.
+          A shop or seller name and city are enough. Add a phone, a Facebook page or a website when you
+          have one; Facebook links can go in the Website or Facebook column. Unknown cities are rejected
+          with the reason, and a business already on the list for that city is skipped, so a corrected
+          list can be imported again safely.
         </p>
         <input
           type="file"
@@ -195,7 +196,7 @@ export default function AdminProspectsPage() {
                 <thead className="sticky top-0 bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="p-2">Row</th>
-                    <th className="p-2">Shop</th>
+                    <th className="p-2">Shop or seller</th>
                     <th className="p-2">City</th>
                     <th className="p-2">Phone</th>
                     <th className="p-2">Result</th>
@@ -333,10 +334,10 @@ export default function AdminProspectsPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="p-2">Shop</th>
+                <th className="p-2">Shop or seller</th>
                 <th className="p-2">City</th>
                 <th className="p-2">Phone</th>
-                <th className="p-2">Website</th>
+                <th className="p-2">Website / Facebook</th>
                 <th className="p-2">Status</th>
                 <th className="p-2">Notes</th>
                 <th className="p-2">Action</th>
@@ -345,10 +346,28 @@ export default function AdminProspectsPage() {
             <tbody>
               {prospects.map((row) => (
                 <tr key={row.id} className="border-t" data-testid="admin-prospect">
-                  <td className="p-2 font-medium">{row.business_name}</td>
+                  <td className="p-2 font-medium">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {row.business_name}
+                      {row.social_source && (
+                        <span
+                          className="rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+                          data-testid="admin-prospect-social"
+                        >
+                          {row.social_source}
+                        </span>
+                      )}
+                    </div>
+                    {row.address && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{row.address}</div>}
+                  </td>
                   <td className="p-2">{row.city}</td>
                   <td className="p-2 whitespace-nowrap">
                     {row.phone ? <a className="underline" href={`tel:${row.phone.replace(/[^\d+]/g, "")}`}>{row.phone}</a> : "—"}
+                    {row.email && (
+                      <div className="mt-0.5 text-xs">
+                        <a className="underline" href={`mailto:${row.email}`}>{row.email}</a>
+                      </div>
+                    )}
                   </td>
                   <td className="p-2 max-w-[16rem] truncate">
                     {row.website ? (

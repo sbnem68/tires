@@ -31,6 +31,7 @@ WORKED_STATUSES = ("contacted", "interested", "declined", "converted")
 from models import City, InterestRegistration, Prospect, Shop
 
 IMPORT_SOURCE = "Shops master list"
+SOCIAL_HOSTS = {"facebook.com": "Facebook", "fb.com": "Facebook", "instagram.com": "Instagram"}
 STAGE_STATUSES = (
     ("not_called", "not_contacted"),
     ("not called", "not_contacted"),
@@ -52,7 +53,10 @@ HEADERS = {
     "city": ("city",),
     "address": ("address", "street"),
     "phone": ("phone", "telephone", "phone number"),
-    "website": ("website", "url", "site"),
+    # A Facebook page is the only public presence for some independent shops and private sellers.
+    # Treat it as their link rather than a separate field: the call list and conversion already know
+    # how to carry a missing website through, and a Facebook URL is useful contact context there.
+    "website": ("website", "url", "site", "facebook", "facebook page", "facebook url", "fb", "instagram"),
     "rating": ("rating",),
     "reviews": ("reviews", "review count"),
     "sells_used_tires": ("sells used tires?", "sells used tires", "used tires"),
@@ -96,6 +100,23 @@ def _notes_for(values: dict) -> str:
         parts.append("Sells used tires")
     # The listed call stage is not repeated here: contact_status already carries it.
     return ". ".join(parts)
+
+
+def _social_source(value: str) -> Optional[str]:
+    """The public network a link points at, when the link is a profile rather than a website.
+
+    This is a display distinction, not an import-source rewrite: a seller found on Facebook can still
+    have a provenance such as a master list, while the operator sees that the page is Facebook.
+    """
+    text = _key(value)
+    if not text:
+        return None
+    host = text.split("://", 1)[-1].split("/", 1)[0].split("?", 1)[0]
+    host = host.removeprefix("www.")
+    for domain, label in SOCIAL_HOSTS.items():
+        if host == domain or host.endswith(f".{domain}"):
+            return label
+    return None
 
 
 def _phone(value: str) -> str:
@@ -215,6 +236,7 @@ def serialize(prospect: Prospect, city: Optional[City]) -> dict:
         "address": prospect.address,
         "phone": prospect.phone,
         "website": prospect.website,
+        "social_source": _social_source(prospect.website),
         "email": prospect.email,
         "contact_status": prospect.contact_status,
         "last_contacted_at": prospect.last_contacted_at.isoformat() if prospect.last_contacted_at else None,

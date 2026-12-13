@@ -102,6 +102,31 @@ def test_confirm_creates_prospects_and_nothing_else(client, session):
         assert after[model] == before[model], f"{model} must not change"
 
 
+def test_a_facebook_only_seller_can_be_added_without_a_phone_or_website(client, session):
+    """An independent seller may have only a Facebook page. That is enough to start onboarding."""
+    body = (
+        "Shop,City,Facebook\n"
+        "Facebook Tire Seller,Ottawa,https://www.facebook.com/fbtireseller\n"
+    )
+    response = post(client, body, confirm=True)
+    assert response.status_code == 200, response.text
+    assert response.json()["created"] == 1
+
+    row = session.scalar(select(Prospect).where(Prospect.business_name == "Facebook Tire Seller"))
+    assert row.website == "https://www.facebook.com/fbtireseller"
+    assert row.phone is None and row.email is None
+
+    signed = client.post(
+        f"/api/admin/prospects/{row.id}/convert",
+        json={},
+        headers={"Authorization": f"Bearer {TOKEN}"},
+    )
+    assert signed.status_code == 200, signed.text
+    assert signed.json()["shop"]["status"] == "onboarding"
+    assert signed.json()["shop"]["install_capacity_per_day"] == 4
+    assert signed.json()["prospect"]["social_source"] == "Facebook"
+
+
 def test_rating_reviews_and_the_used_tire_flag_land_in_notes(client, session):
     post(client, SAMS_HEADER + SAMS_ROWS, confirm=True)
     row = session.scalar(select(Prospect).where(Prospect.business_name == "Noor tires"))

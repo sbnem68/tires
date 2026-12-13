@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-13, 14:05 EST (19:05 UTC 2026-12-13, AG-0184 - **Facebook seller intake now has a visible Facebook distinction and actionable contact details.** Sam asked to proceed with what logically follows the handoff. The prospect API derives `social_source` from Facebook/Instagram links, the call list shows a Facebook badge plus the stored address and email, and the tests were extended. `py_compile` passes; pytest and the frontend suite are unavailable here, so no test run is claimed. No database write, shop creation, migration or deploy was made. Data placement is still separate and not claimed)
+
 Updated: 2026-12-13, 13:45 EST (18:45 UTC 2026-12-13, AG-0183 - **the Facebook prospect work is paused and handed off, not placed.** Sam asked for the repository and logs to be current before another agent continues. The working tree has three product edits for Facebook/Instagram prospect intake; `py_compile` passed, but pytest is unavailable and the frontend suite was not run. Read-only Supabase checks found 1,511 prospects, 347 shops and 10 social prospects, with zero Facebook import sources. No commit of the product edits, no deploy, no migration, no shop creation and no prospect insertion was performed. The 44-city scan and candidate counts are recorded in AG-0183; the next agent should not redo them)
 
 Updated: 2026-12-13, 07:40 EST (12:40 UTC 2026-12-13, AG-0182 - **the documents match the repository and the host again.** Sam asked for the logs and repository to be updated; the baseline still named `main` at `11c2e3f` and a bundle from PR #53, the README and ROADMAP tables still called checkpoints 12 and 13 "Not started", and ROADMAP rows 8-11 still described approved checkpoints as pending. `main` is now `8da703b`, green at backend **676 passed / 14 deselected** and frontend **384 across 39 suites**, and the host still serves `main.ba7220bf.js` (963,104 bytes) because neither merge touched frontend source - all re-measured for this pass. `AGENT_PROGRESS.md` gained the narrative for AG-0159 to AG-0181. Documents only)
@@ -508,6 +510,7 @@ Sending still needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox; until then produc
 record messages as `held` in full rather than dropping them.
 
 ## Current baseline
+- Current state (2026-12-13, AG-0184): the Facebook seller distinction is built on `main` above `4931943`, with the product and test changes in this entry's commit. No hosted data was written
 - Current state (2026-12-13, AG-0183): `main` at `bfa2fcd` plus the handoff commit for this entry; the working tree also carries the three uncommitted Facebook-intake edits described in AG-0183. No product change was committed by AG-0182; this handoff entry is the record the next agent should read first
 - Repository remote: https://github.com/sbnem68/tires
 - Current state (previous, 2026-12-13 AG-0182): `main` at `8da703b`, carrying the squash merges of PR #54 (`c803756`, the checkpoint

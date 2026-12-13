@@ -32,8 +32,8 @@ const CITIES = [
 ];
 
 const PROSPECTS = [
-  { id: "p1", business_name: "Bytown Commercial Tires", city: "Ottawa", phone: "(613) 262-0987", website: "https://bytowntires.com/", contact_status: "not_contacted", notes: "Rating 5 (52 reviews)" },
-  { id: "p2", business_name: "Noor tires", city: "Ottawa", phone: "(613) 889-6394", website: "", contact_status: "contacted", notes: "Sells used tires" },
+  { id: "p1", business_name: "Bytown Commercial Tires", city: "Ottawa", address: "3165 Swansea Crescent", phone: "(613) 262-0987", email: "hello@bytowntires.com", website: "https://bytowntires.com/", contact_status: "not_contacted", notes: "Rating 5 (52 reviews)" },
+  { id: "p2", business_name: "Noor tires", city: "Ottawa", phone: "(613) 889-6394", website: "https://www.facebook.com/noortires", social_source: "Facebook", contact_status: "contacted", notes: "Sells used tires" },
 ];
 
 let container;
@@ -128,7 +128,18 @@ test("the call list shows a dialable phone and the list's own notes", async () =
   const row = container.querySelector('[data-testid="admin-prospect"]');
   expect(row.textContent).toContain("Bytown Commercial Tires");
   expect(row.querySelector('a[href="tel:6132620987"]')).not.toBeNull();
+  expect(row.querySelector('a[href="mailto:hello@bytowntires.com"]')).not.toBeNull();
+  expect(row.textContent).toContain("3165 Swansea Crescent");
   expect(row.textContent).toContain("Rating 5 (52 reviews)");
+});
+
+test("a Facebook seller is marked as Facebook in the call list", async () => {
+  await render();
+  const rows = [...container.querySelectorAll('[data-testid="admin-prospect"]')];
+  const facebook = rows.find((row) => row.textContent.includes("Noor tires"));
+  expect(facebook.textContent).toContain("Facebook");
+  expect(facebook.querySelector('[data-testid="admin-prospect-social"]')).not.toBeNull();
+  expect(facebook.querySelector('a[href="https://www.facebook.com/noortires"]')).not.toBeNull();
 });
 
 test("previewing a list reports ready, duplicate and rejected rows without saving", async () => {
