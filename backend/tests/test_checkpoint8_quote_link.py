@@ -269,3 +269,33 @@ def test_an_accepted_quote_still_shows_its_price_when_the_link_is_reopened(clien
     assert body["accepted"] is True
     assert body["can_accept"] is False
     assert body["price_all_in_cents"] == 56500
+
+
+def test_the_link_names_the_vehicle_the_driver_described(client, session):
+    """The quote is unmistakably about the driver's own car (checkpoint 9 review).
+
+    The vehicle is the driver's own description carried from the request: a year, make and model, no
+    plate, no VIN, no lookup. It belongs on the quote because it is how the driver recognises the thing
+    being priced.
+    """
+    lead, shop = make_confirmed_lead(session)
+    lead.vehicle_year = 2018
+    lead.vehicle_make = "Honda"
+    lead.vehicle_model = "Civic"
+    quote = make_quote(session, lead, shop)
+
+    body = view(client, quote).json()
+
+    assert body["vehicle"] == "2018 Honda Civic"
+
+
+def test_a_quote_without_a_vehicle_simply_omits_it(client, session):
+    lead, shop = make_confirmed_lead(session)
+    lead.vehicle_year = None
+    lead.vehicle_make = None
+    lead.vehicle_model = None
+    quote = make_quote(session, lead, shop)
+
+    body = view(client, quote).json()
+
+    assert body["vehicle"] is None

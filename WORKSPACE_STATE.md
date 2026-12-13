@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-13, 01:50 EST (06:50 UTC 2026-12-13, AG-0168 - **checkpoints 9 and 10 are audited with their gaps closed, and checkpoint 11's last two views are built.** Sam asked to double check 9 and 10 and finish 11. CP9's only gap was that a quote never named the vehicle the request stores; `public_state` now returns it and the quote page shows it. CP10's install row and fee defaults existed but the workflow did not, so the payment-status route, the Friday reconciliation view and the weekly statement generator are new; statements state that payment instructions are unconfigured rather than inventing them. CP11 gained `/admin/referrals` and `/admin/locations`, the latter keeping supplied planning estimates apart from imported prospects and active partners and displaying the 5-partner / 10-install gate as "awaiting Sam's approval" with no launch action. Frontend 379 across 37 suites green and `CI=false yarn build` compiles; backend tests did not run here, so the 28 new cases run first in CI. Nothing merged, nothing deployed, no checkpoint approved)
+
 Updated: 2026-12-13, 01:20 EST (06:20 UTC 2026-12-13, AG-0167 - **#53 is merged and the host hides the review bar unless a reviewer asks.** Sam said "merge pr 53"; `fix/staging-review-bar` merged as `617724f` with CI green on backend, frontend and the log gate, and Railway's bundle moved `main.f1dbe030.js` -> `main.a6edfb35.js` (948,305 bytes) carrying `t4t.review-tools`, the storage key the new `?review=1` gate writes. `/api/health` 200 at `0020`, staging, console mail. Not observed: the bar rendered in a browser either way, so the audience rule rests on AG-0166's four tests and the bundle string. Next action: the AG-0160 live-shop-without-a-link bucketing is the nearest open defect; the SMTP app password is still missing)
 
 Updated: 2026-12-13, 00:33 EST (05:33 UTC 2026-12-13, AG-0159 - **the documents agree with the repository again.** Sam asked that all logs and the repo be brought up to date. The header above named AG-0156 and the `Current baseline` named `main` at `18b90b5`; `main` is now `1ec0c21`, carrying AG-0157's record corrections and AG-0158's claims cleanup, and both now say so. The Railway section still named bundle `main.c3df639e.js`; the host serves `main.2bc4b228.js`, measured again for this pass, with `/api/health` 200 at `0020`, staging, console mail. Four Status Snapshot bullets in `AGENT_LOG.md` that asserted current facts - `Branch / HEAD`, `Test state`, `Migration head`, `Data state` - were days of measurements out of date and now read the measured state, with the old text kept as `(previous)`. `AGENT_PROGRESS.md` gained the narrative for AG-0144 to AG-0158. No code, no test re-run, no migration, no deploy)
@@ -477,10 +479,13 @@ record messages as `held` in full rather than dropping them.
 
 ## Current baseline
 - Repository remote: https://github.com/sbnem68/tires
-- Current state (2026-12-13, AG-0167): `main` at `617724f`, the squash merge of **PR #53** (`fix/staging-review-bar`, AG-0166),
-  carrying the review bar hidden behind `?review=1` plus this documentation commit. No pull request is open for merge; the
-  only open one is **#30**, a draft marked measurement-only. Forty-nine branch heads exist on the remote, most kept for history
-- Test state (2026-12-13, AG-0159): the `Tests` run on `main` at `1ec0c21` completed successfully on all three jobs
+- Current state (2026-12-13, AG-0167): `main` at `11c2e3f`, carrying the PR #53 squash merge (`617724f`, AG-0166's review
+  bar hidden behind `?review=1`) plus AG-0167's documentation commit. No pull request is open for merge; the only open one is
+  **#30**, a draft marked measurement-only. AG-0168's checkpoint 9/10/11 work sits on `audit/checkpoints-9-10-11`, pushed but
+  not merged. Forty-nine branch heads exist on the remote, most kept for history
+- Test state (2026-12-13, AG-0168): on the unmerged `audit/checkpoints-9-10-11` branch the frontend suite ran locally at
+  **379 across 37 suites, all green**, and `CI=false yarn build` compiles; the 28 new or extended backend cases did **not**
+  run here (no `sqlalchemy`, no `DATABASE_URL`) and CI is their first execution. On `main` (2026-12-13, AG-0159): the `Tests` run on `main` at `1ec0c21` completed successfully on all three jobs
   (backend, frontend, log), as did the run on `18b90b5` before it. The last counted measurement is AG-0143's, on `main` at
   `ed423b9`: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**, log gate clean; the 14 deselected
   are the documented by-design ones. Neither suite has been re-run since, because every commit since has been

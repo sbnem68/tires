@@ -7,7 +7,7 @@ Imports create drafts only. The lead inbox is read-only; the only lead routes th
 that record a conversation with a shop, a quote, or a booking that follows from it.
 """
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
 
@@ -16,10 +16,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from db import get_session
-from models import City, InterestRegistration, Lead, Prospect, Shop, ShopOffer
+from models import City, Install, InterestRegistration, Lead, Prospect, Shop, ShopOffer
 from sqlalchemy.orm import joinedload
 import adminauth
 import intake
+import locations as location_rules
 import interest
 import leads
 import metrics as metrics_rules
@@ -34,6 +35,7 @@ import relay
 import photos as photo_rules
 import prospects as prospect_rules
 import receipt as receipt_rules
+import referrals as referral_rules
 import quotes as quote_rules
 import routing
 import shop_history
@@ -580,6 +582,80 @@ async def record_visit(lead_id: UUID, request: Request, session: Session = Depen
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     session.commit()
     return state
+
+
+@router.get("/locations")
+def location_directory(session: Session = Depends(get_session)):
+    """Every market group and city with real counts, its launch state, and whether it has earned the
+    next city. Read-only by construction: the expansion gate is displayed, never applied, and nothing
+    here can launch a city."""
+    return location_rules.report(session)
+
+
+@router.get("/referrals")
+def list_referrals(status: str = Query("", pattern="^$|^(pending|paid|disputed)$"),
+                   city: str = Query("", max_length=120),
+                   week: str = Query("", max_length=10),
+                   include_demo: bool = Query(False),
+                   limit: int = Query(referral_rules.DEFAULT_LIMIT, ge=1,
+                                      le=referral_rules.MAX_LIMIT),
+                   session: Session = Depends(get_session)):
+    """Every referral fee a completed install created, with what is owed and what arrived.
+
+    Read-only and contact-free: a fee is collected because the shop agreed to it, so the driver's name
+    and number are not part of this payload. Demo installs are excluded unless asked for by name,
+    because a demo must never read as revenue.
+    """
+    week_date = None
+    if week:
+        try:
+            week_date = date.fromisoformat(week)
+        except ValueError as exc:
+            raise HTTPException(status_code=422,
+                                detail="week must be a date, for example 2026-12-07.") from exc
+    try:
+        return referral_rules.list_installs(session, status=status, city=city, week=week_date,
+                                           include_demo=include_demo, limit=limit)
+    except referral_rules.ReferralError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.get("/referrals/statement")
+def referral_statement(shop_id: UUID = Query(...), week: str = Query(..., max_length=10),
+                       session: Session = Depends(get_session)):
+    """One shop's week as a statement: the referred installs, the fee for each, the total, and the
+    approved payment instructions. Read-only - generating a statement never marks anything paid, and a
+    missing instruction is reported as missing rather than invented."""
+    try:
+        return referral_rules.statement(session, shop_id, week)
+    except referral_rules.ReferralError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.post("/installs/{install_id}/payment")
+async def record_referral_payment(install_id: UUID, request: Request,
+                                  session: Session = Depends(get_session),
+                                  who: adminauth.Who = Depends(require_admin)):
+    """Paid, pending or disputed - recorded once, with the person who said so."""
+    install = session.get(Install, install_id)
+    if install is None:
+        raise HTTPException(status_code=404, detail="Referral not found")
+    body = await _body(request)
+    status = body.get("status")
+    if not isinstance(status, str) or not status.strip():
+        raise HTTPException(status_code=422, detail="Send status: pending, paid or disputed.")
+    try:
+        referral_rules.set_payment(session, install, status.strip().lower(),
+                                   actor=who.name, note=body.get("note"))
+    except referral_rules.ReferralError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    session.commit()
+    shop = session.get(Shop, install.shop_id)
+    city = session.get(City, shop.city_id) if shop is not None else None
+    return {
+        "install": referral_rules.serialize(session, install, shop, city),
+        "summary": referral_rules.summary(session),
+    }
 
 
 @router.get("/interest")
