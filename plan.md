@@ -25,7 +25,7 @@ Rule: one checkpoint at a time; STOP for approval after each; nothing outside th
 - [x] CP10 APPROVED 2026-12-13 — Installs, referral fees ($45 / $22.50), Friday reconciliation, weekly statement (payment route, statement generator and reconciliation view added in the audit)
 - [x] CP11 APPROVED 2026-12-13 — Admin dashboard polish (filters, search, mobile) + location management view + expansion gate (referrals and locations views added in the audit)
 - [~] CP12 BUILT, awaiting approval — Toronto multi-city test: Toronto Tire Centre and four demo offers, separate intake links per city, city separation covered by backend tests and a Toronto city-page test
-- [ ] CP13 Production deployment + WordPress iframe/shortcode
+- [~] CP13 IN PROGRESS, DEPLOYMENT BLOCKED — WordPress embed built (`wordpress/tires4today-tire-match`, the `[tires4today_tire_match]` shortcode with the production address fixed in code and a plain-iframe alternative) with six source tests, and `docs/CHECKPOINT_13_DEPLOYMENT.md` as the runbook. Not done and not permitted without Sam's approval: production deployment, custom domain, separate production database, live WordPress embed test, production lead flow
 - [ ] CP14 Final end-to-end test
 
 ## CP0 delivered
