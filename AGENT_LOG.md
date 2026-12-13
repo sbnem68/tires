@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-13 03:12 by AG-0142 (**#31 is merged, and the host is serving it.** Sam said **Merge PR #31 and verify the live health endpoint and bundle**; it merged as `ed423b9` and Railway redeployed. `/api/health` answers 200 with `migration_revision` `0020`, environment staging and the console mailbox, so nothing changed in the schema or the mail transport. The served bundle moved from `main.21babce4.js` to **`main.c3df639e.js`** and carries `Email it to me again`, `We emailed this quote to` and `this page is your copy`, while the release gate's `Book and release` and `arrival reference` are still there - the resend is shipped, not cached, and the gate did not regress. `POST /api/public/quotes/{token}/resend` answers an unknown token with the product's own 404 sentence, so the route is live and not a generic miss. `main`'s run on the merge is green: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**. Not observed: a real resend, which needs a live quote and would only reach the console log anyway while the SMTP password is missing. Next action: Sam's definition of shop readiness, then feature 5. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:02 by AG-0141 (**PR #31 is rebased and green on every job.** Run `49058935533` on `c794be7`: backend **633 passed / 14 deselected**, frontend **331 across 32 suites**, log gate clean - the first time this branch's six email tests and its resend route have run at all, which is what AG-0116 could not do when it was written. The branch now sits on `main` `0279797` with the release gate and the date guard under it, and its conflicts are resolved. Nothing is merged: merging #31 deploys, so it waits on Sam's word. Next action: Sam's merge word on #31; feature 5 still needs Sam's definition of readiness. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:24 by AG-0140 (**CI found two defects in the rebase's conflict resolution, and both are fixed.** The run on `9abefb0` failed once per suite and neither failure was the feature: `QuotePage.test.jsx` did not parse - the hand-merge had sliced the first character off two lines, leaving `/ ---` and `est("keeps...` - and `test_the_only_public_intake_routes_are_the_lead_and_interest_routes`, an assertion `main` gained after this branch forked, did not list the resend route. Both are corrected, and the JSX is now confirmed with `@babel/parser` rather than by eye, because the first defect survived a read-through. Backend was otherwise **632 passed / 14 deselected**, frontend **306 passed** with one suite failing to parse. Next action: read the CI run on this commit. Still missing: an SMTP app password)
 - Updated (UTC): 2026-12-13 03:06 by AG-0139 (**PR #31 is rebased onto `main` and its conflicts are resolved; CI is the measurement.** `feat/quote-email-resend` - §12e slice 2, the quote page's honest email line and a token-scoped resend - now sits on `main` `0279797`, so it carries the release gate, features 3 and 4 and AG-0137's date guard it had forked away from at `8674e30`. `quotes.py` kept the branch's `_deliver_link` composer, which builds the same message `send_link` built inline, so the first send and the resend cannot drift; `QuotePage.test.jsx` kept both sides' tests, three release-gate and six email, because they describe different behaviour. The branch's own log entry reused id AG-0116, already the release-gate entry on `main`, so it was dropped and this entry is the slice's record. The new guard caught the resend suite's one pinned appointment, now computed. **Not run locally** - no PostgreSQL, no backend requirements, no `yarn` - so `py_compile`, a direct guard run and the log gate are what was measured; CI decides the suite. Rebased, so pushed with `--force-with-lease`; `main` untouched, nothing merged or deployed. Next action: read the CI result, then Sam's merge word. Still missing: an SMTP app password)
@@ -328,6 +329,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0142 | Perplexity Computer `/root` | The merge of PR #31 (`feat/quote-email-resend`, §12e slice 2) after its rebase, plus the live verification on `t4.up.railway.app`: the merge commit, `/api/health`, the bundle identity and the resend copy in the served bundle, the resend route answering for an unknown token, and the limits of what can be observed without a live quote. No code change | `main` | 2026-12-13 03:05 | in progress |
 | AG-0139 | Perplexity Computer `/root` | Rebase `feat/quote-email-resend` (PR #31, §12e slice 2 quote-email status and resend) onto current `main` after the release-gate merge, resolving the conflicts in `backend/quotes.py`, `backend/public_api.py`, `frontend/src/pages/QuotePage.jsx` and the three coordination documents, and get the backend suite green in CI. No new feature, no deploy, no migration | `feat/quote-email-resend` | 2026-12-13 02:56 | done, this commit |
 | AG-0134 | Perplexity Computer `/root` | Replace the seven hardcoded `2026-12-11` appointment stamps across five backend test files with dates computed from the current time (`backend/tests/appointments.py`, new), so the two permanently-red `test_checkpoint8_quote_booking` tests pass and the other five occurrences cannot rot the same way. Tests only - no product code, no schema, no deploy | `fix/stale-test-appointments` | 2026-12-12 01:14 | in progress |
 | AG-0137 | Perplexity Computer `/root` | A guard against the class of failure AG-0133/AG-0134 fixed: any ISO-8601 date-time literal in `backend/tests/` must carry a `# fixed date:` reason so it cannot rot silently, plus the one marker the existing past-appointment test needs. New `backend/tests/test_no_unmarked_fixed_dates.py`. Tests only - no product code | `build/no-expiring-dates-guard` | 2026-12-13 02:44 | in progress |
@@ -6954,3 +6956,38 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Snapshot updated: yes
 - Next action: Sam's merge word on #31. Feature 5, the shop readiness check, still cannot start without Sam's definition of what
   makes a shop ready. Still missing: an SMTP app password
+
+### AG-0142 — 2026-12-13 03:12 UTC — #31 is merged, and the host is serving it
+
+- Agent / session: Perplexity Computer `/root`, on Sam's **"Merge PR #31 and verify the live health endpoint and bundle afterward"**
+- Branch / base / HEAD: `main` at `ed423b9`, the merge commit of `feat/quote-email-resend` (head `23e6b20`) into `0279797`, after the
+  rebase in AG-0139 through AG-0141. The branch is deleted
+- Checkpoint / authorisation: Sam's explicit word naming both the merge and the verification. The PR was green on all three jobs
+  before the merge, with backend 633 passed and frontend 331
+- Scope claimed: the merge, the measurements below, and this record. No code change
+- What was done: `gh pr merge 31 --merge --delete-branch` -> `ed423b9`. Railway rebuilt and redeployed on its own; the host was polled
+  until the served page named a different bundle. **Measured before and after**, so the claim rests on a change rather than a reading:
+  - before: bundle `main.21babce4.js`, health 200 at revision `0020`
+  - after: bundle **`main.c3df639e.js`**, first seen at 03:06:37 UTC, about a minute after the merge
+  - `/api/health` -> 200, `status` ok, `database` connected, `migration_revision` `0020`, environment staging, mail transport console
+    and `delivers` false. The revision did not move, which is correct: this slice adds no migration
+  - the served bundle, 925,820 bytes, contains `Email it to me again`, `We emailed this quote to` and `this page is your copy`, each
+    once, and still contains the release gate's `Book and release` and `arrival reference` - the new page is shipped and the older one
+    did not regress
+  - `POST /api/public/quotes/deadbeefdeadbeef/resend` -> 404 with `That quote link is not valid. Ask for a fresh one.`, the product's
+    own sentence rather than a generic miss, so the route reached the quote rules. The unknown-token read answers the same way, which
+    is what it should do
+  - the page is served `no-cache, must-revalidate` with an ETag and the hashed bundle `public, max-age=31536000, immutable`, so a
+    browser cannot keep yesterday's page against today's bundle
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: `gh pr merge 31 --merge --delete-branch` (merged), `git pull --ff-only`, repeated `curl` against `/`, `/api/health`,
+  `/static/js/<bundle>.js` and the resend route, `gh run list`, `gh run view 49059740141`, `python3 scripts/agent_log_check.py`
+- Tests: `main`'s run on `ed423b9` is green - backend **633 passed, 14 deselected**, frontend **331 across 32 suites**, log job
+  success. **Not observed**: a real resend to a real driver, which needs a live quote and an admin token this session does not hold,
+  and which would only reach the console log in any case while the SMTP password is missing
+- Blockers / risks: the resend's honest state on this host is that it cannot email anyone, because the mail transport is the console
+  and `delivers` is false. That is the page behaving correctly rather than a defect, but it means the feature's happy path is unproven
+  on staging until mail is configured
+- Decisions / approvals: merged and deployed on Sam's explicit instruction. No migration, no tag, no schema change
+- Snapshot updated: yes
+- Next action: Sam's definition of what makes a shop ready, then feature 5. Still missing: an SMTP app password
