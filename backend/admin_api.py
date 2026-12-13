@@ -697,6 +697,65 @@ def issue_intake_link(shop_id: UUID, session: Session = Depends(get_session)):
             "intake_url": _intake_url(token), "issued_at": shop.intake_issued_at.isoformat()}
 
 
+@router.post("/shops/intake-links")
+def issue_intake_links(status: str = Query("onboarding", max_length=20),
+                       city: str = Query("", max_length=120),
+                       limit: int = Query(500, ge=1, le=2000),
+                       confirm: bool = Query(False),
+                       session: Session = Depends(get_session)):
+    """Give every shop that has no link one, in one pass, and never rotate a link a shop already holds.
+
+    The supply list measured in AG-0160 is 342 onboarding shops with a phone, an address and no link, and
+    the only way to give them one was a call each: one route, one shop, one POST. That is the bottleneck
+    the desk cannot clear by hand, so this route exists to clear it, and it is deliberately boring:
+
+    - it selects only shops whose `intake_token` is empty, so a shop that already has a page is never
+      selected and its link is never replaced behind it;
+    - `confirm=false` is a pure read, returning the same list and count without writing, which is the
+      preview the operator sees before pressing anything;
+    - the filter is the same one the supply list uses: `status` (default `onboarding`) and an optional
+      city, capped by `limit` so one request cannot mint an unbounded number of rows.
+
+    Re-issuing for a shop that already has a link stays where it was: `/shops/{shop_id}/intake-link`,
+    one shop at a time, because rotation is a decision about that shop and not a bulk operation.
+    """
+    if status and status not in ("onboarding", "active", "paused", "inactive"):
+        raise HTTPException(status_code=422,
+                            detail="Status must be onboarding, active, paused or inactive.")
+
+    def scoped(query):
+        query = query.where(func.coalesce(Shop.intake_token, "") == "")
+        if status:
+            query = query.where(Shop.status == status)
+        if city:
+            query = query.join(City, City.id == Shop.city_id).where(City.slug == city.lower())
+        return query
+
+    eligible = session.scalar(scoped(select(func.count()).select_from(Shop))) or 0
+    shops = session.scalars(
+        scoped(select(Shop)).options(joinedload(Shop.city)).order_by(Shop.name).limit(limit)
+    ).unique().all()
+    issued = 0
+    if confirm and shops:
+        for shop in shops:
+            intake.issue_token(session, shop)
+        session.commit()
+        issued = len(shops)
+    rows = [{"shop_id": str(shop.id), "shop_name": shop.name,
+             "city": shop.city.name if shop.city else None,
+             "intake_url": intake.intake_url(shop) if shop.intake_token else None} for shop in shops]
+    remaining = max(0, eligible - issued)
+    return {"status": status or None, "city": city or None, "confirmed": confirm,
+            "eligible": eligible, "issued": issued, "remaining": remaining,
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+            "message": (f"Issued {issued} link{'s' if issued != 1 else ''}; {remaining} shop"
+                        f"{'s' if remaining != 1 else ''} still without one."
+                        if confirm else
+                        f"{eligible} shop{'s' if eligible != 1 else ''} without a link. "
+                        "Nothing was issued - this is the preview."),
+            "shops": rows}
+
+
 @router.get("/nudges/due")
 def nudges_preview(session: Session = Depends(get_session)):
     """Who is owed a reminder today, and why everyone else is not. Writes nothing."""

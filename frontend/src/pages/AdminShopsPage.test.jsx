@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminShopsPage from "@/pages/AdminShopsPage";
-import { adminIssueIntakeLink, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
+import { adminIssueIntakeLink, adminIssueIntakeLinks, adminListShops, adminSendWelcome, adminUpdateShop } from "@/lib/shopsApi";
 // The token now lives in the tab's session rather than in a box on each screen, so a test signs in
 // the way the gate does: once, before the screen mounts.
 const signIn = (token = "secret") =>
@@ -15,6 +15,7 @@ jest.mock("@/lib/shopsApi", () => ({
   adminListShops: jest.fn(),
   adminUpdateShop: jest.fn(),
   adminIssueIntakeLink: jest.fn(),
+  adminIssueIntakeLinks: jest.fn(),
   adminSendWelcome: jest.fn(),
   adminListProspectCities: jest.fn(),
 }));
@@ -278,4 +279,42 @@ test("a filter that matches nothing says so instead of showing an empty table", 
   await setValue('[data-testid="admin-shops-filter-search"]', "no such shop");
   expect(q('[data-testid="admin-shop"]')).toBeNull();
   expect(q('[data-testid="admin-shops-nomatch"]').textContent).toContain("No shop matches");
+});
+
+test("the desk can give every shop without a link one, but only after a preview", async () => {
+  adminIssueIntakeLinks
+    .mockResolvedValueOnce({
+      confirmed: false, eligible: 1, issued: 0, remaining: 1,
+      message: "1 shop without a link. Nothing was issued - this is the preview.",
+      shops: [{ shop_id: "shop-2", shop_name: "Northside Tyres", city: "Milton", intake_url: null }],
+    })
+    .mockResolvedValueOnce({
+      confirmed: true, eligible: 1, issued: 1, remaining: 0,
+      message: "Issued 1 link; 0 shops still without one.",
+      shops: [{ shop_id: "shop-2", shop_name: "Northside Tyres", city: "Milton",
+        intake_url: "https://t4.up.railway.app/shop/tok_2" }],
+    });
+  await render();
+  // The panel counts only the shop whose row says it has no link.
+  expect(q('[data-testid="admin-shops-bulk-links"]').textContent).toContain("no link yet");
+  await click('[data-testid="admin-shops-issue-links"]');
+  expect(q('[data-testid="admin-shops-issue-preview"]').textContent).toContain("Nothing was issued");
+  expect(adminIssueIntakeLinks).toHaveBeenLastCalledWith("secret", { confirm: false });
+  await click('[data-testid="admin-shops-issue-links-confirm"]');
+  expect(q('[data-testid="admin-shops-issue-notice"]').textContent).toContain("Issued 1 link");
+  expect(q('[data-testid="admin-shops-copy-links"]').textContent).toContain("Copy 1 link");
+  expect(adminIssueIntakeLinks).toHaveBeenLastCalledWith("secret", { confirm: true });
+});
+
+test("nothing is issued until the operator presses the second time", async () => {
+  adminIssueIntakeLinks.mockResolvedValueOnce({
+    confirmed: false, eligible: 1, issued: 0, remaining: 1,
+    message: "1 shop without a link. Nothing was issued - this is the preview.", shops: [],
+  });
+  await render();
+  await click('[data-testid="admin-shops-issue-links"]');
+  await click('[data-testid="admin-shops-issue-links-cancel"]');
+  expect(adminIssueIntakeLinks).toHaveBeenCalledTimes(1);
+  expect(adminIssueIntakeLinks.mock.calls.every(([, options]) => options.confirm === false)).toBe(true);
+  expect(q('[data-testid="admin-shops-issue-preview"]')).toBeNull();
 });

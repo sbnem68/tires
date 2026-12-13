@@ -125,6 +125,10 @@ def test_every_api_route_is_read_only():
                             # The link a shop is given while it is still on the phone with us.
                             "/api/admin/shops/{shop_id}/welcome",
                             "/api/admin/shops/{shop_id}/intake-link",
+                            # Every bare shop's link in one pass (AG-0163). It selects only shops with
+                            # no token, so it can add a credential but never replace one that exists,
+                            # and `confirm=false` writes nothing at all.
+                            "/api/admin/shops/intake-links",
                             "/api/admin/offers/{offer_id}/confirm",
                             # The listing a shop may hold: four prices free, more when it buys more.
                             # It changes one number on one shop - never a price, never a lead - and it
