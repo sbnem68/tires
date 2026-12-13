@@ -65,6 +65,7 @@ def make_install(session, shop, week, fee=4500, status="pending", is_demo=False)
     lead = Lead(idempotency_key=str(uuid.uuid4()), status="completed",
                 requested_city_id=shop.city_id, need_type="buy_4", tire_size=SIZE,
                 tire_size_normalized=SIZE, tire_type="all_season", first_name="Dana",
+                email="dana@example.com", preferred_contact_method="email",
                 consent_given=True, consent_text="ok", consent_at=now, is_demo=is_demo)
     session.add(lead)
     session.flush()

@@ -174,9 +174,6 @@ def serialize(quote: Quote) -> dict:
         "brand": quote.brand,
         "condition": quote.condition,
         "tire_size": quote.tire_size,
-        # The vehicle the driver told us about, so the quote is unmistakably about their car. It is the
-        # driver's own description, not a lookup, and it carries no plate, VIN or contact detail.
-        "vehicle": _vehicle_label(lead),
         "price_all_in_cents": quote.price_all_in_cents,
         "price_display": f"${quote.price_all_in_cents / 100:,.2f}",
         "appointment_at": _aware(quote.appointment_at).isoformat() if quote.appointment_at else None,
@@ -833,6 +830,9 @@ def public_state(session: Session, quote: Quote) -> dict:
         "brand": quote.brand,
         "condition": quote.condition,
         "tire_size": quote.tire_size,
+        # The vehicle the driver told us about, so the quote is unmistakably about their car. It is the
+        # driver's own description, not a lookup, and it carries no plate, VIN or contact detail.
+        "vehicle": _vehicle_label(lead),
         "price_all_in_cents": quote.price_all_in_cents,
         "price_display": f"${quote.price_all_in_cents / 100:,.2f}",
         "appointment_at": _aware(quote.appointment_at).isoformat() if quote.appointment_at else None,
