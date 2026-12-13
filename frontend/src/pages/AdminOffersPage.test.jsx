@@ -58,6 +58,12 @@ const render = async () => {
 const q = (id) => container.querySelector(`[data-testid="${id}"]`);
 const all = (id) => [...container.querySelectorAll(`[data-testid="${id}"]`)];
 const click = async (el) => { await act(async () => { el.click(); }); };
+const setValue = async (el, value) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
 const choose = async (el, value) => {
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value").set;
@@ -84,17 +90,18 @@ test("the summary counts live, draft, paused and offers with no photo", async ()
 
 test("filtering narrows the rows but never the summary", async () => {
   await render();
-  await choose(q("admin-filter"), "draft");
+  await click(q("admin-count-draft"));
   expect(all("admin-offer")).toHaveLength(1);
   expect(q("admin-offer-count").textContent).toBe("1 of 3 offers");
   expect(q("admin-count-live").textContent).toContain("1");
-  await choose(q("admin-filter"), "");
+  await click(q("admin-clear-filters"));
   await choose(q("admin-shop-filter"), "Beta Tires");
   expect(all("admin-offer")).toHaveLength(2);
 });
 
 test("a column sorts both ways", async () => {
   await render();
+  await click(q("admin-view-flat"));
   const prices = () => all("admin-offer").map((r) => r.querySelector(".t4t-price").textContent);
   await click(q("admin-sort-price"));
   expect(prices()).toEqual(["$600", "$700", "$800"]);
@@ -131,4 +138,46 @@ test("an empty catalogue says so", async () => {
   await render();
   expect(q("admin-offers-empty")).not.toBeNull();
   expect(q("admin-offer-table")).toBeNull();
+});
+
+test("offers are grouped by shop, with the shop that needs work first", async () => {
+  await render();
+  const groups = all("admin-shop-group");
+  expect(groups).toHaveLength(2);
+  expect(groups[0].textContent).toContain("Beta Tires");
+  expect(groups[0].textContent).toContain("1 draft");
+  expect(groups[0].textContent).toContain("2 no photo");
+  expect(groups[1].textContent).toContain("Alpha Tire");
+  await choose(q("admin-shop-order"), "name");
+  expect(all("admin-shop-group")[0].textContent).toContain("Alpha Tire");
+});
+
+test("a shop can be collapsed and expanded, singly or all at once", async () => {
+  await render();
+  await click(all("admin-shop-toggle")[0]);
+  expect(all("admin-offer")).toHaveLength(1);
+  await click(q("admin-expand-all"));
+  expect(all("admin-offer")).toHaveLength(3);
+  await click(q("admin-collapse-all"));
+  expect(all("admin-offer")).toHaveLength(0);
+  expect(all("admin-shop-group")).toHaveLength(2);
+});
+
+test("search narrows by shop, city, brand or size, and filters can be cleared in one press", async () => {
+  await render();
+  expect(q("admin-clear-filters")).toBeNull();
+  await setValue(q("admin-search"), "beta");
+  expect(all("admin-offer")).toHaveLength(2);
+  expect(all("admin-shop-group")).toHaveLength(1);
+  await click(q("admin-clear-filters"));
+  expect(all("admin-offer")).toHaveLength(3);
+  expect(q("admin-search").value).toBe("");
+});
+
+test("the summary cards double as filters", async () => {
+  await render();
+  await click(q("admin-count-nophoto"));
+  expect(all("admin-offer")).toHaveLength(2);
+  await click(q("admin-count-nophoto"));
+  expect(all("admin-offer")).toHaveLength(3);
 });
