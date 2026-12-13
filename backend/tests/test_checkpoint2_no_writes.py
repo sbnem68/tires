@@ -76,6 +76,11 @@ def test_every_api_route_is_read_only():
                             # not, once, after a booking - and it is the only route that creates an
                             # install, which is why it is named here rather than folded into the above.
                             "/api/admin/leads/{lead_id}/visit",
+                            # Checkpoint 10 reconciliation (AG-0168): the desk saying a referral fee
+                            # arrived, or that it is disputed. It changes one install's payment status
+                            # and writes the event naming who did it - it creates no install, changes
+                            # no fee and touches no driver detail.
+                            "/api/admin/installs/{install_id}/payment",
                             # Checkpoint 8: the driver accepting their own quote. The token is the
                             # only credential, and the route can only move one sent quote to
                             # accepted - it books nothing and touches no other row.

@@ -20,6 +20,7 @@ const quote = (overrides = {}) => ({
   brand: "Toyo",
   condition: "new",
   tire_size: "225/45R17",
+  vehicle: "2018 Honda Civic",
   price_all_in_cents: 56500,
   price_display: "$565.00",
   appointment_at: "2026-12-11T09:30:00+00:00",
@@ -88,6 +89,8 @@ test("shows the set, the all-in price and the shop", async () => {
   expect(text()).toContain("$565.00");
   expect(text()).toContain("Set of 4");
   expect(text()).toContain("225/45R17");
+  // The driver's own car, carried from the request (checkpoint 9 review).
+  expect(text()).toContain("2018 Honda Civic");
   // The shop is named from the start; the street waits for the booking (AG-0120).
   expect(text()).toContain("Bytown Commercial Tires");
   expect(text()).not.toContain("3165 Swansea Crescent");

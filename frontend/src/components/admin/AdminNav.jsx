@@ -10,9 +10,11 @@ const LINKS = [
   { to: "/admin/pipeline", label: "Pipeline" },
   { to: "/admin/leads", label: "Requests" },
   { to: "/admin/offers", label: "Offers" },
+  { to: "/admin/referrals", label: "Referrals" },
   { to: "/admin/shops", label: "Shops" },
   { to: "/admin/prospects", label: "Shops to call" },
   { to: "/admin/missed-demand", label: "Missed demand" },
+  { to: "/admin/locations", label: "Locations" },
   { to: "/admin/accounts", label: "Accounts", ownerOnly: true },
   { to: "/admin/settings", label: "Email", ownerOnly: true },
 ];

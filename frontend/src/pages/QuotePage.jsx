@@ -261,6 +261,7 @@ export default function QuotePage() {
               <dl className="mt-2">
                 <Row label="Tires" value={`${quote.package_label} · ${quote.condition === "used" ? "used" : "new"}`} testId="quote-package" />
                 <Row label="Size" value={quote.tire_size} testId="quote-size" />
+                {quote.vehicle ? <Row label="Vehicle" value={quote.vehicle} testId="quote-vehicle" /> : null}
                 <Row label="Brand" value={quote.brand} testId="quote-brand" />
               </dl>
               <OfferPhotos
