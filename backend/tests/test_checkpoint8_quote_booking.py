@@ -316,7 +316,8 @@ def test_a_booking_without_an_appointment_is_refused(client, session):
 def test_a_past_appointment_is_refused(client, session):
     make_offer(session, make_shop(session))
     lead = make_lead(session)
-    ask_and_confirm(client, lead, appointment="2020-01-01T09:00:00")
+    # The past appointment is the point of this test, so the value cannot be computed from the clock.
+    ask_and_confirm(client, lead, appointment="2020-01-01T09:00:00")  # fixed date: a past time must be refused
     quote = make_quote(client, lead).json()["current_quote"]
     accept(client, quote["id"])
     response = book(client, lead)
