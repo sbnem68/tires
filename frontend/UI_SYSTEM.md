@@ -74,7 +74,7 @@ commit, which needs a reason:
 `offer-price`, `offer-request`, `offer-badge-lowest`, `offer-per-tire`, `offer-includes`, `offer-city`,
 `offer-shop`, `offer-freshness`, `offer-desk-promise`, `results-sticky-bar`,
 `wizard-progress-label` (exactly `Step N of 6`), `wizard-summary`, `home-quick-cities`,
-`wheel-size-credit` (its previous element sibling must stay the widget div).
+`tire-size-lookup` and `tire-size-lookup-frame` (the TireShopper embed, sandboxed so nothing in it can navigate the page away).
 
 ## Commands that work in this repository
 
