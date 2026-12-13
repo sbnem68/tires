@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import AdminNav from "@/components/admin/AdminNav";
 import OfferPhotoPanel from "@/components/admin/OfferPhotoPanel";
 import { adminImportCsv, adminListOffers, adminPauseOffer, adminPublishOffer } from "@/lib/offersApi";
@@ -11,7 +11,31 @@ const msg = (error) => {
   return Array.isArray(d) ? d.join(" ") : typeof d === "string" ? d : "Request failed.";
 };
 
-// Admin intake: upload a CSV, review the row-by-row report, then publish or pause drafts.
+const statusLabel = (s) => (s === "inactive" ? "paused" : s);
+
+// Columns the operator can sort by. Each one returns a comparable value for an offer.
+const SORTS = {
+  shop: (o) => `${o.shop} ${o.city}`.toLowerCase(),
+  size: (o) => (o.tire_sizes || []).join(", "),
+  package: (o) => o.package_type || "",
+  brand: (o) => (o.brand || "").toLowerCase(),
+  condition: (o) => o.condition || "",
+  price: (o) => o.price_all_in_cents,
+  status: (o) => statusLabel(o.status),
+  photos: (o) => o.photos?.count ?? 0,
+  changed: (o) => o.updated_at || "",
+};
+
+// The counts the operator checks first. "No photo yet" is the one that costs a driver's trust.
+export const summarise = (offers) => ({
+  live: offers.filter((o) => o.status === "active").length,
+  draft: offers.filter((o) => o.status === "draft").length,
+  paused: offers.filter((o) => o.status === "inactive").length,
+  noPhoto: offers.filter((o) => (o.photos?.count ?? 0) === 0).length,
+});
+
+// Admin offers: one line per offer. The pictures and the publish/pause controls open under the row
+// being worked, and the CSV import is a closed panel because it is a monthly action, not a daily one.
 // The database is the source of truth; the public pages never read the CSV.
 export default function AdminOffersPage() {
   // The token is the tab's session now, verified once by the gate before this screen loads.
@@ -19,14 +43,30 @@ export default function AdminOffersPage() {
   const [csv, setCsv] = useState("");
   const [report, setReport] = useState(null);
   const [offers, setOffers] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState("");
+  const [shopFilter, setShopFilter] = useState("");
+  const [sort, setSort] = useState({ key: "changed", dir: "desc" });
+  const [open, setOpen] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [notice, setNotice] = useState("");
 
   const run = async (fn) => {
     setNotice("");
     try { await fn(); } catch (e) { setNotice(msg(e)); }
   };
-  const loadOffers = (status = filter) => run(async () => setOffers(await adminListOffers(token, status)));
+  // Always the full catalogue: the summary counts must not change when a filter does.
+  const loadOffers = useCallback(async () => {
+    try {
+      setOffers(await adminListOffers(token));
+      setNotice("");
+    } catch (e) {
+      setNotice(msg(e));
+    }
+    setLoaded(true);
+  }, [token]);
+  useEffect(() => { if (token) loadOffers(); else setLoaded(true); }, [token, loadOffers]);
+
   const onFile = async (event) => {
     const file = event.target.files?.[0];
     setReport(null);
@@ -38,9 +78,35 @@ export default function AdminOffersPage() {
   });
   const act = (fn, id) => run(async () => { await fn(token, id); await loadOffers(); });
 
-  const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+  const counts = useMemo(() => summarise(offers), [offers]);
+  const shops = useMemo(() => [...new Set(offers.map((o) => o.shop))].sort(), [offers]);
+  const rows = useMemo(() => {
+    const key = SORTS[sort.key];
+    const list = offers.filter((o) => (!filter || o.status === filter) && (!shopFilter || o.shop === shopFilter));
+    const sign = sort.dir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => (key(a) < key(b) ? -sign : key(a) > key(b) ? sign : 0));
+  }, [offers, filter, shopFilter, sort]);
+
+  const sortBy = (k) => setSort((s) => (s.key === k ? { key: k, dir: s.dir === "asc" ? "desc" : "asc" } : { key: k, dir: "asc" }));
+  const heading = (k, label, extra = "") => (
+    <th scope="col" className={`py-2 pr-3 font-semibold ${extra}`}
+      aria-sort={sort.key === k ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" className="t4t-focus text-left" onClick={() => sortBy(k)} data-testid={`admin-sort-${k}`}>
+        {label}{sort.key === k ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+      </button>
+    </th>
+  );
+
+  const input = "t4t-focus min-h-11 rounded-lg border bg-background px-3 text-base";
+  const stat = (label, value, testid) => (
+    <div className="rounded-lg border px-3 py-2" data-testid={testid}>
+      <p className={`t4t-price text-xl font-bold ${value === 0 ? "text-muted-foreground" : ""}`}>{value}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
+    </div>
+  );
+
   return (
-    <main className="mx-auto max-w-5xl p-4 sm:p-8" data-testid="admin-offers">
+    <main className="mx-auto max-w-6xl p-4 sm:p-8" data-testid="admin-offers">
       <meta name="robots" content="noindex" />
       <AdminNav />
       <h1 className="text-2xl font-bold">Offers admin</h1>
@@ -48,10 +114,19 @@ export default function AdminOffersPage() {
         CSV is intake only. Imported rows become drafts; nothing is public until you publish it.
       </p>
 
+      {notice && <p className="mt-3 text-sm font-medium text-destructive" role="alert">{notice}</p>}
 
-      <section className="mt-6 rounded-xl border p-4">
-        <h2 className="font-bold">1. Upload CSV</h2>
-        <input type="file" accept=".csv,text/csv" onChange={onFile} className="mt-2 block w-full text-sm" data-testid="admin-csv-file" />
+      <div className="sticky top-0 z-10 -mx-1 mt-4 grid grid-cols-2 gap-2 bg-background px-1 py-2 sm:grid-cols-4" data-testid="admin-offer-summary">
+        {stat("Live", counts.live, "admin-count-live")}
+        {stat("Draft", counts.draft, "admin-count-draft")}
+        {stat("Paused", counts.paused, "admin-count-paused")}
+        {stat("No photo yet", counts.noPhoto, "admin-count-nophoto")}
+      </div>
+
+      <details className="mt-4 rounded-xl border p-4" open={importOpen}
+        onToggle={(e) => setImportOpen(e.currentTarget.open)} data-testid="admin-import-panel">
+        <summary className="t4t-focus cursor-pointer font-bold">Import offers from a CSV</summary>
+        <input type="file" accept=".csv,text/csv" onChange={onFile} className="mt-3 block w-full text-sm" data-testid="admin-csv-file" />
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <button type="button" className="t4t-btn-secondary t4t-focus" disabled={!csv || !token}
             onClick={() => submit(false)} data-testid="admin-preview">Check rows (saves nothing)</button>
@@ -61,7 +136,6 @@ export default function AdminOffersPage() {
             Save {report ? report.valid_count : 0} valid rows as drafts
           </button>
         </div>
-        {notice && <p className="mt-3 text-sm font-medium text-destructive" role="alert">{notice}</p>}
         {report && (
           <div className="mt-4" data-testid="admin-report">
             <p className="text-sm font-semibold" data-testid="admin-report-summary">
@@ -90,37 +164,96 @@ export default function AdminOffersPage() {
             </div>
           </div>
         )}
-      </section>
+      </details>
 
-      <section className="mt-6 rounded-xl border p-4">
-        <h2 className="font-bold">2. Review, publish, pause</h2>
-        <div className="mt-2 flex gap-2">
-          <select className={input} value={filter} onChange={(e) => { setFilter(e.target.value); loadOffers(e.target.value); }} data-testid="admin-filter">
+      <section className="mt-4" aria-label="Offers">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <select className={input} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status" data-testid="admin-filter">
             <option value="">All statuses</option>
             <option value="draft">Draft</option>
-            <option value="active">Active</option>
+            <option value="active">Live</option>
             <option value="inactive">Paused</option>
           </select>
-          <button type="button" className="t4t-btn-secondary t4t-focus" disabled={!token} onClick={() => loadOffers()} data-testid="admin-refresh">Load offers</button>
+          <select className={input} value={shopFilter} onChange={(e) => setShopFilter(e.target.value)} aria-label="Filter by shop" data-testid="admin-shop-filter">
+            <option value="">All shops</option>
+            {shops.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <button type="button" className="t4t-btn-secondary t4t-focus" disabled={!token} onClick={loadOffers} data-testid="admin-refresh">Refresh</button>
+          <p className="text-sm text-muted-foreground sm:ml-auto" data-testid="admin-offer-count">
+            {rows.length} of {offers.length} offers
+          </p>
         </div>
-        <ul className="mt-3 grid gap-3">
-          {offers.map((o) => (
-            <li key={o.id} className="rounded-lg border p-3 text-sm" data-testid="admin-offer">
-              <p className="font-semibold">
-                {o.shop} · {o.city} — {o.package_type} {o.tire_sizes.join(", ")} {o.brand} {formatPrice(o.price_all_in_cents)}
-              </p>
-              <p className="text-muted-foreground">{o.condition}, {o.brand_tier} · valid until {o.valid_until} · status: <b>{o.status === "inactive" ? "paused" : o.status}</b></p>
-              {o.why_not_public.length > 0
-                ? <p className="mt-1" data-testid="admin-why-not-public">Not public: {o.why_not_public.join(" ")}</p>
-                : <p className="mt-1 text-green-700">Visible to drivers.</p>}
-              <OfferPhotoPanel token={token} offerId={o.id} />
-              <div className="mt-2 flex gap-2">
-                {o.status !== "active" && <button type="button" className="t4t-btn-primary t4t-focus min-h-11 px-4" onClick={() => act(adminPublishOffer, o.id)} data-testid="admin-publish">Publish</button>}
-                {o.status === "active" && <button type="button" className="t4t-btn-secondary t4t-focus min-h-11 px-4" onClick={() => act(adminPauseOffer, o.id)} data-testid="admin-pause">Pause</button>}
-              </div>
-            </li>
-          ))}
-        </ul>
+
+        {loaded && offers.length === 0 && !notice && (
+          <p className="mt-4 text-sm text-muted-foreground" data-testid="admin-offers-empty">No offers yet. Import a CSV to create drafts.</p>
+        )}
+
+        {offers.length > 0 && (
+          <div className="mt-3 overflow-x-auto rounded-xl border">
+            <table className="w-full min-w-[560px] text-left text-sm" data-testid="admin-offer-table">
+              <thead className="border-b bg-secondary/40">
+                <tr>
+                  {heading("shop", "Shop", "pl-3")}
+                  {heading("size", "Size")}
+                  {heading("package", "Package", "hidden md:table-cell")}
+                  {heading("brand", "Brand", "hidden md:table-cell")}
+                  {heading("condition", "Condition", "hidden lg:table-cell")}
+                  {heading("price", "All-in price")}
+                  {heading("status", "Status")}
+                  {heading("photos", "Photos", "hidden sm:table-cell")}
+                  {heading("changed", "Changed", "hidden lg:table-cell")}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((o) => {
+                  const isOpen = open === o.id;
+                  const photoCount = o.photos?.count ?? 0;
+                  return (
+                    <Fragment key={o.id}>
+                      <tr className={`border-b align-top ${isOpen ? "bg-secondary/30" : ""}`} data-testid="admin-offer">
+                        <td className="py-2 pl-3 pr-3">
+                          <button type="button" className="t4t-focus text-left font-semibold"
+                            aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : o.id)} data-testid="admin-offer-toggle">
+                            {o.shop}
+                          </button>
+                          <span className="block text-xs text-muted-foreground">{o.city}</span>
+                        </td>
+                        <td className="pr-3">{o.tire_sizes.join(", ")}</td>
+                        <td className="hidden pr-3 md:table-cell">{o.package_type}</td>
+                        <td className="hidden pr-3 md:table-cell">{o.brand}</td>
+                        <td className="hidden pr-3 lg:table-cell">{o.condition}</td>
+                        <td className="t4t-price pr-3">{formatPrice(o.price_all_in_cents)}</td>
+                        <td className="pr-3 font-semibold" data-testid="admin-offer-status">{statusLabel(o.status)}</td>
+                        <td className={`hidden pr-3 sm:table-cell ${photoCount === 0 ? "font-semibold text-destructive" : ""}`}>
+                          {photoCount === 0 ? "None" : photoCount}
+                        </td>
+                        <td className="hidden pr-3 lg:table-cell">{o.updated_at || "—"}</td>
+                      </tr>
+                      {isOpen && (
+                        <tr className="border-b bg-secondary/30" data-testid="admin-offer-detail">
+                          <td colSpan={9} className="px-3 pb-3">
+                            <p className="text-sm text-muted-foreground">
+                              {o.shop} · {o.city} — {o.package_type} {o.tire_sizes.join(", ")} {o.brand} {formatPrice(o.price_all_in_cents)},
+                              {" "}{o.condition}, {o.brand_tier} · valid until {o.valid_until}
+                            </p>
+                            {o.why_not_public.length > 0
+                              ? <p className="mt-1 text-sm" data-testid="admin-why-not-public">Not public: {o.why_not_public.join(" ")}</p>
+                              : <p className="mt-1 text-sm text-green-700">Visible to drivers.</p>}
+                            <OfferPhotoPanel token={token} offerId={o.id} />
+                            <div className="mt-2 flex gap-2">
+                              {o.status !== "active" && <button type="button" className="t4t-btn-primary t4t-focus min-h-11 px-4" onClick={() => act(adminPublishOffer, o.id)} data-testid="admin-publish">Publish</button>}
+                              {o.status === "active" && <button type="button" className="t4t-btn-secondary t4t-focus min-h-11 px-4" onClick={() => act(adminPauseOffer, o.id)} data-testid="admin-pause">Pause</button>}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </main>
   );
