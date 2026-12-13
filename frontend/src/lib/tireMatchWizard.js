@@ -28,7 +28,7 @@ export const INITIAL_WIZARD_STATE = {
   winterNeedsNewTires: null,
   issueDescription: "",
   outcome: null,
-  vehicle: { tireSize: "", tireType: "any", saved: false },
+  vehicle: { tireSize: "", tireType: "any", conditions: [], saved: false },
   preferences: { priority: "", budget: "", urgency: "" },
   // Checkpoint 7. Held in memory only: contact details are never written to localStorage.
   contact: { firstName: "", phone: "", email: "", method: "", consent: false, notes: "" },
@@ -61,15 +61,25 @@ export const URGENCY_OPTIONS = [
   { value: "flexible", label: "Flexible" },
 ];
 
-// The driver names a tire type only if they know one. "any" is the default and asks the matcher for
-// new and used offers alike, so the label says so instead of "Unknown".
+// The driver names a tire type only if they know one. "any" is the default and means no preference.
+// New / used is a separate optional check box (see CONDITION_OPTIONS), not a tire type.
 export const TIRE_TYPE_OPTIONS = [
-  { value: "any", label: "Any (New / Used)" },
+  { value: "any", label: "No preference" },
   { value: "winter", label: "Winter" },
   { value: "all_season", label: "All-season" },
   { value: "summer", label: "Summer" },
   { value: "performance", label: "Performance" },
 ];
+export const CONDITION_OPTIONS = [
+  { value: "new", label: "New" },
+  { value: "used", label: "Used" },
+];
+// One box ticked filters to that condition; none or both ticked shows new and used alike.
+export const conditionFilter = (conditions) => {
+  const list = Array.isArray(conditions) ? conditions : [];
+  const hasNew = list.includes("new"), hasUsed = list.includes("used");
+  return hasNew === hasUsed ? "" : hasNew ? "new" : "used";
+};
 export const TIRE_TYPES = TIRE_TYPE_OPTIONS.map((option) => option.value);
 
 export const normalizeTireSize = (value = "") => {
@@ -134,6 +144,7 @@ const readVehicle = (value) => {
   return {
     tireSize,
     tireType: TIRE_TYPES.includes(value?.tireType) ? value.tireType : "any",
+    conditions: Array.isArray(value?.conditions) ? CONDITION_OPTIONS.map((o) => o.value).filter((v) => value.conditions.includes(v)) : [],
     saved: value?.saved === true && Boolean(normalizeTireSize(tireSize)),
   };
 };

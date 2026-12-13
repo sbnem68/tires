@@ -24,6 +24,7 @@ import {
   clearWizardProgress,
   saveWizardProgress,
   wizardReducer,
+  conditionFilter,
 } from "@/lib/tireMatchWizard";
 import { createIdempotencyKey, effectiveContactMethod, normalizePhone } from "@/lib/contact";
 import { getAttribution } from "@/lib/attribution";
@@ -540,6 +541,7 @@ export default function TireMatchPage() {
                 needLabel={NEED_OPTIONS.find((option) => option.value === state.need)?.label}
                 tireSize={state.vehicle.tireSize}
                 tireType={state.vehicle.tireType}
+                condition={conditionFilter(state.vehicle.conditions)}
                 maxPriceCents={maxPriceCentsFor(state.preferences.budget)}
                 shop={new URLSearchParams(search).get("shop") || ""}
                 onBack={() => dispatch({ type: "back" })}

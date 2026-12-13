@@ -632,9 +632,26 @@ test("the step asks for a tire size and type only, with no condition or vehicle 
   expect(step.querySelector("#wizard-vehicle-make")).toBeNull();
   const typeSelect = step.querySelector("#wizard-tire-type");
   expect([...typeSelect.options].map((option) => option.textContent)).toEqual([
-    "Any (New / Used)", "Winter", "All-season", "Summer", "Performance",
+    "No preference", "Winter", "All-season", "Summer", "Performance",
   ]);
   expect(typeSelect.value).toBe("any");
+});
+
+test("new and used are optional check boxes, kept apart from the tire type list", async () => {
+  await renderPage();
+  await goToNeedStep();
+  await click('[data-testid="need-option-buy_2"] input');
+  await click('[data-testid="continue-need"]');
+  const newBox = container.querySelector('[data-testid="condition-new"]');
+  const usedBox = container.querySelector('[data-testid="condition-used"]');
+  expect(newBox.checked).toBe(false);
+  expect(usedBox.checked).toBe(false);
+  await click('[data-testid="condition-used"]');
+  expect(readWizardProgress().vehicle.conditions).toEqual(["used"]);
+  await click('[data-testid="condition-new"]');
+  expect(readWizardProgress().vehicle.conditions).toEqual(["new", "used"]);
+  await click('[data-testid="condition-used"]');
+  expect(readWizardProgress().vehicle.conditions).toEqual(["new"]);
 });
 
 test("changing to repair does not allow saved tire details to bypass its approved path", async () => {
