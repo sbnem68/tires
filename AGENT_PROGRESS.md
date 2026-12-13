@@ -730,3 +730,47 @@ copy" when the transport is the console - and it offers one tap to send the iden
 lead, capped at three an hour per quote so a forwarded link cannot fill an inbox. Because the host still has no mailbox, the
 honest state on staging is that it could not email anyone, which is the feature behaving correctly and the reason an SMTP app
 password is still the first blocker in every entry.
+
+## AG-0144 to AG-0158 - the desk gets tables, the wizard gets a real lookup, and readiness gets a definition (2026-12-13)
+
+The desk stopped being a pile of cards. The offers screen became a sortable table with row expansion and a
+collapsed import (AG-0144), then gained grouping by shop with search and clickable filters (PR #44). The shops
+list was worse: `/admin/shops` rendered 347 shops as 347 fully editable cards, about 70,000 pixels of page with
+no way to filter it. AG-0151 rebuilt it as one row per shop with five blocker buckets that double as filters
+(prices not showing, no link, no installs a day, no email, live), search, city and status selects, sortable
+columns, a 50-row page and a "Next step" column, with only the open row editable. Its merge (AG-0152) moved the
+served bundle to `main.d74ff49a.js`.
+
+Feature 5 of the desk patch was named but never defined, and agents had refused to invent it. AG-0153 built the
+readiness check on four facts the API already returned and the product already needs: a link the shop can open,
+an install capacity above zero, at least one price a driver can see, and an email for the ask and the receipt.
+No threshold, score or new number was invented, and the gate set was recorded as a proposal rather than a product
+decision; Sam approved it, and AG-0155 then made three of the four readings defer to the backend instead of
+restating it - a blank address is no address, an `intake_url` satisfies the link gate even if the flag lags, and
+the price gate repeats the shop's own `not_showing_reason`. The email gate's reason now says a phone call still
+reaches the shop while the gate still blocks, because the desk relay is email-driven; that remains a judgement
+Sam can overrule. #47 and #48 merged as `e5f0892` and `e032878`, moving the bundle to `main.980b9a6e.js` and then
+`main.2bc4b228.js`.
+
+The wizard's size lookup changed hands. The Wheel-Size widget and its script loader were deleted and the
+TireShopper embed took their place (AG-0146, PR #40), with the sandbox cut back to only what the lookup's own
+served code needs once that code was read (AG-0148, PR #41), and the step reworked so the frame's credit is
+covered by a strip in its own colour, the field is labelled "Enter tire size" and marked Required, and the
+sidewall help sits in a disclosure (AG-0149, PR #42). One gap was left open rather than papered over: "Full
+details on TireShopper.com" sits after a result list of varying length inside a cross-origin frame, so no fixed
+cover can hide it without hiding results; it stays visible but unclickable, and the choice is Sam's. Step 4's
+"Quality used" option was removed in PR #43.
+
+The record caught up with the data. 1,511 prospects, 342 onboarding shops, 332 prospect-to-shop links and 365
+prospect addresses had existed only in a handoff file outside the repository, so a fresh clone would have
+re-imported both lists; AG-0150 wrote `docs/DATA_POPULATION.md` with the population, the reasoning behind each
+write and the audit behind it (PR #45). AG-0157 then corrected three records that had drifted - the baseline
+naming `main` at `a9b4797` and a bundle four merges old, a database bullet claiming 5 shops, and two claims
+still marked in progress after their work had landed - and AG-0158 cleared 67 completed rows from Active Claims,
+taking the log gate from 66 warnings to zero.
+
+Two things still block a real walkthrough, and every entry in this stretch says so. No SMTP app password exists,
+so the host's transport is the console with `delivers: false` and no mail leaves staging. And no session has held
+an admin token, so the authenticated screens are proven by the deploy, the routes and the bundle's own strings
+rather than by being rendered with real rows. The CI run has been green on all three jobs before and after every
+merge in this stretch.

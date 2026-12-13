@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-13 05:33 by AG-0159 (**the documents are level with the repository, the host and the database.** Sam asked that all logs and the repo be updated, so the audit ran first: `WORKSPACE_STATE.md`'s header named AG-0156, its baseline named `main` at `18b90b5`, and its Railway section named bundle `main.c3df639e.js` where the host serves `main.2bc4b228.js`; four Status Snapshot bullets here read as current while measuring 2026-12-09; and `AGENT_PROGRESS.md` stopped at AG-0142 although #39 to #48 had all merged. The baseline now reads `main` at `1ec0c21` carrying AG-0130 to AG-0158 with the `Tests` run on it green on all three jobs, the deploy state names `main.2bc4b228.js` (unchanged through three documentation commits), the four snapshot bullets state the measured present with their old text kept as `(previous)`, and the progress narrative now covers AG-0144 to AG-0158. Measured for this pass: 347 shops (4 demo), 1,511 prospects all `not_contacted`, 45 cities (2 live, 1 onboarding, 42 planned), 1 lead, 0 quotes, 0 installs; health 200 at `0020`. Documents only: no code, no suite, no migration, no deploy; the log gate exits 0 with zero warnings)
 - Updated (UTC): 2026-12-13 05:31 by AG-0158 (**the Active Claims table no longer carries finished work.** Sam asked for the 66 stale rows to be cleared. All 66 were older than 24 hours and all were completed - 43 `done, this commit`, 10 `in this commit`, 13 under other done wordings - which was checked before anything was deleted, not assumed. AG-0157's own row went with them because its entry is already pushed and the table's instruction says to delete it then, so **67 rows** were released and the exact set is recoverable from this commit's parent. The table now reads five rows: AG-0139, AG-0142, AG-0143 and AG-0144 from the last 24 hours, plus this claim. `python3 scripts/agent_log_check.py` reports **0 warnings**, down from 66. Documents only: no code, no migration, no deploy, no prior entry touched)
 - Updated (UTC): 2026-12-13 05:26 by AG-0157 (**three record entries that had drifted now say what the repository, the host and the hosted database hold.** Found while reading the logs on Sam's "look over all logs to know exactly" and corrected on his word. `WORKSPACE_STATE.md`'s `Current baseline` named `main` at `a9b4797` and bundle `main.c3df639e.js`, four merges behind; it now names `main` at `18b90b5`, bundle `main.2bc4b228.js` and the successful `Tests` run on it, with AG-0143's counted suite figures kept and labelled as the last measurement rather than re-run. The database bullet said 5 shops and now reads **347 shops, 1,511 prospects, 45 cities, 1 lead, 0 quotes, 0 installs** against `alembic` `0020`, 23 tables and 22 with RLS, measured directly. The two claims that outlived their work - AG-0134 and AG-0137, both "in progress" while their branches were gone and their files were already on `main` - are released. Documents only: no code, no migration, no deploy; the log gate exits 0)
 
@@ -261,7 +262,10 @@ Updated by the most recent entry. Keep to one screen.
   one-use link instead of a password for the desk, a re-send of the existing link for a shop, migration
   `0017`, four public routes under `/api/access`, and `/access` on the frontend. Backend 521 passed / 14
   by-design, frontend 279 across 27 suites, build compiles. Not merged and not deployed)
-- Branch / HEAD: **`main` at `cf7d1ac`**, which is PR **#23** (the access portal commits its writes)
+- Branch / HEAD: **`main` at `1ec0c21`** (AG-0159), carrying AG-0157 and AG-0158 on top of AG-0156's log
+  commit and the PR #48 merge; level with `origin/main` and clean. Every pull request from #36 to #48 is
+  merged. The only open one is **#30**, the draft measurement-only review of the four-slot shop page
+- Branch / HEAD (previous, AG-0105): **`main` at `cf7d1ac`**, which is PR **#23** (the access portal commits its writes)
   merged on top of PR **#22** (the homepage entry links). One branch is open: `chore/rls-guard-0019`,
   PR **#24**. PRs #19, #20, #21 and #22 are merged; #4 was closed by AG-0099
 - Branch / HEAD (previous): `build/email-settings`, cut from `main` at `b130905` (the PR #17 merge of AG-0089)
@@ -295,11 +299,15 @@ Updated by the most recent entry. Keep to one screen.
 - CI: green on `fc965d5`, `028e53b` and `1fa4ad7` (backend, frontend and log jobs). PR #15 was red on its first
   push - a renamed test lost its deselect entry (AG-0083) - and green after the fix.
   `.github/workflows/shop-nudges.yml` is daily at 13:00 UTC, dry unless dispatched to send
-- Test state (`main` at `2aa23e1`, AG-0097): backend **561 passed / 14 by-design deselected** (559 at
+- Test state (`main` at `1ec0c21`, AG-0159): every `Tests` run on `main` since AG-0156 has succeeded on all
+  three jobs (backend, frontend, log). The last counted measurement is AG-0143's on `main` at `ed423b9` -
+  backend **633 passed / 14 by-design deselected**, frontend **331 across 32 suites** - and no suite has been
+  re-run since, because every later commit is documentation only. To reproduce the backend run, delete any
+  local `walk-%` shop first - leftover walkthrough data broke 17 unrelated tests once (AG-0094)
+- Test state (previous, `main` at `2aa23e1`, AG-0097): backend **561 passed / 14 by-design deselected** (559 at
   AG-0092; +2 in `tests/test_shop_journey_end_to_end.py`, which is now five tests) with the fourteen CI
   deselects applied; frontend **293 passed across 28 suites** (291 at AG-0092; +2 in
-  `ShopPage.test.jsx`); production build compiles. To reproduce the backend run, delete any local
-  `walk-%` shop first - leftover walkthrough data broke 17 unrelated tests once (AG-0094)
+  `ShopPage.test.jsx`); production build compiles
 - Test state (previous, `build/email-settings`, AG-0090): backend **556 passed / 14 by-design deselected** (539
   before; +14 in `tests/test_settings_email.py`, +3 in `tests/test_relay_end_to_end.py`) against PostgreSQL
   16.16 with the fourteen CI deselects applied; frontend **288 passed across 28 suites** (282 before, +6);
@@ -313,19 +321,25 @@ Updated by the most recent entry. Keep to one screen.
   checkpoint0/1 set, untouched) run locally against PostgreSQL 18.7 with the CI deselect list; frontend
   **279 of 279 across 27 suites**; production build compiles. CI: green on `e001c4d`, `dd568d2` and
   `6ee003d` before the merge, and **green on `main` at `d0e5804`** after it (backend, frontend and log)
-- Migration head: **`0019` locally** (`alembic upgrade head` run in AG-0104, RLS on the five tables
-  `0012` predates); the **host is still at `0018`** (`GET /api/health` reports `0018`). `0019` is on
-  `chore/rls-guard-0019` (PR **#24**) and reaches the hosted database when that merges, because Railway
-  runs migrations on start
+- Migration head: **`0020`** in the repository and on the host - `GET /api/health` reports `0020`, the
+  highest revision being `0020_the_release_gate.py`, and the hosted `alembic_version` reads `0020` when
+  queried directly (AG-0157, AG-0159). Railway runs `alembic upgrade head && python seed.py` on start, so a
+  merge carrying a migration applies it
+- Migration head (previous, AG-0104): **`0019` locally** (`alembic upgrade head` run in AG-0104, RLS on the
+  five tables `0012` predates); the **host was then at `0018`**. `0019` was on `chore/rls-guard-0019`
+  (PR **#24**) and reached the hosted database when that merged
 - Migration head (previous): `0018_email_settings`, locally and on the live host since PR #18 merged
 - Migration head (previous): `0017_access_links`, locally **and on the live host** (`GET /api/health` reports `0017`
   after the Railway deploy of `ca1e8c9`)
 - Deployment: none by hand. Railway builds `main` and runs its own start command
-- Data state (hosted, measured 2026-12-09 16:50Z): 14 groups, **45 cities** (2 `live`, 1 `onboarding`,
-  42 `planned`, none indexable), **1,500 prospects** from the Overture import (all `not_contacted`, 44
-  cities), 4 shops and 40 offers all `is_demo`, 120 demo photos, 1 real lead, and **0** admin accounts,
-  emails, quotes, installs and nudges. `seed.py` re-runs on every deploy and is idempotent; the seed now
-  defines the same 45 cities, so a fresh environment reproduces production
+- Data state (hosted, measured 2026-12-13 by AG-0157 and AG-0159, read directly from the project): **45
+  cities** (2 `live`, 1 `onboarding`, 42 `planned`), **1,511 prospects** all `not_contacted`, **347 shops**
+  of which 4 are `is_demo`, 1 real lead, 0 quotes and 0 installs; 23 public tables, 22 with RLS and 0
+  policies. AG-0150 records how the population was written and the audit behind it; `seed.py` re-runs on
+  every deploy and is idempotent
+- Data state (previous, hosted, measured 2026-12-09 16:50Z): 14 groups, 45 cities (2 `live`, 1 `onboarding`,
+  42 `planned`, none indexable), 1,500 prospects from the Overture import, 4 shops and 40 offers all
+  `is_demo`, 1 real lead, and 0 admin accounts, emails, quotes, installs and nudges
 - Outstanding: `RELAY_AUTOMATION_PLAN.md` §9 lists the six decisions only Sam can take (SMTP and
   `EMAIL_REPLY_TO`, the first owner account, the §5.2 gate numbers, whether rung 3 ever auto-quotes, the
   tax table, post-install feedback). Slice A (AG-0089) closed the two code defects on that list: the
@@ -346,7 +360,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0159 | Perplexity Computer `/root` | A full documentation sync on Sam's "make sure to update all logs and repo": the `Updated:` header, `Current baseline` and `Railway` measurement in `WORKSPACE_STATE.md`; the four Status Snapshot bullets in this file that still assert current facts (`Branch / HEAD`, `Test state`, `Migration head`, `Data state`); and an `AGENT_PROGRESS.md` narrative for AG-0144 to AG-0158. Documents only - no product code, no migration, no deploy | `main` | 2026-12-13 05:33 | in progress |
+| AG-0159 | Perplexity Computer `/root` | A full documentation sync on Sam's "make sure to update all logs and repo": the `Updated:` header, `Current baseline` and `Railway` measurement in `WORKSPACE_STATE.md`; the four Status Snapshot bullets in this file that still assert current facts (`Branch / HEAD`, `Test state`, `Migration head`, `Data state`); and an `AGENT_PROGRESS.md` narrative for AG-0144 to AG-0158. Documents only - no product code, no migration, no deploy | `main` | 2026-12-13 05:33 | done, this commit |
 | AG-0158 | Perplexity Computer `/root` | Clearing the Active Claims backlog on Sam's "clear the 66 stale Active Claims rows": every row older than 24 hours, all of them completed work, plus AG-0157's own row now that its entry is pushed. `AGENT_LOG.md` only - no product code, no migration, no deploy | `main` | 2026-12-13 05:31 | done, this commit |
 | AG-0143 | Perplexity Computer `/root` | A documentation pass on Sam's "log everything in the repository as needed": the migration history in `README.md`, the slice 2 status and D2 row in `ROADMAP.md`, the `Current baseline` and `Railway` sections of `WORKSPACE_STATE.md` (measured again against the host and the hosted database), and an `AGENT_PROGRESS.md` narrative for AG-0130 to AG-0142. No product code | `main` | 2026-12-13 03:22 | done (`f85c344`) |
 | AG-0144 | Perplexity Computer `/root` | Offers table (`docs/ADMIN_DESK_UI_PLAN.md` item 3): `AdminOffersPage.jsx` rewritten as a sortable table with row expansion, summary strip and collapsed CSV import; `updated_at` added to `GET /api/admin/offers` | `build/offers-table` | 2026-12-13 03:30 | done |
@@ -7221,4 +7235,21 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: Sam asked for the 66 stale rows to be cleared. The judgement made inside that instruction was to verify every stale row was completed work before removing it, and to include AG-0157's own row because its entry is pushed; both are recorded here so they can be reversed from git history if he reads either differently
 - Blockers / risks: the four remaining completed rows will age past 24 hours within a day and produce warnings again unless a later session clears them; that is the normal working of the table rather than a defect, but it means "0 warnings" is a moment, not a permanent state. Deleting rows does not delete history: every removed row's claim is still described by the entry it belonged to, which is untouched
 - Next action: none outstanding; the claims table now shows only recent work
+- Snapshot updated: yes
+
+### AG-0159 — 2026-12-13 05:33 UTC — the documents are brought level with the repository, the host and the database
+
+- Agent / session: Perplexity Computer `/root`, invoked from the Perplexity thread; repository through the GitHub CLI in a cloud sandbox, hosted database through the Supabase connector
+- Branch / base / HEAD: `main` from `1ec0c21`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: documentation only - no checkpoint work, no product behaviour, no migration, no deploy. Sam asked to "make sure to update all logs and repo"
+- Scope claimed: `WORKSPACE_STATE.md`'s `Updated:` header, `Current baseline` and `Railway` measurement; this file's Status Snapshot and its four bullets that asserted current facts; and an `AGENT_PROGRESS.md` narrative for AG-0144 to AG-0158. Left every prior entry, all product code, tests, seeds and settings untouched
+- What the audit found: five documents or blocks still described an earlier build. `WORKSPACE_STATE.md`'s newest `Updated:` line named AG-0156; its `Current baseline` named `main` at `18b90b5`, which AG-0157 and AG-0158 have since moved; and its `Railway` section named bundle `main.c3df639e.js` where the host serves `main.2bc4b228.js`. Four Status Snapshot bullets in this file read as current while describing 2026-12-09 and 2026-12-10: `Branch / HEAD` at `cf7d1ac`, a `Test state` measured at AG-0097, a `Migration head` of `0019` with the host at `0018`, and a `Data state` of 4 shops and 1,500 prospects. `AGENT_PROGRESS.md` stopped at AG-0142 while every pull request from #39 to #48 had merged
+- What was changed: the new `Updated:` header records this pass and names each correction. `Current baseline` now reads `main` at `1ec0c21` carrying AG-0130 to AG-0158, with the `Tests` run on `1ec0c21` successful on all three jobs, the counted figures of AG-0143 kept and explained as the last measurement rather than re-run, and the deploy state naming `main.2bc4b228.js` unchanged through three documentation commits because none touched a build input. The `Railway` measurement now names `main.2bc4b228.js` and credits all four sessions that measured that surface. The four snapshot bullets now state the measured present, and each old text is kept directly beneath as `(previous, ...)` so the history is not lost. `AGENT_PROGRESS.md` gained one narrative section covering the office tables, the readiness gates, the TireShopper lookup and its sandbox, the data-population record, the two record corrections, and the two blockers that persist
+- Evidence: `curl` of `/` reads `main.2bc4b228.js` and `/api/health` answers 200 at `0020`, staging, console mail, `delivers` false; a read-only query counts **347 shops (4 `is_demo`)**, **1,511 prospects (all `not_contacted`)**, 45 cities (**2 `live`, 1 `onboarding`, 42 `planned`**), 1 lead, 0 quotes, 0 installs; a column read confirmed `cities.launch_status` and `prospects.contact_status` are the right fields rather than the `status` guesses first tried; `gh pr list` shows #36 to #48 merged and only #30 open, as a draft
+- Files changed: `WORKSPACE_STATE.md`, `AGENT_LOG.md`, `AGENT_PROGRESS.md`
+- Commands run: `rg` across the repository for superseded bundle names, commit shas and shop counts; `sed` and `gh pr list` to read the blocks and the pull-request states; `curl` of `/` and `/api/health`; read-only `select` and `information_schema` queries on the hosted project; `python3` rewrites of the three documents; `python3 scripts/agent_log_check.py` -> exit 0, zero errors and zero warnings
+- Tests: no application suite was run - no product file changed, and nothing here can affect behaviour. The log contract check exits 0. CI on the pushed commit is the remaining check
+- Decisions / approvals: Sam asked for the update; what was decided inside it is documentary - that superseded snapshot text is relabelled `(previous)` rather than deleted, and that measured figures are labelled with the session that measured them so a later reader can tell a measurement from an inference
+- Blockers / risks: the two standing gaps are unchanged and are now stated in the narrative as well as the entries - no SMTP app password, so nothing leaves staging by mail, and no admin token in any session, so the authenticated screens remain unrendered. Two product questions stay open for Sam: whether the email readiness gate is advisory, and how to remove the "Full details on TireShopper.com" link inside the embed. The baseline will drift again the moment the next slice lands, so every entry that changes HEAD must refresh it; that is the discipline this pass restores rather than ends
+- Next action: none outstanding; the next session can trust `WORKSPACE_STATE.md`, the snapshot and the progress narrative as the starting point
 - Snapshot updated: yes
