@@ -20,7 +20,7 @@ test("each gate is measured on its own fact, and the missing one is named", () =
     ["capacity", { install_capacity_per_day: 0 }],
     ["capacity", { install_capacity_per_day: null }],
     ["price", { showing: 0 }],
-    ["email", { email: "" }],
+    ["contact", { email: "", phone: "" }],
   ];
   cases.forEach(([key, patch]) => {
     const check = readiness({ ...READY, ...patch });
@@ -30,9 +30,10 @@ test("each gate is measured on its own fact, and the missing one is named", () =
   });
 });
 
-test("a blank address is no address, and an address with spaces round it is one", () => {
-  expect(readiness({ ...READY, email: "   " }).missing.map((gate) => gate.key)).toEqual(["email"]);
+test("a blank channel is no channel, and a value with spaces round it is one", () => {
+  expect(readiness({ ...READY, email: "   ", phone: "" }).missing.map((gate) => gate.key)).toEqual(["contact"]);
   expect(readiness({ ...READY, email: " shop@example.com " }).ready).toBe(true);
+  expect(readiness({ ...READY, email: "", phone: " +19055550123 " }).ready).toBe(true);
 });
 
 test("a link counts when the shop has its url, even if the flag has not caught up", () => {
@@ -48,10 +49,17 @@ test("the price gate repeats the shop's own reason rather than inventing one", (
   expect(silent.missing[0].why).toContain("published price");
 });
 
-test("the email gate says a call still reaches the shop, because the ask route does", () => {
-  const check = readiness({ ...READY, email: "" });
-  expect(check.missing[0].key).toBe("email");
-  expect(check.missing[0].why).toContain("phoned");
+test("a phone and no email is ready, because the relay's phone path is a real channel", () => {
+  const check = readiness({ ...READY, email: "", phone: "+19055550123" });
+  expect(check.ready).toBe(true);
+  expect(check.missing).toEqual([]);
+});
+
+test("neither a phone nor an email is the one way a shop cannot be reached", () => {
+  const check = readiness({ ...READY, email: "", phone: "" });
+  expect(check.missing.map((gate) => gate.key)).toEqual(["contact"]);
+  expect(check.missing[0].label).toContain("email or phone");
+  expect(check.missing[0].why).toContain("no email and no phone");
 });
 
 test("a shop with no record at all is not ready, and does not throw", () => {

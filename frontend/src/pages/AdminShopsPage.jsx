@@ -46,10 +46,10 @@ const NEEDS = [
     test: (shop) => !shop.install_capacity_per_day,
   },
   {
-    key: "no_email",
-    label: "No email",
-    why: "The link and the weekly receipt cannot be sent; a phone call is the only way.",
-    test: (shop) => !shop.email,
+    key: "reach",
+    label: "No way to reach",
+    why: "No email and no phone, so neither an ask nor a receipt can reach the shop.",
+    test: (shop) => !shop.email && !shop.phone,
   },
   {
     key: "live",
