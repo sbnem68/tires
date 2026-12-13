@@ -128,20 +128,20 @@ test("a shop that meets every gate reads as ready to receive leads", async () =>
   expect(container.querySelector("[data-testid='shop-readiness-state']").textContent).toBe(
     "Ready to receive leads.",
   );
-  ["link", "capacity", "price", "email"].forEach((key) => {
+  ["link", "capacity", "price", "contact"].forEach((key) => {
     expect(container.querySelector(`[data-testid='shop-readiness-${key}']`).textContent).toContain("Met");
   });
 });
 
 test("a shop missing a gate is named, counted and told why", async () => {
-  adminGetShop.mockResolvedValue({ ...SHOP, email: "" });
+  adminGetShop.mockResolvedValue({ ...SHOP, email: "", phone: "" });
   await render();
   expect(container.querySelector("[data-testid='shop-readiness-state']").textContent).toBe(
     "Not ready yet — 3 of 4 gates met.",
   );
-  const email = container.querySelector("[data-testid='shop-readiness-email']");
-  expect(email.textContent).toContain("Missing");
-  expect(email.textContent).toContain("An email for the ask and the receipt");
+  const contact = container.querySelector("[data-testid='shop-readiness-contact']");
+  expect(contact.textContent).toContain("Missing");
+  expect(contact.textContent).toContain("A way to reach the shop (email or phone)");
   expect(container.querySelector("[data-testid='shop-readiness-link']").textContent).toContain("Met");
 });
 

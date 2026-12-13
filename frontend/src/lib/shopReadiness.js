@@ -3,14 +3,19 @@
 // The repository has no written acceptance criteria for the readiness check (AG-0138 recorded that), so
 // this is deliberately built only from facts the API already returns and the product model already
 // requires: a shop can act on prices, has room to take a car, has a price a driver can actually see, and
-// can be reached by email when a driver asks. Nothing here is a score, a threshold or an invented number.
+// can be reached when a driver asks. Nothing here is a score, a threshold or an invented number.
 //
-// Two gates defer to the backend for their wording rather than restating it: the price gate uses the
-// shop's own `not_showing_reason` when there is one, because `shop_visibility_reason` already names a
-// paused or onboarding shop and this screen should not invent different words for the same refusal; and
-// the email gate says the ask can still be phoned, because `routing.send_alert` refuses an ask without an
-// address but tells the operator a call works and can be recorded as "asked by phone".
-// The API returns these as text; a blank or whitespace-only address is no address, which is also what
+// Reachability is a channel, not an address (AG-0161). `routing.send_alert` refuses an ask without a
+// `shop.email` and says a call works instead, and `routing.mark_asked(..., how="phone")` is what records
+// that call - so a shop with a phone and no email is askable today, by the desk. Calling it "not ready"
+// for want of an email was the one gate that disagreed with the relay, with the desk's own "Mark asked by
+// phone" control, and with 342 of the 343 onboarding shops, which have phones and no email addresses.
+// The gate therefore asks whether any channel exists, and its label names both.
+//
+// Two readings defer to the backend rather than restating it: the price gate uses the shop's own
+// `not_showing_reason` when there is one, because `shop_visibility_reason` already names a paused or
+// onboarding shop and this screen should not invent different words for the same refusal.
+// The API returns these as text; a blank or whitespace-only value is no value, which is also what
 // `notifications.py` assumes when it strips to decide who to write to.
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 
@@ -40,11 +45,11 @@ export const READINESS_GATES = [
     ok: (shop) => Number(shop?.showing || 0) > 0,
   },
   {
-    key: "email",
-    short: "No email",
-    label: "An email for the ask and the receipt",
-    why: "An ask has to be phoned by hand instead of emailed, and the weekly receipt cannot be sent. A call still reaches the shop, so this is not a dead end.",
-    ok: (shop) => text(shop?.email) !== "",
+    key: "contact",
+    short: "No way to reach",
+    label: "A way to reach the shop (email or phone)",
+    why: "With no email and no phone on file, an ask cannot reach anyone at the shop.",
+    ok: (shop) => text(shop?.email) !== "" || text(shop?.phone) !== "",
   },
 ];
 
