@@ -26,6 +26,14 @@ const SORTS = {
   changed: (o) => o.updated_at || "",
 };
 
+const matchesStatus = (o, f) => !f || (f === "nophoto" ? (o.photos?.count ?? 0) === 0 : o.status === f);
+const matchesQuery = (o, q) => {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  return [o.shop, o.city, o.brand, o.package_type, (o.tire_sizes || []).join(" "), o.condition]
+    .join(" ").toLowerCase().includes(needle);
+};
+
 // The counts the operator checks first. "No photo yet" is the one that costs a driver's trust.
 export const summarise = (offers) => ({
   live: offers.filter((o) => o.status === "active").length,
@@ -46,6 +54,10 @@ export default function AdminOffersPage() {
   const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState("");
   const [shopFilter, setShopFilter] = useState("");
+  const [query, setQuery] = useState("");
+  const [grouped, setGrouped] = useState(true);
+  const [shopOrder, setShopOrder] = useState("attention");
+  const [collapsed, setCollapsed] = useState(() => new Set());
   const [sort, setSort] = useState({ key: "changed", dir: "desc" });
   const [open, setOpen] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -80,12 +92,37 @@ export default function AdminOffersPage() {
 
   const counts = useMemo(() => summarise(offers), [offers]);
   const shops = useMemo(() => [...new Set(offers.map((o) => o.shop))].sort(), [offers]);
+  const shopCounts = useMemo(() => {
+    const m = {};
+    offers.forEach((o) => { m[o.shop] = (m[o.shop] || 0) + 1; });
+    return m;
+  }, [offers]);
   const rows = useMemo(() => {
     const key = SORTS[sort.key];
-    const list = offers.filter((o) => (!filter || o.status === filter) && (!shopFilter || o.shop === shopFilter));
+    const list = offers.filter((o) => matchesStatus(o, filter) && (!shopFilter || o.shop === shopFilter) && matchesQuery(o, query));
     const sign = sort.dir === "asc" ? 1 : -1;
     return [...list].sort((a, b) => (key(a) < key(b) ? -sign : key(a) > key(b) ? sign : 0));
-  }, [offers, filter, shopFilter, sort]);
+  }, [offers, filter, shopFilter, query, sort]);
+  // One block per shop, in the order the operator picked. Counts cover the shop's whole catalogue so a
+  // shop that needs work stands out even while a filter is narrowing the rows underneath it.
+  const groups = useMemo(() => {
+    const byShop = new Map();
+    rows.forEach((o) => { if (!byShop.has(o.shop)) byShop.set(o.shop, []); byShop.get(o.shop).push(o); });
+    const list = [...byShop.entries()].map(([shop, shown]) => {
+      const all = offers.filter((o) => o.shop === shop);
+      return { shop, city: shown[0].city, shown, summary: summarise(all), total: all.length };
+    });
+    const attention = (g) => g.summary.draft + g.summary.noPhoto;
+    const order = {
+      name: (a, b) => a.shop.localeCompare(b.shop),
+      attention: (a, b) => attention(b) - attention(a) || a.shop.localeCompare(b.shop),
+      offers: (a, b) => b.total - a.total || a.shop.localeCompare(b.shop),
+    }[shopOrder];
+    return list.sort(order);
+  }, [rows, offers, shopOrder]);
+  const toggleShop = (shop) => setCollapsed((c) => { const n = new Set(c); if (n.has(shop)) n.delete(shop); else n.add(shop); return n; });
+  const filtering = Boolean(filter || shopFilter || query);
+  const clearFilters = () => { setFilter(""); setShopFilter(""); setQuery(""); };
 
   const sortBy = (k) => setSort((s) => (s.key === k ? { key: k, dir: s.dir === "asc" ? "desc" : "asc" } : { key: k, dir: "asc" }));
   const heading = (k, label, extra = "") => (
@@ -98,11 +135,16 @@ export default function AdminOffersPage() {
   );
 
   const input = "t4t-focus min-h-11 rounded-lg border bg-background px-3 text-base";
-  const stat = (label, value, testid) => (
-    <div className="rounded-lg border px-3 py-2" data-testid={testid}>
+  // The summary cards are also the quickest filters: press one to see just those offers.
+  const stat = (label, value, testid, key) => (
+    <button type="button" className={`t4t-focus rounded-lg border px-3 py-2 text-left ${filter === key ? "border-foreground bg-secondary" : "hover:bg-secondary/50"}`}
+      aria-pressed={filter === key} onClick={() => setFilter(filter === key ? "" : key)} data-testid={testid}>
       <p className={`t4t-price text-xl font-bold ${value === 0 ? "text-muted-foreground" : ""}`}>{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
-    </div>
+    </button>
+  );
+  const badge = (text, tone = "") => (
+    <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${tone || "text-muted-foreground"}`}>{text}</span>
   );
 
   return (
@@ -117,10 +159,10 @@ export default function AdminOffersPage() {
       {notice && <p className="mt-3 text-sm font-medium text-destructive" role="alert">{notice}</p>}
 
       <div className="sticky top-0 z-10 -mx-1 mt-4 grid grid-cols-2 gap-2 bg-background px-1 py-2 sm:grid-cols-4" data-testid="admin-offer-summary">
-        {stat("Live", counts.live, "admin-count-live")}
-        {stat("Draft", counts.draft, "admin-count-draft")}
-        {stat("Paused", counts.paused, "admin-count-paused")}
-        {stat("No photo yet", counts.noPhoto, "admin-count-nophoto")}
+        {stat("Live", counts.live, "admin-count-live", "active")}
+        {stat("Draft", counts.draft, "admin-count-draft", "draft")}
+        {stat("Paused", counts.paused, "admin-count-paused", "inactive")}
+        {stat("No photo yet", counts.noPhoto, "admin-count-nophoto", "nophoto")}
       </div>
 
       <details className="mt-4 rounded-xl border p-4" open={importOpen}
@@ -167,21 +209,44 @@ export default function AdminOffersPage() {
       </details>
 
       <section className="mt-4" aria-label="Offers">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <select className={input} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status" data-testid="admin-filter">
-            <option value="">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="active">Live</option>
-            <option value="inactive">Paused</option>
-          </select>
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+          <input type="search" className={`${input} lg:w-72`} value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search shop, city, brand or size" aria-label="Search offers" data-testid="admin-search" />
           <select className={input} value={shopFilter} onChange={(e) => setShopFilter(e.target.value)} aria-label="Filter by shop" data-testid="admin-shop-filter">
-            <option value="">All shops</option>
-            {shops.map((s) => <option key={s} value={s}>{s}</option>)}
+            <option value="">All shops ({shops.length})</option>
+            {shops.map((s) => <option key={s} value={s}>{s} ({shopCounts[s]})</option>)}
           </select>
-          <button type="button" className="t4t-btn-secondary t4t-focus" disabled={!token} onClick={loadOffers} data-testid="admin-refresh">Refresh</button>
-          <p className="text-sm text-muted-foreground sm:ml-auto" data-testid="admin-offer-count">
+          <div className="flex gap-2">
+            <div className="inline-flex overflow-hidden rounded-lg border" role="group" aria-label="Layout">
+              <button type="button" className={`t4t-focus min-h-11 px-3 text-sm font-medium ${grouped ? "bg-foreground text-background" : ""}`}
+                aria-pressed={grouped} onClick={() => setGrouped(true)} data-testid="admin-view-grouped">By shop</button>
+              <button type="button" className={`t4t-focus min-h-11 px-3 text-sm font-medium ${!grouped ? "bg-foreground text-background" : ""}`}
+                aria-pressed={!grouped} onClick={() => setGrouped(false)} data-testid="admin-view-flat">All offers</button>
+            </div>
+            <button type="button" className="t4t-btn-secondary t4t-focus" disabled={!token} onClick={loadOffers} data-testid="admin-refresh">Refresh</button>
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          {grouped && (
+            <>
+              <label className="flex items-center gap-2">
+                <span className="text-muted-foreground">Order shops by</span>
+                <select className="t4t-focus min-h-9 rounded-lg border bg-background px-2" value={shopOrder}
+                  onChange={(e) => setShopOrder(e.target.value)} data-testid="admin-shop-order">
+                  <option value="attention">Needs attention first</option>
+                  <option value="name">Name A to Z</option>
+                  <option value="offers">Most offers</option>
+                </select>
+              </label>
+              <button type="button" className="t4t-focus underline" onClick={() => setCollapsed(new Set())} data-testid="admin-expand-all">Expand all</button>
+              <button type="button" className="t4t-focus underline" onClick={() => setCollapsed(new Set(groups.map((g) => g.shop)))} data-testid="admin-collapse-all">Collapse all</button>
+            </>
+          )}
+          {filtering && <button type="button" className="t4t-focus font-medium underline" onClick={clearFilters} data-testid="admin-clear-filters">Clear filters</button>}
+          <p className="text-muted-foreground sm:ml-auto" data-testid="admin-offer-count">
             {rows.length} of {offers.length} offers
           </p>
+          <p className="sr-only" aria-live="polite">{groups.length} shops shown</p>
         </div>
 
         {loaded && offers.length === 0 && !notice && (
@@ -205,51 +270,76 @@ export default function AdminOffersPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((o) => {
-                  const isOpen = open === o.id;
-                  const photoCount = o.photos?.count ?? 0;
-                  return (
-                    <Fragment key={o.id}>
-                      <tr className={`border-b align-top ${isOpen ? "bg-secondary/30" : ""}`} data-testid="admin-offer">
-                        <td className="py-2 pl-3 pr-3">
-                          <button type="button" className="t4t-focus text-left font-semibold"
-                            aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : o.id)} data-testid="admin-offer-toggle">
-                            {o.shop}
-                          </button>
-                          <span className="block text-xs text-muted-foreground">{o.city}</span>
+                {(grouped ? groups : [{ shop: null, shown: rows }]).map((g) => (
+                  <Fragment key={g.shop ?? "all"}>
+                    {g.shop !== null && (
+                      <tr className="border-b bg-secondary/60" data-testid="admin-shop-group">
+                        <td colSpan={9} className="px-3 py-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" className="t4t-focus flex items-center gap-2 text-left font-bold"
+                              aria-expanded={!collapsed.has(g.shop)} onClick={() => toggleShop(g.shop)} data-testid="admin-shop-toggle">
+                              <span aria-hidden="true">{collapsed.has(g.shop) ? "▶" : "▼"}</span>
+                              {g.shop}
+                            </button>
+                            <span className="text-xs text-muted-foreground">{g.city}</span>
+                            {badge(`${g.summary.live} live`, g.summary.live ? "text-green-700" : "")}
+                            {g.summary.draft > 0 && badge(`${g.summary.draft} draft`, "text-amber-700")}
+                            {g.summary.paused > 0 && badge(`${g.summary.paused} paused`)}
+                            {g.summary.noPhoto > 0 && badge(`${g.summary.noPhoto} no photo`, "text-destructive")}
+                            <span className="text-xs text-muted-foreground sm:ml-auto">
+                              {g.shown.length === g.total ? `${g.total} offers` : `${g.shown.length} of ${g.total} shown`}
+                            </span>
+                          </div>
                         </td>
-                        <td className="pr-3">{o.tire_sizes.join(", ")}</td>
-                        <td className="hidden pr-3 md:table-cell">{o.package_type}</td>
-                        <td className="hidden pr-3 md:table-cell">{o.brand}</td>
-                        <td className="hidden pr-3 lg:table-cell">{o.condition}</td>
-                        <td className="t4t-price pr-3">{formatPrice(o.price_all_in_cents)}</td>
-                        <td className="pr-3 font-semibold" data-testid="admin-offer-status">{statusLabel(o.status)}</td>
-                        <td className={`hidden pr-3 sm:table-cell ${photoCount === 0 ? "font-semibold text-destructive" : ""}`}>
-                          {photoCount === 0 ? "None" : photoCount}
-                        </td>
-                        <td className="hidden pr-3 lg:table-cell">{o.updated_at || "—"}</td>
                       </tr>
-                      {isOpen && (
-                        <tr className="border-b bg-secondary/30" data-testid="admin-offer-detail">
-                          <td colSpan={9} className="px-3 pb-3">
-                            <p className="text-sm text-muted-foreground">
-                              {o.shop} · {o.city} — {o.package_type} {o.tire_sizes.join(", ")} {o.brand} {formatPrice(o.price_all_in_cents)},
-                              {" "}{o.condition}, {o.brand_tier} · valid until {o.valid_until}
-                            </p>
-                            {o.why_not_public.length > 0
-                              ? <p className="mt-1 text-sm" data-testid="admin-why-not-public">Not public: {o.why_not_public.join(" ")}</p>
-                              : <p className="mt-1 text-sm text-green-700">Visible to drivers.</p>}
-                            <OfferPhotoPanel token={token} offerId={o.id} />
-                            <div className="mt-2 flex gap-2">
-                              {o.status !== "active" && <button type="button" className="t4t-btn-primary t4t-focus min-h-11 px-4" onClick={() => act(adminPublishOffer, o.id)} data-testid="admin-publish">Publish</button>}
-                              {o.status === "active" && <button type="button" className="t4t-btn-secondary t4t-focus min-h-11 px-4" onClick={() => act(adminPauseOffer, o.id)} data-testid="admin-pause">Pause</button>}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
+                    )}
+                    {!(g.shop !== null && collapsed.has(g.shop)) && g.shown.map((o) => {
+                  const isOpen = open === o.id;
+                      const photoCount = o.photos?.count ?? 0;
+                      return (
+                        <Fragment key={o.id}>
+                          <tr className={`border-b align-top ${isOpen ? "bg-secondary/30" : ""}`} data-testid="admin-offer">
+                            <td className="py-2 pl-3 pr-3">
+                              <button type="button" className="t4t-focus text-left font-semibold"
+                                aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : o.id)} data-testid="admin-offer-toggle">
+                                {o.shop}
+                              </button>
+                              <span className="block text-xs text-muted-foreground">{o.city}</span>
+                            </td>
+                            <td className="pr-3">{o.tire_sizes.join(", ")}</td>
+                            <td className="hidden pr-3 md:table-cell">{o.package_type}</td>
+                            <td className="hidden pr-3 md:table-cell">{o.brand}</td>
+                            <td className="hidden pr-3 lg:table-cell">{o.condition}</td>
+                            <td className="t4t-price pr-3">{formatPrice(o.price_all_in_cents)}</td>
+                            <td className="pr-3 font-semibold" data-testid="admin-offer-status">{statusLabel(o.status)}</td>
+                            <td className={`hidden pr-3 sm:table-cell ${photoCount === 0 ? "font-semibold text-destructive" : ""}`}>
+                              {photoCount === 0 ? "None" : photoCount}
+                            </td>
+                            <td className="hidden pr-3 lg:table-cell">{o.updated_at || "—"}</td>
+                          </tr>
+                          {isOpen && (
+                            <tr className="border-b bg-secondary/30" data-testid="admin-offer-detail">
+                              <td colSpan={9} className="px-3 pb-3">
+                                <p className="text-sm text-muted-foreground">
+                                  {o.shop} · {o.city} — {o.package_type} {o.tire_sizes.join(", ")} {o.brand} {formatPrice(o.price_all_in_cents)},
+                                  {" "}{o.condition}, {o.brand_tier} · valid until {o.valid_until}
+                                </p>
+                                {o.why_not_public.length > 0
+                                  ? <p className="mt-1 text-sm" data-testid="admin-why-not-public">Not public: {o.why_not_public.join(" ")}</p>
+                                  : <p className="mt-1 text-sm text-green-700">Visible to drivers.</p>}
+                                <OfferPhotoPanel token={token} offerId={o.id} />
+                                <div className="mt-2 flex gap-2">
+                                  {o.status !== "active" && <button type="button" className="t4t-btn-primary t4t-focus min-h-11 px-4" onClick={() => act(adminPublishOffer, o.id)} data-testid="admin-publish">Publish</button>}
+                                  {o.status === "active" && <button type="button" className="t4t-btn-secondary t4t-focus min-h-11 px-4" onClick={() => act(adminPauseOffer, o.id)} data-testid="admin-pause">Pause</button>}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </tbody>
             </table>
           </div>
