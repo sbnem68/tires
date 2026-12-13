@@ -29,6 +29,11 @@ test("the frame cannot take a driver off the wizard", () => {
   expect(sandbox).not.toContain("allow-top-navigation");
   expect(sandbox).not.toContain("allow-top-navigation-by-user-activation");
   expect(sandbox).not.toContain("allow-downloads");
+  expect(sandbox).not.toContain("allow-forms");
+});
+
+test("the sandbox grants exactly what the embed's code needs", () => {
+  expect(frame().getAttribute("sandbox").split(" ").sort()).toEqual(["allow-same-origin", "allow-scripts"]);
 });
 
 test("no link of our own leaves the page, and the vendor is gone", () => {
