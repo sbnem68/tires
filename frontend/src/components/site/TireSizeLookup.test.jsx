@@ -1,0 +1,38 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import TireSizeLookup, { LOOKUP_SRC } from "./TireSizeLookup";
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let host, root;
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  act(() => { root.render(<TireSizeLookup />); });
+});
+afterEach(() => { act(() => root.unmount()); host.remove(); });
+const frame = () => host.querySelector("iframe");
+
+test("embeds the TireShopper lookup with the approved attributes", () => {
+  expect(frame().getAttribute("src")).toBe(LOOKUP_SRC);
+  expect(LOOKUP_SRC).toBe("https://tireshopper.com/embed/tire-size?theme=dark");
+  expect(frame().getAttribute("width")).toBe("100%");
+  expect(frame().getAttribute("height")).toBe("460");
+  expect(frame().getAttribute("title")).toBe("Tire size lookup by TireShopper");
+  expect(frame().getAttribute("loading")).toBe("lazy");
+  expect(frame().style.maxWidth).toBe("420px");
+});
+
+test("the frame cannot take a driver off the wizard", () => {
+  const sandbox = frame().getAttribute("sandbox").split(" ");
+  expect(sandbox).not.toContain("allow-popups");
+  expect(sandbox).not.toContain("allow-top-navigation");
+  expect(sandbox).not.toContain("allow-top-navigation-by-user-activation");
+  expect(sandbox).not.toContain("allow-downloads");
+});
+
+test("no link of our own leaves the page, and the vendor is gone", () => {
+  expect(host.querySelectorAll("a")).toHaveLength(0);
+  expect(host.textContent).not.toMatch(/wheel-?size/i);
+  expect(host.textContent).toContain("Typing it yourself always works");
+});

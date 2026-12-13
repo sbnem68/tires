@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
-import WheelSizeWidget from "@/components/site/WheelSizeWidget";
+import TireSizeLookup from "@/components/site/TireSizeLookup";
 import { guessTireSize, normalizeTireSize, TIRE_TYPE_OPTIONS } from "@/lib/tireMatchWizard";
 
 const fieldClass = "t4t-focus min-h-12 w-full rounded-xl border border-[hsl(var(--t4t-hairline))] bg-background px-3 text-base shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)]";
@@ -104,7 +104,7 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
           {guidanceNeeded && (
             <p className="text-sm leading-relaxed text-muted-foreground">Not sure which type you need? Leave tire type set to Any (New / Used) and you will see both.</p>
           )}
-          <WheelSizeWidget />
+          <TireSizeLookup />
           <div>
             <div className="flex items-baseline justify-between gap-3">
               <label htmlFor="wizard-tire-size" className={labelClass}>Tire size</label>

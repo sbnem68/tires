@@ -121,7 +121,7 @@ def check(browser, viewport, screenshots):
     # Privacy and read-only guarantees across the whole run.
     writes = [r for r in session.requests
               if r["method"] not in ("GET", "HEAD", "OPTIONS")
-              and r["url"].split("/")[2].split(":")[0] in APP_HOSTS | {"services.wheel-size.com"}]
+              and r["url"].split("/")[2].split(":")[0] in APP_HOSTS | {"tireshopper.com"}]
     assert not writes, writes
     assert not [r for r in session.requests if "/api/" in r["url"] and r["method"] != "GET"], "non-GET API call"
     assert not errors, errors
