@@ -19,7 +19,7 @@ One checkpoint is built at a time. Work on the next checkpoint starts only after
 | 10 | Install and referral reconciliation | Approved; built and merged | 2026-12-13 |
 | 11 | Admin dashboard polish | Approved; built and merged | 2026-12-13 |
 | 12 | Toronto multi-city test | Built; awaiting approval | — |
-| 13 | WordPress embed and deployment | Not started | — |
+| 13 | WordPress embed and deployment | Embed built; deployment blocked on approval | — |
 | 14 | Final end-to-end test | Not started | — |
 
 ---

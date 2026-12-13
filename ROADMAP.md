@@ -668,7 +668,7 @@ Example shortcode: `[tires4today_tire_match city="ottawa"]`
 
 **Approval gate:** Sam approves production deployment and WordPress integration.
 
-**Current status:** Not started; deployment remains on hold until explicit approval.
+**Current status:** The embed half is built - a WordPress plugin providing `[tires4today_tire_match]` with the production address fixed in code, a plain-iframe alternative, and six source tests pinning the shortcode name, escaping, slug validation and frame attributes. The deployment half - production host, custom domain, separate production database, live WordPress test and production lead flow - has not been run and remains on hold until Sam's explicit approval. The runbook is `docs/CHECKPOINT_13_DEPLOYMENT.md`.
 
 ### Checkpoint 14 — Final End-to-End Test
 
