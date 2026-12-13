@@ -2,9 +2,12 @@
 //
 // An embedded TireShopper lookup (Sam, 2026-12-13). It replaces the Wheel-Size widget and its
 // attribution line. The frame is the only thing here that talks to another host, and it is boxed in
-// so a driver cannot be taken off the wizard from inside it: the sandbox grants scripts and forms
-// but not popups, top-level navigation or downloads, so a link inside the frame has nowhere to go
-// that is not the frame itself. Typing the size below always works, with or without the frame.
+// so a driver cannot be taken off the wizard from inside it. The sandbox grants only what the
+// embed's own code was read to need (AG-0148): scripts, and same-origin so its relative calls to
+// /api/finder/* and /embed/api/sizes on tireshopper.com are not cross-origin. It has no real form
+// submission (the form's submit is prevented), so allow-forms is not granted. Its two links
+// ("Full details on TireShopper.com", "Powered by") open with target=_blank, which needs
+// allow-popups; that is withheld on purpose, so they do nothing rather than take the driver away. Typing the size below always works, with or without the frame.
 //
 // The theme is one constant so the frame can be matched to the page in one place.
 export const LOOKUP_THEME = "dark";
@@ -26,7 +29,7 @@ export default function TireSizeLookup() {
           style={{ border: 0, maxWidth: 420 }}
           title="Tire size lookup by TireShopper"
           loading="lazy"
-          sandbox="allow-scripts allow-same-origin allow-forms"
+          sandbox="allow-scripts allow-same-origin"
           referrerPolicy="no-referrer"
           data-testid="tire-size-lookup-frame"
         />
