@@ -193,6 +193,9 @@ def test_the_link_carries_nothing_about_the_pipeline(client, session):
         # How much notice a shop needs, when no time has been named (AG-0044). One default and a
         # sentence about it: no lead, no shop internals, no promise of a slot.
         "earliest_notice",
+        # The vehicle the driver described (AG-0168), carried from their own request: their words,
+        # no plate, no VIN, and nothing about the pipeline.
+        "vehicle",
         # What happened to the email (AG-0116): the masked address and whether a message left, so the
         # page can say it truthfully. Masked because this payload travels to whoever holds the link.
         "email",
