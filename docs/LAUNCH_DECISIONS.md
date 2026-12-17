@@ -406,7 +406,10 @@ in this repository. Confirm the project is awake and has the expected PostgreSQL
 
 ### Step 2 — production service
 
-Create a Railway service from this repository with root directory `backend`. Set:
+Create a Railway service from this repository with the repository root as its root directory,
+built by the existing `Dockerfile`. Do not set the root directory to `backend`:
+`backend/railway.json` is a Nixpacks config with no frontend build and no `startCommand`, so a
+backend-root service serves no site and never migrates. Set:
 
 | Variable | Value |
 |---|---|
@@ -427,9 +430,9 @@ Create a Railway service from this repository with root directory `backend`. Set
 | `OPERATOR_ALERT_EMAIL` | `sam@tires4today.ca` |
 | `PUBLIC_APP_URL` | `https://tires4today.ca` |
 
-`railway.json` runs the migration and the seed before the API starts. That first boot is a hosted
-migration. It needs the explicit go-ahead for this runbook, and it needs a fresh database with no
-production data to lose.
+The image's start command (`Dockerfile` CMD) runs the migration and the seed before the API and the
+site start. That first boot is a hosted migration. It needs the explicit go-ahead for this runbook,
+and it needs a fresh database with no production data to lose.
 
 ### Step 3 — domain and TLS
 
