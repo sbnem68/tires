@@ -626,6 +626,8 @@ Build each workstream behind tests and merge it only when CI is green. Deploy on
 | Reminder and monthly report wording, send days and fee caveat | Customer-facing commitments | Sam |
 | Explicit approval to deploy, migrate or enable indexing | Checkpoint 7 onward gate | Sam |
 
+Sam answered these inputs on 2026-12-17. The confirmed decisions, the defaults chosen where Sam delegated the choice, and the exact launch sequence are in [`LAUNCH_DECISIONS.md`](./LAUNCH_DECISIONS.md). The answers do not create a production database, a Railway service or a mailbox; those remain access and provisioning work. The tax treatment still needs an accountant's confirmation before any public tax breakdown or verified label.
+
 No item in this table is an engineering guess. Each one either changes a legal claim, a customer promise or a credential, and each one belongs to Sam.
 
 ---
