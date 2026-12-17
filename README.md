@@ -80,6 +80,8 @@ frontend/
   vercel.json            Vercel build + SPA rewrites
   .env.example
 CHECKPOINTS.md           Checkpoint log
+docs/INSTALL_GROWTH_PLAN.md  Install-growth findings, channel routes and delivery plan
+docs/P0_COMPLETION_PLAN.md   Production, measurement, fulfilment and retention completion plan
 design_guidelines.md     Visual design system
 ```
 
