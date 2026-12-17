@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-17, 11:38 EST (16:38 UTC 2026-12-17, AG-0186 - **the documentation slice is published on `main`.** `main` fast-forwarded from `5b38b30` to `02ae10b` and was pushed; `docs/INSTALL_GROWTH_PLAN.md` and `docs/P0_COMPLETION_PLAN.md` are in the repository. This corrects AG-0185's statement that nothing was pushed: it was written before the fast-forward. Documents only; no product code, deploy, migration or hosted-data write)
+
 Updated: 2026-12-17, 11:37 EST (16:37 UTC 2026-12-17, AG-0185 - **the install-growth findings and the eight-workstream completion plan are in the repository.** Sam confirmed ownership of `tires4today.com` and `tires4today.ca` for one year and asked for the findings plus a completion plan covering production launch gates, channel reporting with cost per install, a tracked-link and QR kit, T-24 driver reminders, no-answer escalation and response time, capacity-aware routing, a weekly one-size prompt and a monthly shop value report. `docs/INSTALL_GROWTH_PLAN.md` records the audit, channel rules and delivery model, with `.ca` canonical and `.com` redirecting. `docs/P0_COMPLETION_PLAN.md` sets the sequence, build seams, acceptance tests and owner inputs. Documents only: no product code, schema, migration, deploy, hosted-data write or secret. No test suite ran; `git diff --check` and the log gate are the checks)
 
 Updated: 2026-12-13, 14:05 EST (19:05 UTC 2026-12-13, AG-0184 - **Facebook seller intake now has a visible Facebook distinction and actionable contact details.** Sam asked to proceed with what logically follows the handoff. The prospect API derives `social_source` from Facebook/Instagram links, the call list shows a Facebook badge plus the stored address and email, and the tests were extended. `py_compile` passes; pytest and the frontend suite are unavailable here, so no test run is claimed. No database write, shop creation, migration or deploy was made. Data placement is still separate and not claimed)
@@ -512,6 +514,7 @@ Sending still needs SMTP (D2) and an `EMAIL_REPLY_TO` mailbox; until then produc
 record messages as `held` in full rather than dropping them.
 
 ## Current baseline
+- Current state (2026-12-17, AG-0186): `main` at `02ae10b`, carrying the install-growth findings, the P0 completion plan, the README index, the AG-0185 entry and the AG-0186 correction. The later AG-0186 log commit sits above it. No product code changed
 - Current state (2026-12-17, AG-0185): `main` at `5b38b30` plus this documentation branch; `docs/INSTALL_GROWTH_PLAN.md`, `docs/P0_COMPLETION_PLAN.md` and the README document index are the only changes. No code, schema, migration, deploy or hosted-data write
 - Current state (2026-12-13, AG-0184): the Facebook seller distinction is built on `main` above `4931943`, with the product and test changes in this entry's commit. No hosted data was written
 - Current state (2026-12-13, AG-0183): `main` at `bfa2fcd` plus the handoff commit for this entry; the working tree also carries the three uncommitted Facebook-intake edits described in AG-0183. No product change was committed by AG-0182; this handoff entry is the record the next agent should read first
