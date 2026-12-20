@@ -17,6 +17,20 @@
 #   - The email lands with the repository's watchers, not with a phone. If that is not enough, the next
 #     step is a proper pager, not a longer cron.
 #
+# Where it points: `BASE_URL`, below. Move it without a commit by setting the repository variable
+# `UPTIME_BASE_URL` (Settings -> Secrets and variables -> Actions -> Variables), or the secret of the same
+# name; the variable wins. The fallback is the custom domain, `https://tires4today.com`, since the
+# `t4.up.railway.app` host it used to point at was deleted on 2026-12-19.
+#
+# Why that override exists, and how to read a red run. On 2026-12-19 the fifteen-minute run stayed red
+# from 22:06Z with every path answering 404 while `t4.up.railway.app` itself was healthy hours earlier.
+# The cause was not the app: Railway's edge answered, with `x-railway-fallback: true` and
+# `{"message":"Application not found"}`, because no service was attached to that hostname any more. The
+# old script printed `GET /api/health never returned 200` three times and nothing else, which reads like an
+# outage and was a mapping problem. Every failure now carries the status, the body and, where the answer
+# came from Railway's edge or from the app's own database check, which of those it was. A host that no
+# service answers for and a dead database are different jobs for different people.
+#
 # Every check is retried three times, fifteen seconds apart, before it is called a failure. The reason is
 # specific and was observed: this service redeploys on every push to `main`, so `/api/health` answers 502
 # for the few seconds the container is restarting. The first manual run of this workflow caught exactly
@@ -41,30 +55,70 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      BASE_URL: https://t4.up.railway.app
+      BASE_URL: ${{ vars.UPTIME_BASE_URL || secrets.UPTIME_BASE_URL || 'https://tires4today.com' }}
     steps:
       - name: Health, frontend and config
         run: |
-          set -eu
-          fail() { echo "::error::$1"; echo "- FAILED: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          set -u
+
+          summary="$GITHUB_STEP_SUMMARY"
+          note() { echo "- $1" >> "$summary"; }
+          fail() { echo "::error::$1"; note "FAILED: $1"; exit 1; }
+
+          headers=$(mktemp)
+          body=$(mktemp)
+          trap 'rm -f "$headers" "$body"' EXIT
+
           # Three attempts, fifteen seconds apart: a redeploy takes seconds, an outage does not.
-          fetch() {
-            path="$1"; out="$2"; code=""
-            for attempt in 1 2 3; do
-              code=$(curl -sS -o "$out" -w "%{http_code}" -m 20 "${BASE_URL}${path}" || true)
-              if [ "$code" = "200" ]; then return 0; fi
-              echo "attempt ${attempt} for ${path} -> ${code}"
-              if [ "$attempt" != "3" ]; then sleep 15; fi
+          # Sets CODE so the caller can explain the last attempt without re-running the request.
+          probe() {
+            path="$1"
+            attempt=1
+            while [ "$attempt" -le 3 ]; do
+              CODE=$(curl -sS -D "$headers" -o "$body" -w "%{http_code}" -m 20 "${BASE_URL%/}${path}" || true)
+              CODE=${CODE:-000}
+              if [ "$CODE" = "200" ]; then return 0; fi
+              echo "attempt ${attempt} for ${path} -> ${CODE}"
+              if [ "$attempt" -lt 3 ]; then sleep 15; fi
+              attempt=$((attempt + 1))
             done
             return 1
           }
-          echo "## Uptime $(date -u +%Y-%m-%dT%H:%MZ)" >> "$GITHUB_STEP_SUMMARY"
 
-          fetch "/api/health" health.json || fail "GET /api/health never returned 200"
+          # Why the last probe failed, in words somebody can act on. Reads CODE, $headers and $body.
+          why() {
+            if [ "$CODE" = "000" ]; then
+              echo "no response from ${BASE_URL} (DNS, TLS or timeout)"
+            elif grep -qi '^x-railway-fallback: true' "$headers" || grep -q 'Application not found' "$body"; then
+              echo "Railway answered but no service is attached to ${BASE_URL}, so the app was never asked. Point UPTIME_BASE_URL at the live host or re-attach the domain; nothing in this repository can fix it."
+            elif grep -q 'Database unavailable or not migrated' "$body"; then
+              echo "the app answered but its database did not: DATABASE_URL is missing, wrong, or migrations have not run on this service"
+            elif [ "$CODE" -ge 500 ] && [ ! -s "$body" ]; then
+              echo "Railway's edge answered ${CODE} with an empty body: the domain is attached but no deployment behind it is serving. Read that service's deploy logs; a failed build, a failed health check or a crash loop all look like this from outside."
+            else
+              snippet=$(head -c 300 "$body" | tr '\n' ' ')
+              echo "body: ${snippet:-<empty>}"
+            fi
+          }
+
+          echo "## Uptime $(date -u +%Y-%m-%dT%H:%MZ)" >> "$summary"
+          note "probed \`${BASE_URL}\`"
+
+          probe "/api/health" || fail "GET /api/health -> ${CODE}: $(why)"
+          cp "$body" health.json
+          note "\`/api/health\` -> 200"
 
           python3 - <<'PY' || exit 1
           import json, os, sys
-          body = json.load(open("health.json"))
+          summary = os.environ["GITHUB_STEP_SUMMARY"]
+          try:
+              with open("health.json") as handle:
+                  body = json.load(handle)
+          except (OSError, ValueError) as exc:
+              print(f"::error::health endpoint answered 200 but the body is not JSON ({type(exc).__name__})")
+              with open(summary, "a") as out:
+                  out.write("- FAILED: health endpoint answered 200 with a body that is not JSON\n")
+              sys.exit(1)
           problems = []
           if body.get("status") != "ok":
               problems.append(f"status is {body.get('status')!r}")
@@ -73,18 +127,18 @@ jobs:
           if not body.get("migration_revision"):
               problems.append("no migration_revision reported")
           print("health:", json.dumps(body))
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write(f"- health: `{json.dumps(body)}`\n")
+          with open(summary, "a") as out:
+              out.write(f"- health: `{json.dumps(body)}`\n")
           if problems:
               for problem in problems:
                   print(f"::error::health endpoint: {problem}")
-                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-                      summary.write(f"- FAILED: health endpoint: {problem}\n")
+                  with open(summary, "a") as out:
+                      out.write(f"- FAILED: health endpoint: {problem}\n")
               sys.exit(1)
           PY
 
           for path in "/" "/api/public/config" "/api/public/locations"; do
-            fetch "$path" /dev/null || fail "GET ${path} never returned 200"
+            probe "$path" || fail "GET ${path} -> ${CODE}: $(why)"
             echo "${path} -> 200"
-            echo "- \`${path}\` -> 200" >> "$GITHUB_STEP_SUMMARY"
+            note "\`${path}\` -> 200"
           done
