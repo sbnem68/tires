@@ -19,7 +19,8 @@
 #
 # Where it points: `BASE_URL`, below. Move it without a commit by setting the repository variable
 # `UPTIME_BASE_URL` (Settings -> Secrets and variables -> Actions -> Variables), or the secret of the same
-# name; the variable wins. The fallback is the documented staging host.
+# name; the variable wins. The fallback is the custom domain, `https://tires4today.com`, since the
+# `t4.up.railway.app` host it used to point at was deleted on 2026-12-19.
 #
 # Why that override exists, and how to read a red run. On 2026-12-19 the fifteen-minute run stayed red
 # from 22:06Z with every path answering 404 while `t4.up.railway.app` itself was healthy hours earlier.
@@ -54,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      BASE_URL: ${{ vars.UPTIME_BASE_URL || secrets.UPTIME_BASE_URL || 'https://t4.up.railway.app' }}
+      BASE_URL: ${{ vars.UPTIME_BASE_URL || secrets.UPTIME_BASE_URL || 'https://tires4today.com' }}
     steps:
       - name: Health, frontend and config
         run: |
@@ -92,6 +93,8 @@ jobs:
               echo "Railway answered but no service is attached to ${BASE_URL}, so the app was never asked. Point UPTIME_BASE_URL at the live host or re-attach the domain; nothing in this repository can fix it."
             elif grep -q 'Database unavailable or not migrated' "$body"; then
               echo "the app answered but its database did not: DATABASE_URL is missing, wrong, or migrations have not run on this service"
+            elif [ "$CODE" -ge 500 ] && [ ! -s "$body" ]; then
+              echo "Railway's edge answered ${CODE} with an empty body: the domain is attached but no deployment behind it is serving. Read that service's deploy logs; a failed build, a failed health check or a crash loop all look like this from outside."
             else
               snippet=$(head -c 300 "$body" | tr '\n' ' ')
               echo "body: ${snippet:-<empty>}"
