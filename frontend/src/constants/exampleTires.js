@@ -58,6 +58,7 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/efficientgrip-225-55r17/1.webp", width: 760, height: 1013, alt: "One whole tire at an angle, tread and sidewall showing" },
       { src: "/examples/efficientgrip-225-55r17/2.webp", width: 760, height: 1013, alt: "A close look along the tread of a tire" },
       { src: "/examples/efficientgrip-225-55r17/3.webp", width: 760, height: 1013, alt: "A set of tires standing in a line outdoors" },
+      { src: "/examples/efficientgrip-225-55r17/4.webp", width: 760, height: 1013, alt: "One tire lying flat on asphalt with its sidewall facing up" },
     ],
   },
   {
