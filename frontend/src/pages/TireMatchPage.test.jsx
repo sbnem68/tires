@@ -187,6 +187,15 @@ test("1. Step 1 loads with the city and location fields", async () => {
   expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 1 of 6");
 });
 
+test("1b. The progress line counts what is left without repeating the stage's name", async () => {
+  await renderPage();
+  const remaining = container.querySelector('[data-testid="wizard-progress-remaining"]').textContent;
+  expect(remaining).toBe("5 to go");
+  // The stage's name is already in the list below and in the heading under it; saying it a third
+  // time beside the count is what Sam asked to remove.
+  expect(container.querySelector('[data-testid="wizard-progress"]').textContent).not.toMatch(/City\s*5 to go/);
+});
+
 test("2. City can be selected manually", async () => {
   await renderPage();
   await setValue('[data-testid="city-select"]', "toronto");
