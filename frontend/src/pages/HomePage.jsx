@@ -1,6 +1,7 @@
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { ArrowRight, CircleCheck, MapPin, Receipt, ShieldCheck, Wrench } from "lucide-react";
 import { StatusBadge } from "@/components/site/CitySelector";
+import ExampleTires from "@/components/site/ExampleTires";
 import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Faq, HowItWorks } from "@/components/site/Sections";
 import { Seo } from "@/components/site/Seo";
@@ -106,6 +107,10 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Real sets, before the city list: a visitor who does not yet know what this site does sees
+          the kind of tire it is about before being asked where they are. */}
+      <ExampleTires onStart={openSelector} />
 
       <section className="t4t-container pt-14 sm:pt-16" data-testid="home-locations" aria-labelledby="locations-title">
         <div className="flex flex-wrap items-end justify-between gap-3">

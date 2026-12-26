@@ -1,6 +1,52 @@
 # Real tire photos on the landing page
 
-Written 26 December 2026. A draft for the next agent: nothing here is built.
+Written 26 December 2026. **Built the same day by AG-0195** - see "What was built" below. The
+reasoning below is kept as it was written, with the decisions that changed marked.
+
+## What was built
+
+26 December 2026, AG-0195, branch `feat/landing-example-tires`. Sam's ask was to use the seven example
+folders to entice a visitor, with the images rotating so the site feels updated regularly, and to make
+the landing page better at showing what to expect.
+
+| Piece | Where |
+|---|---|
+| The strip itself | `frontend/src/components/site/ExampleTires.jsx` |
+| The sets, sizes and photo lists | `frontend/src/constants/exampleTires.js` |
+| The copies served, stripped and resized | `frontend/public/examples/<set>/`, logged per folder in `docs/IMAGE_LOG.md` |
+| The enlarged picture | `frontend/src/components/site/PhotoViewer.jsx`, lifted out of `OfferPhotos.jsx` so both share one viewer |
+| Placement | `frontend/src/pages/HomePage.jsx`, straight after the hero and before the city list |
+
+Decisions taken while building, none of which changes the reasoning above:
+
+- **Rotation.** Two quiet mechanisms. The order of the sets is computed from the calendar date, so the
+  page leads with different work each day and a returning driver sees something new. On a screen at
+  least 1024px wide the strip also steps one card every eight seconds while the section is idle, so a
+  first-time visitor sees that there is more. It stops on hover, on focus, while a picture is open, when
+  the tab is hidden, and when the visitor presses "Pause examples"; and it never starts if the device
+  asks for reduced motion. The step is a fade, not a slide, so nothing moves under a reader's eye.
+- **Sizes only where the folder states one.** A card reads "225/65R17", never a guessed model. Four of
+  the seven sets are 225/55R17, so the strip deals one set per size in turn rather than sitting in folder
+  order, which had shown three cards of the same size and looked like a fault.
+- **The set with no size never leads.** `Efficient grip` gives no size in its folder name, so its card
+  says "Tire set" and it appears only under "More examples" until Sam names the size. A card a driver
+  cannot read a size from is a poor first impression.
+- **Brand names stay off the cards.** The folder names imply them, but a wrong brand is an invented
+  fact, and `design_guidelines.md` bans brand marks. The photographs show what a sidewall shows.
+- **One card per set, the rest behind the card.** Tapping a card opens `PhotoViewer` on that set's other
+  photographs, so seven folders do not become seventeen tiles.
+- **Home page only.** The city pages still have no example strip; that is the next piece of this work,
+  not something half-done here.
+
+## Still open
+
+- `Efficient grip` has no size. Sam to confirm it before its card can lead.
+- Sam has not confirmed in this session that he took the photos or may publish them. Three of the
+  five originals in the first folder carry GPS; every file served here is re-encoded from pixels, so no
+  location leaves the site, but permission is still a question for Sam.
+- The city pages' own placement (before "How it works") is unbuilt.
+- No analytics, so the only test of whether it works is asking the first drivers what they thought the
+  site did, as written below.
 
 ## What Sam decided
 
@@ -71,9 +117,13 @@ claims that set can be had.
 
 - **One folder is one set, and one set is one photo on the page.** The rest open when tapped, using the
   picture viewer that exists (`OfferPhotos.jsx`).
-- **Show three.** A plain "More examples" button reveals the other four. No carousel that moves by itself.
+- **Show three.** A plain "More examples" button reveals the other four. ~~No carousel that moves by
+  itself.~~ Superseded by Sam on 26 December: he asked for the photos to rotate so the page feels kept
+  current. Built as a date-ordered strip that also steps one card every eight seconds while idle, with a
+  pause control, and only on wide screens.
 - **Phone:** the city choice and main button stay on the first screen. Below them, one large photo and the
-  next one peeking, swiped sideways.
+  next one peeking, swiped sideways. Built that way: a scroll-snapping rail on a phone, a three-up grid
+  from tablet width.
 - **Desktop:** three photos in a row under the hero, before "Locations" on the home page and before "How it
   works" on a city page.
 - A heading and one line above, one button below. Only the small "Example" tag may sit on a photo.
@@ -115,13 +165,14 @@ this updates that rule for supplied example photos, and leaves it in force every
 
 ## Next agent
 
-1. Ask Sam for the other six folders. The folder links are deliberately not recorded here: this repository is
-   public and the originals carry location data.
+Built. What is left:
+
+1. Ask Sam to name the size of the `Efficient grip` set, then set `size` for that entry in
+   `exampleTires.js` - its card will start leading the strip.
 2. Confirm with Sam that he took the photos or has permission to publish them.
-3. Confirm the wording of the line over the section.
-4. Prepare the copies: upright, resized, metadata stripped. Check that the stripped files have none.
-5. Show Sam the page at 390 px and desktop width before it goes anywhere.
-6. Building needs Sam's approval under the checkpoint rules.
+3. Add the same strip to the city pages, before "How it works", when Sam asks for it.
+4. Show Sam the page at 390px and desktop width before it is called done - it was screenshotted at both
+   widths in this session, from a local production build.
 
 **Done when:** the examples cannot be mistaken for stock, no file served carries metadata, the main button is
 still on the first screen of a phone, and no request leaves our host to show a picture.

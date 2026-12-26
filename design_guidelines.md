@@ -427,6 +427,7 @@
 
   "images": {
     "rule": "Minimal images for speed; avoid shop photos/logos/brands. Use abstract winter-road textures only as decorative hero background (optional).",
+    "exception": "Supplied example photos are allowed on the landing page only, as built by AG-0195: real photographs of Sam's own tires, labelled Example, never sold or claimed in stock. They may show the maker's name moulded into a sidewall, which this rule otherwise forbids. Everywhere else the rule stands: no stock photos, no logos, no brand marks.",
     "image_urls": [
       {
         "category": "hero_background_optional",

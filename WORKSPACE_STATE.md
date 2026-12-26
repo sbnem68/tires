@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-26 02:36 UTC (AG-0195 - **the landing page shows Sam's own tire photos as an example strip above the city list, rotating so the site looks kept current.** Seven folders, one card each, sizes only where a folder names one, no price, no stock, no brand text, and every photo re-encoded so no location metadata is served. Branch `feat/landing-example-tires`, not merged, not deployed. Frontend 391 tests across 40 suites passed; backend not run because it needs a database and no backend file changed. `Efficient grip` has no size, so its card cannot lead until Sam names it; Sam has not yet confirmed he may publish the photos.)
+
 Updated: 2026-12-26 02:07 UTC (AG-0194 - **the example photos are now planned as browsable cards, like a classifieds search, without the words "not for sale".** Each card keeps a small "Example" tag and leads into the request by size. Documents only, on branch `docs/landing-tire-images`.)
 
 Updated: 2026-12-26 02:03 UTC (AG-0193 - **the landing page draft now uses Sam's own tire photos as labelled examples, not a drawing.** None of the pictured sets are for sale. One of seven folders is shared; the next agent needs the other six and must strip photo metadata. Documents only, on branch `docs/landing-tire-images`.)
