@@ -1,6 +1,6 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import ExampleTires from "@/components/site/ExampleTires";
+import ExampleTires, { setsForDay } from "@/components/site/ExampleTires";
 import { EXAMPLE_TIRES } from "@/constants/exampleTires";
 
 /**
@@ -48,10 +48,10 @@ const shownPhoto = (card, photoNumber) => {
   return shown && shown.getAttribute("src").endsWith(`/${photoNumber}.webp`);
 };
 
-test("every set is on the page at once, each marked as sold", () => {
+test("the wall shows the day's sets at once, each marked as sold", () => {
   render();
 
-  expect(cards()).toHaveLength(EXAMPLE_TIRES.length);
+  expect(cards()).toHaveLength(Math.min(EXAMPLE_TIRES.length, 8));
   cards().forEach((card) => {
     const photo = card.querySelector('[data-testid="example-tire-photo"]');
     expect(photo.getAttribute("src")).toMatch(/^\/examples\/.+\.webp$/);
@@ -70,6 +70,27 @@ test("no card claims stock, condition or a price", () => {
       expect(text).not.toContain(claim);
     });
   });
+});
+
+test("the window is stable for a day and walks through the catalogue", () => {
+  const list = EXAMPLE_TIRES;
+  const day = new Date("2026-12-26T12:00:00Z");
+  const sameDay = new Date("2026-12-26T23:30:00Z");
+  const nextDay = new Date("2026-12-27T12:00:00Z");
+
+  const today = setsForDay(list, 8, day);
+  expect(today).toEqual(setsForDay(list, 8, sameDay));
+  expect(today).toHaveLength(8);
+  expect(setsForDay(list, 8, nextDay)).not.toEqual(today);
+
+  // Every set is reached within one full turn of the catalogue, which is what keeps the whole
+  // photographic record in rotation rather than a favoured handful.
+  const seen = new Set();
+  for (let offset = 0; offset < list.length; offset += 1) {
+    const date = new Date(day.getTime() + offset * 86400000);
+    setsForDay(list, 8, date).forEach((set) => seen.add(set.id));
+  }
+  expect(seen.size).toBe(list.length);
 });
 
 test("the size comes from the folder that holds the set, and is left off when unknown", () => {
