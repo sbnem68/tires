@@ -4,6 +4,37 @@ Written 26 December 2026. **Built the same day by AG-0195** - see "What was buil
 reasoning below is kept as it was written, with the decisions that changed marked.
 
 
+## Third pass, 26 December 2026 — the photograph in the hero
+
+AG-0204, branch `feat/hero-photograph`. Sam restated why the pictures belong on the landing page at all:
+they were used in past offers and generated inquiries and purchases, so he wants them where a visitor
+lands, not further down. The second pass had put all seven sets in a wall below the hero, and on a phone
+that wall began about a screen and a half down — the first screen was words, a button and a checklist.
+
+What changed, and the reasoning that is binding from here:
+
+- **The hero's right-hand column is now a photograph** of one of Sam's sets, turning through six of his
+  supplied pictures. It is the first picture a visitor meets, on every device, and on a 390x844 phone it
+  begins inside the first screen with the primary button still above it. A driver with a tire problem
+  decides in seconds whether the site is about their problem; a real set on cracked asphalt answers that
+  faster than any sentence, which is the whole reason these photographs are here.
+- **The price promise moved, it did not go.** The four things the all-in number covers are now a strip
+  directly under the hero, one row of four on a wide screen, with the same closing line. The heading and
+  the `home-included-list` test id are unchanged.
+- **The photograph carries the "Sold" tag**, the same one the wall's cards carry. A photograph of a set
+  with no mark on it reads as stock a driver could have, which the product model and the image rules
+  forbid. Nothing in the hero states a price, city, shop, condition or tread depth.
+- **Six pictures, chosen for how they read at a glance** — whole tires, a row on gravel, a garage
+  doorway, a fence line, a tread close-up — rather than one per set, because four of the seven sets
+  photograph almost identically from above and a rotation of near-identical frames looks like a fault.
+- **The mobile crop is a crop.** The photographs are portrait and a phone frame is not, so the 4:5 frame
+  shows a tire from its top edge to the rim rather than the whole wheel. Checked by screenshot at
+  390x844; the alternative, a shorter wide frame, cut the tire through its middle and read as an
+  abstract close-up.
+
+What is still open: the hero draws on the same seventeen files as the wall, so a visitor who watches both
+sees a set twice. Nothing here can avoid that without more photographs, which need Sam's source folders.
+
 ## Second pass, 26 December 2026 — "Recently sold", every set, and a converting front page
 
 AG-0197, branch `feat/landing-recently-sold`. Sam asked for three things in one instruction: replace the

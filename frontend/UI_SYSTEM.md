@@ -45,6 +45,26 @@ new is needed, add it to `index.css` as a token so the next screen inherits it.
   screen means something is wrong.
 
 
+## The landing page's hero photograph
+
+`frontend/src/components/site/HeroShot.jsx` puts one of Sam's real photographs in the hero's right-hand
+column, where the itemised price panel used to sit: a portrait frame (4:5 on a phone, a wide 16:11 crop
+between `sm` and `lg`, 3:4 from `lg`) carrying the same "Sold" tag the recently sold cards carry. It turns
+through `HERO_PHOTOS` in `frontend/src/constants/exampleTires.js` every 5.2s, cross-fading, preloading the
+next picture before it is shown, and it never starts under `prefers-reduced-motion` or while the tab is
+hidden. Test ids: `hero-shot`, `hero-shot-photo`.
+
+Rules that must hold: it is a supplied photograph served from `/examples/`, never a drawing or a stock
+image; it carries the "Sold" tag, because an unmarked photograph of a set reads as stock a driver could
+buy; and it states no price, city, shop, condition or tread depth. Six pictures, not one per set, because
+four of the seven sets photograph almost identically from above.
+
+The four things the price covers live in the strip directly under the hero
+(`data-testid="home-included"`, list `home-included-list`): one row of four from `lg`, two columns from
+`sm`, one column on a phone, with "Nothing is added at the counter" under a hairline. It moved out of the
+hero when the photograph took that column; it is not a second card and keeps no border of its own inside
+another panel. Re-run the page scan after changing either.
+
 ## The landing page's recently sold wall
 
 `frontend/src/components/site/ExampleTires.jsx` shows every supplied tire set at once: portrait cards in

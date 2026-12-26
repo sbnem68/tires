@@ -75,3 +75,22 @@ export const EXAMPLE_TIRES = [
     ],
   },
 ];
+
+/**
+ * The photographs the landing page's hero turns through.
+ *
+ * A visitor decides in seconds whether this site is about their problem, and a photograph of real
+ * tires answers that faster than any sentence. These are chosen from the sets above for how they read
+ * at a glance: whole tires, a row on gravel, a garage doorway, tread close up. Every one is a supplied
+ * photograph of a set that was sold, served from our own host, and none is captioned with a price, a
+ * shop or a claim of stock. Provenance is in `docs/IMAGE_LOG.md`, the reasoning in
+ * `docs/LANDING_TIRE_IMAGES_PLAN.md`.
+ */
+export const HERO_PHOTOS = [
+  { src: "/examples/bridgestone-dueler-225-65r17/1.webp", width: 760, height: 1013, alt: "One tire standing upright on asphalt with trees behind it" },
+  { src: "/examples/jan17-225-55r17/1.webp", width: 760, height: 1013, alt: "A row of tires leaning outside on gravel in sunlight" },
+  { src: "/examples/turanza-225-55r17/3.webp", width: 760, height: 1013, alt: "Tires standing against the door of a garage" },
+  { src: "/examples/goodyear-205-55r16/1.webp", width: 760, height: 1013, alt: "Four tires leaning in a row on gravel beside a fence" },
+  { src: "/examples/goodyear-fuelmax-225-55r17/3.webp", width: 760, height: 1013, alt: "A close look along the tread of a tire" },
+  { src: "/examples/efficient-grip/1.webp", width: 760, height: 1013, alt: "Four tires leaning in a row on gravel under a clear sky" },
+];
