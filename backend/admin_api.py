@@ -68,6 +68,11 @@ def require_admin(request: Request, authorization: str = Header(default=""),
     if who is None:
         throttle.attempts.fail(caller)
         raise HTTPException(status_code=401, detail="Admin token required")
+    if session.dirty:
+        # `authenticate()` / `_session_user()` updates `last_seen_at` at most once per 10 minutes.
+        # Commit that single timestamp now so a slow read route never holds an uncommitted row lock
+        # on `admin_users` / `admin_sessions` and stalls parallel `/api/admin/*` requests.
+        session.commit()
     throttle.attempts.clear(caller)
     if who.role == "scheduler" and request.url.path.rstrip("/") not in SCHEDULER_PATHS:
         # 403, not 401: the credential is real, it is simply not allowed to be here.
@@ -888,7 +893,34 @@ def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = 
             "message_id": result["id"]}
 
 
-def _demand(session: Session, shop: Shop, now: datetime, days: int = 30) -> dict:
+def _demand_by_city(session: Session, city_ids: set, now: datetime, days: int = 30) -> dict:
+    """Fetch 30-day open-lead size demand for all listed cities in one query.
+
+    `list_shops` serves 300+ shops at once; running `_demand` per shop issued 300+ sequential
+    round-trip queries and stalled `/admin/shops` for 30+ seconds. Grouping by `(city_id, size)`
+    once keeps the exact same top-5-per-city shape in a single query.
+    """
+    if not city_ids:
+        return {}
+    rows = session.execute(
+        select(Lead.requested_city_id, Lead.tire_size_normalized, func.count(Lead.id))
+        .where(Lead.requested_city_id.in_(city_ids))
+        .where(Lead.created_at >= now - timedelta(days=days))
+        .where(Lead.status.notin_(("closed", "lost", "booked", "completed", "cancelled", "declined")))
+        .where(Lead.tire_size_normalized.isnot(None))
+        .group_by(Lead.requested_city_id, Lead.tire_size_normalized)
+        .order_by(Lead.requested_city_id, func.count(Lead.id).desc())
+    ).all()
+    by_city: dict = {}
+    for city_id, size, count in rows:
+        bucket = by_city.setdefault(city_id, [])
+        if len(bucket) < 5:
+            bucket.append((size, count))
+    return by_city
+
+
+def _demand(session: Session, shop: Shop, now: datetime, days: int = 30,
+            city_rows: Optional[list] = None) -> dict:
     """Sizes drivers in this shop's city asked for and this shop has no live price against.
 
     Counted from `leads`, which are rows the product writes anyway - no tracking, no estimate. It exists
@@ -899,16 +931,19 @@ def _demand(session: Session, shop: Shop, now: datetime, days: int = 30) -> dict
     for offer in shop.offers or []:
         if offer.status == "active" and offers.is_fresh(offer, now):
             live.update(offer.tire_sizes or [])
-    rows = session.execute(
-        select(Lead.tire_size_normalized, func.count(Lead.id))
-        .where(Lead.requested_city_id == shop.city_id)
-        .where(Lead.created_at >= now - timedelta(days=days))
-        .where(Lead.status.notin_(("closed", "lost", "booked", "completed", "cancelled", "declined")))
-        .where(Lead.tire_size_normalized.isnot(None))
-        .group_by(Lead.tire_size_normalized)
-        .order_by(func.count(Lead.id).desc())
-        .limit(5)
-    ).all()
+    if city_rows is None:
+        rows = session.execute(
+            select(Lead.tire_size_normalized, func.count(Lead.id))
+            .where(Lead.requested_city_id == shop.city_id)
+            .where(Lead.created_at >= now - timedelta(days=days))
+            .where(Lead.status.notin_(("closed", "lost", "booked", "completed", "cancelled", "declined")))
+            .where(Lead.tire_size_normalized.isnot(None))
+            .group_by(Lead.tire_size_normalized)
+            .order_by(func.count(Lead.id).desc())
+            .limit(5)
+        ).all()
+    else:
+        rows = city_rows
     wanted = [{"tire_size": size, "drivers": count} for size, count in rows if size not in live]
     top = wanted[0] if wanted else None
     return {
@@ -920,7 +955,8 @@ def _demand(session: Session, shop: Shop, now: datetime, days: int = 30) -> dict
     }
 
 
-def _shop_row(session: Session, shop: Shop, now: datetime) -> dict:
+def _shop_row(session: Session, shop: Shop, now: datetime,
+              city_rows: Optional[list] = None) -> dict:
     """One shop, as the operator's supply list needs it: its link, its prices, and why they show.
 
     `showing` is the number of prices a driver could actually see right now, which is zero whenever the
@@ -942,7 +978,7 @@ def _shop_row(session: Session, shop: Shop, now: datetime) -> dict:
              "price_all_in_cents": o.price_all_in_cents, "at": o.confirmed_at.isoformat()}
             for o in self_published
         ],
-        "demand": _demand(session, shop, now),
+        "demand": _demand(session, shop, now, city_rows=city_rows),
         "id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
         "city": shop.city.name if shop.city else None,
         "city_slug": shop.city.slug if shop.city else None,
@@ -976,7 +1012,10 @@ def list_shops(city: str = Query("", max_length=120), status: str = Query("", ma
         q = q.join(City, City.id == Shop.city_id).where(City.slug == city.lower())
     shops = session.scalars(q).unique().all()
     now = datetime.now(timezone.utc)
-    out = [_shop_row(session, shop, now) for shop in shops]
+    city_ids = {shop.city_id for shop in shops if shop.city_id is not None}
+    demand_by_city = _demand_by_city(session, city_ids, now)
+    out = [_shop_row(session, shop, now, city_rows=demand_by_city.get(shop.city_id, []))
+           for shop in shops]
     return {"shops": out, "count": len(out),
             "window_days": offers.FRESHNESS_WINDOW_DAYS, "checked_at": now.isoformat()}
 
