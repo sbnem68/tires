@@ -113,9 +113,9 @@ def test_two_shops_are_actually_chooseable_in_the_public_query(session, hamilton
     rows = session.scalars(
         offers.public_offers_query("hamilton", "buy_4_tires", SIZE, condition="new")
     ).unique().all()
-    # Two shops, two brands each, all at the size the driver asked about: a real choice, not one card.
-    assert len(rows) == 4
-    assert len({row.price_all_in_cents for row in rows}) == 4
+    # Two shops with three new brands between them, all at the size the driver asked about: a real choice, not one card.
+    assert len(rows) == 3
+    assert len({row.price_all_in_cents for row in rows}) == 3
     assert all(row.is_demo for row in rows)
     assert all(row.shop.is_demo for row in rows)
 
@@ -205,7 +205,7 @@ def test_every_demo_offer_carries_the_pictures_a_driver_decides_on(session, hami
     rows = session.scalars(
         offers.public_offers_query("hamilton", "buy_4_tires", SIZE, condition="new")
     ).unique().all()
-    assert len(rows) == 4, "two shops, two brands each at this size"
+    assert len(rows) == 3, "three new brands across the two shops at this size"
     for offer in rows:
         pictures = photo_rules.photos_of(session, offer.id)
         assert len(pictures) == scenario.DEMO_PHOTOS, offer.brand
@@ -236,3 +236,37 @@ def test_rerunning_never_piles_up_duplicate_pictures(session, hamilton_is_planne
     scenario.run(session, "hamilton", 2, None)
     session.flush()
     assert session.scalar(select(func.count()).select_from(OfferPhoto)) == before
+
+
+def goodyear_offers(session):
+    return session.scalars(
+        select(ShopOffer).join(Shop).where(
+            Shop.slug == "demo-hamilton-tire-south", ShopOffer.brand == "Goodyear")
+    ).all()
+
+
+def test_the_photographed_set_carries_its_real_pictures(session, hamilton_is_planned):
+    scenario.run(session, "hamilton", 2, None)
+    session.flush()
+    rows = [o for o in goodyear_offers(session) if o.status == "active"]
+    assert len(rows) == 2  # a pair and a set of four
+    files = sorted((scenario.PHOTO_ROOT / "goodyear-efficientgrip-performance-225-55r17").glob("*.jpg"))
+    assert len(files) == 5
+    for offer in rows:
+        assert (offer.tire_sizes, offer.condition, offer.tire_type) == (["225/55R17"], "used", "summer")
+        assert len(photo_rules.photos_of(session, offer.id)) == 5
+    for path in files:  # phone photos carry GPS; none of it may be committed
+        with Image.open(path) as img:
+            assert not img.getexif()
+
+
+def test_a_rerun_retires_the_demo_offer_the_real_set_replaced(session, hamilton_is_planned):
+    scenario.run(session, "hamilton", 2, None)
+    shop = session.scalars(select(Shop).where(Shop.slug == "demo-hamilton-tire-south")).one()
+    old = ShopOffer(**scenario._offer_values(shop.id, "Goodyear", "well_known", 39600, SIZE))
+    session.add(old)
+    session.flush()
+    scenario.run(session, "hamilton", 2, None)
+    session.flush()
+    assert old.status == "inactive"
+    assert sum(o.status == "active" for o in goodyear_offers(session)) == 2

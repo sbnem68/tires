@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-26 02:30 UTC (AG-0191 - **demo Goodyear offers carry real photographs; image work is tracked in `docs/IMAGE_LOG.md`.** Branch `real-demo-tire-photos`, not merged, not deployed. Backend 679 passed, 14 deselected)
+
 Updated: 2026-12-26 01:40 UTC (AG-0190 - **the first-shop plan was double-checked and corrected.** A fresh production database would have no city open to driver requests and nothing supported can open one; prices entered or confirmed in the shop's link expire on Sunday night, not after seven days; no driver's request is ever tied to a shop's link. Documents only, on branch `docs/first-shop-plan-corrections`.)
 
 Updated: 2026-12-26 01:17 UTC (AG-0189 - **what keeps a shop from onboarding, and ten ways to close the first one, are written up in `docs/FIRST_SHOP_PLAN.md`.** The launch blockers are that the live site runs as staging with console email and `tires4today.ca` publishes a null MX, so `sam@tires4today.ca` cannot receive. Planning only, on branch `docs/first-shop-plan`; no product code, deploy, migration or hosted data changed.)

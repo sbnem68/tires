@@ -103,6 +103,7 @@ Exact environment setup is in `WORKSPACE_STATE.md`.
 |---|---|
 | `AGENTS.md` | This protocol |
 | `AGENT_LOG.md` | Mandatory append-only interaction log and claim board |
+| `docs/IMAGE_LOG.md` | Image work folder by folder; read before touching any picture, and check with `python3 scripts/image_log_check.py` |
 | `WORKSPACE_STATE.md` | Current snapshot: branch, environment, approvals, blockers |
 | `AGENT_PROGRESS.md` | Narrative history of completed work |
 | `CHECKPOINTS.md` | Checkpoint scope and acceptance |
