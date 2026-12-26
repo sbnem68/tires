@@ -1031,3 +1031,24 @@ test("23b. The request step names who answers and how fast, before the driver ty
   // It promises our reply, never the shop's stock or a slot.
   expect(promise.textContent.toLowerCase()).not.toMatch(/confirmed|reserved|in stock|booked/);
 });
+
+test("Step 3 makes clear the driver must type the size in the box to continue, even after using the finder", async () => {
+  await goToVehicleStep();
+  const entry = container.querySelector('[data-testid="tire-size-entry-box"]');
+  expect(entry).not.toBeNull();
+  expect(entry.textContent).toContain("Required to continue");
+  expect(container.querySelector('[data-testid="size-still-required"]').textContent).toContain("type it in this box to continue");
+
+  // Pressing the jump control in the finder focuses the required input directly.
+  await click('[data-testid="tire-size-lookup-jump"]');
+  expect(document.activeElement.id).toBe("wizard-tire-size");
+
+  // Submitting empty points back at the finder and the box.
+  await click('[data-testid="vehicle-step"] button[type="submit"]');
+  expect(container.querySelector('[role="alert"]').textContent).toContain("Enter the full tire size");
+  expect(container.querySelector('[role="alert"]').textContent).toContain("finder above");
+
+  // Typing a valid size switches the badge to Ready to save.
+  await setValue("#wizard-tire-size", "225/65R17");
+  expect(container.querySelector('[data-testid="size-ready-badge"]').textContent).toContain("Ready to save");
+});
