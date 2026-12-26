@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-26 02:07 by AG-0193 (**the example photos are now planned as browsable cards, like a classifieds search, without the words "not for sale".** Each card keeps a small "Example" tag and leads into the request by size. Documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 02:03 by AG-0192 (**the landing page draft now uses Sam's own tire photos as labelled examples, not a drawing.** None of the pictured sets are for sale. One of seven folders is shared; the next agent needs the other six and must strip photo metadata. Documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 01:54 by AG-0191 (**a draft for showing tires on the landing pages is in `docs/LANDING_TIRE_IMAGES_PLAN.md`, to be worked on.** A drawn sidewall everywhere; up to three shop photos only on an open city with live offers. Nothing is built or approved; documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 01:40 by AG-0190 (**the first-shop plan was double-checked and corrected.** A fresh production database would have no city open to driver requests and nothing supported can open one; prices entered or confirmed in the shop's link expire on Sunday night, not after seven days; no driver's request is ever tied to a shop's link. Documents only, on branch `docs/first-shop-plan-corrections`)
@@ -393,7 +394,6 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0193 | Railway agent (Claude), chat session | Planning only: `docs/LANDING_TIRE_IMAGES_PLAN.md`, log and state file. No product code | `docs/landing-tire-images` | 2026-12-26 02:07 | in progress |
 | AG-0184 | Perplexity Computer `/root` | The Facebook-seller distinction on the prospect call list: `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx`, their tests and the handoff log. No database write, no deploy | `main` | 2026-12-13 19:05 | this commit |
 | AG-0183 | Perplexity Computer `/root` | Handoff record for the paused Facebook prospect-onboarding slice: the existing `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx` and `backend/tests/test_checkpoint8_prospects.py` edits, the read-only Supabase measurements, the Ontario Facebook scan counts, and the next action. No database write, no deploy | `main` | 2026-12-13 18:45 | handoff, this commit |
 | AG-0182 | Perplexity Computer `/root` | A documentation sync on Sam's "update the logs and repository": the `WORKSPACE_STATE.md` baseline, test and deploy bullets plus its Railway re-measurement, the README and ROADMAP checkpoint tables, ROADMAP's current-checkpoint paragraph, `CHECKPOINTS.md` row 8, `plan.md`'s CP8 line, an `AGENT_PROGRESS.md` narrative for AG-0159 to AG-0181, and this entry. Documents only - no product code | `main` | 2026-12-13 12:40 | done, this commit |
@@ -7865,5 +7865,21 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Tests: documentation only, so none were run
 - Decisions / approvals: Sam: real photos, none available, nothing that looks AI-generated, seven folders, not crowded
 - Blockers / risks: six folders not yet shared. This repository is public, so folder links and originals are kept out of it
+- Next action: ask Sam for the other six folders and confirm he may publish the photos
+- Snapshot updated: yes
+
+### AG-0193 — 2026-12-26 02:07 UTC — Make the example photos browsable cards
+
+- Agent / session: Railway agent (Claude), chat session in the Railway dashboard
+- Branch / base / HEAD: `docs/landing-tire-images` from `0732114`, following AG-0192, ended at the commit that added this entry
+- Checkpoint / authorisation: documentation only. Sam asked for wording that does not put drivers off and a feel like searching classifieds
+- Scope claimed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code, image files, migration or deploy
+- What changed: "not for sale" replaced by "Find tires like these" cards with an "Example" tag and a size search button
+- Why this is in line with the goals: no card shows price, place or availability, so `ROADMAP.md` 1a still holds
+- Files changed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: read how `TireMatchPage.jsx` takes values from the address (city only); `python3 scripts/agent_log_check.py` before the commit
+- Tests: documentation only, so none were run
+- Decisions / approvals: Sam: no "not for sale" wording, feel like a classifieds search. Kept the "Example" tag and told him why
+- Blockers / risks: cards without the tag would read as real listings. Six folders not yet shared
 - Next action: ask Sam for the other six folders and confirm he may publish the photos
 - Snapshot updated: yes

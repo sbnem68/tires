@@ -9,6 +9,9 @@ Written 26 December 2026. A draft for the next agent: nothing here is built.
 - No picture that a visitor could take for AI-generated. It has to feel authentic.
 - There are seven folders of examples. One has been shared so far.
 - The page must not feel pushy or crowded.
+- It should feel like looking for tires on Kijiji: photo, size, model. A driver sees what to expect and
+  feels that giving a few details will narrow it to theirs.
+- Do not greet drivers with "not for sale". It puts them off.
 
 This replaces the first draft, which proposed a drawing of a tire sidewall. No drawing.
 
@@ -21,21 +24,35 @@ can help with their problem. The order of what they see should answer three ques
 |---|---|
 | "Is this about tires?" | A real photo of real tires, near the top |
 | "Is there a person behind this?" | Photos that are plainly taken by hand: pavement, sunlight, shadows, chalk marks |
-| "Can it get me mine?" | A short line under the photos and one button: tell us your size |
+| "Can it get me mine?" | Cards they can browse, and a button that asks for their size |
 
 The imperfections are the point. A clean studio render looks like every catalogue, or like AI. A set lined
 up on cracked asphalt looks like something a person stood over.
 
-The photos earn attention, then hand it to the request. They are not a shop window. If a visitor tries to
-buy the set in the picture and cannot, the trust the photo built is gone, and more.
+The cards work like a listing page a driver already knows. Browsing comes first, and the next step is to
+narrow it down: your city, your size. The line between this and a real listing is that nothing on a card
+claims that set can be had.
 
-## Honesty rules
+## The card, and the words around it
 
-- One line over the section says it plainly. Proposed: "Examples of sets people look for. These ones are not
-  for sale. Tell us your size and we will check what is available near you."
-- No price, city, shop, "available", "posted", countdown or "Ask about this" on an example.
-- A caption may give the size and model, for example "225/55R17, Goodyear EfficientGrip". Take both from
-  Sam or read them from the sidewall. Never guess, and do not state condition or tread depth.
+| Part | What it says |
+|---|---|
+| Heading | "Find tires like these" |
+| Line under it | "Examples. Add your city and size, and we will check what is near you." |
+| Card | Photo, size, maker and model, and a small "Example" tag |
+| Tapped card | The other photos, and a button: "Search this size" |
+| Button under the cards | "Search my size" |
+
+- **The words "Example" and "Examples" stay.** They replace "not for sale". Cards that look like listings
+  with no such mark would tell drivers these sets can be bought, which is untrue and risks a misleading
+  advertising complaint.
+- No price, city, shop, seller, posting date, "available", view count or countdown on a card.
+- No filter or sort controls on the examples. Filtering six or seven samples would pass them off as stock.
+- "Search this size" starts the request with that size filled in, visible and editable, so nobody sends the
+  example's size by mistake. This is new work: the wizard (`TireMatchPage.jsx`) reads only the city from the
+  address today.
+- Take size and model from Sam or read them from the sidewall. Never guess, and do not state condition or
+  tread depth.
 - Example photos never share a row with real offers. Where a city has live offers with photos, those show
   instead of the examples.
 - "We will check" is the promise, not "we have it" (`ROADMAP.md` §1a).
@@ -59,18 +76,20 @@ buy the set in the picture and cannot, the trust the photo built is gone, and mo
   next one peeking, swiped sideways.
 - **Desktop:** three photos in a row under the hero, before "Locations" on the home page and before "How it
   works" on a city page.
-- One sentence above, one button below. Nothing over the photos.
+- A heading and one line above, one button below. Only the small "Example" tag may sit on a photo.
 - Load lazily with fixed dimensions so the page does not jump.
 
 ```
 Find tire installation in your city
 [ Choose your city ]   Hamilton   Toronto
 
-Examples of sets people look for. These ones are not for sale.
+Find tires like these
+Examples. Add your city and size, and we will check what is near you.
 [  photo  ]   [  photo  ]   [  photo  ]
  size, model   size, model   size, model
+ Example       Example       Example
                 More examples
-      [ Tell us your size ]
+       [ Search my size ]
 ```
 
 ### Which photo leads a set
@@ -110,4 +129,4 @@ still on the first screen of a phone, and no request leaves our host to show a p
 ## How we know it worked
 
 Without analytics: ask the first drivers and shops what they thought the site did, and whether any of them
-believed the pictured sets were for sale. If one did, the wording is wrong.
+expected to buy a pictured set. If one did, make the "Example" wording clearer.
