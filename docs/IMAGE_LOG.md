@@ -16,11 +16,11 @@ What every agent has done about pictures, folder by folder. Read it before addin
 |---|---|---|---|---|
 | `22555r17 efficient grip pop` | `11DDr6cWxb_DgQYTSKJpCBRAc71zQpMTz` | 5 of 5 used | PLACED (AG-0191) | `backend/demo_photos/goodyear-efficientgrip-performance-225-55r17/` |
 | `Goodyear 20555r16` | not recorded in this public repository | 1 of 1 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/goodyear-205-55r16/` |
-| `Bridge22565r17hl400` | not recorded in this public repository | 4 of 7 used, 1 video skipped | PLACED (AG-0195, AG-0208) | landing page example strip, `frontend/public/examples/bridgestone-dueler-225-65r17/` |
-| `Goodfuelmax2255517` | not recorded in this public repository | 4 of 16 used, 2 videos skipped | PLACED (AG-0195, AG-0208) | landing page example strip, `frontend/public/examples/goodyear-fuelmax-225-55r17/` |
+| `Bridge22565r17hl400` | not recorded in this public repository | 6 of 7 used, 1 video skipped | PLACED (AG-0195, AG-0208, AG-0210) | landing page example strip, `frontend/public/examples/bridgestone-dueler-225-65r17/` |
+| `Goodfuelmax2255517` | not recorded in this public repository | 6 of 16 used, 2 videos skipped | PLACED (AG-0195, AG-0208, AG-0210) | landing page example strip, `frontend/public/examples/goodyear-fuelmax-225-55r17/` |
 | `Efficient grip` | not recorded in this public repository | 1 of 1 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/efficient-grip/` |
-| `Turanza22555r17` | not recorded in this public repository | 4 of 10 used | PLACED (AG-0195, AG-0208) | landing page example strip, `frontend/public/examples/turanza-225-55r17/` |
-| `jan17 22555R17` | not recorded in this public repository | 4 of 6 used | PLACED (AG-0195, AG-0208) | landing page example strip, `frontend/public/examples/jan17-225-55r17/` |
+| `Turanza22555r17` | not recorded in this public repository | 6 of 10 used | PLACED (AG-0195, AG-0208, AG-0210) | landing page example strip, `frontend/public/examples/turanza-225-55r17/` |
+| `jan17 22555R17` | not recorded in this public repository | 6 of 6 used | PLACED (AG-0195, AG-0208, AG-0210) | landing page example strip, `frontend/public/examples/jan17-225-55r17/` |
 | `22555r17 efficient grip pop` | `11DDr6cWxb_DgQYTSKJpCBRAc71zQpMTz` | 5 used on offers, 4 again on the landing page | PLACED (AG-0191, AG-0195, AG-0206) | `backend/demo_photos/...` and `frontend/public/examples/efficientgrip-225-55r17/` |
 
 ## Folders reviewed and not used
@@ -105,11 +105,11 @@ Reviewed 2026-12-26 (AG-0191).
 | `frontend/public` | REAL PHOTOS under `examples/` | 0 | this file |
 | `frontend/public/examples` | REAL PHOTOS (copies for the landing page) | 0 | this file |
 | `frontend/public/examples/goodyear-205-55r16` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/goodyear-205-55r16/IMAGE_LOG.md) |
-| `frontend/public/examples/bridgestone-dueler-225-65r17` | REAL PHOTOS, LANDING EXAMPLES | 4 | [log](../frontend/public/examples/bridgestone-dueler-225-65r17/IMAGE_LOG.md) |
-| `frontend/public/examples/goodyear-fuelmax-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 4 | [log](../frontend/public/examples/goodyear-fuelmax-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/bridgestone-dueler-225-65r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/bridgestone-dueler-225-65r17/IMAGE_LOG.md) |
+| `frontend/public/examples/goodyear-fuelmax-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/goodyear-fuelmax-225-55r17/IMAGE_LOG.md) |
 | `frontend/public/examples/efficient-grip` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/efficient-grip/IMAGE_LOG.md) |
-| `frontend/public/examples/turanza-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 4 | [log](../frontend/public/examples/turanza-225-55r17/IMAGE_LOG.md) |
-| `frontend/public/examples/jan17-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 4 | [log](../frontend/public/examples/jan17-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/turanza-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/turanza-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/jan17-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/jan17-225-55r17/IMAGE_LOG.md) |
 | `frontend/public/examples/efficientgrip-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 4 | [log](../frontend/public/examples/efficientgrip-225-55r17/IMAGE_LOG.md) |
 | `frontend/src` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/components/admin` | NO IMAGE FILES | 0 | this file |
