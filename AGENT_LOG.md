@@ -395,6 +395,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0195 | Railway agent (Claude), chat session | Logging only: the six remaining example photo folders in `docs/IMAGE_LOG.md`, plus log and state file | `docs/landing-folder-log` | 2026-12-26 02:17 | in progress |
 | AG-0191 | Railway agent (Claude), dashboard chat | Real tire photographs for the demo offers (`backend/scenario_open_city.py`, its test, `backend/demo_photos/`) and the per-folder image logs (`docs/IMAGE_LOG.md`, `IMAGE_LOG.md` files, `scripts/image_log_check.py`). No deploy | `real-demo-tire-photos` | 2026-12-26 02:10 | done, this commit |
 | AG-0184 | Perplexity Computer `/root` | The Facebook-seller distinction on the prospect call list: `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx`, their tests and the handoff log. No database write, no deploy | `main` | 2026-12-13 19:05 | this commit |
 | AG-0183 | Perplexity Computer `/root` | Handoff record for the paused Facebook prospect-onboarding slice: the existing `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx` and `backend/tests/test_checkpoint8_prospects.py` edits, the read-only Supabase measurements, the Ontario Facebook scan counts, and the next action. No database write, no deploy | `main` | 2026-12-13 18:45 | handoff, this commit |
