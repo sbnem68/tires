@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-26 01:40 UTC (AG-0190 - **the first-shop plan was double-checked and corrected.** A fresh production database would have no city open to driver requests and nothing supported can open one; prices entered or confirmed in the shop's link expire on Sunday night, not after seven days; no driver's request is ever tied to a shop's link. Documents only, on branch `docs/first-shop-plan-corrections`.)
+
 Updated: 2026-12-26 01:17 UTC (AG-0189 - **what keeps a shop from onboarding, and ten ways to close the first one, are written up in `docs/FIRST_SHOP_PLAN.md`.** The launch blockers are that the live site runs as staging with console email and `tires4today.ca` publishes a null MX, so `sam@tires4today.ca` cannot receive. Planning only, on branch `docs/first-shop-plan`; no product code, deploy, migration or hosted data changed.)
 
 Updated: 2026-12-17, 11:55 EST (16:55 UTC 2026-12-17, AG-0188 - **the owner answers are recorded as a launch decision record and runbook.** Sam answered the section 11 inputs: DNS changes by Sam, a separate Supabase database on Railway, `.ca` or `.com` sending domain, local tax treatment, Sam as owner, $150–$200 monthly spend, zero active channels, Saturday business hours ending 13:45, three-bay shop capacity, delegated copy and a best-practice deployment. `docs/LAUNCH_DECISIONS.md` records the decisions, chosen defaults, campaign order and exact launch sequence. No production database, Railway service, DNS record, mailbox, deploy or migration was created; no secret was written)

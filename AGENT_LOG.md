@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-26 01:40 by AG-0190 (**the first-shop plan was double-checked and corrected.** A fresh production database would have no city open to driver requests and nothing supported can open one; prices entered or confirmed in the shop's link expire on Sunday night, not after seven days; no driver's request is ever tied to a shop's link. Documents only, on branch `docs/first-shop-plan-corrections`)
 - Updated (UTC): 2026-12-26 01:17 by AG-0189 (**what keeps a shop from onboarding, and ten ways to close the first one, are written up in `docs/FIRST_SHOP_PLAN.md`.** The launch blockers are that the live site runs as staging with console email and `tires4today.ca` publishes a null MX, so `sam@tires4today.ca` cannot receive. Planning only, on branch `docs/first-shop-plan`; no product code, deploy, migration or hosted data changed)
 - Updated (UTC): 2026-12-17 16:55 by AG-0188 (**the owner answers are recorded as a launch decision record and runbook.** Sam answered the section 11 inputs: DNS changes by Sam, a separate Supabase database on Railway, `.ca` or `.com` sending domain, local tax treatment, Sam as owner, $150–$200 monthly spend, zero active channels, Saturday business hours ending 13:45, three-bay shop capacity, delegated copy and a best-practice deployment. `docs/LAUNCH_DECISIONS.md` records the decisions, the chosen defaults, the campaign order and the exact launch sequence. No production database, Railway service, DNS record, mailbox, deploy or migration was created; no secret was written)
 - Updated (UTC): 2026-12-17 16:41 by AG-0187 (**the campaign plan was already on `main`, so no duplicate push was made.** Sam asked to push the campaign plan and ask for the section 11 owner inputs. Verification found `main` and `origin/main` at `f65c831`, with the plan published in `02ae10b`; no document change was needed. The section 11 owner-input request was prepared. No email or Slack channel is connected, so no external message was sent. Documents only; no product code, deploy, migration or hosted-data write)
@@ -7814,4 +7815,20 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: delivered on a branch and draft pull request because `main` deploys. Way 10's fee waiver and way 3's rule for shop-link drivers need Sam's decision
 - Blockers / risks: two defects in the plan are live code issues and remain unfixed: a welcome email is recorded as sent under the console transport and is never re-sent, and `shop_organic` is never set, so a shop is charged for its own customers. The unmerged `origin/deploy/production-cutover` branch also claims AG-0189; whichever merges second must renumber
 - Next action: Sam reviews the plan and finishes the production cutover and mailbox (way 1)
+- Snapshot updated: yes
+
+### AG-0190 — 2026-12-26 01:40 UTC — Double-check and correct the first-shop plan
+
+- Agent / session: Railway agent (Claude), chat session in the Railway dashboard
+- Branch / base / HEAD: `docs/first-shop-plan-corrections` from `c3b1514`, ended at the commit that added this entry
+- Checkpoint / authorisation: documentation only. Sam asked for the work to be double-checked
+- Scope claimed: `docs/FIRST_SHOP_PLAN.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code, migration, deploy or hosted data
+- What changed: added the missing blocker (no supported way to open a city in production); corrected the price lifetime (end of Sunday UTC, not seven days); widened the billing finding (nothing writes `shop_link_shop_id` and shops get no driver link); removed the coming-soon form from way 9 because it only serves cities that are not open
+- Why this is in line with the goals: the plan is what Sam will act on before the first ask, so its claims have to hold when run
+- Files changed: `docs/FIRST_SHOP_PLAN.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: local `postgres:16-alpine`, `alembic upgrade head`, `python seed.py`, the API under `APP_ENV=staging`, then a script over the HTTP routes. Three welcome sends returned 200 with one message ID and the rotated-away link returned 404; the full seed left the cities unlisted and a request was refused; after opening Ottawa by SQL in the local database, a request tagged with the shop's slug completed as `tires4today` with a 4500 cent fee; `has_live_price` was true Sunday 23:00 UTC and false Monday 00:30 UTC
+- Tests: no pytest or frontend suite, since only documents changed. CI on pull request #60 passed all three jobs
+- Decisions / approvals: none. Whether a confirmation should last seven days or the reminder should move is Sam's call
+- Blockers / risks: `tires4today.ca` answered 502 for about a minute after #60 merged, then recovered
+- Next action: Sam reviews the corrected plan and picks the first city
 - Snapshot updated: yes
