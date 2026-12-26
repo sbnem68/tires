@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import sys
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 from typing import Optional
 
 from sqlalchemy import func, select
@@ -42,6 +43,11 @@ from prospects import HEADERS
 # How many pictures each demo offer carries. Three is the floor an offer needs to look credible, and
 # it is enough to prove the strip, the enlarged view and the quote page all work.
 DEMO_PHOTOS = 3
+
+# Real photographs, one folder per tire set; each folder's IMAGE_LOG.md says where they came from. An
+# offer may only name a folder whose brand, size and condition match the tires in the pictures. Every
+# other demo offer keeps the drawn stand-in.
+PHOTO_ROOT = Path(__file__).resolve().parent / "demo_photos"
 
 # A common pair/set size, so both shops can be compared at the same size in the wizard.
 DEFAULT_SIZE = "225/65R17"
@@ -66,8 +72,11 @@ DEMO_SHOPS = [
      "offers": [
          {"brand": "Kumho", "tier": "semi_known", "condition": "new",
           "prices": {"set_of_4": 23200, "pair": 12800}},
-         {"brand": "Goodyear", "tier": "well_known", "condition": "new",
-          "prices": {"set_of_4": 39600, "pair": 21800}},
+         # The one set we hold real photographs of, so it is listed as what the pictures show:
+         # EfficientGrip Performance, a used summer tire, in the single size on its sidewall.
+         {"brand": "Goodyear", "tier": "well_known", "condition": "used", "tire_type": "summer",
+          "sizes": ["225/55R17"], "photos": "goodyear-efficientgrip-performance-225-55r17",
+          "prices": {"set_of_4": 19800, "pair": 10900}},
          # One used set, so the "Any (New / Used)" default on the tire step has something to show and
          # the used-tires labelling is exercised rather than assumed.
          {"brand": "Kumho", "tier": "semi_known", "condition": "used",
@@ -146,7 +155,7 @@ def open_city(session: Session, city_slug: str) -> City:
 
 def _offer_values(shop_id, brand: str, tier: str, price: int, size: str,
                   package: str = "set_of_4", tire_count: int = 4,
-                  condition: str = "new") -> dict:
+                  condition: str = "new", tire_type: str = "all_season") -> dict:
     today = date.today()
     return {
         "shop_id": shop_id,
@@ -154,7 +163,7 @@ def _offer_values(shop_id, brand: str, tier: str, price: int, size: str,
         "tire_count": tire_count,
         "brand": brand,
         "brand_tier": tier,
-        "tire_type": "all_season",
+        "tire_type": tire_type,
         "condition": condition,
         "tire_sizes": [size],
         "price_all_in_cents": price,
@@ -216,10 +225,18 @@ def demo_photo(brand: str, size: str, index: int) -> bytes:
     return out.getvalue()
 
 
-def add_demo_photos(session: Session, offer: ShopOffer, brand: str) -> int:
+def add_demo_photos(session: Session, offer: ShopOffer, brand: str,
+                    folder: Optional[str] = None) -> int:
     """Give an offer its pictures, once. Rerunning the scenario never doubles them."""
     if photo_rules.photos_of(session, offer.id):
         return 0
+    if folder:
+        files = sorted((PHOTO_ROOT / folder).glob("*.jpg"))
+        if len(files) < photo_rules.MIN_PHOTOS:
+            raise ScenarioError(f"Photo folder '{folder}' is missing or has too few pictures.")
+        for path in files:
+            photo_rules.add(session, offer, path.read_bytes(), caption="Photo of the actual tires")
+        return len(files)
     size = offer.tire_sizes[0]
     for index in range(DEMO_PHOTOS):
         photo_rules.add(session, offer, demo_photo(brand, size, index))
@@ -253,10 +270,11 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
                 setattr(shop, key, value)
             session.flush()
 
+        listed = set()
         for spec_offer in spec["offers"]:
             brand, tier = spec_offer["brand"], spec_offer["tier"]
             condition = spec_offer.get("condition", "new")
-            for offset, size in enumerate((DEFAULT_SIZE, SECOND_SIZE)):
+            for offset, size in enumerate(spec_offer.get("sizes", (DEFAULT_SIZE, SECOND_SIZE))):
                 for package, tire_count, size_step in DEMO_PACKAGES:
                     existing = session.scalars(
                         select(ShopOffer).where(
@@ -268,7 +286,8 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
                     # The second size is priced slightly higher, because a 17-inch set never costs the same.
                     price = spec_offer["prices"][package] + offset * size_step
                     values = _offer_values(shop.id, brand, tier, price, size,
-                                           package=package, tire_count=tire_count, condition=condition)
+                                           package=package, tire_count=tire_count, condition=condition,
+                                           tire_type=spec_offer.get("tire_type", "all_season"))
                     if existing is None:
                         offer = ShopOffer(**values)
                         session.add(offer)
@@ -279,7 +298,20 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
                     session.flush()
                     # Pictures are what the driver actually looks at, so a walkthrough without them
                     # proves the least important half of an offer. They ride on the offer, not the shop.
-                    add_demo_photos(session, offer, brand)
+                    add_demo_photos(session, offer, brand, spec_offer.get("photos"))
+                    listed.add(offer.id)
+        # A database that ran an earlier version still holds demo offers, with drawn pictures, that
+        # a photographed set has since replaced. Take those off sale; never touch a non-demo row.
+        for spec_offer in spec["offers"]:
+            if not spec_offer.get("photos"):
+                continue
+            for old in session.scalars(
+                select(ShopOffer).where(
+                    ShopOffer.shop_id == shop.id, ShopOffer.brand == spec_offer["brand"],
+                    ShopOffer.is_demo.is_(True), ShopOffer.id.not_in(listed),
+                )
+            ):
+                old.status = "inactive"
         session.flush()
         made.append(shop)
     return made
