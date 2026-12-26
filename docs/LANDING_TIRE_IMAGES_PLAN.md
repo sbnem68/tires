@@ -230,6 +230,13 @@ In the first folder (`22555r17 efficient grip pop`, five photos, taken August 20
 | 4 | `view5.jpg` | Sidewall from above |
 | spare | `view10.jpg` | Close to `view0.jpg`; drop it |
 
+Built on 2026-12-26 (AG-0206): photographs 1 to 4 are on the page and rotate on that card, so a visitor
+watching the set sees the whole tire, the tread, the set in a line and finally the sidewall from above.
+`view10.jpg` stays dropped - it is the same tread close-up as `view0.jpg` shot slightly tighter, and two
+near-identical frames in a four-photo rotation make a real set read as a repeat. Sam asked for the photos
+he shared to be on the page; the plan of record already ranked them, so the one it ranked fourth was added
+and the one it called a spare was not.
+
 ## Rules this changes
 
 `design_guidelines.md` asks for no stock photos, no tire brand marks and minimal images. These are not stock
