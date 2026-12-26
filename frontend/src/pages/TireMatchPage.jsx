@@ -45,11 +45,15 @@ const WizardProgress = ({ step }) => (
       <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--t4t-slate))]" data-testid="wizard-progress-label">
         Step {step} of {STEP_NAMES.length}
       </span>
-      <span className="text-xs font-medium text-[hsl(var(--t4t-slate))]" data-testid="wizard-progress-step-name">
-        {STEP_NAMES[step - 1]}
-        <span className="ml-2 text-[11px] font-normal uppercase tracking-[0.14em]">
-          {step === 6 ? "last step" : `${STEP_NAMES.length - step} to go`}
-        </span>
+      {/* The stage's own name used to sit here, beside the count. It was the third place on this
+          screen saying where the driver is - the label to the left counts the steps, the list
+          below names every one with the current in bold, and the heading below asks the question
+          that stage asks - so it repeated the others without telling anyone anything new. */}
+      <span
+        className="text-[11px] font-normal uppercase tracking-[0.14em] text-[hsl(var(--t4t-slate))]"
+        data-testid="wizard-progress-remaining"
+      >
+        {step === 6 ? "last step" : `${STEP_NAMES.length - step} to go`}
       </span>
     </div>
     <div
