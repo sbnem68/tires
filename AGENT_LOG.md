@@ -72,6 +72,9 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-26 02:07 by AG-0194 (**the example photos are now planned as browsable cards, like a classifieds search, without the words "not for sale".** Each card keeps a small "Example" tag and leads into the request by size. Documents only, on branch `docs/landing-tire-images`)
+- Updated (UTC): 2026-12-26 02:03 by AG-0193 (**the landing page draft now uses Sam's own tire photos as labelled examples, not a drawing.** None of the pictured sets are for sale. One of seven folders is shared; the next agent needs the other six and must strip photo metadata. Documents only, on branch `docs/landing-tire-images`)
+- Updated (UTC): 2026-12-26 01:54 by AG-0192 (**a draft for showing tires on the landing pages is in `docs/LANDING_TIRE_IMAGES_PLAN.md`, to be worked on.** A drawn sidewall everywhere; up to three shop photos only on an open city with live offers. Nothing is built or approved; documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 02:30 by AG-0191 (**the demo Goodyear offers carry real tire photographs, and every folder has an image status in `docs/IMAGE_LOG.md`.** Toyo, Michelin and Kumho demo offers still draw stand-ins because no matching photos exist. On branch `real-demo-tire-photos`; no deploy)
 - Updated (UTC): 2026-12-26 01:40 by AG-0190 (**the first-shop plan was double-checked and corrected.** A fresh production database would have no city open to driver requests and nothing supported can open one; prices entered or confirmed in the shop's link expire on Sunday night, not after seven days; no driver's request is ever tied to a shop's link. Documents only, on branch `docs/first-shop-plan-corrections`)
 - Updated (UTC): 2026-12-26 01:17 by AG-0189 (**what keeps a shop from onboarding, and ten ways to close the first one, are written up in `docs/FIRST_SHOP_PLAN.md`.** The launch blockers are that the live site runs as staging with console email and `tires4today.ca` publishes a null MX, so `sam@tires4today.ca` cannot receive. Planning only, on branch `docs/first-shop-plan`; no product code, deploy, migration or hosted data changed)
@@ -7849,4 +7852,52 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: none beyond the request. Listing the set as used was read from the photos and needs Sam's confirmation
 - Blockers / risks: no photos for Toyo, Michelin or Kumho
 - Next action: Sam confirms the set is used, and adds photos for the other brands if wanted
+- Snapshot updated: yes
+
+### AG-0192 — 2026-12-26 01:54 UTC — Draft how to show tire images on the landing pages
+
+- Agent / session: Railway agent (Claude), chat session in the Railway dashboard
+- Branch / base / HEAD: `docs/landing-tire-images` from `0732114`, ended at the commit that added this entry
+- Checkpoint / authorisation: documentation only. Sam asked for a draft way to show available tires to a landing visitor without showing tires outside their area, logged to be worked on
+- Scope claimed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, the README document index, `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code, migration or deploy
+- What changed: new plan with a per-visitor-state table, card and picture rules, three build slices and three decisions for Sam
+- Why this is in line with the goals: it follows `ROADMAP.md` 1a, the ban on stock photos and brand marks, and no tracking
+- Files changed: `docs/LANDING_TIRE_IMAGES_PLAN.md` (new), `README.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: code reading of the home and city pages, photo support and offer visibility; `python3 scripts/agent_log_check.py` before the commit
+- Tests: documentation only, so none were run
+- Decisions / approvals: none yet. Building any slice needs Sam's approval
+- Blockers / risks: no real offer exists to show, and prices expire on Sunday night
+- Next action: Sam approves or changes slice 1, the drawn sidewall
+- Snapshot updated: yes
+
+### AG-0193 — 2026-12-26 02:03 UTC — Rework the landing page draft around real example photos
+
+- Agent / session: Railway agent (Claude), chat session in the Railway dashboard
+- Branch / base / HEAD: `docs/landing-tire-images` from `0732114`, following AG-0192, ended at the commit that added this entry
+- Checkpoint / authorisation: documentation only. Sam rejected the drawing in AG-0192 and asked for the reasoning for showing his photos, logged for the next agent
+- Scope claimed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, the README index line, `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code, image files, migration or deploy
+- What changed: the plan was rewritten around real photos shown as examples, with honesty, picture and layout rules and a checklist for the next agent
+- Why this is in line with the goals: examples are labelled as not for sale, so `ROADMAP.md` 1a still holds
+- Files changed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, `README.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: downloaded the five photos of the first shared folder outside the repository and viewed them; read their metadata (phone photos from August 2023, GPS on three); `python3 scripts/agent_log_check.py` before the commit
+- Tests: documentation only, so none were run
+- Decisions / approvals: Sam: real photos, none available, nothing that looks AI-generated, seven folders, not crowded
+- Blockers / risks: six folders not yet shared. This repository is public, so folder links and originals are kept out of it
+- Next action: ask Sam for the other six folders and confirm he may publish the photos
+- Snapshot updated: yes
+
+### AG-0194 — 2026-12-26 02:07 UTC — Make the example photos browsable cards
+
+- Agent / session: Railway agent (Claude), chat session in the Railway dashboard
+- Branch / base / HEAD: `docs/landing-tire-images` from `0732114`, following AG-0193, ended at the commit that added this entry
+- Checkpoint / authorisation: documentation only. Sam asked for wording that does not put drivers off and a feel like searching classifieds
+- Scope claimed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code, image files, migration or deploy
+- What changed: "not for sale" replaced by "Find tires like these" cards with an "Example" tag and a size search button
+- Why this is in line with the goals: no card shows price, place or availability, so `ROADMAP.md` 1a still holds
+- Files changed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: read how `TireMatchPage.jsx` takes values from the address (city only); `python3 scripts/agent_log_check.py` before the commit
+- Tests: documentation only, so none were run
+- Decisions / approvals: Sam: no "not for sale" wording, feel like a classifieds search. Kept the "Example" tag and told him why
+- Blockers / risks: cards without the tag would read as real listings. Six folders not yet shared
+- Next action: ask Sam for the other six folders and confirm he may publish the photos
 - Snapshot updated: yes

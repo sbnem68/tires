@@ -84,6 +84,7 @@ docs/INSTALL_GROWTH_PLAN.md  Install-growth findings, channel routes and deliver
 docs/P0_COMPLETION_PLAN.md   Production, measurement, fulfilment and retention completion plan
 docs/LAUNCH_DECISIONS.md     Owner-confirmed launch decisions, channel order and deployment runbook
 docs/FIRST_SHOP_PLAN.md      What keeps a shop from onboarding, and ten ways to close the first one
+docs/LANDING_TIRE_IMAGES_PLAN.md  Draft: real tire photos as examples on the landing page
 design_guidelines.md     Visual design system
 ```
 
