@@ -13,9 +13,11 @@ Processed here: rotated upright from the phone's EXIF orientation, long edge 760
 | `1.webp` | one tire leaning at an angle on asphalt | `d0c9b67c2d6a` |
 | `2.webp` | a single tire seen from above on paving stones | `2576e8f0ef32` |
 | `3.webp` | a close look along the tread of a tire | `708d38be5bb2` |
+| `4.webp` | a single tire leaning upright on asphalt | `ee27c2704580` |
 
 ## History
 
 | Date (UTC) | Entry | What was done |
 |---|---|---|
 | 2026-12-26 | AG-0195 | Three photos resized, stripped and committed for the landing page's example strip |
+| 2026-12-26 | AG-0208 | Fourth photo added from Google Drive file `goodyear13.jpg`: resized to 760px wide, re-encoded from decoded pixels to WebP, so no EXIF or GPS survives. Read from the source folder with the Drive connection opened this session |
