@@ -49,7 +49,7 @@ export default function HomePage() {
               <h1 className="max-w-2xl text-balance text-[2.1rem] font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]" data-testid="hero-title">
                 Find tire installation in your city
               </h1>
-              <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg">
+              <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg">
                 Tell us your vehicle and tire needs, and a local partner shop in Ontario comes back
                 with one installed price — tires, mounting, balancing, disposal and taxes inside it.
               </p>

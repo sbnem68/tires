@@ -100,9 +100,9 @@
         "why": "Feels modern + engineered without being ‘tech bro’; great for short, confident headlines."
       },
       "body": {
-        "family": "Inter",
+        "family": "IBM Plex Sans",
         "weights": ["400", "500", "600"],
-        "why": "High legibility on mobile; neutral and trustworthy."
+        "why": "Engineered and highly legible at the 13-15px sizes prices and tire sizes are read at, with true tabular figures for prices. Chosen in AG-0200 to replace Inter, which the Impeccable detector flags as over-used; it also matches the IBM Plex Mono already used for data."
       },
       "mono_optional": {
         "family": "IBM Plex Mono",
@@ -112,7 +112,7 @@
     },
     "font_application": {
       "index_css": {
-        "body": "font-family: Inter, ui-sans-serif, system-ui;",
+        "body": "font-family: \"IBM Plex Sans\", ui-sans-serif, system-ui;",
         "headings": "Use Tailwind `font-[600] tracking-tight` + `font-heading` utility if you add it; otherwise apply inline className."
       }
     },
