@@ -107,7 +107,7 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
       ) : (
         <form className="mt-5 space-y-5" onSubmit={submit} noValidate>
           {guidanceNeeded && (
-            <p className="text-sm leading-relaxed text-muted-foreground">Not sure which type you need? Leave tire type on No preference and you will see every type, new and used.</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">Not sure which type you need? Leave tire type on No preference and you will see every type.</p>
           )}
           <TireSizeLookup onJumpToInput={jumpToSizeInput} />
           <div
@@ -179,19 +179,21 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
             </select>
           </div>
           <fieldset data-testid="condition-filter">
-            <legend className={labelClass}>New or used <span className="font-normal text-muted-foreground">(optional)</span></legend>
+            <legend className={labelClass}>Used tires <span className="font-normal text-muted-foreground">(optional)</span></legend>
             <div className="flex flex-wrap gap-4">
               {CONDITION_OPTIONS.map((option) => (
-                <label key={option.value} className="flex min-h-12 cursor-pointer items-center gap-2 text-base">
-                  <input type="checkbox" className="h-5 w-5" data-testid={`condition-${option.value}`}
+                <label key={option.value} className="flex min-h-12 cursor-pointer items-center gap-2.5 text-base font-medium">
+                  <input type="checkbox" className="h-5 w-5 accent-[hsl(var(--t4t-cta))]" data-testid={`condition-${option.value}`}
                     checked={vehicle.conditions.includes(option.value)}
                     onChange={(event) => dispatch({ type: "set-vehicle-field", field: "conditions",
-                      value: event.target.checked ? [...vehicle.conditions, option.value] : vehicle.conditions.filter((v) => v !== option.value) })} />
+                      value: event.target.checked ? [option.value] : [] })} />
                   {option.label}
                 </label>
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">Tick one to see only new or only used tires. Leave both blank to see both.</p>
+            <p className="mt-1 text-sm leading-relaxed text-[hsl(var(--t4t-slate))] text-pretty">
+              New tires are always shown. Tick this to include used sets local shops have on hand — often a lower all-in price.
+            </p>
           </fieldset>
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-relaxed text-muted-foreground">Your progress is saved on this device only. Nothing is submitted.</p>

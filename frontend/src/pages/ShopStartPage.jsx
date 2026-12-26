@@ -74,6 +74,7 @@ export default function ShopStartPage() {
     brand: "",
     brand_tier: "well_known",
     tire_type: "all_season",
+    condition: "new",
     price_all_in: "",
   });
 
@@ -194,7 +195,7 @@ export default function ShopStartPage() {
     try {
       const result = await addOffer(token, {
         ...form,
-        condition: "new",
+        condition: form.condition || "new",
         price_all_in: form.price_all_in.trim(),
       });
       const refreshed = await getShopStart(token);
@@ -383,7 +384,7 @@ export default function ShopStartPage() {
                   />
                 </label>
                 <label className="block text-sm font-medium">
-                  In a normal week, how many sets do you put on?
+                  How many extra sets a week would you like to add?
                   <input
                     className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
                     inputMode="numeric"
@@ -392,6 +393,9 @@ export default function ShopStartPage() {
                     placeholder="10"
                     data-testid="shop-start-wanted-sets"
                   />
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    Or your normal weekly volume — we only use it to show what you keep after our flat fee.
+                  </span>
                 </label>
                 <div className="flex flex-wrap gap-3">
                   <button type="submit" className="t4t-btn-primary t4t-focus" disabled={busy} data-testid="shop-start-numbers-submit">
@@ -408,8 +412,17 @@ export default function ShopStartPage() {
             {beat === 2 && (
               <div className="mt-6 space-y-6" data-testid="shop-start-beat-2">
                 <p className="text-sm text-muted-foreground">
-                  One price, all in — tires, mounting, balancing, disposal and tax. Your first one goes
-                  up as soon as you send it, because you are the one standing behind it.
+                  {view.visibility && view.visibility.showing === false ? (
+                    <>
+                      One price, all in — tires, mounting, balancing, disposal and tax. We’ll hold it ready
+                      while you add the missing detail: {view.visibility.reason}
+                    </>
+                  ) : (
+                    <>
+                      One price, all in — tires, mounting, balancing, disposal and tax. Your first one goes
+                      up as soon as you send it, because you are the one standing behind it.
+                    </>
+                  )}
                 </p>
                 <form className="space-y-3" onSubmit={submitOffer} data-testid="shop-start-offer-form">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -472,6 +485,21 @@ export default function ShopStartPage() {
                         ))}
                       </select>
                     </label>
+                    <label className="block text-sm font-medium">
+                      New or used
+                      <select
+                        className="t4t-focus mt-1 w-full rounded-lg border bg-background p-3"
+                        value={form.condition}
+                        onChange={(event) => setForm({ ...form, condition: event.target.value })}
+                        data-testid="shop-start-condition"
+                      >
+                        <option value="new">New (default)</option>
+                        <option value="used">Used</option>
+                      </select>
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                        Mark Used if listing a used set — drivers who include used tires in search will see it.
+                      </span>
+                    </label>
                   </div>
                   <label className="block text-sm font-medium">
                     All-in price for that {form.package_type === "pair" ? "pair" : "set"}
@@ -497,6 +525,9 @@ export default function ShopStartPage() {
                     </p>
                     <p className="mt-2 font-heading text-lg font-semibold">
                       {view.preview.package_label} — {view.preview.brand} {view.preview.tire_size}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-muted-foreground" data-testid="shop-start-preview-condition">
+                      {view.preview.condition === "used" ? "Used tires" : "New tires"}
                     </p>
                     <p className="mt-1 text-2xl font-bold">{formatPrice(view.preview.price_all_in_cents)} <span className="text-sm font-normal text-muted-foreground">all-in</span></p>
                     <p className="mt-1 text-sm text-muted-foreground">{view.preview.includes.join(" · ")}</p>
@@ -543,6 +574,13 @@ export default function ShopStartPage() {
                     <p className="mt-2 font-heading text-2xl font-bold">
                       {formatPrice(arithmetic.monthly_work_cents)} of work a month
                     </p>
+                    {arithmetic.avg_set_cents > arithmetic.fee_per_set_cents && (
+                      <p className="mt-1 text-sm font-semibold text-foreground" data-testid="shop-start-net-kept">
+                        You keep {formatPrice(arithmetic.avg_set_cents - arithmetic.fee_per_set_cents)} on
+                        every set ({formatPrice(arithmetic.monthly_work_cents - arithmetic.fee_if_all_came_cents)}{" "}
+                        a month if all {arithmetic.sets_per_month} came through us).
+                      </p>
+                    )}
                     <p className="mt-2 text-sm" data-testid="shop-start-fee-note">
                       Our fee is {formatPrice(arithmetic.fee_per_set_cents)} a set —{" "}
                       {formatPrice(arithmetic.fee_if_all_came_cents)} if every one of those came through us.
@@ -554,6 +592,25 @@ export default function ShopStartPage() {
                     You skipped the two questions, so there is no sum to show. Nothing else changes.
                   </p>
                 )}
+                <div className="rounded-2xl border bg-[hsl(var(--t4t-wash-1))] p-5" data-testid="shop-start-terms">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                    Your deal in plain terms
+                  </p>
+                  <p className="mt-2 text-sm font-medium text-foreground">
+                    $0 listing fee · $0 monthly fee · $0 if nobody comes.
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Flat fee only when a driver we bring you actually turns up and gets tires put on:{" "}
+                    <strong>{formatPrice(view.terms?.fee_set_cents ?? 4500)}</strong> per set of four or{" "}
+                    <strong>{formatPrice(view.terms?.fee_pair_cents ?? 2250)}</strong> per pair.
+                  </p>
+                  {view.driver_link && (
+                    <p className="mt-2 text-sm text-muted-foreground" data-testid="shop-start-driver-link">
+                      Your own customer link is always <strong>$0 fee</strong>:{" "}
+                      <span className="break-all font-mono text-xs text-foreground">{view.driver_link}</span>
+                    </p>
+                  )}
+                </div>
                 <div className="rounded-2xl border bg-card p-5">
                   <p className="text-sm text-muted-foreground">
                     Every Monday you get one email: how many drivers asked, and the one tap that keeps your

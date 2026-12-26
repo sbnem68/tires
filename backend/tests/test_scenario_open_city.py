@@ -270,3 +270,19 @@ def test_a_rerun_retires_the_demo_offer_the_real_set_replaced(session, hamilton_
     session.flush()
     assert old.status == "inactive"
     assert sum(o.status == "active" for o in goodyear_offers(session)) == 2
+
+
+def test_run_all_cities_refuses_production_and_seeds_demo_shops_with_links_in_staging(session, monkeypatch):
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    with pytest.raises(scenario.ScenarioError):
+        scenario.run_all_cities(session, count=1)
+
+    monkeypatch.setattr(settings, "APP_ENV", "staging")
+    summary = scenario.run_all_cities(session, count=1, listed_only=True)
+    assert summary["cities_opened"] >= 1
+    assert summary["shops_total"] == summary["cities_opened"]
+    for item in summary["results"]:
+        shop_info = item["shops"][0]
+        assert shop_info["is_demo"] is True
+        assert "/shop/" in shop_info["intake_url"]
+        assert "source=shop_link" in shop_info["driver_url"]

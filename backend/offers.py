@@ -310,7 +310,8 @@ def confirm(session: Session, offer: ShopOffer, via: str, now: Optional[datetime
     offer.price_week_start = week_start(now)
     offer.confirmed_via = via
     if extend_validity:
-        target = week_end(now)
+        rolling = now + timedelta(days=FRESHNESS_WINDOW_DAYS)
+        target = max(week_end(now), rolling)
         if offer.valid_until is None or offer.valid_until < target:
             offer.valid_until = target
     if offer.valid_from is None:

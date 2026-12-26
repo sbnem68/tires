@@ -259,3 +259,39 @@ test("a shop already past the last beat is not asked to save the step again", as
 
   expect(axios.post).not.toHaveBeenCalledWith(`/api/shop/${token}/step`, { step: 5 });
 });
+
+test("a shop can mark its first price as used on beat two instead of being forced to new", async () => {
+  axios.get.mockResolvedValueOnce({ data: startView({ onboarding_step: 2 }) });
+  await render();
+
+  await type("shop-start-size", "205/55R16");
+  await type("shop-start-brand", "Bridgestone");
+  await type("shop-start-condition", "used");
+  await type("shop-start-price", "240");
+  axios.post.mockImplementation((url) => {
+    if (url.endsWith("/offers")) {
+      return Promise.resolve({ data: { message: "That is your first price, and it is showing to drivers now.", went_live: true } });
+    }
+    return Promise.resolve({ data: { onboarding_step: 3 } });
+  });
+  axios.get.mockResolvedValueOnce({ data: startView({ onboarding_step: 3 }) });
+  await click("shop-start-offer-submit");
+
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/offers`, expect.objectContaining({ condition: "used" }));
+});
+
+test("beat four always shows the plain fee terms and free customer link even when numbers were skipped", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: startView({
+      onboarding_step: 4,
+      driver_link: "https://tires4today.ca/tire-match?city=ottawa&shop=bytown&source=shop_link",
+      terms: { fee_set_cents: 4500, fee_pair_cents: 2250, listing_fee_cents: 0, monthly_fee_cents: 0, own_link_fee_cents: 0 },
+    }),
+  });
+  axios.post.mockResolvedValue({ data: { onboarding_step: 5 } });
+  await render();
+
+  expect(container.querySelector('[data-testid="shop-start-terms"]').textContent).toContain("$0 listing fee");
+  expect(container.querySelector('[data-testid="shop-start-terms"]').textContent).toContain("$45");
+  expect(container.querySelector('[data-testid="shop-start-driver-link"]').textContent).toContain("source=shop_link");
+});

@@ -318,3 +318,16 @@ test("nothing is issued until the operator presses the second time", async () =>
   expect(adminIssueIntakeLinks.mock.calls.every(([, options]) => options.confirm === false)).toBe(true);
   expect(q('[data-testid="admin-shops-issue-preview"]')).toBeNull();
 });
+
+test("a live shop already showing prices without a link is not bucketed as blocked under No link yet", async () => {
+  adminListShops.mockResolvedValueOnce({
+    shops: [
+      { ...SHOP, id: "shop-live", status: "active", showing: 2, has_intake_link: false, intake_url: null },
+    ],
+    count: 1,
+  });
+  await render();
+  // The count is the first thing inside each bucket button, so read it rather than the label.
+  expect(q('[data-testid="admin-shops-bucket-no_link"]').textContent.startsWith("0")).toBe(true);
+  expect(q('[data-testid="admin-shops-bucket-live"]').textContent.startsWith("1")).toBe(true);
+});

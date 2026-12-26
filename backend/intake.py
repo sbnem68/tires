@@ -254,6 +254,26 @@ def intake_url(shop: Shop, anchor: str = "") -> str:
     return intake_url_for_token(shop.intake_token or "", anchor)
 
 
+def driver_url(shop: Shop, city: Optional[City]) -> str:
+    """The shop's own free driver link: opens Tire Match in its city with its offers first and $0 fee."""
+    if not shop.slug or city is None or not city.slug:
+        return ""
+    base = notifications.public_app_url()
+    path = f"/tire-match?city={city.slug}&shop={shop.slug}&source=shop_link"
+    return f"{base}{path}" if base else path
+
+
+def _terms(shop: Shop) -> dict:
+    """The commercial deal, always returned from the shop's own row so no screen invents a figure."""
+    return {
+        "fee_set_cents": int(getattr(shop, "referral_fee_set_cents", 4500) or 4500),
+        "fee_pair_cents": int(getattr(shop, "referral_fee_pair_cents", 2250) or 2250),
+        "listing_fee_cents": 0,
+        "monthly_fee_cents": 0,
+        "own_link_fee_cents": 0,
+    }
+
+
 def set_reminders(session: Session, shop: Shop, opt_in: bool) -> dict:
     """The on/off switch. Reminders only - the weekly numbers email is not marketing and stays."""
     shop.nudge_opt_in = bool(opt_in)
@@ -442,6 +462,8 @@ def start_view(session: Session, shop: Shop) -> dict:
             "showing": offer_rules.shop_visibility_reason(shop) is None,
             "reason": offer_rules.shop_visibility_reason(shop),
         },
+        "driver_link": driver_url(shop, city),
+        "terms": _terms(shop),
         "can_add": EDITABLE_FIELDS,
     }
 
@@ -495,6 +517,8 @@ def shop_view(session: Session, shop: Shop) -> dict:
         # What the listing did for the shop recently. Two numbers, not a dashboard: this is the reason
         # to keep answering, and the shop should not have to wait for an email to see it.
         "week": receipt.week_numbers(session, shop),
+        "driver_link": driver_url(shop, city),
+        "terms": _terms(shop),
         "can_add": EDITABLE_FIELDS,
     }
 
@@ -673,6 +697,11 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
     `_validate`, so nothing can be saved that the operator would have had to fix.
     """
     values = values_from_body(body)
+    # A shop explicitly marking an offer as used on its own private link is telling us it stocks
+    # used tires; enable the flag instead of rejecting the form behind a separate profile checkbox.
+    if values.get("condition") == "used" and not shop.sells_used_tires:
+        shop.sells_used_tires = True
+        session.flush()
     _validate(session, shop, values)
     _check_capacity(session, shop, values["package_type"])
     opening = not any(o.status in SLOT_HOLDING_STATUSES for o in shop_offers(session, shop))

@@ -37,7 +37,7 @@ const NEEDS = [
     key: "no_link",
     label: "No link yet",
     why: "Nobody can add or change a price until the shop has its link.",
-    test: (shop) => !shop.has_intake_link,
+    test: (shop) => !shop.has_intake_link && !(shop.showing > 0),
   },
   {
     key: "no_capacity",

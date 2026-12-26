@@ -449,3 +449,36 @@ test("a blank phone number does not open the form, because it blocks nothing", a
   // The field is still there to fill in when the shop chooses to.
   expect(container.querySelector('[data-testid="shop-details-phone"]')).not.toBeNull();
 });
+
+test("a used offer carries a Used badge and Add a size explains how to mark used sets", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      offers: [offer({ id: "u1", condition: "used", brand: "Bridgestone", price_all_in_cents: 24000 })],
+    }),
+  });
+  await render();
+
+  expect(container.querySelector('[data-testid="shop-offer-used-u1"]').textContent).toBe("Used");
+  await click("shop-add-open");
+  const select = container.querySelector('[data-testid="shop-add-condition"]');
+  expect(select.value).toBe("new");
+  expect(container.querySelector('[data-testid="shop-add-condition-help"]').textContent).toContain("Mark Used");
+
+  await click("shop-details-toggle");
+  expect(container.querySelector('[data-testid="shop-details-used"]')).not.toBeNull();
+});
+
+test("shows the shop's free customer link and plain commercial terms without developer field lists", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      driver_link: "https://tires4today.ca/tire-match?city=ottawa&shop=bytown&source=shop_link",
+      terms: { fee_set_cents: 4500, fee_pair_cents: 2250, listing_fee_cents: 0, monthly_fee_cents: 0, own_link_fee_cents: 0 },
+    }),
+  });
+  await render();
+
+  expect(container.querySelector('[data-testid="shop-driver-link-card"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-driver-link-url"]').textContent).toContain("source=shop_link");
+  expect(container.querySelector('[data-testid="shop-terms-line"]').textContent).toContain("$45");
+  expect(text()).not.toContain("Fields we accept");
+});

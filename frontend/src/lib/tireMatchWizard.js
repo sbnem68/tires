@@ -69,15 +69,15 @@ export const TIRE_TYPE_OPTIONS = [
   { value: "summer", label: "Summer" },
   { value: "performance", label: "Performance" },
 ];
+// Most partner shops stock new tires, so searches show new tires by default.
+// Drivers opt in to include used tires alongside new ones rather than picking "New" explicitly.
 export const CONDITION_OPTIONS = [
-  { value: "new", label: "New" },
-  { value: "used", label: "Used" },
+  { value: "used", label: "Also include used tires in my search" },
 ];
-// One box ticked filters to that condition; none or both ticked shows new and used alike.
+// Unchecked -> "new" (new tires only). Checked ("used") -> "" (both new and used included).
 export const conditionFilter = (conditions) => {
   const list = Array.isArray(conditions) ? conditions : [];
-  const hasNew = list.includes("new"), hasUsed = list.includes("used");
-  return hasNew === hasUsed ? "" : hasNew ? "new" : "used";
+  return list.includes("used") ? "" : "new";
 };
 export const TIRE_TYPES = TIRE_TYPE_OPTIONS.map((option) => option.value);
 

@@ -646,21 +646,19 @@ test("the step asks for a tire size and type only, with no condition or vehicle 
   expect(typeSelect.value).toBe("any");
 });
 
-test("new and used are optional check boxes, kept apart from the tire type list", async () => {
+test("used tires are a single optional opt-in check box, with no redundant New box", async () => {
   await renderPage();
   await goToNeedStep();
   await click('[data-testid="need-option-buy_2"] input');
   await click('[data-testid="continue-need"]');
-  const newBox = container.querySelector('[data-testid="condition-new"]');
+  expect(container.querySelector('[data-testid="condition-new"]')).toBeNull();
   const usedBox = container.querySelector('[data-testid="condition-used"]');
-  expect(newBox.checked).toBe(false);
+  expect(usedBox).not.toBeNull();
   expect(usedBox.checked).toBe(false);
   await click('[data-testid="condition-used"]');
   expect(readWizardProgress().vehicle.conditions).toEqual(["used"]);
-  await click('[data-testid="condition-new"]');
-  expect(readWizardProgress().vehicle.conditions).toEqual(["new", "used"]);
   await click('[data-testid="condition-used"]');
-  expect(readWizardProgress().vehicle.conditions).toEqual(["new"]);
+  expect(readWizardProgress().vehicle.conditions).toEqual([]);
 });
 
 test("changing to repair does not allow saved tire details to bypass its approved path", async () => {
@@ -745,7 +743,7 @@ test("21. Step 5 asks the matcher with the driver's size, need, budget cap and t
 
   expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 5 of 6");
   expect(get).toHaveBeenCalledWith("/api/public/offers", expect.objectContaining({
-    params: { city: "ottawa", need: "buy_4_tires", size: "205/55R16", max_price: 800 },
+    params: { city: "ottawa", need: "buy_4_tires", size: "205/55R16", condition: "new", max_price: 800 },
   }));
   expect(container.querySelector('[data-testid="offer-card"]').textContent).toContain("$570");
   expect(container.querySelector('[data-testid="offer-card"]').textContent).toContain("ABC Auto");
@@ -1051,4 +1049,21 @@ test("Step 3 makes clear the driver must type the size in the box to continue, e
   // Typing a valid size switches the badge to Ready to save.
   await setValue("#wizard-tire-size", "225/65R17");
   expect(container.querySelector('[data-testid="size-ready-badge"]').textContent).toContain("Ready to save");
+});
+
+test("21b. Ticking Include used tires omits the condition filter so both new and used offers match", async () => {
+  const get = jest.spyOn(axios, "get").mockResolvedValue({ data: { offers: [OFFER] } });
+  await goToVehicleStep();
+  await click('[data-testid="condition-used"]');
+  await setValue("#wizard-tire-size", "205/55R16");
+  await click('[data-testid="vehicle-step"] button[type="submit"]');
+  await click('[data-testid="continue-vehicle"]');
+  await click('[data-testid="priority-lowest_price"] input');
+  await click('[data-testid="budget-600_800"] input');
+  await click('[data-testid="urgency-today"] input');
+  await click('[data-testid="continue-preferences"]');
+
+  const params = get.mock.calls[0][1].params;
+  expect(params).not.toHaveProperty("condition");
+  get.mockRestore();
 });
