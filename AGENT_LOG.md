@@ -7924,7 +7924,7 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 ### AG-0196 — 2026-12-26 02:44 UTC — Record the confirmed photo permission and the merge
 
 - Agent / session: Perplexity Computer, `/root`, this thread
-- Branch / base / HEAD: `docs/photo-permission-record` from `main` at `249b30c`; claim committed first, this entry follows
+- Branch / base / HEAD: `docs/photo-permission-record` from `main` at `249b30c`; claim committed first, this entry follows, and the branch merges to `main` as pull request #66 at Sam's word, so this record reaches `main` rather than sitting in a draft
 - Checkpoint / authorisation: Sam said "Merge the draft pull request once the photo permission is confirmed". Asked which permission, he answered **"Yes, I confirm"** to taking the photos or holding permission to publish them, so both conditions were met and pull request #65 was merged. That authorisation covers the merge; it does not cover a deploy, and none was run by hand
 - Scope claimed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `docs/LANDING_TIRE_IMAGES_PLAN.md`. Documentation only - no product code, image file, migration or deploy
 - What changed: the plan's open question about permission is answered and marked confirmed, the merge is recorded in the plan's build section, and this entry records the merge. `AGENT_LOG.md`'s status snapshot and `WORKSPACE_STATE.md` carry the same facts
