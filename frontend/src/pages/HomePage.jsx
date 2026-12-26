@@ -2,6 +2,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { ArrowRight, CircleCheck, MapPin, Receipt, ShieldCheck, Wrench } from "lucide-react";
 import { StatusBadge } from "@/components/site/CitySelector";
 import ExampleTires from "@/components/site/ExampleTires";
+import HeroShot from "@/components/site/HeroShot";
 import { PageShell, useCarry } from "@/components/site/PageShell";
 import { Faq, HowItWorks } from "@/components/site/Sections";
 import { Seo } from "@/components/site/Seo";
@@ -62,10 +63,12 @@ export default function HomePage() {
                   Choose your city
                 </button>
                 {/* The live cities, one tap away. Choosing a city is the only gate on this page, so
-                    it should not require opening a menu to find out which ones exist. */}
+                    it should not require opening a menu to find out which ones exist. On a phone the
+                    label takes its own line so the chips sit together rather than one being stranded
+                    beside the button. */}
                 {!loading && openCities.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2" data-testid="home-quick-cities">
-                    <span className="text-sm text-[hsl(var(--t4t-slate))]">or start in</span>
+                    <span className="w-full text-sm text-[hsl(var(--t4t-slate))] sm:w-auto">or start in</span>
                     {openCities.map((city) => (
                       <Link
                         key={city.slug}
@@ -86,26 +89,34 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* The price promise, itemised. Four lines, one number — the shape of the quote itself. */}
+            {/* A real set, turning through Sam's own photographs. A driver with a tire problem needs
+                to see a tire to believe the site is about their problem, and on a phone this is now
+                the first picture on the page rather than one that waited below the fold. */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl bg-card p-6">
-                <p className="text-sm font-semibold text-foreground">One price, all of this included</p>
-                <ul className="mt-4 divide-y divide-[hsl(var(--t4t-hairline))]" data-testid="home-included-list">
-                  {INCLUDED.map(({ icon: Icon, label }) => (
-                    <li key={label} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--t4t-surface-2))]">
-                        <Icon className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                      </span>
-                      <span className="text-sm text-foreground">{label}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-4 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
-                  Nothing is added at the counter. The number you accept is the number you pay the shop.
-                </p>
-              </div>
+              <HeroShot />
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* The price promise, itemised, kept immediately under the hero so the number a driver is asked
+          to accept still reads as one number covering the whole job. */}
+      <section className="t4t-container pt-4 sm:pt-6" data-testid="home-included" aria-labelledby="included-title">
+        <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6">
+          <h2 id="included-title" className="text-base font-semibold text-foreground">One price, all of this included</h2>
+          <ul className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-included-list">
+            {INCLUDED.map(({ icon: Icon, label }) => (
+              <li key={label} className="flex items-center gap-3 py-2">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--t4t-surface-2))]">
+                  <Icon className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                </span>
+                <span className="text-sm text-foreground">{label}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
+            Nothing is added at the counter. The number you accept is the number you pay the shop.
+          </p>
         </div>
       </section>
 
