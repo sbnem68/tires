@@ -15,9 +15,8 @@ export const HowItWorks = () => {
   return (
     <section className="t4t-container py-12 sm:py-16" data-testid="how-it-works-section" aria-labelledby="how-it-works-title">
       <div className="max-w-2xl">
-        <p className="t4t-eyebrow">The process</p>
-        <h2 id="how-it-works-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">How it works</h2>
-        <p className="mt-2 text-base text-[hsl(var(--t4t-slate))]">
+        <h2 id="how-it-works-title" className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">How it works</h2>
+        <p className="mt-2 text-pretty text-base text-[hsl(var(--t4t-slate))]">
           Four steps, about two minutes of your time. Only the last one asks for a name.
         </p>
       </div>
@@ -32,12 +31,12 @@ export const HowItWorks = () => {
               <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))]">
                 <Icon className="h-5 w-5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
               </span>
-              <span className="t4t-price text-sm font-semibold text-muted-foreground/70">
+              <span className="t4t-price text-sm font-semibold text-muted-foreground">
                 {String(index + 1).padStart(2, "0")}
               </span>
             </div>
-            <h3 className="mt-5 text-base font-semibold leading-snug">{title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">{desc}</p>
+            <h3 className="mt-5 text-balance text-base font-semibold leading-snug">{title}</h3>
+            <p className="mt-2 text-pretty text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">{desc}</p>
             {/* The first step is the one the driver takes, so it carries the action rather than
                 describing it. The carried search keeps the city they were already looking at. */}
             {index === 0 && (
@@ -94,8 +93,7 @@ export const Faq = () => (
   <section className="t4t-container pb-4 pt-2 sm:pb-8" data-testid="faq-section" aria-labelledby="faq-title">
     <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
       <div className="lg:col-span-4">
-        <p className="t4t-eyebrow">Straight answers</p>
-        <h2 id="faq-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Common questions</h2>
+        <h2 id="faq-title" className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">Common questions</h2>
         <p className="mt-3 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
           If something is not covered here, reply to any message from us and a person answers it.
         </p>
