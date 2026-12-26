@@ -243,6 +243,14 @@ frames. Every file in each folder was first matched against the three pictures a
 repeats another. The order still holds - a whole tire first, then tread, then the set together, then a detail -
 and the two single-photo cards cannot rotate because their folders hold exactly one photograph each.
 
+Sam settled the remaining question on 2026-12-26 (AG-0210): every photograph he has supplied is of a set
+that was sold, and the pictures are there as an incentive - what a driver could expect - not as an offer.
+A shop's similar set is what the search turns up if any applies, which is what keeps the page useful rather
+than a catalogue. So any of those photographs may join a set's rotation. What bounds it is weight, not
+permission: each card stops at six photographs, because every frame on a card is an image a phone may
+download, and six keeps one card under roughly a megabyte while still turning through six different views
+of the same set.
+
 ## Rules this changes
 
 `design_guidelines.md` asks for no stock photos, no tire brand marks and minimal images. These are not stock

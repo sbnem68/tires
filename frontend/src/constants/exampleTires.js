@@ -23,6 +23,8 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/bridgestone-dueler-225-65r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above, lying on asphalt" },
       { src: "/examples/bridgestone-dueler-225-65r17/3.webp", width: 760, height: 1013, alt: "Four tires leaning together on asphalt in sunlight" },
       { src: "/examples/bridgestone-dueler-225-65r17/4.webp", width: 760, height: 1013, alt: "A single tire leaning on asphalt with its shadow beside it" },
+      { src: "/examples/bridgestone-dueler-225-65r17/5.webp", width: 760, height: 1013, alt: "A close look along the tread of a tire" },
+      { src: "/examples/bridgestone-dueler-225-65r17/6.webp", width: 760, height: 1013, alt: "Several tires stacked and leaning on asphalt" },
     ],
   },
   {
@@ -33,6 +35,8 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/goodyear-fuelmax-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on paving stones" },
       { src: "/examples/goodyear-fuelmax-225-55r17/3.webp", width: 760, height: 1013, alt: "A close look along the tread of a tire" },
       { src: "/examples/goodyear-fuelmax-225-55r17/4.webp", width: 760, height: 1013, alt: "One tire leaning upright on asphalt in daylight" },
+      { src: "/examples/goodyear-fuelmax-225-55r17/5.webp", width: 760, height: 1013, alt: "The edge of a tire showing tread and sidewall" },
+      { src: "/examples/goodyear-fuelmax-225-55r17/6.webp", width: 760, height: 1013, alt: "Several tires stacked with their treads showing" },
     ],
   },
   {
@@ -43,6 +47,8 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/turanza-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on asphalt" },
       { src: "/examples/turanza-225-55r17/3.webp", width: 760, height: 1013, alt: "Tires standing against the door of a garage" },
       { src: "/examples/turanza-225-55r17/4.webp", width: 760, height: 1013, alt: "One tire at an angle on gravel, tread and sidewall showing" },
+      { src: "/examples/turanza-225-55r17/5.webp", width: 760, height: 1013, alt: "One tire standing upright on gravel" },
+      { src: "/examples/turanza-225-55r17/6.webp", width: 760, height: 1013, alt: "Several tires stacked against a wall" },
     ],
   },
   {
@@ -53,6 +59,8 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/jan17-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on asphalt" },
       { src: "/examples/jan17-225-55r17/3.webp", width: 760, height: 1013, alt: "Four tires stacked and leaning on a driveway" },
       { src: "/examples/jan17-225-55r17/4.webp", width: 760, height: 1013, alt: "A single tire leaning on asphalt in daylight" },
+      { src: "/examples/jan17-225-55r17/5.webp", width: 760, height: 1013, alt: "Several tires stacked at an angle on asphalt" },
+      { src: "/examples/jan17-225-55r17/6.webp", width: 760, height: 1013, alt: "A close look along the tread of a tire" },
     ],
   },
   {
