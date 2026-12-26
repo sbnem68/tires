@@ -136,9 +136,21 @@
     animation: t4t-sheen 1.4s linear infinite;
 }
 
+/* The landing page's example strip steps one card at a time. A short fade keeps the change from
+   snatching at the eye; nothing moves position. */
+@keyframes t4t-example-step {
+    from { opacity: 0.5; }
+    to { opacity: 1; }
+}
+
+.t4t-example-step {
+    animation: t4t-example-step 420ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .t4t-skeleton { animation: none; }
     .t4t-btn-primary svg { transition: none; }
+    .t4t-example-step { animation: none; }
 }
 
 /* Very subtle grain, hero background only. */

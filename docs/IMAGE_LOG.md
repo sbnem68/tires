@@ -15,6 +15,24 @@ What every agent has done about pictures, folder by folder. Read it before addin
 | Drive folder | Drive id | Files | Status | Destination |
 |---|---|---|---|---|
 | `22555r17 efficient grip pop` | `11DDr6cWxb_DgQYTSKJpCBRAc71zQpMTz` | 5 of 5 used | PLACED (AG-0191) | `backend/demo_photos/goodyear-efficientgrip-performance-225-55r17/` |
+| `Goodyear 20555r16` | not recorded in this public repository | 1 of 1 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/goodyear-205-55r16/` |
+| `Bridge22565r17hl400` | not recorded in this public repository | 3 of 7 used, 1 video skipped | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/bridgestone-dueler-225-65r17/` |
+| `Goodfuelmax2255517` | not recorded in this public repository | 3 of 16 used, 2 videos skipped | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/goodyear-fuelmax-225-55r17/` |
+| `Efficient grip` | not recorded in this public repository | 1 of 1 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/efficient-grip/` |
+| `Turanza22555r17` | not recorded in this public repository | 3 of 10 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/turanza-225-55r17/` |
+| `jan17 22555R17` | not recorded in this public repository | 3 of 6 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/jan17-225-55r17/` |
+| `22555r17 efficient grip pop` | `11DDr6cWxb_DgQYTSKJpCBRAc71zQpMTz` | 5 used on offers, 3 again on the landing page | PLACED (AG-0191, AG-0195) | `backend/demo_photos/...` and `frontend/public/examples/efficientgrip-225-55r17/` |
+
+## Landing page folders
+
+All seven folders now have a presence on the landing page: one card each in the example strip in
+`frontend/src/components/site/ExampleTires.jsx`, described in
+[`LANDING_TIRE_IMAGES_PLAN.md`](LANDING_TIRE_IMAGES_PLAN.md). Built by AG-0195.
+
+- The copies served are resized and stripped; no original is in this repository.
+- Which photo leads each set, and why, is recorded in that folder's own log.
+- `Efficient grip` states no size in its folder name, so its card carries none and it never leads the
+  strip. Ask Sam for the size before adding one.
 
 ## Fake pictures
 
@@ -53,11 +71,20 @@ Reviewed 2026-12-26 (AG-0191).
 | `docs/recovery-screenshots` | KEEP (evidence screenshots) | 8 | [log](recovery-screenshots/IMAGE_LOG.md) |
 | `frontend` | NO IMAGE FILES | 0 | this file |
 | `frontend/plugins/health-check` | NO IMAGE FILES | 0 | this file |
-| `frontend/public` | NO IMAGE FILES | 0 | this file |
+| `frontend/public` | REAL PHOTOS under `examples/` | 0 | this file |
+| `frontend/public/examples` | REAL PHOTOS (copies for the landing page) | 0 | this file |
+| `frontend/public/examples/goodyear-205-55r16` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/goodyear-205-55r16/IMAGE_LOG.md) |
+| `frontend/public/examples/bridgestone-dueler-225-65r17` | REAL PHOTOS, LANDING EXAMPLES | 3 | [log](../frontend/public/examples/bridgestone-dueler-225-65r17/IMAGE_LOG.md) |
+| `frontend/public/examples/goodyear-fuelmax-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 3 | [log](../frontend/public/examples/goodyear-fuelmax-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/efficient-grip` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/efficient-grip/IMAGE_LOG.md) |
+| `frontend/public/examples/turanza-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 3 | [log](../frontend/public/examples/turanza-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/jan17-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 3 | [log](../frontend/public/examples/jan17-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/efficientgrip-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 3 | [log](../frontend/public/examples/efficientgrip-225-55r17/IMAGE_LOG.md) |
 | `frontend/src` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/components/admin` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/components/site` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/components/ui` | NO IMAGE FILES | 0 | this file |
+| `frontend/src/constants` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/constants/testIds` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/context` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/hooks` | NO IMAGE FILES | 0 | this file |

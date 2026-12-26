@@ -1,0 +1,77 @@
+/**
+ * The example tire sets shown on the landing page.
+ *
+ * Every set is a real photograph Sam took of real tires, from one folder of his. None of them is for
+ * sale and none is claimed to be in stock; they show a driver the kind of set the site can look for.
+ * The size comes from the name Sam gave the folder and is only written when that name states it - a
+ * guessed size on a card is exactly the invented number the copy rules forbid. The set named only
+ * "Efficient grip" therefore carries no size.
+ *
+ * The files live under `public/examples/<id>/`. They are resized, re-encoded copies: no original is in
+ * this repository, and re-encoding from decoded pixels strips the GPS coordinates the phone wrote.
+ * Provenance for every folder is in `docs/IMAGE_LOG.md`.
+ *
+ * Order here is the order the plan of record reads them in; the page rotates the order by date, so
+ * what leads on any given day differs. Nothing in this file may state condition, price, stock or tread.
+ */
+export const EXAMPLE_TIRES = [
+  {
+    id: "bridgestone-dueler-225-65r17",
+    size: "225/65R17",
+    photos: [
+      { src: "/examples/bridgestone-dueler-225-65r17/1.webp", width: 760, height: 1013, alt: "One tire standing upright on asphalt with trees behind it" },
+      { src: "/examples/bridgestone-dueler-225-65r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above, lying on asphalt" },
+      { src: "/examples/bridgestone-dueler-225-65r17/3.webp", width: 760, height: 1013, alt: "Four tires leaning together on asphalt in sunlight" },
+    ],
+  },
+  {
+    id: "goodyear-fuelmax-225-55r17",
+    size: "225/55R17",
+    photos: [
+      { src: "/examples/goodyear-fuelmax-225-55r17/1.webp", width: 760, height: 1013, alt: "One tire leaning at an angle on asphalt" },
+      { src: "/examples/goodyear-fuelmax-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on paving stones" },
+      { src: "/examples/goodyear-fuelmax-225-55r17/3.webp", width: 760, height: 1013, alt: "A close look along the tread of a tire" },
+    ],
+  },
+  {
+    id: "turanza-225-55r17",
+    size: "225/55R17",
+    photos: [
+      { src: "/examples/turanza-225-55r17/1.webp", width: 760, height: 1013, alt: "Two tires leaning together on asphalt" },
+      { src: "/examples/turanza-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on asphalt" },
+      { src: "/examples/turanza-225-55r17/3.webp", width: 760, height: 1013, alt: "Tires standing against the door of a garage" },
+    ],
+  },
+  {
+    id: "jan17-225-55r17",
+    size: "225/55R17",
+    photos: [
+      { src: "/examples/jan17-225-55r17/1.webp", width: 760, height: 1013, alt: "A row of tires leaning outside on gravel in sunlight" },
+      { src: "/examples/jan17-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on asphalt" },
+      { src: "/examples/jan17-225-55r17/3.webp", width: 760, height: 1013, alt: "Four tires stacked and leaning on a driveway" },
+    ],
+  },
+  {
+    id: "efficientgrip-225-55r17",
+    size: "225/55R17",
+    photos: [
+      { src: "/examples/efficientgrip-225-55r17/1.webp", width: 760, height: 1013, alt: "One whole tire at an angle, tread and sidewall showing" },
+      { src: "/examples/efficientgrip-225-55r17/2.webp", width: 760, height: 1013, alt: "A close look along the tread of a tire" },
+      { src: "/examples/efficientgrip-225-55r17/3.webp", width: 760, height: 1013, alt: "A set of tires standing in a line outdoors" },
+    ],
+  },
+  {
+    id: "goodyear-205-55r16",
+    size: "205/55R16",
+    photos: [
+      { src: "/examples/goodyear-205-55r16/1.webp", width: 760, height: 1013, alt: "Four tires leaning in a row on gravel beside a fence" },
+    ],
+  },
+  {
+    id: "efficient-grip",
+    size: null,
+    photos: [
+      { src: "/examples/efficient-grip/1.webp", width: 760, height: 1013, alt: "Four tires leaning in a row on gravel under a clear sky" },
+    ],
+  },
+];
