@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-26 01:54 by AG-0191 (**a draft for showing tires on the landing pages is in `docs/LANDING_TIRE_IMAGES_PLAN.md`, to be worked on.** A drawn sidewall everywhere; up to three shop photos only on an open city with live offers. Nothing is built or approved; documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 01:40 by AG-0190 (**the first-shop plan was double-checked and corrected.** A fresh production database would have no city open to driver requests and nothing supported can open one; prices entered or confirmed in the shop's link expire on Sunday night, not after seven days; no driver's request is ever tied to a shop's link. Documents only, on branch `docs/first-shop-plan-corrections`)
 - Updated (UTC): 2026-12-26 01:17 by AG-0189 (**what keeps a shop from onboarding, and ten ways to close the first one, are written up in `docs/FIRST_SHOP_PLAN.md`.** The launch blockers are that the live site runs as staging with console email and `tires4today.ca` publishes a null MX, so `sam@tires4today.ca` cannot receive. Planning only, on branch `docs/first-shop-plan`; no product code, deploy, migration or hosted data changed)
 - Updated (UTC): 2026-12-17 16:55 by AG-0188 (**the owner answers are recorded as a launch decision record and runbook.** Sam answered the section 11 inputs: DNS changes by Sam, a separate Supabase database on Railway, `.ca` or `.com` sending domain, local tax treatment, Sam as owner, $150–$200 monthly spend, zero active channels, Saturday business hours ending 13:45, three-bay shop capacity, delegated copy and a best-practice deployment. `docs/LAUNCH_DECISIONS.md` records the decisions, the chosen defaults, the campaign order and the exact launch sequence. No production database, Railway service, DNS record, mailbox, deploy or migration was created; no secret was written)
@@ -391,7 +392,6 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0191 | Railway agent (Claude), chat session | Planning only: `docs/LANDING_TIRE_IMAGES_PLAN.md`, README index, log and state file. No product code | `docs/landing-tire-images` | 2026-12-26 01:54 | in progress |
 | AG-0184 | Perplexity Computer `/root` | The Facebook-seller distinction on the prospect call list: `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx`, their tests and the handoff log. No database write, no deploy | `main` | 2026-12-13 19:05 | this commit |
 | AG-0183 | Perplexity Computer `/root` | Handoff record for the paused Facebook prospect-onboarding slice: the existing `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx` and `backend/tests/test_checkpoint8_prospects.py` edits, the read-only Supabase measurements, the Ontario Facebook scan counts, and the next action. No database write, no deploy | `main` | 2026-12-13 18:45 | handoff, this commit |
 | AG-0182 | Perplexity Computer `/root` | A documentation sync on Sam's "update the logs and repository": the `WORKSPACE_STATE.md` baseline, test and deploy bullets plus its Railway re-measurement, the README and ROADMAP checkpoint tables, ROADMAP's current-checkpoint paragraph, `CHECKPOINTS.md` row 8, `plan.md`'s CP8 line, an `AGENT_PROGRESS.md` narrative for AG-0159 to AG-0181, and this entry. Documents only - no product code | `main` | 2026-12-13 12:40 | done, this commit |
@@ -7832,4 +7832,20 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: none. Whether a confirmation should last seven days or the reminder should move is Sam's call
 - Blockers / risks: `tires4today.ca` answered 502 for about a minute after #60 merged, then recovered
 - Next action: Sam reviews the corrected plan and picks the first city
+- Snapshot updated: yes
+
+### AG-0191 — 2026-12-26 01:54 UTC — Draft how to show tire images on the landing pages
+
+- Agent / session: Railway agent (Claude), chat session in the Railway dashboard
+- Branch / base / HEAD: `docs/landing-tire-images` from `0732114`, ended at the commit that added this entry
+- Checkpoint / authorisation: documentation only. Sam asked for a draft way to show available tires to a landing visitor without showing tires outside their area, logged to be worked on
+- Scope claimed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, the README document index, `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code, migration or deploy
+- What changed: new plan with a per-visitor-state table, card and picture rules, three build slices and three decisions for Sam
+- Why this is in line with the goals: it follows `ROADMAP.md` 1a, the ban on stock photos and brand marks, and no tracking
+- Files changed: `docs/LANDING_TIRE_IMAGES_PLAN.md` (new), `README.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: code reading of the home and city pages, photo support and offer visibility; `python3 scripts/agent_log_check.py` before the commit
+- Tests: documentation only, so none were run
+- Decisions / approvals: none yet. Building any slice needs Sam's approval
+- Blockers / risks: no real offer exists to show, and prices expire on Sunday night
+- Next action: Sam approves or changes slice 1, the drawn sidewall
 - Snapshot updated: yes
