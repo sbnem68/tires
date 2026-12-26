@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 import emails
 import notifications
 import offers as offer_rules
-from models import BUDGETS, CONTACT_METHODS, City, Lead, LeadEvent, PRIORITIES, ShopOffer, URGENCIES
+from models import BUDGETS, CONTACT_METHODS, City, Lead, LeadEvent, PRIORITIES, Shop, ShopOffer, URGENCIES
 
 NEED_LABELS = {
     "buy_2": "Buy 2 tires",
@@ -282,10 +282,20 @@ def create_lead(session: Session, payload: dict, now: Optional[datetime] = None)
     snapshot = v["selected_offer_snapshot"]
     offer = v["selected_offer"]
 
+    # Drivers who arrive via a shop's own customer link (`source=shop_link` + `shop=<slug>`) belong
+    # to that shop and are never billed as a Tires4Today referral when installed at that shop.
+    linked_shop = None
+    if (attribution.get("source") or "").strip().lower() == "shop_link" and attribution.get("shop"):
+        linked_shop = session.scalar(
+            select(Shop).where(Shop.slug == attribution["shop"].strip().lower())
+        )
+    lead_origin = "shop_organic" if linked_shop is not None else "tires4today"
+
     lead = Lead(
         idempotency_key=v["idempotency_key"],
         status="new",
-        lead_origin="tires4today",
+        lead_origin=lead_origin,
+        shop_link_shop_id=linked_shop.id if linked_shop is not None else None,
         is_demo=bool(offer and offer.shop.is_demo),
         requested_city_id=v["city"].id,
         landing_city_id=v["landing_city_id"] or v["city"].id,

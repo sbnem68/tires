@@ -178,9 +178,20 @@ def send(session: Session, kind: str, *, subject: str, body: str, to: Optional[s
 
     duplicate = _existing(session, kind, dedupe_key)
     if duplicate is not None:
-        return {"id": str(duplicate.id), "ok": duplicate.status == "sent", "deduped": True,
-                "status": duplicate.status, "transport": duplicate.transport,
-                "to": duplicate.to_address, "kind": kind, "error": duplicate.error}
+        current_transport = notifications.transport_name()
+        # A message that actually went out on the current transport (or on real SMTP) is a true
+        # duplicate. A prior attempt that was held/failed/skipped, or logged only to console before
+        # SMTP was turned on, must not permanently block delivery: keep the old row for the audit
+        # trail, release its dedupe key, and send cleanly.
+        blocks = duplicate.status == "sent" and (
+            duplicate.transport == "smtp" or current_transport != "smtp"
+        )
+        if blocks:
+            return {"id": str(duplicate.id), "ok": duplicate.status == "sent", "deduped": True,
+                    "status": duplicate.status, "transport": duplicate.transport,
+                    "to": duplicate.to_address, "kind": kind, "error": duplicate.error}
+        duplicate.dedupe_key = None
+        session.flush()
 
     if not recipient:
         row = _record(session, kind=kind, audience=audience,
@@ -213,6 +224,12 @@ def send(session: Session, kind: str, *, subject: str, body: str, to: Optional[s
             "transport": transport, "to": recipient, "kind": kind, "error": row.error}
 
 
+def _money_plain(cents: int) -> str:
+    """4500 -> '$45', 2250 -> '$22.50'."""
+    dollars, rem = divmod(int(cents or 0), 100)
+    return f"${dollars:,}" if rem == 0 else f"${dollars:,}.{rem:02d}"
+
+
 # --------------------------------------------------------------------------- what a shop is told
 
 def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
@@ -225,7 +242,8 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
     link, and an honest estimate of what it asks of them.
 
     `rotate` is off by default. Re-sending the same link is safe; minting a new one while the shop is
-    looking at the first is how a shop ends up on a dead page.
+    looking at the first is how a shop ends up on a dead page. When `rotate=True`, the new token gets its
+    own dedupe key so the replacement link is always delivered instead of being swallowed by the first send.
     """
     token = shop.intake_token
     if rotate or not token:
@@ -235,6 +253,8 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
     share = intake_rules.intake_url_for_token(token)
     person = (shop.counter_contact_name or "").strip()
     greeting = f"Hi {person}," if person else "Hi,"
+    fee_set = _money_plain(getattr(shop, "referral_fee_set_cents", 4500) or 4500)
+    fee_pair = _money_plain(getattr(shop, "referral_fee_pair_cents", 2250) or 2250)
     lines = [
         greeting,
         "",
@@ -248,19 +268,23 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
         "What is on it:",
         "- Check the four details we wrote down at the counter - email, phone, address, how many sets a "
         "day you can take. Change anything we got wrong.",
-        "- Put up one all-in price. It shows to drivers as soon as you send it.",
+        "- Put up one all-in price (new or used). Once your address and daily capacity are set, it shows "
+        "to drivers right away.",
         "- After that it is one tap a week: we ask whether the price is still right.",
         "",
-        "There is no listing fee and no monthly charge. Our fee is only charged when a driver actually "
-        "turns up and gets tires put on - so if nobody comes, you owe nothing.",
+        f"There is no listing fee and no monthly charge. Our flat fee is {fee_set} per set of four "
+        f"({fee_pair} per pair), and it is only charged when a driver we bring you actually turns up and "
+        "gets tires put on - so if nobody comes, you owe nothing. Drivers who come through your own shop "
+        "link on your page are always $0 fee.",
         "",
         "Reply to this message if anything is unclear. A person reads it.",
         "",
         "— Tires4Today",
     ]
+    key = f"shop:{shop.id}:welcome:{token[:12]}" if rotate else f"shop:{shop.id}:welcome"
     return send(session, "shop_welcome", shop=shop,
                 subject=f"{shop.name} — your page, and one price to start",
-                body="\n".join(lines), dedupe_key=f"shop:{shop.id}:welcome", now=now)
+                body="\n".join(lines), dedupe_key=key, now=now)
 
 
 def shop_went_live(session: Session, shop: Shop, now: Optional[datetime] = None) -> Optional[dict]:

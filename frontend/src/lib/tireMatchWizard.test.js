@@ -68,12 +68,11 @@ describe("switching package from the results screen", () => {
   });
 });
 
-test("conditionFilter narrows only when exactly one of new or used is ticked", () => {
-  expect(conditionFilter([])).toBe("");
+test("conditionFilter defaults to new tires and includes used when the driver opts in", () => {
+  expect(conditionFilter([])).toBe("new");
+  expect(conditionFilter(undefined)).toBe("new");
+  expect(conditionFilter(["used"])).toBe("");
   expect(conditionFilter(["new", "used"])).toBe("");
-  expect(conditionFilter(["new"])).toBe("new");
-  expect(conditionFilter(["used"])).toBe("used");
-  expect(conditionFilter(undefined)).toBe("");
 });
 
 test("the priority list has no quality used option, and a saved one is dropped", () => {

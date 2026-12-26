@@ -312,6 +312,11 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
                 )
             ):
                 old.status = "inactive"
+        if not shop.email:
+            shop.email = spec.get("email") or f"demo-{slug}@example.invalid"
+        if not shop.intake_token:
+            import intake as intake_rules
+            intake_rules.issue_token(session, shop)
         session.flush()
         made.append(shop)
     return made
@@ -353,12 +358,45 @@ def run(session: Session, city_slug: str, count: int, csv_text: Optional[str],
         ]
 
     made = add_shops(session, city, shops, note)
+    import intake as intake_rules
     return {
         "city": city.slug,
         "launch_status": city.launch_status,
         "indexable": bool(city.seo_indexable),
-        "shops": [{"name": s.name, "slug": s.slug, "is_demo": s.is_demo} for s in made],
+        "shops": [
+            {
+                "name": s.name,
+                "slug": s.slug,
+                "is_demo": s.is_demo,
+                "intake_url": intake_rules.intake_url(s),
+                "driver_url": intake_rules.driver_url(s, city),
+            }
+            for s in made
+        ],
         "size": DEFAULT_SIZE,
+    }
+
+
+def run_all_cities(session: Session, count: int = 2, listed_only: bool = False,
+                   note: str = "Staging scenario shop - not a signed partner") -> dict:
+    """Open every seeded city in staging with demo test shop(s) so end-to-end wiring can be verified
+    across all locations. Strictly refuses production and flags every shop and offer `is_demo=True`."""
+    if settings.is_production():
+        raise ScenarioError(
+            "Refusing to open cities or create demo shops outside staging or development. "
+            "Set APP_ENV=staging for a walkthrough."
+        )
+    query = select(City).order_by(City.slug)
+    if listed_only:
+        query = query.where(City.public_listing_enabled.is_(True))
+    cities = session.scalars(query).all()
+    if not cities:
+        raise ScenarioError("No cities found in the database. Seed the directory first.")
+    results = [run(session, city.slug, count, None, note=note) for city in cities]
+    return {
+        "cities_opened": len(results),
+        "shops_total": sum(len(r["shops"]) for r in results),
+        "results": results,
     }
 
 
@@ -375,15 +413,25 @@ def counts(session: Session, city_slug: str) -> dict:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Open a city for drivers, with shops to choose.")
-    parser.add_argument("--city", required=True, help="City slug, e.g. hamilton")
-    parser.add_argument("--count", type=int, default=2, help="How many shops to make chooseable")
+    parser = argparse.ArgumentParser(description="Open a city (or all cities) for drivers, with shops to choose.")
+    parser.add_argument("--city", help="City slug, e.g. hamilton")
+    parser.add_argument("--all-cities", action="store_true",
+                        help="Open every seeded city with demo test shop(s) in staging/development.")
+    parser.add_argument("--listed-only", action="store_true",
+                        help="With --all-cities, only open cities with public_listing_enabled=True.")
+    parser.add_argument("--count", type=int, default=2, help="How many shops to make chooseable per city")
     parser.add_argument("--shops-file", help="Sam's master list CSV. Rows for the city are used.")
     parser.add_argument("--demo", action="store_true",
                         help="Use the built-in demo pair instead of the master list.")
     args = parser.parse_args(argv)
 
-    if not args.demo and not args.shops_file:
+    if not args.all_cities and not args.city:
+        print("Pass --city <slug> or --all-cities.", file=sys.stderr)
+        return 2
+    if args.all_cities and args.shops_file:
+        print("--all-cities uses the built-in demo shops; omit --shops-file.", file=sys.stderr)
+        return 2
+    if not args.all_cities and not args.demo and not args.shops_file:
         print("Pass --shops-file <csv> to use the master list, or --demo for the built-in pair.",
               file=sys.stderr)
         return 2
@@ -401,6 +449,15 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     try:
         with SessionLocal() as session:
+            if args.all_cities:
+                summary = run_all_cities(session, count=args.count, listed_only=args.listed_only)
+                session.commit()
+                print(f"Opened {summary['cities_opened']} cities with {summary['shops_total']} demo shops:")
+                for item in summary["results"]:
+                    print(f"  [{item['city']}]")
+                    for shop in item["shops"]:
+                        print(f"    - {shop['name']} ({shop['slug']}) | hub: {shop['intake_url']} | link: {shop['driver_url']}")
+                return 0
             result = run(session, args.city, args.count, csv_text)
             session.commit()
             result["visible"] = counts(session, args.city)
@@ -412,7 +469,7 @@ def main(argv: Optional[list[str]] = None) -> int:
           f"indexable={result['indexable']}) with {len(result['shops'])} chooseable shops "
           f"at {result['size']}:")
     for shop in result["shops"]:
-        print(f"  - {shop['name']} ({shop['slug']}), is_demo={shop['is_demo']}")
+        print(f"  - {shop['name']} ({shop['slug']}), is_demo={shop['is_demo']} | hub: {shop['intake_url']}")
     print(f"Public query sees {result['visible']['shops']} shops and "
           f"{result['visible']['active_offers']} active offers.")
     return 0

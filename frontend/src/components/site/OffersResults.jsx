@@ -41,6 +41,9 @@ function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
             {tireCount && (
               <span className={BADGE} data-testid="offer-tire-count">{tireCountLabel(offer.package_type)}</span>
             )}
+            {offer.condition === "used" && (
+              <span className={BADGE} data-testid="offer-badge-used">Used</span>
+            )}
           </div>
           <h3 className="mt-2 text-[16px] font-bold leading-snug tracking-[-0.01em]" data-testid="offer-title">
             {offerTitle(offer)}
@@ -161,6 +164,7 @@ export default function OffersResults({
 }) {
   const [result, setResult] = useState({ status: "loading", offers: [] });
   const [showOverBudget, setShowOverBudget] = useState(false);
+  const [showUsed, setShowUsed] = useState(false);
   // Filled only when a pair search finds nothing and the same shops offer sets of four instead.
   const [biggerPackage, setBiggerPackage] = useState(null);
   // The same shops' four-tire prices, fetched only when a pair search has results, so a pair card can
@@ -174,7 +178,8 @@ export default function OffersResults({
   useEffect(() => {
     if (!package_) return undefined;
     let cancelled = false;
-    const base = { city, need: apiNeedFor(need), size: tireSize, condition, tireType, shop };
+    const activeCondition = showUsed ? "" : condition;
+    const base = { city, need: apiNeedFor(need), size: tireSize, condition: activeCondition, tireType, shop };
     const cap = showOverBudget ? null : maxPriceCents;
 
     setResult({ status: "loading", offers: [] });
@@ -191,6 +196,16 @@ export default function OffersResults({
           if (cancelled) return;
           if (uncapped.length > 0) {
             setResult({ status: "done", offers: [], overBudget: uncapped });
+            return;
+          }
+        }
+        // If the driver searched new tires only and none are posted, check once whether local shops
+        // have used sets for this exact size so they know used options exist without dead-ending.
+        if (offers.length === 0 && activeCondition === "new") {
+          const withUsed = await fetchPublicOffers({ ...base, condition: "", maxPriceCents: cap });
+          if (cancelled) return;
+          if (withUsed.length > 0) {
+            setResult({ status: "done", offers: [], usedAvailable: withUsed });
             return;
           }
         }
@@ -218,11 +233,12 @@ export default function OffersResults({
       }
     })();
     return () => { cancelled = true; };
-  }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_, showOverBudget, biggerNeed]);
+  }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_, showOverBudget, showUsed, biggerNeed]);
 
   // The list claims "lowest all-in price first", so enforce it rather than trusting input order.
   const offers = [...(result.offers || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const overBudget = [...(result.overBudget || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
+  const usedAvailable = [...(result.usedAvailable || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const cheapest = offers[0]?.price_all_in_cents;
   const tireCount = package_ ? tireCountFor(package_) : null;
 
@@ -277,6 +293,22 @@ export default function OffersResults({
                 data-testid="results-show-over-budget"
               >
                 Show those {overBudget.length === 1 ? "prices" : "offers"}
+              </button>
+            </>
+          ) : usedAvailable.length > 0 ? (
+            <>
+              <p className="mt-2 text-[hsl(var(--t4t-slate))]" data-testid="results-used-available">
+                No new offer is posted for {tireSize} right now, but {usedAvailable.length}{" "}
+                {usedAvailable.length === 1 ? "used offer is" : "used offers are"} available from{" "}
+                {formatPrice(usedAvailable[0].price_all_in_cents)} all-in.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowUsed(true)}
+                className="t4t-btn-secondary t4t-focus mt-3 w-full sm:w-auto"
+                data-testid="results-show-used"
+              >
+                Show used {usedAvailable.length === 1 ? "offer" : "offers"}
               </button>
             </>
           ) : biggerPackage ? (

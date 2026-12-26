@@ -259,7 +259,8 @@ export default function TireMatchPage() {
       attribution: {
         ...attribution,
         city: params.get("city") || attribution.city || null,
-        shop: selected?.shop_slug || params.get("shop") || attribution.shop || null,
+        source: params.get("source") || attribution.source || null,
+        shop: params.get("shop") || attribution.shop || selected?.shop_slug || null,
         package: selected?.package_type || attribution.package || null,
         price: selected ? String(selected.price_all_in_cents / 100) : attribution.price || null,
       },

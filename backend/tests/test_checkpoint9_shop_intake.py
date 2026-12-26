@@ -266,3 +266,21 @@ def test_the_shop_list_shows_how_much_of_each_catalogue_is_current(client, sessi
     assert row["confirmed_this_week"] == 1
     assert row["stale_offers"] == 1
     assert row["has_intake_link"] is False
+
+
+def test_adding_a_used_offer_on_the_shop_link_enables_used_tires_automatically(client, session):
+    """A shop marking an offer Used on its own link should not be bounced for a hidden flag."""
+    shop = make_shop(session, slug="intake-used-auto")
+    shop.sells_used_tires = False
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    response = client.post(f"/api/shop/{token}/offers", json={
+        "package_type": "set_of_4", "tire_size": "205/55R16", "brand": "Bridgestone",
+        "brand_tier": "well_known", "tire_type": "all_season", "condition": "used",
+        "price_all_in": "240",
+    })
+    assert response.status_code == 201, response.text
+    assert response.json()["offer"]["condition"] == "used"
+    session.refresh(shop)
+    assert shop.sells_used_tires is True

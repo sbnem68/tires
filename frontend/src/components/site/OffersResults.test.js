@@ -292,3 +292,24 @@ test("a set of four search never fetches four-tire prices a second time", async 
   await render({ need: "buy_4_tires" });
   expect(fetchPublicOffers).toHaveBeenCalledTimes(1);
 });
+
+test("a used offer card carries an explicit Used badge", async () => {
+  fetchPublicOffers.mockResolvedValue([{ ...setForm("set_of_4"), condition: "used" }]);
+  const c = await render({ need: "buy_4_tires" });
+  expect(c.querySelector('[data-testid="offer-badge-used"]').textContent).toBe("Used");
+});
+
+test("a new-only search that finds nothing offers used sets when local shops have them", async () => {
+  const usedOffer = { ...setForm("set_of_4"), id: "u1", condition: "used", price_all_in_cents: 24000 };
+  fetchPublicOffers
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([usedOffer])
+    .mockResolvedValueOnce([usedOffer]);
+
+  const c = await render({ need: "buy_4_tires", condition: "new" });
+  expect(c.querySelector('[data-testid="results-used-available"]').textContent).toContain("1 used offer is available from $240 all-in");
+  const btn = c.querySelector('[data-testid="results-show-used"]');
+  await act(async () => { btn.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await act(async () => { await Promise.resolve(); });
+  expect(c.querySelector('[data-testid="offer-badge-used"]').textContent).toBe("Used");
+});

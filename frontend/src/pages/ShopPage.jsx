@@ -66,8 +66,16 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold" data-testid={`shop-offer-title-${offer.id}`}>
-            {offer.package_label} · {offer.tire_size || "size on request"}
+          <p className="flex flex-wrap items-center gap-2 font-semibold" data-testid={`shop-offer-title-${offer.id}`}>
+            <span>{offer.package_label} · {offer.tire_size || "size on request"}</span>
+            {offer.condition === "used" && (
+              <span
+                className="rounded-full border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[hsl(var(--t4t-slate))]"
+                data-testid={`shop-offer-used-${offer.id}`}
+              >
+                Used
+              </span>
+            )}
           </p>
           <p className="text-sm text-muted-foreground">
             {offer.brand} · {offer.condition === "used" ? "used" : "new"} ·{" "}
@@ -187,6 +195,7 @@ const fieldsFrom = (profile) => (profile ? {
   phone: profile.phone || "",
   contact_name: profile.contact_name || "",
   capacity: profile.capacity ?? "",
+  sells_used_tires: Boolean(profile.sells_used_tires),
 } : null);
 
 function DetailsCard({ token, profile, onSaved }) {
@@ -225,6 +234,9 @@ function DetailsCard({ token, profile, onSaved }) {
             : String(form[key]).trim();
         }
       });
+      if (Boolean(form.sells_used_tires) !== Boolean(profile?.sells_used_tires)) {
+        edits.sells_used_tires = Boolean(form.sells_used_tires);
+      }
       if (Object.keys(edits).length === 0) {
         setOpen(false);
         return;
@@ -279,6 +291,16 @@ function DetailsCard({ token, profile, onSaved }) {
               </label>
             ))}
           </div>
+          <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[hsl(var(--t4t-cta))]"
+              checked={Boolean(form.sells_used_tires)}
+              onChange={(event) => setForm({ ...form, sells_used_tires: event.target.checked })}
+              data-testid="shop-details-used"
+            />
+            We also sell used tires
+          </label>
           <p className="mt-2 text-xs text-muted-foreground">
             Editing one line leaves the rest as they are. Prices are separate and stay exactly where
             you confirmed them.
@@ -414,11 +436,14 @@ function AddOfferForm({ token, canAdd, capacity, onAdded }) {
           </select>
         </div>
         <div>
-          <label htmlFor="add-condition" className="mb-1 block text-xs font-semibold">Condition</label>
-          <select id="add-condition" value={form.condition} onChange={(event) => set("condition", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
-            <option value="new">New</option>
+          <label htmlFor="add-condition" className="mb-1 block text-xs font-semibold">New or used</label>
+          <select id="add-condition" data-testid="shop-add-condition" value={form.condition} onChange={(event) => set("condition", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
+            <option value="new">New (default)</option>
             <option value="used">Used</option>
           </select>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground" data-testid="shop-add-condition-help">
+            Mark Used to list extra used sets you stock — drivers who include used tires in search will see them.
+          </p>
         </div>
         <div>
           <label htmlFor="add-note" className="mb-1 block text-xs font-semibold">Note for drivers (optional)</label>
@@ -439,7 +464,6 @@ function AddOfferForm({ token, canAdd, capacity, onAdded }) {
           Close
         </button>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">Fields we accept: {canAdd.join(", ").replace(/_/g, " ")}.</p>
     </form>
   );
 }
@@ -543,7 +567,7 @@ export default function ShopPage() {
               {shop.name}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground" data-testid="shop-city">
-              {shop.city} · prices checked {summary.window_days}-day window
+              {shop.city} · prices stay live for {summary.window_days} days after each tap
             </p>
 
             {shop.onboarding_step !== undefined && shop.onboarding_step < 5 && (
@@ -642,6 +666,51 @@ export default function ShopPage() {
                 </p>
               )}
             </section>
+
+            {view.driver_link && (
+              <section
+                className="mt-4 rounded-2xl border bg-[hsl(var(--t4t-wash-1))] p-4"
+                data-testid="shop-driver-link-card"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">
+                      Your free customer link ($0 fee)
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      Share this on your website, Google profile, or texts. Drivers who come through your
+                      own link see your prices first and are never billed a referral fee.
+                    </p>
+                    <p
+                      className="mt-2 break-all rounded-lg border bg-background px-3 py-2 font-mono text-xs text-foreground"
+                      data-testid="shop-driver-link-url"
+                    >
+                      {view.driver_link}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (navigator?.clipboard?.writeText) {
+                        navigator.clipboard.writeText(view.driver_link).catch(() => {});
+                      }
+                      setNotice("Copied your free customer link.");
+                    }}
+                    className="t4t-focus inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border bg-card px-4 text-sm font-semibold"
+                    data-testid="shop-driver-link-copy"
+                  >
+                    Copy link
+                  </button>
+                </div>
+                {view.terms && (
+                  <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-terms-line">
+                    Tires4Today referrals: {formatPrice(view.terms.fee_set_cents)} per set of four ·{" "}
+                    {formatPrice(view.terms.fee_pair_cents)} per pair — $0 listing fee, $0 monthly fee,
+                    only owed when a driver actually turns up.
+                  </p>
+                )}
+              </section>
+            )}
 
             {notice && (
               <p className="mt-3 rounded-xl border bg-card p-3 text-sm font-medium" role="status" data-testid="shop-notice">

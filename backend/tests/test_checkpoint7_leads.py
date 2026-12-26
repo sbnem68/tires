@@ -154,6 +154,22 @@ def test_submission_creates_one_lead_with_attribution(client, session):
     assert lead.selected_offer_snapshot["shop_name"] == "ABC Auto"
 
 
+def test_shop_link_attribution_marks_lead_as_shop_organic_for_zero_fee_tracking(client, session):
+    offer = demo_offer(session)
+    body = payload(selected_offer_id=str(offer.id))
+    body["attribution"] = {
+        **body["attribution"],
+        "source": "shop_link",
+        "shop": "abc-auto",
+    }
+
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201, response.text
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    assert lead.lead_origin == "shop_organic"
+    assert lead.shop_link_shop_id == offer.shop_id
+
+
 def test_consent_is_required(client, session):
     body = payload()
     body["contact"]["consent"] = False

@@ -135,8 +135,13 @@ def record(session: Session, lead: Lead, came: bool, body: Optional[dict] = None
     appointment = quote.appointment_at.isoformat() if quote.appointment_at else None
 
     if came:
-        fee = (shop.referral_fee_set_cents if quote.package_type == "set_of_4"
-               else shop.referral_fee_pair_cents)
+        if lead.lead_origin == "shop_organic" and (
+            lead.shop_link_shop_id is None or lead.shop_link_shop_id == shop.id
+        ):
+            fee = 0
+        else:
+            fee = (shop.referral_fee_set_cents if quote.package_type == "set_of_4"
+                   else shop.referral_fee_pair_cents)
         value = body.get("install_value_cents")
         try:
             value = int(value) if value not in (None, "") else int(quote.price_all_in_cents)

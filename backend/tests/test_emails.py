@@ -412,3 +412,36 @@ def test_a_shop_with_no_email_is_told_so_instead_of_a_link_going_nowhere(client,
     response = client.post(f"/api/admin/shops/{shop.id}/welcome", headers=ADMIN)
     assert response.status_code == 409
     assert "email" in response.json()["detail"].lower()
+
+
+def test_rotating_a_welcome_link_always_sends_the_replacement_and_states_the_flat_fees(client, session, monkeypatch):
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://tires4today.test")
+    shop = make_shop(session)
+
+    first = client.post(f"/api/admin/shops/{shop.id}/welcome", headers=ADMIN)
+    assert first.status_code == 200
+    rotated = client.post(f"/api/admin/shops/{shop.id}/welcome?rotate=true", headers=ADMIN)
+    assert rotated.status_code == 200
+    # The endpoint reports the message it sent, not a dedupe flag: two distinct message ids are the
+    # proof that the rotated link was delivered rather than swallowed by the first send.
+    assert rotated.json()["message_id"] != first.json()["message_id"]
+    session.refresh(shop)
+    welcome_rows = [r for r in rows(session) if r.kind == "shop_welcome"]
+    assert len(welcome_rows) == 2
+    assert shop.intake_token in welcome_rows[-1].body
+    assert "$45" in welcome_rows[-1].body and "$22.50" in welcome_rows[-1].body
+
+
+def test_a_held_message_does_not_permanently_block_a_later_send(session, monkeypatch):
+    shop = make_shop(session)
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "none")
+    held = emails.send(session, "shop_welcome", shop=shop, subject="Welcome", body="First",
+                       dedupe_key=f"shop:{shop.id}:welcome")
+    assert held["status"] == "held"
+
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    sent = emails.send(session, "shop_welcome", shop=shop, subject="Welcome", body="Second",
+                       dedupe_key=f"shop:{shop.id}:welcome")
+    assert sent["deduped"] is False and sent["status"] == "sent"
+    assert len([r for r in rows(session) if r.kind == "shop_welcome"]) == 2
