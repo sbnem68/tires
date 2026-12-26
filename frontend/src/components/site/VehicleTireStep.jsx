@@ -126,7 +126,10 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
                   <Check className="h-3.5 w-3.5" aria-hidden="true" /> Ready to save
                 </span>
               ) : (
-                <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-[hsl(var(--t4t-cta))]">
+                <span
+                  className="rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-[hsl(var(--t4t-cta))]"
+                  data-testid="size-ready-badge"
+                >
                   Required to continue
                 </span>
               )}

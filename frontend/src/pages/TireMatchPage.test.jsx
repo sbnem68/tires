@@ -1034,7 +1034,7 @@ test("Step 3 makes clear the driver must type the size in the box to continue, e
   await goToVehicleStep();
   const entry = container.querySelector('[data-testid="tire-size-entry-box"]');
   expect(entry).not.toBeNull();
-  expect(entry.textContent).toContain("Required to continue");
+  expect(container.querySelector('[data-testid="size-ready-badge"]').textContent).toContain("Required to continue");
   expect(container.querySelector('[data-testid="size-still-required"]').textContent).toContain("type it in this box to continue");
 
   // Pressing the jump control in the finder focuses the required input directly.
