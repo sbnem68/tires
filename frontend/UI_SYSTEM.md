@@ -59,6 +59,27 @@ viewer is open, on the tab hidden, on the pause control, and under `prefers-redu
 `example-tires`, `example-tire-card`, `example-tire-grid`, `example-tire-photo`, `example-tires-cta`,
 `example-tires-cta-mobile`, `example-tires-pause`, `example-tires-photos-viewer`.
 
+## What the audit forbids on a public page
+
+`npx impeccable detect http://localhost:3000` was run against the running landing page in AG-0198. It
+scans the rendered page, so its element rules apply; the same command over `.jsx` files is regex-only and
+reports nothing, which is a false all-clear rather than a clean bill of health. Five things it caught are
+now rules here, because each one made the page read as generated rather than built:
+
+- **No tracked-caps eyebrow or kicker above a heading.** Not the chip above the hero headline, not a
+  small label over a section `h2`. The heading carries its own weight; if the words matter, put them in
+  the heading or the sentence underneath. The geography the hero chip used to carry now lives in the
+  sentence below it.
+- **No text below 4.5:1 contrast.** The step numbers read 3.6:1 because they were `text-muted-foreground/70`;
+  the token at full strength is the floor, and opacity on text is the usual way this breaks.
+- **No card inside a card.** A bordered, shadowed panel inside the bordered hero panel was the offender;
+  the inner surface is now a plain white panel with no border and no shadow.
+- **`text-balance` on headings, `text-pretty` on body copy**, so a last line does not hold one word.
+- **Inter stays for now.** The detector flags it as over-used. Changing the primary face restyles every
+  screen, so it is Sam's decision, not an agent's: it is recorded here rather than changed quietly.
+
+Re-run the page scan after any public-screen change and expect at most that one remaining finding.
+
 ## The offer deck
 
 - One offer per row. The all-in price sits opposite the title, right-aligned, so five offers compare

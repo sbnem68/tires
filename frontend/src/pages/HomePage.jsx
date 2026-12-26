@@ -46,13 +46,12 @@ export default function HomePage() {
           />
           <div className="relative grid gap-10 px-5 py-10 sm:px-10 sm:py-14 lg:grid-cols-12 lg:items-center lg:gap-14 lg:px-14 lg:py-16">
             <div className="lg:col-span-7">
-              <p className="t4t-eyebrow">Ontario · winter tire installation</p>
-              <h1 className="mt-4 max-w-2xl text-balance text-[2.1rem] font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]" data-testid="hero-title">
+              <h1 className="max-w-2xl text-balance text-[2.1rem] font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]" data-testid="hero-title">
                 Find tire installation in your city
               </h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg">
-                Tell us your vehicle and tire needs, and a local partner shop comes back with one
-                installed price — tires, mounting, balancing, disposal and taxes inside it.
+                Tell us your vehicle and tire needs, and a local partner shop in Ontario comes back
+                with one installed price — tires, mounting, balancing, disposal and taxes inside it.
               </p>
 
               {/* The button owns its own line. Beside it, the city chips wrapped around it and left one
@@ -89,7 +88,7 @@ export default function HomePage() {
 
             {/* The price promise, itemised. Four lines, one number — the shape of the quote itself. */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-6 shadow-[var(--t4t-shadow-card)]">
+              <div className="rounded-2xl bg-card p-6">
                 <p className="text-sm font-semibold text-foreground">One price, all of this included</p>
                 <ul className="mt-4 divide-y divide-[hsl(var(--t4t-hairline))]" data-testid="home-included-list">
                   {INCLUDED.map(({ icon: Icon, label }) => (
