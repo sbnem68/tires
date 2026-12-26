@@ -146,6 +146,56 @@ app.add_middleware(
 _HTML_CACHE = "no-cache, must-revalidate"
 _ASSET_CACHE = "public, max-age=31536000, immutable"
 
+# The content type of a file we serve from `STATIC_DIR` is stated here rather than left to
+# `mimetypes`. The image this runs on is `python:3.12-slim`, which carries no `/etc/mime.types`,
+# and the table built into that Python has no entry for WebP: every photograph under
+# `public/examples/` was answered as `text/plain`. That was survivable only because the response
+# carried no `X-Content-Type-Options`, leaving the browser free to sniff an image out of a text
+# response - a favour no browser owes us, and one that ends the day someone sets `nosniff` on the
+# host. So the types below are explicit, and `nosniff` is now sent with them: a wrong type is a
+# visible fault here rather than a silent rescue. Anything unrecognised is served as a download
+# (`application/octet-stream`) rather than guessed at.
+_MEDIA_TYPES = {
+    ".avif": "image/avif",
+    ".css": "text/css; charset=utf-8",
+    ".eot": "application/vnd.ms-fontobject",
+    ".gif": "image/gif",
+    ".htm": "text/html; charset=utf-8",
+    ".html": "text/html; charset=utf-8",
+    ".ico": "image/x-icon",
+    ".jpeg": "image/jpeg",
+    ".jpg": "image/jpeg",
+    ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json",
+    ".map": "application/json",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".mp4": "video/mp4",
+    ".otf": "font/otf",
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".ttf": "font/ttf",
+    ".txt": "text/plain; charset=utf-8",
+    ".webm": "video/webm",
+    ".webmanifest": "application/manifest+json",
+    ".webp": "image/webp",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".xml": "application/xml",
+}
+_NO_SNIFF = {"X-Content-Type-Options": "nosniff"}
+
+
+def media_type_for(path: str) -> str:
+    """The content type to answer `path` with, without asking the host what it thinks."""
+    import mimetypes
+
+    extension = os.path.splitext(path)[1].lower()
+    if extension in _MEDIA_TYPES:
+        return _MEDIA_TYPES[extension]
+    guessed = mimetypes.guess_type(path)[0]
+    return guessed or "application/octet-stream"
+
 
 def mount_site(target, root: str) -> None:
     """Serve a built React bundle from `root`, with a cache policy that survives a deploy."""
@@ -174,8 +224,16 @@ def mount_site(target, root: str) -> None:
         if full_path:
             candidate = os.path.abspath(os.path.join(root_abs, full_path))
             if candidate.startswith(root_abs + os.sep) and os.path.isfile(candidate):
-                return FileResponse(candidate, headers={"Cache-Control": _HTML_CACHE})
-        return FileResponse(index_file, headers={"Cache-Control": _HTML_CACHE})
+                return FileResponse(
+                    candidate,
+                    media_type=media_type_for(candidate),
+                    headers={"Cache-Control": _HTML_CACHE, **_NO_SNIFF},
+                )
+        return FileResponse(
+            index_file,
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": _HTML_CACHE, **_NO_SNIFF},
+        )
 
 
 _static_root = os.environ.get("STATIC_DIR", "").strip()
