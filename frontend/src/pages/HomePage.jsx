@@ -55,8 +55,10 @@ export default function HomePage() {
                 installed price — tires, mounting, balancing, disposal and taxes inside it.
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <button type="button" onClick={openSelector} className="t4t-btn-primary t4t-focus group w-full sm:w-auto" data-testid="home-choose-city-button">
+              {/* The button owns its own line. Beside it, the city chips wrapped around it and left one
+                  chip stranded under the button, which read as a layout fault rather than a choice. */}
+              <div className="mt-8 flex flex-col gap-4">
+                <button type="button" onClick={openSelector} className="t4t-btn-primary t4t-focus group w-full whitespace-nowrap sm:w-auto" data-testid="home-choose-city-button">
                   <MapPin className="h-5 w-5" aria-hidden="true" />
                   Choose your city
                 </button>
@@ -142,33 +144,49 @@ export default function HomePage() {
                 No locations are open for tire-match requests yet. These are the cities we are preparing first.
               </p>
             )}
+            {/* Open cities first and alone. A list where half the cards say "not open yet" teaches a
+                driver that most of the page is a dead end, so the cities that can actually quote get
+                the weight and the rest are demoted to one quiet line below. */}
             <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {cities.map((c) => {
-                const live = stateOf(c) === "live";
-                return (
-                  <li key={c.slug}>
-                    <Link
-                      to={carry(`/${c.slug}`)}
-                      className={`t4t-focus group flex min-h-[112px] flex-col justify-between gap-3 rounded-2xl border p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 ${
-                        live
-                          ? "border-[hsl(var(--t4t-hairline))] bg-card hover:border-[hsl(var(--t4t-cta))]/40 hover:shadow-[var(--t4t-shadow-lift)]"
-                          : "border-dashed bg-[hsl(var(--t4t-surface-2))] hover:border-[hsl(var(--t4t-hairline))]"
-                      }`}
-                      data-testid={`home-city-card-${c.slug}`}
-                    >
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="block font-heading text-xl font-semibold">{c.name}</span>
-                        <span className="mt-0.5"><StatusBadge state={stateOf(c)} testId={`home-city-status-${c.slug}`} /></span>
-                      </span>
-                      <span className={`flex items-center justify-between gap-2 text-sm ${live ? "font-semibold text-[hsl(var(--t4t-cta))]" : "text-[hsl(var(--t4t-slate))]"}`}>
-                        {live ? "Get an all-in price" : "Not open yet"}
-                        <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
+              {openCities.map((c) => (
+                <li key={c.slug}>
+                  <Link
+                    to={carry(`/${c.slug}`)}
+                    className="t4t-focus group flex min-h-[112px] flex-col justify-between gap-3 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[hsl(var(--t4t-cta))]/40 hover:shadow-[var(--t4t-shadow-lift)]"
+                    data-testid={`home-city-card-${c.slug}`}
+                  >
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="block font-heading text-xl font-semibold">{c.name}</span>
+                      <span className="mt-0.5"><StatusBadge state={stateOf(c)} testId={`home-city-status-${c.slug}`} /></span>
+                    </span>
+                    <span className="flex items-center justify-between gap-2 text-sm font-semibold text-[hsl(var(--t4t-cta))]">
+                      Get an all-in price
+                      <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+                    </span>
+                  </Link>
+                </li>
+              ))}
             </ul>
+            {cities.some((c) => stateOf(c) !== "live") && (
+              <div className="mt-5 flex flex-col gap-2 border-t border-[hsl(var(--t4t-hairline))] pt-5 sm:flex-row sm:items-baseline sm:gap-4">
+                <p className="shrink-0 text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">
+                  Coming soon
+                </p>
+                <ul className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="home-coming-soon">
+                  {cities.filter((c) => stateOf(c) !== "live").map((c) => (
+                    <li key={c.slug}>
+                      <Link
+                        to={carry(`/${c.slug}`)}
+                        className="t4t-focus rounded text-sm text-[hsl(var(--t4t-slate))] underline decoration-[hsl(var(--t4t-hairline))] underline-offset-4 transition-colors hover:text-[hsl(var(--t4t-cta))] hover:decoration-[hsl(var(--t4t-cta))]"
+                        data-testid={`home-city-coming-${c.slug}`}
+                      >
+                        {c.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         )}
       </section>
@@ -206,6 +224,38 @@ export default function HomePage() {
       </section>
 
       <HowItWorks />
+
+      {/* The last door on the page. A driver who has read the process and the photos but not yet
+          acted gets one more chance to start, in the same words as the top of the page, without
+          scrolling back up. */}
+      <section className="t4t-container pb-2 pt-4 sm:pt-6" data-testid="home-closing-cta" aria-labelledby="closing-title">
+        <div className="flex flex-col gap-6 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-xl">
+            <h2 id="closing-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Ready when you are
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-base">
+              Tell us your vehicle and tire size. Two minutes, no account, no payment, and no
+              obligation to accept the price that comes back.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:shrink-0">
+            <button type="button" onClick={openSelector} className="t4t-btn-primary t4t-focus group whitespace-nowrap" data-testid="home-closing-cta-button">
+              <MapPin className="h-5 w-5" aria-hidden="true" />
+              Choose your city
+            </button>
+            <Link
+              to={carry("/tire-match")}
+              className="t4t-focus inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-2 text-sm font-semibold text-[hsl(var(--t4t-cta))] underline decoration-[hsl(var(--t4t-cta))]/40 underline-offset-4 hover:decoration-[hsl(var(--t4t-cta))]"
+              data-testid="home-closing-size-link"
+            >
+              Find my tire size
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
       <Faq />
     </PageShell>
   );

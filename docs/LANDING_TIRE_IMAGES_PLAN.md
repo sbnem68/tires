@@ -3,6 +3,47 @@
 Written 26 December 2026. **Built the same day by AG-0195** - see "What was built" below. The
 reasoning below is kept as it was written, with the decisions that changed marked.
 
+
+## Second pass, 26 December 2026 — "Recently sold", every set, and a converting front page
+
+AG-0197, branch `feat/landing-recently-sold`. Sam asked for three things in one instruction: replace the
+word "examples" with wording proven to move a cold visitor ("recently sold" or similar), make the tires
+rotate in what a visitor sees on landing because motion is what makes the page read as a real tool, and
+put every linked image on the landing page while overhauling it for conversion on phones and desktops.
+
+What changed, and the reasoning that is binding from here:
+
+- **The section is called "Recently sold".** The word was chosen by Sam. It is a factual claim: it may
+  only describe sets that were actually supplied and sold. If a set in `exampleTires.js` was never sold,
+  it does not belong under this heading until either the heading or that set changes. The small tag on
+  each photo says "Sold" for the same reason the old "Example" tag existed - a card must not read as
+  stock a driver can buy. This replaces the earlier reasoning that kept the word "Example"; that
+  decision is superseded, not deleted, because Sam's instruction is newer than it.
+- **All seven sets are on the page at once.** The "More examples (4)" gate is gone: a visitor sees the
+  whole range of sizes without a click, which is the point of a browse-first section. The card is
+  portrait (3:4) rather than a landscape crop, because the photographs are portrait and the old crop
+  cut the tire in half.
+- **The tires rotate, on every device.** Each card steps through its own photographs every 5.2 seconds,
+  staggered by about 850ms so the wall never changes all at once, and the next picture is fetched before
+  it is shown so a slow connection never shows a white rectangle where a tire should be. The daily
+  re-order of the sets is gone: with every set visible there is nothing to rotate between, and a layout
+  that reshuffles each day is a moving target for no gain. The motion stops on hover, on focus, while a
+  picture is open, when the tab is hidden, on the "Pause photos" button, and never starts under
+  `prefers-reduced-motion`. This is the same limit the first pass set, applied to phones as well, because
+  Sam asked for rotation in what a visitor sees, not only on wide screens.
+- **The rest of the front page.** The hero's primary button no longer wraps to two lines and the quick
+  city chips sit on their own row rather than being stranded under it. City cards are open cities only;
+  the unopened cities are one quiet "Coming soon" line instead of cards that read "not open yet", so the
+  page stops teaching a driver that half of it is a dead end. A closing block before the questions repeats
+  the primary action for anyone who read to the bottom without acting.
+
+Nothing here adds a price, a city, a shop, a condition, a tread depth or a stock claim to a pictured set,
+so `ROADMAP.md` 1a still holds: the driver finds tires, the request is the gate, and availability is
+confirmed with the shop after the ask.
+
+What is still open: the city pages have no such wall, and the `Efficient grip` set still has no size, so
+its card reads "Tire set" and sits last in the wall.
+
 ## What was built
 
 26 December 2026, AG-0195, branch `feat/landing-example-tires`, merged to `main` in `249b30c` as pull

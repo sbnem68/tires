@@ -44,6 +44,21 @@ new is needed, add it to `index.css` as a token so the next screen inherits it.
   body `15px`; meta `13px`; labels `11–12px` uppercase with wide tracking. More than five sizes on one
   screen means something is wrong.
 
+
+## The landing page's recently sold wall
+
+`frontend/src/components/site/ExampleTires.jsx` shows every supplied tire set at once: portrait cards in
+a grid (two columns on a phone, four from `lg`), each marked "Sold", each stepping through that set's own
+photographs every 5.2s with a stagger, and each opening the shared `PhotoViewer` when tapped. The next
+picture is preloaded before the cross-fade, so a card is never briefly blank.
+
+Rules that must hold: the heading "Recently sold" may only describe sets that were genuinely sold; no
+card carries a price, city, shop, condition, tread depth or stock claim; nothing walks the DOM order (the
+daily re-order was removed with the "more" gate); and all motion stops on hover, on focus, while the
+viewer is open, on the tab hidden, on the pause control, and under `prefers-reduced-motion`. Test ids:
+`example-tires`, `example-tire-card`, `example-tire-grid`, `example-tire-photo`, `example-tires-cta`,
+`example-tires-cta-mobile`, `example-tires-pause`, `example-tires-photos-viewer`.
+
 ## The offer deck
 
 - One offer per row. The all-in price sits opposite the title, right-aligned, so five offers compare
