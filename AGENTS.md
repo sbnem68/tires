@@ -35,6 +35,11 @@ below in order. Do not skip step 1 and do not skip step 6.
    tests assert the restricted three-city preview. Do not "fix" them by changing tests or seeds.
 6. **Log.** Append an entry to `AGENT_LOG.md` using the template in that file, refresh the Status
    Snapshot, and release your claim. Then run `python3 scripts/agent_log_check.py`.
+   - **Stale claims are a chore, not a judgement call.** A claim older than 24 hours may be released by
+     any agent that records doing so. `python3 scripts/agent_log_check.py --release-stale` removes those
+     rows and prints the exact ids, which belong in your entry's "Decisions / approvals" and "What
+     changed" so the release is auditable; add `--dry-run` to see the list first. It never touches a row
+     within 24 hours and never touches a row whose date it cannot read.
    - **Keep `WORKSPACE_STATE.md` true.** Refresh its HEAD, test counts, local paths, approvals, blockers
      and next action in the same commit as the work. A snapshot that lags two commits is how an agent
      ends up rebuilding something that exists.
@@ -92,6 +97,7 @@ cd frontend && CI=true yarn build                     # production build
 cd backend  && python -m pytest -n 0 -q               # backend, needs DATABASE_URL
 python3 tests/e2e/checkpoint2_browser.py              # browser, needs T4T_BASE_URL
 python3 scripts/agent_log_check.py                    # log contract
+python3 scripts/agent_log_check.py --release-stale    # release claims older than 24h
 git config core.hooksPath .githooks                   # enable the pre-commit guard, once per clone
 ```
 
