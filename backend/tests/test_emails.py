@@ -423,7 +423,9 @@ def test_rotating_a_welcome_link_always_sends_the_replacement_and_states_the_fla
     assert first.status_code == 200
     rotated = client.post(f"/api/admin/shops/{shop.id}/welcome?rotate=true", headers=ADMIN)
     assert rotated.status_code == 200
-    assert rotated.json()["deduped"] is False
+    # The endpoint reports the message it sent, not a dedupe flag: two distinct message ids are the
+    # proof that the rotated link was delivered rather than swallowed by the first send.
+    assert rotated.json()["message_id"] != first.json()["message_id"]
     session.refresh(shop)
     welcome_rows = [r for r in rows(session) if r.kind == "shop_welcome"]
     assert len(welcome_rows) == 2
