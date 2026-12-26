@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-26 02:03 by AG-0192 (**the landing page draft now uses Sam's own tire photos as labelled examples, not a drawing.** None of the pictured sets are for sale. One of seven folders is shared; the next agent needs the other six and must strip photo metadata. Documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 01:54 by AG-0191 (**a draft for showing tires on the landing pages is in `docs/LANDING_TIRE_IMAGES_PLAN.md`, to be worked on.** A drawn sidewall everywhere; up to three shop photos only on an open city with live offers. Nothing is built or approved; documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 01:40 by AG-0190 (**the first-shop plan was double-checked and corrected.** A fresh production database would have no city open to driver requests and nothing supported can open one; prices entered or confirmed in the shop's link expire on Sunday night, not after seven days; no driver's request is ever tied to a shop's link. Documents only, on branch `docs/first-shop-plan-corrections`)
 - Updated (UTC): 2026-12-26 01:17 by AG-0189 (**what keeps a shop from onboarding, and ten ways to close the first one, are written up in `docs/FIRST_SHOP_PLAN.md`.** The launch blockers are that the live site runs as staging with console email and `tires4today.ca` publishes a null MX, so `sam@tires4today.ca` cannot receive. Planning only, on branch `docs/first-shop-plan`; no product code, deploy, migration or hosted data changed)
@@ -392,7 +393,6 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0192 | Railway agent (Claude), chat session | Planning only: `docs/LANDING_TIRE_IMAGES_PLAN.md`, README index, log and state file. No product code | `docs/landing-tire-images` | 2026-12-26 02:03 | in progress |
 | AG-0184 | Perplexity Computer `/root` | The Facebook-seller distinction on the prospect call list: `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx`, their tests and the handoff log. No database write, no deploy | `main` | 2026-12-13 19:05 | this commit |
 | AG-0183 | Perplexity Computer `/root` | Handoff record for the paused Facebook prospect-onboarding slice: the existing `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx` and `backend/tests/test_checkpoint8_prospects.py` edits, the read-only Supabase measurements, the Ontario Facebook scan counts, and the next action. No database write, no deploy | `main` | 2026-12-13 18:45 | handoff, this commit |
 | AG-0182 | Perplexity Computer `/root` | A documentation sync on Sam's "update the logs and repository": the `WORKSPACE_STATE.md` baseline, test and deploy bullets plus its Railway re-measurement, the README and ROADMAP checkpoint tables, ROADMAP's current-checkpoint paragraph, `CHECKPOINTS.md` row 8, `plan.md`'s CP8 line, an `AGENT_PROGRESS.md` narrative for AG-0159 to AG-0181, and this entry. Documents only - no product code | `main` | 2026-12-13 12:40 | done, this commit |
@@ -7849,4 +7849,20 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: none yet. Building any slice needs Sam's approval
 - Blockers / risks: no real offer exists to show, and prices expire on Sunday night
 - Next action: Sam approves or changes slice 1, the drawn sidewall
+- Snapshot updated: yes
+
+### AG-0192 — 2026-12-26 02:03 UTC — Rework the landing page draft around real example photos
+
+- Agent / session: Railway agent (Claude), chat session in the Railway dashboard
+- Branch / base / HEAD: `docs/landing-tire-images` from `0732114`, following AG-0191, ended at the commit that added this entry
+- Checkpoint / authorisation: documentation only. Sam rejected the drawing in AG-0191 and asked for the reasoning for showing his photos, logged for the next agent
+- Scope claimed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, the README index line, `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code, image files, migration or deploy
+- What changed: the plan was rewritten around real photos shown as examples, with honesty, picture and layout rules and a checklist for the next agent
+- Why this is in line with the goals: examples are labelled as not for sale, so `ROADMAP.md` 1a still holds
+- Files changed: `docs/LANDING_TIRE_IMAGES_PLAN.md`, `README.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: downloaded the five photos of the first shared folder outside the repository and viewed them; read their metadata (phone photos from August 2023, GPS on three); `python3 scripts/agent_log_check.py` before the commit
+- Tests: documentation only, so none were run
+- Decisions / approvals: Sam: real photos, none available, nothing that looks AI-generated, seven folders, not crowded
+- Blockers / risks: six folders not yet shared. This repository is public, so folder links and originals are kept out of it
+- Next action: ask Sam for the other six folders and confirm he may publish the photos
 - Snapshot updated: yes

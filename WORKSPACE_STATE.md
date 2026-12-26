@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-26 02:03 UTC (AG-0192 - **the landing page draft now uses Sam's own tire photos as labelled examples, not a drawing.** None of the pictured sets are for sale. One of seven folders is shared; the next agent needs the other six and must strip photo metadata. Documents only, on branch `docs/landing-tire-images`.)
+
 Updated: 2026-12-26 01:54 UTC (AG-0191 - **a draft for showing tires on the landing pages is in `docs/LANDING_TIRE_IMAGES_PLAN.md`, to be worked on.** A drawn sidewall everywhere; up to three shop photos only on an open city with live offers. Nothing is built or approved; documents only, on branch `docs/landing-tire-images`.)
 
 Updated: 2026-12-26 01:40 UTC (AG-0190 - **the first-shop plan was double-checked and corrected.** A fresh production database would have no city open to driver requests and nothing supported can open one; prices entered or confirmed in the shop's link expire on Sunday night, not after seven days; no driver's request is ever tied to a shop's link. Documents only, on branch `docs/first-shop-plan-corrections`.)

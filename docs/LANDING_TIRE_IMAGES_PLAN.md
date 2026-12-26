@@ -1,138 +1,113 @@
-# Tire images on the landing pages
+# Real tire photos on the landing page
 
-Written 26 December 2026 against `main` at `0732114`. A draft to be worked on: nothing here is built or
-approved.
+Written 26 December 2026. A draft for the next agent: nothing here is built.
 
-## The idea
+## What Sam decided
 
-A visitor should see within a few seconds that this is a tool about tires, and that it will pair them with
-the set they need. Today neither the home page nor a city page shows a tire.
+- The landing page shows real photographs of tires that Sam supplies.
+- **None of those tires are available.** They show a visitor the kind of thing the site can find.
+- No picture that a visitor could take for AI-generated. It has to feel authentic.
+- There are seven folders of examples. One has been shared so far.
+- The page must not feel pushy or crowded.
 
-Two different pictures do two different jobs, and they must not be mixed:
+This replaces the first draft, which proposed a drawing of a tire sidewall. No drawing.
 
-- **A drawing that says "this is about tires".** Our own artwork of a tire sidewall with the size marked.
-  It claims nothing about stock, so it can show anywhere.
-- **A photo that says "this set is posted near you".** The shop's own picture of a real, current offer.
-  It shows only in that offer's city.
+## The reasoning
 
-A drawing never carries a price, a brand or a city's name. A photo never appears without a live offer
-behind it.
+A visitor arrives not knowing what this site is. They decide in seconds whether it is real and whether it
+can help with their problem. The order of what they see should answer three questions:
 
-## What a visitor sees
+| The visitor wonders | The page answers with |
+|---|---|
+| "Is this about tires?" | A real photo of real tires, near the top |
+| "Is there a person behind this?" | Photos that are plainly taken by hand: pavement, sunlight, shadows, chalk marks |
+| "Can it get me mine?" | A short line under the photos and one button: tell us your size |
 
-The only location signal is the city the visitor picks or arrives with in the link. No geolocation, no
-cookies, no tracking.
+The imperfections are the point. A clean studio render looks like every catalogue, or like AI. A set lined
+up on cracked asphalt looks like something a person stood over.
 
-| Where the visitor is | What shows | Price shown |
+The photos earn attention, then hand it to the request. They are not a shop window. If a visitor tries to
+buy the set in the picture and cannot, the trust the photo built is gone, and more.
+
+## Honesty rules
+
+- One line over the section says it plainly. Proposed: "Examples of sets people look for. These ones are not
+  for sale. Tell us your size and we will check what is available near you."
+- No price, city, shop, "available", "posted", countdown or "Ask about this" on an example.
+- A caption may give the size and model, for example "225/55R17, Goodyear EfficientGrip". Take both from
+  Sam or read them from the sidewall. Never guess, and do not state condition or tread depth.
+- Example photos never share a row with real offers. Where a city has live offers with photos, those show
+  instead of the examples.
+- "We will check" is the promise, not "we have it" (`ROADMAP.md` §1a).
+
+## Picture rules
+
+- Photographs as taken. No AI enhancement, upscaling, fill, background removal or relighting. No filters.
+- Cropping, rotating upright and resizing are allowed.
+- Remove all metadata before a file goes near the repository or the site. The originals shared so far are
+  phone photos, and three of the five carry GPS coordinates.
+- Do not commit originals. They are 5 to 11 MB each and this repository is public.
+- Do not hotlink Google Drive. Serve resized copies from the site itself, about 400 px wide for the page and
+  1200 px for the viewer.
+
+## Layout: showing seven folders without crowding
+
+- **One folder is one set, and one set is one photo on the page.** The rest open when tapped, using the
+  picture viewer that exists (`OfferPhotos.jsx`).
+- **Show three.** A plain "More examples" button reveals the other four. No carousel that moves by itself.
+- **Phone:** the city choice and main button stay on the first screen. Below them, one large photo and the
+  next one peeking, swiped sideways.
+- **Desktop:** three photos in a row under the hero, before "Locations" on the home page and before "How it
+  works" on a city page.
+- One sentence above, one button below. Nothing over the photos.
+- Load lazily with fixed dimensions so the page does not jump.
+
+```
+Find tire installation in your city
+[ Choose your city ]   Hamilton   Toronto
+
+Examples of sets people look for. These ones are not for sale.
+[  photo  ]   [  photo  ]   [  photo  ]
+ size, model   size, model   size, model
+                More examples
+      [ Tell us your size ]
+```
+
+### Which photo leads a set
+
+The cover should read as a tire at thumbnail size. Then the viewer goes: whole tire, tread, the set
+together, sidewall.
+
+In the first folder (`22555r17 efficient grip pop`, five photos, taken August 2023):
+
+| Order | File | Shows |
 |---|---|---|
-| Home page, no city chosen | The sidewall drawing and the city choices. No offers. | No |
-| Open city, live offers with photos | Up to 3 cards, "Posted in {city}" | Yes, the shop's |
-| Open city, live offers without photos | The drawing, then up to 3 text cards | Yes, the shop's |
-| Open city, no live offers | The drawing and "Tell us your size" | No |
-| City not open, or paused | The drawing only. Existing register-interest or choose-another message. | No |
+| 1, cover | `view6.jpg` | One whole tire at an angle, tread and sidewall |
+| 2 | `view0.jpg` | Tread close up |
+| 3 | `goodyear3.jpg` | The set in a line |
+| 4 | `view5.jpg` | Sidewall from above |
+| spare | `view10.jpg` | Close to `view0.jpg`; drop it |
 
-### The home page
+## Rules this changes
 
-```
-Find tire installation in your city        [ drawing: a sidewall with      ]
-[ Choose your city ]  Hamilton  Toronto    [ 205/55R16 marked and explained ]
-```
+`design_guidelines.md` asks for no stock photos, no tire brand marks and minimal images. These are not stock
+photos, but they show the maker's name on the sidewall. Sam's request is the newer decision: whoever builds
+this updates that rule for supplied example photos, and leaves it in force everywhere else.
 
-The drawing takes the place of nothing essential: on a phone it sits below the city buttons, so the first
-action stays on the first screen. The "what's included" card moves down one row.
+## Next agent
 
-### A city page with offers
+1. Ask Sam for the other six folders. The folder links are deliberately not recorded here: this repository is
+   public and the originals carry location data.
+2. Confirm with Sam that he took the photos or has permission to publish them.
+3. Confirm the wording of the line over the section.
+4. Prepare the copies: upright, resized, metadata stripped. Check that the stripped files have none.
+5. Show Sam the page at 390 px and desktop width before it goes anywhere.
+6. Building needs Sam's approval under the checkpoint rules.
 
-```
-Winter Tires Installed in Hamilton                [ Find My Tire Match ]
-
-Posted in Hamilton
-[ photo        ]  [ photo        ]  [ photo        ]
-  Set of 4          Pair              Set of 4
-  205/55R16         215/60R16         195/65R15
-  brand, new        brand, used       brand, new
-  $ all in          $ all in          $ all in
-  Ask about this    Ask about this    Ask about this
-
-We check with the shop when you ask. Don't see your size? Tell us what you need.
-```
-
-The last line matters most. Three cards are a sample, and a visitor whose size is missing must not conclude
-there is nothing for them.
-
-## Rules for the cards
-
-- At most 3. No carousel, no endless scroll, no "view all".
-- Only offers that already pass the public visibility rule (`offers.public_offers_query`), in this city.
-- One card per shop where possible, then different sizes. Newest confirmation first. No random order.
-- Fewer than 3 is fine: show one or two. Never fill the row with another city's offer or a placeholder.
-- No counts such as "12 sets available", no "only 2 left", no countdown.
-- The wording stays "posted" and "ask about this", never "in stock", "reserved" or "book" (`ROADMAP.md`
-  §1a).
-- Demo offers never show in production.
-
-## Rules for the pictures
-
-`design_guidelines.md` bans stock photos, brand logos and tire brand marks, and asks for minimal images.
-This plan keeps that:
-
-- The drawing is our own SVG. It shows no brand and no real tread pattern. It is a few kilobytes.
-- Photos come only from the shop. No manufacturer catalogue images and nothing from a web search.
-- The brand is written as text under the photo, as it is now.
-- A photo of an actual tire will show its maker's marking. **Sam decides** whether the brand-mark rule
-  covers shops' own photos. The offer pages already show them, so I assume it does not.
-
-## Build slices
-
-Each needs Sam's approval under the checkpoint rules.
-
-### Slice 1: the drawing
-
-Works with no shops at all, so it comes first.
-
-- One SVG component with the size marked, and three short labels: width, profile, rim. It answers "where do
-  I find my size?" while it sets the scene.
-- Home page and the city page's three states, as in the table.
-- **Done when:** it reads on a 390 px screen, has a text alternative, the first button is still on the first
-  screen of a phone, and no request leaves our host to draw it.
-
-### Slice 2: the cards
-
-Worth building once a real shop has a live price with photos.
-
-- A read-only route, for example `GET /api/public/showcase?city=`, returning at most 3 offers. The existing
-  offers route needs a size and a need, so it cannot do this.
-- A small thumbnail size. Stored photos are up to 1600 px and 2 MB (`photos.py`), too heavy for a landing
-  page. Load them lazily with fixed dimensions so the page does not jump.
-- A card tap opens the tire match with that offer, city and size already filled in. The link carries only
-  the city today, so this is new work.
-- **Done when:** a test shows another city's, a paused, an expired and a demo offer never appear in
-  production; an empty city shows the drawing; and the ask records which offer was tapped.
-
-### Slice 3: getting the photos
-
-The cards are only as good as the pictures.
-
-- Only an administrator can upload photos today. A shop cannot add them from its own link.
-- Start by having the desk upload them: ask for 3 per set at the first visit
-  (`docs/FIRST_SHOP_PLAN.md`, way 6).
-- Add shop upload from the phone when more than a few shops are sending pictures.
-
-## What gets in the way
-
-- **There is no real offer to show yet.** Until there is, every visitor sees the drawing.
-- **Prices expire on Sunday night** (`docs/FIRST_SHOP_PLAN.md`, shortcoming 17), so the cards would empty
-  every Monday until each shop reconfirms. Fix that before slice 2.
-- **The staging site shows demo offers** with generated pictures. Do not judge the look of slice 2 from
-  them, and do not show that site to visitors as real.
-
-## Decisions for Sam
-
-1. Approve slice 1.
-2. Do shops' own photos count under the brand-mark rule? Assumed: no.
-3. Three cards, as proposed, or fewer on a phone?
+**Done when:** the examples cannot be mistaken for stock, no file served carries metadata, the main button is
+still on the first screen of a phone, and no request leaves our host to show a picture.
 
 ## How we know it worked
 
-Without analytics: count the requests that started from an offer (`selected_offer_id` on the lead), and ask
-the first drivers and shops what they thought the site did.
+Without analytics: ask the first drivers and shops what they thought the site did, and whether any of them
+believed the pictured sets were for sale. If one did, the wording is wrong.
