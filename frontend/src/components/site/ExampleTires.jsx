@@ -98,8 +98,36 @@ const RotatingPhoto = ({ set, paused, still, index, onOpen }) => {
   const shown = useRef(0);
   const count = set.photos.length;
 
+  // A card only fetches pictures once it is near the screen. The wall is eight cards, four rows on a
+  // phone, and the browser's own lazy loading still reaches more than a screen ahead: measured on the
+  // live site, every card on the wall downloaded its photographs at once, 2.2 MB in total before the
+  // first screen had settled. A card that has not been scrolled to has a plain tinted panel behind it
+  // and nothing to read, which is the same thing a not-yet-loaded picture looked like, so deferring
+  // it costs the visitor nothing and takes that weight off the first paint. Environments without an
+  // observer (the test runner, and any browser old enough to lack one) start as if in view, which is
+  // exactly the behaviour this component had before.
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
+  const holder = useRef(null);
+
   useEffect(() => {
-    if (paused || still || count < 2) return undefined;
+    if (near) return undefined;
+    const element = holder.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNear(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "400px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    if (!near || paused || still || count < 2) return undefined;
     let timer;
     let cancelled = false;
     const step = () => {
@@ -132,18 +160,19 @@ const RotatingPhoto = ({ set, paused, still, index, onOpen }) => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [paused, still, count, index, set]);
+  }, [near, paused, still, count, index, set]);
 
-  // Only the frame on screen and the one after it are mounted. A card can hold thirty photographs,
-  // and mounting them all would make a phone download the whole set to show the first frame - the
-  // opposite of what a wall of proof is for. The next frame is fetched ahead of time, so the step is
-  // a swap rather than a blank rectangle while a picture arrives.
+  // Only the frame on screen and the one after it are mounted, and only once the card is near the
+  // screen. A card can hold thirty photographs, and mounting them all would make a phone download the
+  // whole set to show the first frame - the opposite of what a wall of proof is for. The next frame is
+  // fetched ahead of time, so the step is a swap rather than a blank rectangle while a picture arrives.
   const nextFrame = (photo + 1) % count;
-  const frames = count === 1 || nextFrame === photo ? [photo] : [photo, nextFrame];
+  const frames = !near ? [] : count === 1 || nextFrame === photo ? [photo] : [photo, nextFrame];
 
   return (
     <button
       type="button"
+      ref={holder}
       onClick={onOpen}
       className="t4t-focus group relative block w-full overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[hsl(var(--t4t-cta))]/40 hover:shadow-[var(--t4t-shadow-lift)]"
       aria-label={`${set.size || "Tire set"}, recently sold. Look at ${count} ${count === 1 ? "photo" : "photos"}`}
