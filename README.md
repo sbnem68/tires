@@ -83,6 +83,7 @@ CHECKPOINTS.md           Checkpoint log
 docs/INSTALL_GROWTH_PLAN.md  Install-growth findings, channel routes and delivery plan
 docs/P0_COMPLETION_PLAN.md   Production, measurement, fulfilment and retention completion plan
 docs/LAUNCH_DECISIONS.md     Owner-confirmed launch decisions, channel order and deployment runbook
+docs/FIRST_SHOP_PLAN.md      What keeps a shop from onboarding, and ten ways to close the first one
 design_guidelines.md     Visual design system
 ```
 
