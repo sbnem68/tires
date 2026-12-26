@@ -75,10 +75,19 @@ now rules here, because each one made the page read as generated rather than bui
 - **No card inside a card.** A bordered, shadowed panel inside the bordered hero panel was the offender;
   the inner surface is now a plain white panel with no border and no shadow.
 - **`text-balance` on headings, `text-pretty` on body copy**, so a last line does not hold one word.
-- **Inter stays for now.** The detector flags it as over-used. Changing the primary face restyles every
-  screen, so it is Sam's decision, not an agent's: it is recorded here rather than changed quietly.
+- **The body face is IBM Plex Sans**, not Inter. The detector flagged Inter as over-used in AG-0200 and
+  Sam asked for the choice to be made, so the body face changed while the world stayed: Space Grotesk
+  still carries headings and IBM Plex Mono still carries data, which means the site now reads as one
+  superfamily for text and numerals plus a geometric display face, rather than three unrelated families.
+  Plex Sans is the body face because it is engineered and highly legible at the 13–15px sizes prices and
+  tire sizes are read at, it has true tabular figures for `.t4t-price`, and it was not on the detector's
+  over-used list. Substituting another face here is a design-system change, not a tweak: change the
+  `@import`, the `body` font stack in `frontend/src/index.css` and the preload link in
+  `frontend/public/index.html` together, then re-run the page scan.
 
-Re-run the page scan after any public-screen change and expect at most that one remaining finding.
+Re-run the page scan after any public-screen change: it reports zero anti-patterns, and the one advisory
+that survives is a one-word last line inside the 227px step card, where `text-wrap: pretty` cannot help
+and the only fix would be rewording a factual all-in definition, so it is kept on purpose.
 
 ## The offer deck
 
