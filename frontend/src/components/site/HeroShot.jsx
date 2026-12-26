@@ -79,10 +79,10 @@ export default function HeroShot({ className = "" }) {
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl bg-[hsl(var(--t4t-surface-2))] ${className}`}
+      className={`relative max-w-md w-full overflow-hidden rounded-2xl bg-[hsl(var(--t4t-surface-2))] lg:max-w-none ${className}`}
       data-testid="hero-shot"
     >
-      <span className="relative block aspect-[4/5] sm:aspect-[16/11] lg:aspect-[3/4]">
+      <span className="relative block aspect-[4/5] lg:aspect-[3/4]">
         {HERO_PHOTOS.map((item, index) => (
           <img
             key={item.src}
