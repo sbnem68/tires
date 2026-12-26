@@ -22,6 +22,7 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/bridgestone-dueler-225-65r17/1.webp", width: 760, height: 1013, alt: "One tire standing upright on asphalt with trees behind it" },
       { src: "/examples/bridgestone-dueler-225-65r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above, lying on asphalt" },
       { src: "/examples/bridgestone-dueler-225-65r17/3.webp", width: 760, height: 1013, alt: "Four tires leaning together on asphalt in sunlight" },
+      { src: "/examples/bridgestone-dueler-225-65r17/4.webp", width: 760, height: 1013, alt: "A single tire leaning on asphalt with its shadow beside it" },
     ],
   },
   {
@@ -31,6 +32,7 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/goodyear-fuelmax-225-55r17/1.webp", width: 760, height: 1013, alt: "One tire leaning at an angle on asphalt" },
       { src: "/examples/goodyear-fuelmax-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on paving stones" },
       { src: "/examples/goodyear-fuelmax-225-55r17/3.webp", width: 760, height: 1013, alt: "A close look along the tread of a tire" },
+      { src: "/examples/goodyear-fuelmax-225-55r17/4.webp", width: 760, height: 1013, alt: "One tire leaning upright on asphalt in daylight" },
     ],
   },
   {
@@ -40,6 +42,7 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/turanza-225-55r17/1.webp", width: 760, height: 1013, alt: "Two tires leaning together on asphalt" },
       { src: "/examples/turanza-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on asphalt" },
       { src: "/examples/turanza-225-55r17/3.webp", width: 760, height: 1013, alt: "Tires standing against the door of a garage" },
+      { src: "/examples/turanza-225-55r17/4.webp", width: 760, height: 1013, alt: "One tire at an angle on gravel, tread and sidewall showing" },
     ],
   },
   {
@@ -49,6 +52,7 @@ export const EXAMPLE_TIRES = [
       { src: "/examples/jan17-225-55r17/1.webp", width: 760, height: 1013, alt: "A row of tires leaning outside on gravel in sunlight" },
       { src: "/examples/jan17-225-55r17/2.webp", width: 760, height: 1013, alt: "A single tire seen from above on asphalt" },
       { src: "/examples/jan17-225-55r17/3.webp", width: 760, height: 1013, alt: "Four tires stacked and leaning on a driveway" },
+      { src: "/examples/jan17-225-55r17/4.webp", width: 760, height: 1013, alt: "A single tire leaning on asphalt in daylight" },
     ],
   },
   {

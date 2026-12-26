@@ -237,6 +237,12 @@ near-identical frames in a four-photo rotation make a real set read as a repeat.
 he shared to be on the page; the plan of record already ranked them, so the one it ranked fourth was added
 and the one it called a spare was not.
 
+Extended on 2026-12-26 (AG-0208), after Sam connected Google Drive: four of the sets on the wall had unused
+photographs in their own source folders, so one more was added to each and those cards now turn through four
+frames. Every file in each folder was first matched against the three pictures already served, so no frame
+repeats another. The order still holds - a whole tire first, then tread, then the set together, then a detail -
+and the two single-photo cards cannot rotate because their folders hold exactly one photograph each.
+
 ## Rules this changes
 
 `design_guidelines.md` asks for no stock photos, no tire brand marks and minimal images. These are not stock
