@@ -54,7 +54,11 @@ test("the hero shows a real supplied photograph, marked as sold", () => {
   expect(photo.getAttribute("src")).toMatch(/^\/examples\/.+\.webp$/);
   expect(photo.getAttribute("alt").length).toBeGreaterThan(10);
   expect(byTestId("hero-shot").textContent).toContain("Sold");
-  expect(byTestId("hero-shot").querySelectorAll("img")).toHaveLength(HERO_PHOTOS.length);
+  // The photograph on screen and the one after it, and no more. Mounting every supplied picture put
+  // all of them in the first screen, so a phone fetched the whole set before it painted; the measured
+  // cost of that is in AG-0223. Two frames is what the cross-fade needs.
+  expect(HERO_PHOTOS.length).toBeGreaterThan(2);
+  expect(byTestId("hero-shot").querySelectorAll("img")).toHaveLength(2);
 });
 
 test("nothing in the hero claims stock, condition or a price", () => {

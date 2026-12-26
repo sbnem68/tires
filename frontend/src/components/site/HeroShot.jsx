@@ -77,29 +77,41 @@ export default function HeroShot({ className = "" }) {
     };
   }, [still, count]);
 
+  // Only the photograph on screen and the one after it are mounted. The hero used to mount all six,
+  // and a phone paid for every one of them before it painted: they sit in the first screen, so the
+  // browser fetched them immediately whatever their `loading` said. Two frames are all the cross-fade
+  // needs - the outgoing one is replaced as the next becomes opaque - and the one after that is
+  // fetched by the timer above before it is shown, so nothing on the way is a blank rectangle.
+  const nextPhoto = (photo + 1) % count;
+  const frames = count === 1 || nextPhoto === photo ? [photo] : [photo, nextPhoto];
+
   return (
     <div
       className={`relative max-w-md w-full overflow-hidden rounded-2xl bg-[hsl(var(--t4t-surface-2))] lg:max-w-none ${className}`}
       data-testid="hero-shot"
     >
       <span className="relative block aspect-[4/5] lg:aspect-[3/4]">
-        {HERO_PHOTOS.map((item, index) => (
-          <img
-            key={item.src}
-            src={item.src}
-            alt={item.alt}
-            width={item.width}
-            height={item.height}
-            loading={index === 0 ? "eager" : "lazy"}
-            fetchPriority={index === 0 ? "high" : undefined}
-            decoding="async"
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-out ${
-              index === photo ? "opacity-100" : "opacity-0"
-            }`}
-            data-testid={index === 0 ? "hero-shot-photo" : undefined}
-            aria-hidden={index === photo ? undefined : "true"}
-          />
-        ))}
+        {frames.map((index) => {
+          const item = HERO_PHOTOS[index];
+          const current = index === photo;
+          return (
+            <img
+              key={item.src}
+              src={item.src}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              loading={current ? "eager" : "lazy"}
+              fetchPriority={current ? "high" : undefined}
+              decoding="async"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-out ${
+                current ? "opacity-100" : "opacity-0"
+              }`}
+              data-testid={index === 0 ? "hero-shot-photo" : undefined}
+              aria-hidden={current ? undefined : "true"}
+            />
+          );
+        })}
         <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-slate))] shadow-[0_1px_2px_rgba(15,23,42,0.08)]">
           Sold
         </span>
