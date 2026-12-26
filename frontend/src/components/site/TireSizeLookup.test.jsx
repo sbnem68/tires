@@ -49,3 +49,26 @@ test("the credit is small plain text, not a link, and the frame's own credit str
   expect(credit.className).toContain("text-[11px]");
   expect(host.querySelector('[data-testid="tire-size-lookup-cover"]')).not.toBeNull();
 });
+
+test("blocks clicks on the results area and guides the driver to type the size in the box below", () => {
+  expect(host.querySelector('[data-testid="tire-size-lookup-guide"]').textContent).toContain("type the result in the required box below");
+  expect(host.querySelector('[data-testid="tire-size-lookup-handoff"]').textContent).toContain("Type it in the box below to continue");
+  expect(host.querySelector('[data-testid="tire-size-lookup-jump"]')).toBeNull();
+
+  const shield = host.querySelector('[data-testid="tire-size-lookup-result-shield"]');
+  expect(shield).not.toBeNull();
+  expect(shield.style.top).toBe("268px");
+  expect(shield.style.bottom).toBe("48px");
+
+  const onJump = jest.fn();
+  act(() => { root.render(<TireSizeLookup onJumpToInput={onJump} />); });
+  const jump = host.querySelector('[data-testid="tire-size-lookup-jump"]');
+  expect(jump).not.toBeNull();
+  expect(host.querySelectorAll("a")).toHaveLength(0);
+  act(() => { jump.click(); });
+  expect(onJump).toHaveBeenCalledTimes(1);
+
+  // Clicking the result shield also routes straight to the size box instead of the in-frame link.
+  act(() => { host.querySelector('[data-testid="tire-size-lookup-result-shield"]').click(); });
+  expect(onJump).toHaveBeenCalledTimes(2);
+});

@@ -40,6 +40,11 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
     fillInWhatTheyMeant();
   }
 
+  function jumpToSizeInput() {
+    sizeInput.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    sizeInput.current?.focus();
+  }
+
   function submit(event) {
     event.preventDefault();
     if (normalized) {
@@ -71,11 +76,11 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
       </button>
       <p className="t4t-eyebrow">Tire size</p>
-      <h1 ref={heading} tabIndex={-1} className="mt-2 text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]" data-testid="step-heading">
+      <h1 ref={heading} tabIndex={-1} className="mt-2 text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem] text-balance" data-testid="step-heading">
         {saved ? "Tire size saved" : "What tire size do you need?"}
       </h1>
       {!saved && (
-        <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]">
+        <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))] text-pretty">
           One size, from the sidewall of a tire. This is what shops price against.
         </p>
       )}
@@ -104,31 +109,66 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
           {guidanceNeeded && (
             <p className="text-sm leading-relaxed text-muted-foreground">Not sure which type you need? Leave tire type on No preference and you will see every type, new and used.</p>
           )}
-          <TireSizeLookup />
-          <div>
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor="wizard-tire-size" className={`${labelClass} text-base`}>Enter tire size</label>
-              <span className="mb-2 text-xs font-medium text-[hsl(var(--t4t-slate))]">Required · Example: 225/65R17</span>
+          <TireSizeLookup onJumpToInput={jumpToSizeInput} />
+          <div
+            className="rounded-xl border border-[hsl(var(--t4t-cta))]/35 bg-[hsl(var(--t4t-wash-1))] p-4"
+            data-testid="tire-size-entry-box"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="wizard-tire-size" className="text-base font-bold text-foreground">
+                Enter tire size
+              </label>
+              {normalized ? (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-[hsl(var(--t4t-cta))]"
+                  data-testid="size-ready-badge"
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" /> Ready to save
+                </span>
+              ) : (
+                <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-[hsl(var(--t4t-cta))]">
+                  Required to continue
+                </span>
+              )}
             </div>
-            <input ref={sizeInput} id="wizard-tire-size" type="text" autoComplete="off" maxLength={40}
-              placeholder="205/55R16" className={`${fieldClass} t4t-price h-14 text-lg font-semibold tracking-[0.02em]`} value={tireSize} onChange={update("tireSize")}
-              onBlur={handleBlur}
-              aria-describedby={`wizard-size-help${invalid ? " wizard-size-error" : ""}`} aria-invalid={invalid} required />
-            <p className="mt-2 text-sm text-muted-foreground" data-testid="size-still-required">
-              The lookup above is only a guide. Type the size here to continue.
+            <p className="mt-1.5 text-sm leading-relaxed text-foreground text-pretty" data-testid="size-still-required">
+              Whether you already know your size or looked it up above, type it in this box to continue (example: <span className="t4t-price font-semibold">225/65R17</span>).
             </p>
-            <details className="mt-2 rounded-lg border border-[hsl(var(--t4t-hairline))] px-3 py-2" data-testid="size-help-details">
+            <input
+              ref={sizeInput}
+              id="wizard-tire-size"
+              type="text"
+              autoComplete="off"
+              maxLength={40}
+              placeholder="Type your tire size, e.g. 205/55R16"
+              className={`${fieldClass} t4t-price mt-3 h-14 border-2 text-lg font-semibold tracking-[0.02em] ${
+                invalid
+                  ? "border-destructive"
+                  : normalized
+                    ? "border-[hsl(var(--t4t-cta))]"
+                    : "border-[hsl(var(--t4t-cta))]/60"
+              }`}
+              value={tireSize}
+              onChange={update("tireSize")}
+              onBlur={handleBlur}
+              aria-describedby={`size-still-required wizard-size-help${invalid ? " wizard-size-error" : ""}`}
+              aria-invalid={invalid}
+              required
+            />
+            {repairNote}
+            {invalid && (
+              <p id="wizard-size-error" role="alert" className="mt-2 text-sm font-semibold text-destructive">
+                {tireSize.trim()
+                  ? "Enter the full tire size, for example 205/55R16."
+                  : "Enter the full tire size to continue, for example 205/55R16. If you used the finder above, type the size it showed here."}
+              </p>
+            )}
+            <details className="mt-3 rounded-lg border border-[hsl(var(--t4t-hairline))] bg-card px-3 py-2" data-testid="size-help-details">
               <summary className="t4t-focus cursor-pointer text-sm font-semibold">Where do I find my tire size?</summary>
               <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 Look for a size like 205/55R16 on the sidewall. To check the recommended size, see the label inside the driver’s door or your owner’s manual.
               </p>
             </details>
-            {repairNote}
-            {invalid && (
-              <p id="wizard-size-error" role="alert" className="mt-2 text-sm font-semibold text-destructive">
-                Enter the full tire size, for example 205/55R16.
-              </p>
-            )}
           </div>
           <div>
             <label htmlFor="wizard-tire-type" className={labelClass}>Tire type <span className="font-normal text-muted-foreground">(optional)</span></label>
