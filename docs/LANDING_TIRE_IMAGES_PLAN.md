@@ -5,7 +5,8 @@ reasoning below is kept as it was written, with the decisions that changed marke
 
 ## What was built
 
-26 December 2026, AG-0195, branch `feat/landing-example-tires`. Sam's ask was to use the seven example
+26 December 2026, AG-0195, branch `feat/landing-example-tires`, merged to `main` in `249b30c` as pull
+request #65 after Sam confirmed the photo permission. Sam's ask was to use the seven example
 folders to entice a visitor, with the images rotating so the site feels updated regularly, and to make
 the landing page better at showing what to expect.
 
@@ -41,9 +42,9 @@ Decisions taken while building, none of which changes the reasoning above:
 ## Still open
 
 - `Efficient grip` has no size. Sam to confirm it before its card can lead.
-- Sam has not confirmed in this session that he took the photos or may publish them. Three of the
-  five originals in the first folder carry GPS; every file served here is re-encoded from pixels, so no
-  location leaves the site, but permission is still a question for Sam.
+- **Permission is confirmed.** Sam confirmed on 26 December 2026 that he took the photos or has
+  permission to publish them, so the strip may stay on the site. Three of the five originals in the
+  first folder carry GPS; every file served here is re-encoded from pixels, so no location leaves the site.
 - The city pages' own placement (before "How it works") is unbuilt.
 - No analytics, so the only test of whether it works is asking the first drivers what they thought the
   site did, as written below.
@@ -169,7 +170,8 @@ Built. What is left:
 
 1. Ask Sam to name the size of the `Efficient grip` set, then set `size` for that entry in
    `exampleTires.js` - its card will start leading the strip.
-2. Confirm with Sam that he took the photos or has permission to publish them.
+2. ~~Confirm with Sam that he took the photos or has permission to publish them.~~ Confirmed 26
+   December 2026; see AG-0196.
 3. Add the same strip to the city pages, before "How it works", when Sam asks for it.
 4. Show Sam the page at 390px and desktop width before it is called done - it was screenshotted at both
    widths in this session, from a local production build.
