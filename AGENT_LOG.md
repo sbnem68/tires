@@ -72,6 +72,7 @@ python3 scripts/agent_log_check.py
 
 Updated by the most recent entry. Keep to one screen.
 
+- Updated (UTC): 2026-12-26 02:17 by AG-0195 (**six more example photo folders are logged in `docs/IMAGE_LOG.md`, each with a place on the landing page.** None is reviewed, downloaded or on the page yet. On branch `docs/landing-folder-log`)
 - Updated (UTC): 2026-12-26 02:07 by AG-0194 (**the example photos are now planned as browsable cards, like a classifieds search, without the words "not for sale".** Each card keeps a small "Example" tag and leads into the request by size. Documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 02:03 by AG-0193 (**the landing page draft now uses Sam's own tire photos as labelled examples, not a drawing.** None of the pictured sets are for sale. One of seven folders is shared; the next agent needs the other six and must strip photo metadata. Documents only, on branch `docs/landing-tire-images`)
 - Updated (UTC): 2026-12-26 01:54 by AG-0192 (**a draft for showing tires on the landing pages is in `docs/LANDING_TIRE_IMAGES_PLAN.md`, to be worked on.** A drawn sidewall everywhere; up to three shop photos only on an open city with live offers. Nothing is built or approved; documents only, on branch `docs/landing-tire-images`)
@@ -395,7 +396,6 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
-| AG-0195 | Railway agent (Claude), chat session | Logging only: the six remaining example photo folders in `docs/IMAGE_LOG.md`, plus log and state file | `docs/landing-folder-log` | 2026-12-26 02:17 | in progress |
 | AG-0191 | Railway agent (Claude), dashboard chat | Real tire photographs for the demo offers (`backend/scenario_open_city.py`, its test, `backend/demo_photos/`) and the per-folder image logs (`docs/IMAGE_LOG.md`, `IMAGE_LOG.md` files, `scripts/image_log_check.py`). No deploy | `real-demo-tire-photos` | 2026-12-26 02:10 | done, this commit |
 | AG-0184 | Perplexity Computer `/root` | The Facebook-seller distinction on the prospect call list: `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx`, their tests and the handoff log. No database write, no deploy | `main` | 2026-12-13 19:05 | this commit |
 | AG-0183 | Perplexity Computer `/root` | Handoff record for the paused Facebook prospect-onboarding slice: the existing `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx` and `backend/tests/test_checkpoint8_prospects.py` edits, the read-only Supabase measurements, the Ontario Facebook scan counts, and the next action. No database write, no deploy | `main` | 2026-12-13 18:45 | handoff, this commit |
@@ -7901,4 +7901,20 @@ needed." and the driver reads "we'll come back with the closest alternatives we 
 - Decisions / approvals: Sam: no "not for sale" wording, feel like a classifieds search. Kept the "Example" tag and told him why
 - Blockers / risks: cards without the tag would read as real listings. Six folders not yet shared
 - Next action: ask Sam for the other six folders and confirm he may publish the photos
+- Snapshot updated: yes
+
+### AG-0195 — 2026-12-26 02:17 UTC — Log the remaining example photo folders
+
+- Agent / session: Railway agent (Claude), chat session in the Railway dashboard
+- Branch / base / HEAD: `docs/landing-folder-log` from `3dcc6cc`, ended at the commit that added this entry
+- Checkpoint / authorisation: documentation only. Sam asked for the six remaining folders to be noted for next agents, each as having a presence on the landing page, and nothing more
+- Scope claimed: `docs/IMAGE_LOG.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- What changed: six rows added to the source folder table, each with one card reserved on the landing page. This answers step 1 of `docs/LANDING_TIRE_IMAGES_PLAN.md`: all seven folders are now known
+- Why this is in line with the goals: next agents see every folder still to go through
+- Files changed: `docs/IMAGE_LOG.md`, `AGENT_LOG.md`, `WORKSPACE_STATE.md`
+- Commands run: listed the folder titles and file names; `python3 scripts/image_log_check.py`; `python3 scripts/agent_log_check.py`
+- Tests: documentation only, so none were run
+- Decisions / approvals: no folder links or ids for these six, because the repository is public and phone originals can carry GPS
+- Blockers / risks: the next agent needs the links from Sam or from the Railway project's memory. No file in the six folders has been opened
+- Next action: go through each folder under `docs/LANDING_TIRE_IMAGES_PLAN.md`, when Sam asks for it
 - Snapshot updated: yes

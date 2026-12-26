@@ -15,6 +15,19 @@ What every agent has done about pictures, folder by folder. Read it before addin
 | Drive folder | Drive id | Files | Status | Destination |
 |---|---|---|---|---|
 | `22555r17 efficient grip pop` | `11DDr6cWxb_DgQYTSKJpCBRAc71zQpMTz` | 5 of 5 used | PLACED (AG-0191) | `backend/demo_photos/goodyear-efficientgrip-performance-225-55r17/` |
+| `Goodyear 20555r16` | not recorded | 1 photo | TO GO THROUGH (AG-0195); has a place on the landing page | landing page, one card |
+| `Bridge22565r17hl400` | not recorded | 7 photos, 1 video | TO GO THROUGH (AG-0195); has a place on the landing page | landing page, one card |
+| `Goodfuelmax2255517` | not recorded | 16 photos, 2 videos | TO GO THROUGH (AG-0195); has a place on the landing page | landing page, one card |
+| `Efficient grip` | not recorded | 1 photo | TO GO THROUGH (AG-0195); has a place on the landing page | landing page, one card |
+| `Turanza22555r17` | not recorded | 10 photos | TO GO THROUGH (AG-0195); has a place on the landing page | landing page, one card |
+| `jan17 22555R17` | not recorded | 6 photos | TO GO THROUGH (AG-0195); has a place on the landing page | landing page, one card |
+
+## Landing page folders
+
+All seven folders above have a presence on the landing page: one card each, as described in
+[`LANDING_TIRE_IMAGES_PLAN.md`](LANDING_TIRE_IMAGES_PLAN.md). That includes `22555r17 efficient grip pop`,
+which is also placed on demo offers. No card is built yet. The six marked TO GO THROUGH have not been
+opened; ask Sam for their links, which are kept out of this public repository.
 
 ## Fake pictures
 

@@ -3,6 +3,8 @@
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the
 > environment and approval snapshot; `AGENT_LOG.md` is the record of who is doing what right now.
 
+Updated: 2026-12-26 02:17 UTC (AG-0195 - **six more example photo folders are logged in `docs/IMAGE_LOG.md`, each with a place on the landing page.** None is reviewed, downloaded or on the page yet. On branch `docs/landing-folder-log`.)
+
 Updated: 2026-12-26 02:07 UTC (AG-0194 - **the example photos are now planned as browsable cards, like a classifieds search, without the words "not for sale".** Each card keeps a small "Example" tag and leads into the request by size. Documents only, on branch `docs/landing-tire-images`.)
 
 Updated: 2026-12-26 02:03 UTC (AG-0193 - **the landing page draft now uses Sam's own tire photos as labelled examples, not a drawing.** None of the pictured sets are for sale. One of seven folders is shared; the next agent needs the other six and must strip photo metadata. Documents only, on branch `docs/landing-tire-images`.)
