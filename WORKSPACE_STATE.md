@@ -1,3 +1,5 @@
+Updated: 2026-12-26 05:50 UTC (AG-0211 - **the recently sold wall draws on every sold set Sam has photographed: 41 sets, 546 photographs read from Google Drive, eight cards a day each turning through all of its own pictures.** Forty size-and-brand folders were used, two duplicate pairs merged; the 37 `bundle set`/`bundle pair` folders were left out because a card naming no brand or size gives a driver nothing to shop for. Frames were rotated from EXIF, resized to 640px wide, re-encoded from decoded pixels to WebP (no GPS), 47.6 MB, with the six `jan17-225-55r17` frames carried at 760px. The wall shows a date-chosen window of eight sets that moves one place a day, and a card mounts only the showing frame and the next. Frontend **41 suites, 398 tests** passed; `CI=false corepack yarn build` compiles; `python3 scripts/image_log_check.py` passes. Branch `feat/all-sold-photos`, not merged, not deployed, no browser measurement made. One Drive file in `cooper-zeon-c7` did not decode.)
+
 # Tires4Today Workspace State
 
 > Read [`AGENTS.md`](./AGENTS.md) and [`AGENT_LOG.md`](./AGENT_LOG.md) first. This file is the

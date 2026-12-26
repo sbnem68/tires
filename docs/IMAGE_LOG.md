@@ -16,11 +16,11 @@ What every agent has done about pictures, folder by folder. Read it before addin
 |---|---|---|---|---|
 | `22555r17 efficient grip pop` | `11DDr6cWxb_DgQYTSKJpCBRAc71zQpMTz` | 5 of 5 used | PLACED (AG-0191) | `backend/demo_photos/goodyear-efficientgrip-performance-225-55r17/` |
 | `Goodyear 20555r16` | not recorded in this public repository | 1 of 1 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/goodyear-205-55r16/` |
-| `Bridge22565r17hl400` | not recorded in this public repository | 6 of 7 used, 1 video skipped | PLACED (AG-0195, AG-0208, AG-0210) | landing page example strip, `frontend/public/examples/bridgestone-dueler-225-65r17/` |
-| `Goodfuelmax2255517` | not recorded in this public repository | 6 of 16 used, 2 videos skipped | PLACED (AG-0195, AG-0208, AG-0210) | landing page example strip, `frontend/public/examples/goodyear-fuelmax-225-55r17/` |
+| `Bridge22565r17hl400` | not recorded in this public repository | 4 of 7 used, 1 video skipped | PLACED (AG-0195, AG-0208) | landing page example strip, `frontend/public/examples/bridgestone-dueler-225-65r17/` |
+| `Goodfuelmax2255517` | not recorded in this public repository | 4 of 16 used, 2 videos skipped | PLACED (AG-0195, AG-0208) | landing page example strip, `frontend/public/examples/goodyear-fuelmax-225-55r17/` |
 | `Efficient grip` | not recorded in this public repository | 1 of 1 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/efficient-grip/` |
-| `Turanza22555r17` | not recorded in this public repository | 6 of 10 used | PLACED (AG-0195, AG-0208, AG-0210) | landing page example strip, `frontend/public/examples/turanza-225-55r17/` |
-| `jan17 22555R17` | not recorded in this public repository | 6 of 6 used | PLACED (AG-0195, AG-0208, AG-0210) | landing page example strip, `frontend/public/examples/jan17-225-55r17/` |
+| `Turanza22555r17` | not recorded in this public repository | 4 of 10 used | PLACED (AG-0195, AG-0208) | landing page example strip, `frontend/public/examples/turanza-225-55r17/` |
+| `jan17 22555R17` | not recorded in this public repository | 6 of 6 used | PLACED (AG-0195, AG-0208, AG-0211) | landing page example strip, `frontend/public/examples/jan17-225-55r17/` |
 | `22555r17 efficient grip pop` | `11DDr6cWxb_DgQYTSKJpCBRAc71zQpMTz` | 5 used on offers, 4 again on the landing page | PLACED (AG-0191, AG-0195, AG-0206) | `backend/demo_photos/...` and `frontend/public/examples/efficientgrip-225-55r17/` |
 
 ## Folders reviewed and not used
@@ -103,14 +103,47 @@ Reviewed 2026-12-26 (AG-0191).
 | `frontend` | NO IMAGE FILES | 0 | this file |
 | `frontend/plugins/health-check` | NO IMAGE FILES | 0 | this file |
 | `frontend/public` | REAL PHOTOS under `examples/` | 0 | this file |
-| `frontend/public/examples` | REAL PHOTOS (copies for the landing page) | 0 | this file |
-| `frontend/public/examples/goodyear-205-55r16` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/goodyear-205-55r16/IMAGE_LOG.md) |
-| `frontend/public/examples/bridgestone-dueler-225-65r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/bridgestone-dueler-225-65r17/IMAGE_LOG.md) |
-| `frontend/public/examples/goodyear-fuelmax-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/goodyear-fuelmax-225-55r17/IMAGE_LOG.md) |
-| `frontend/public/examples/efficient-grip` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/efficient-grip/IMAGE_LOG.md) |
-| `frontend/public/examples/turanza-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/turanza-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-bridgestone` | REAL PHOTOS, LANDING EXAMPLES | 18 | [log](../frontend/public/examples/205-55r16-bridgestone/IMAGE_LOG.md) |
 | `frontend/public/examples/jan17-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/jan17-225-55r17/IMAGE_LOG.md) |
-| `frontend/public/examples/efficientgrip-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 4 | [log](../frontend/public/examples/efficientgrip-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-bridgestone-techno` | REAL PHOTOS, LANDING EXAMPLES | 12 | [log](../frontend/public/examples/205-55r16-bridgestone-techno/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-bridgestone-turanza` | REAL PHOTOS, LANDING EXAMPLES | 17 | [log](../frontend/public/examples/205-55r16-bridgestone-turanza/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-continental-pro-contact` | REAL PHOTOS, LANDING EXAMPLES | 14 | [log](../frontend/public/examples/205-55r16-continental-pro-contact/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-cooper-zeon-c7` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/205-55r16-cooper-zeon-c7/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-goodyear-assurance` | REAL PHOTOS, LANDING EXAMPLES | 12 | [log](../frontend/public/examples/205-55r16-goodyear-assurance/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-goodyear-nct-5` | REAL PHOTOS, LANDING EXAMPLES | 14 | [log](../frontend/public/examples/205-55r16-goodyear-nct-5/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-hankook-steo2` | REAL PHOTOS, LANDING EXAMPLES | 12 | [log](../frontend/public/examples/205-55r16-hankook-steo2/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-kumho-kh18` | REAL PHOTOS, LANDING EXAMPLES | 25 | [log](../frontend/public/examples/205-55r16-kumho-kh18/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-kumho-solus-ta31` | REAL PHOTOS, LANDING EXAMPLES | 15 | [log](../frontend/public/examples/205-55r16-kumho-solus-ta31/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-maxxis` | REAL PHOTOS, LANDING EXAMPLES | 7 | [log](../frontend/public/examples/205-55r16-maxxis/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16-warrior-r30-tires` | REAL PHOTOS, LANDING EXAMPLES | 14 | [log](../frontend/public/examples/205-55r16-warrior-r30-tires/IMAGE_LOG.md) |
+| `frontend/public/examples/205-55r16goodyear` | REAL PHOTOS, LANDING EXAMPLES | 5 | [log](../frontend/public/examples/205-55r16goodyear/IMAGE_LOG.md) |
+| `frontend/public/examples/205-60r16-dunlop-tires` | REAL PHOTOS, LANDING EXAMPLES | 11 | [log](../frontend/public/examples/205-60r16-dunlop-tires/IMAGE_LOG.md) |
+| `frontend/public/examples/205-60r16-goodyear-assurance` | REAL PHOTOS, LANDING EXAMPLES | 16 | [log](../frontend/public/examples/205-60r16-goodyear-assurance/IMAGE_LOG.md) |
+| `frontend/public/examples/225-55r17-goodyear-assurance` | REAL PHOTOS, LANDING EXAMPLES | 11 | [log](../frontend/public/examples/225-55r17-goodyear-assurance/IMAGE_LOG.md) |
+| `frontend/public/examples/225-55r17-goodyear-efficient` | REAL PHOTOS, LANDING EXAMPLES | 18 | [log](../frontend/public/examples/225-55r17-goodyear-efficient/IMAGE_LOG.md) |
+| `frontend/public/examples/225-55r17-hankook-ventussteo-evo` | REAL PHOTOS, LANDING EXAMPLES | 12 | [log](../frontend/public/examples/225-55r17-hankook-ventussteo-evo/IMAGE_LOG.md) |
+| `frontend/public/examples/225-55r17-maxxis-victra-510` | REAL PHOTOS, LANDING EXAMPLES | 11 | [log](../frontend/public/examples/225-55r17-maxxis-victra-510/IMAGE_LOG.md) |
+| `frontend/public/examples/225-55r17-michelin-primacy` | REAL PHOTOS, LANDING EXAMPLES | 13 | [log](../frontend/public/examples/225-55r17-michelin-primacy/IMAGE_LOG.md) |
+| `frontend/public/examples/225-55r17-michelin-primacy-summer` | REAL PHOTOS, LANDING EXAMPLES | 15 | [log](../frontend/public/examples/225-55r17-michelin-primacy-summer/IMAGE_LOG.md) |
+| `frontend/public/examples/225-55r17-turanza` | REAL PHOTOS, LANDING EXAMPLES | 10 | [log](../frontend/public/examples/225-55r17-turanza/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65-r7-goodyear-efficient-grip` | REAL PHOTOS, LANDING EXAMPLES | 13 | [log](../frontend/public/examples/225-65-r7-goodyear-efficient-grip/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65r17-blackhawk-hiscend-h` | REAL PHOTOS, LANDING EXAMPLES | 25 | [log](../frontend/public/examples/225-65r17-blackhawk-hiscend-h/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65r17-bridgestone` | REAL PHOTOS, LANDING EXAMPLES | 18 | [log](../frontend/public/examples/225-65r17-bridgestone/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65r17-bridgestone-tires` | REAL PHOTOS, LANDING EXAMPLES | 16 | [log](../frontend/public/examples/225-65r17-bridgestone-tires/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65r17-cooper-discover` | REAL PHOTOS, LANDING EXAMPLES | 15 | [log](../frontend/public/examples/225-65r17-cooper-discover/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65r17-falken` | REAL PHOTOS, LANDING EXAMPLES | 17 | [log](../frontend/public/examples/225-65r17-falken/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65r17-geolander` | REAL PHOTOS, LANDING EXAMPLES | 17 | [log](../frontend/public/examples/225-65r17-geolander/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65r17-goodyear-assurance` | REAL PHOTOS, LANDING EXAMPLES | 13 | [log](../frontend/public/examples/225-65r17-goodyear-assurance/IMAGE_LOG.md) |
+| `frontend/public/examples/225-65r17-gt-radial-champiro` | REAL PHOTOS, LANDING EXAMPLES | 17 | [log](../frontend/public/examples/225-65r17-gt-radial-champiro/IMAGE_LOG.md) |
+| `frontend/public/examples/bridgestone-dueler-225-65r17` | REAL PHOTOS, LANDING EXAMPLES | 31 | [log](../frontend/public/examples/bridgestone-dueler-225-65r17/IMAGE_LOG.md) |
+| `frontend/public/examples/dunlop-225-65r17` | REAL PHOTOS, LANDING EXAMPLES | 17 | [log](../frontend/public/examples/dunlop-225-65r17/IMAGE_LOG.md) |
+| `frontend/public/examples/efficient-grip` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/efficient-grip/IMAGE_LOG.md) |
+| `frontend/public/examples/efficientgrip-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 13 | [log](../frontend/public/examples/efficientgrip-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/goodyear-205-55r16` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/goodyear-205-55r16/IMAGE_LOG.md) |
+| `frontend/public/examples/goodyear-fuelmax-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 16 | [log](../frontend/public/examples/goodyear-fuelmax-225-55r17/IMAGE_LOG.md) |
+| `frontend/public/examples/green-max-205-55r16` | REAL PHOTOS, LANDING EXAMPLES | 7 | [log](../frontend/public/examples/green-max-205-55r16/IMAGE_LOG.md) |
+| `frontend/public/examples/michelin-primacy-suv` | REAL PHOTOS, LANDING EXAMPLES | 1 | [log](../frontend/public/examples/michelin-primacy-suv/IMAGE_LOG.md) |
+| `frontend/public/examples/turanza-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 19 | [log](../frontend/public/examples/turanza-225-55r17/IMAGE_LOG.md) |
 | `frontend/src` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/components/admin` | NO IMAGE FILES | 0 | this file |
 | `frontend/src/components/site` | NO IMAGE FILES | 0 | this file |

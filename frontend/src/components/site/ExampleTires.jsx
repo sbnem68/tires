@@ -23,13 +23,20 @@ import { EXAMPLE_TIRES } from "@/constants/exampleTires";
  *
  * Why it moves: Sam asked for the page to feel like a tool that is kept current, because motion is
  * what separates a live search from a brochure. Every card therefore steps through its own
- * photographs, staggered so the wall never changes all at once, and every set is on the page from the
- * first paint - nothing is hidden behind a "more" control, so a driver can see the whole range of
- * sizes without a click. The motion stops on hover, on focus within the wall, while a picture is open,
- * when the tab is hidden, when the visitor pauses it, and never starts at all if the device asks for
- * reduced motion.
+ * photographs, staggered so the wall never changes all at once. The motion stops on hover, on focus
+ * within the wall, while a picture is open, when the tab is hidden, when the visitor pauses it, and
+ * never starts at all if the device asks for reduced motion.
+ *
+ * Why a window of cards rather than every set: the catalogue is forty-one sold sets holding five
+ * hundred and forty-six photographs, and a wall that long buries the search box, costs a phone several megabytes
+ * before the first picture is readable, and reads as a catalogue rather than a tool. So the wall shows
+ * eight sets a day and the window walks through the whole catalogue, a day at a time, so a returning
+ * visitor sees different sets and every photograph in `exampleTires.js` is reached in rotation. The
+ * heading and the invitation to search stay above the cards, which is the action the wall exists to
+ * earn.
  */
 const PHOTO_MS = 5200;
+const WALL_CARDS = 8;
 const STAGGER_MS = 850;
 
 const stillMotion = () => {
@@ -61,6 +68,22 @@ const dealBySize = (list) => {
   // A set whose folder does not name a size keeps its place in the wall but sorts last: a card a
   // driver cannot read a size from is a weaker first impression than one they can.
   return [...dealt, ...unsized];
+};
+
+/**
+ * The sets the wall shows today.
+ *
+ * Eight cards is two rows on a wide screen and four on a phone, which is as much as a driver scans
+ * before deciding. The window starts at a different place each day so the catalogue is walked through
+ * in rotation rather than the same eight leading forever, and the choice is made from the date alone -
+ * no clock, no random number - so every visitor on a given day sees the same wall and nothing reorders
+ * while a page is open.
+ */
+export const setsForDay = (list, count, date = new Date()) => {
+  if (list.length <= count) return list;
+  const day = Math.floor(date.getTime() / 86400000);
+  const start = ((day % list.length) + list.length) % list.length;
+  return Array.from({ length: count }, (_, offset) => list[(start + offset) % list.length]);
 };
 
 /**
@@ -111,6 +134,13 @@ const RotatingPhoto = ({ set, paused, still, index, onOpen }) => {
     };
   }, [paused, still, count, index, set]);
 
+  // Only the frame on screen and the one after it are mounted. A card can hold thirty photographs,
+  // and mounting them all would make a phone download the whole set to show the first frame - the
+  // opposite of what a wall of proof is for. The next frame is fetched ahead of time, so the step is
+  // a swap rather than a blank rectangle while a picture arrives.
+  const nextFrame = (photo + 1) % count;
+  const frames = count === 1 || nextFrame === photo ? [photo] : [photo, nextFrame];
+
   return (
     <button
       type="button"
@@ -120,22 +150,26 @@ const RotatingPhoto = ({ set, paused, still, index, onOpen }) => {
       data-testid="example-tire-card"
     >
       <span className="relative block aspect-[3/4] overflow-hidden bg-[hsl(var(--t4t-surface-2))]">
-        {set.photos.map((item, photoIndex) => (
-          <img
-            key={item.src}
-            src={item.src}
-            alt={item.alt}
-            width={item.width}
-            height={item.height}
-            loading={photoIndex === 0 ? "eager" : "lazy"}
-            decoding="async"
-            className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-700 ease-out group-hover:scale-[1.02] ${
-              photoIndex === photo ? "opacity-100" : "opacity-0"
-            }`}
-            data-testid={photoIndex === 0 ? "example-tire-photo" : undefined}
-            aria-hidden={photoIndex === photo ? undefined : "true"}
-          />
-        ))}
+        {frames.map((photoIndex) => {
+          const item = set.photos[photoIndex];
+          const current = photoIndex === photo;
+          return (
+            <img
+              key={item.src}
+              src={item.src}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              loading={current ? "eager" : "lazy"}
+              decoding="async"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-out group-hover:scale-[1.02] ${
+                current ? "opacity-100" : "opacity-0"
+              }`}
+              data-testid={photoIndex === 0 ? "example-tire-photo" : undefined}
+              aria-hidden={current ? undefined : "true"}
+            />
+          );
+        })}
         <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-slate))] shadow-[0_1px_2px_rgba(15,23,42,0.08)]">
           Sold
         </span>
@@ -151,7 +185,7 @@ const RotatingPhoto = ({ set, paused, still, index, onOpen }) => {
 };
 
 export default function ExampleTires({ onStart, className = "" }) {
-  const ordered = useMemo(() => dealBySize(EXAMPLE_TIRES), []);
+  const ordered = useMemo(() => setsForDay(dealBySize(EXAMPLE_TIRES), WALL_CARDS), []);
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(stillMotion);
   const [held, setHeld] = useState(false);
