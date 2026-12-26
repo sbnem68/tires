@@ -224,3 +224,13 @@ still on the first screen of a phone, and no request leaves our host to show a p
 
 Without analytics: ask the first drivers and shops what they thought the site did, and whether any of them
 expected to buy a pictured set. If one did, make the "Example" wording clearer.
+
+## What the pictures are for (26 December 2026)
+
+Sam's framing, recorded because it settles what belongs on the page. A visitor is a driver with a problem -
+a tire that needs replacing - who wants confirmation this site is actually about solving it. The photographs
+exist to convince that driver, so the test for any picture is whether it makes a driver believe this site can
+get their tire. A folder earns a card when it shows a brand, size or condition a driver is shopping for, at a
+quality that does not undercut the seven already there; more pictures is not the goal in itself. That is why
+84 offered Drive folders were checked and none was added: see "Folders reviewed and not used" in
+`IMAGE_LOG.md` (AG-0202).

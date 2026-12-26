@@ -23,6 +23,32 @@ What every agent has done about pictures, folder by folder. Read it before addin
 | `jan17 22555R17` | not recorded in this public repository | 3 of 6 used | PLACED (AG-0195) | landing page example strip, `frontend/public/examples/jan17-225-55r17/` |
 | `22555r17 efficient grip pop` | `11DDr6cWxb_DgQYTSKJpCBRAc71zQpMTz` | 5 used on offers, 3 again on the landing page | PLACED (AG-0191, AG-0195) | `backend/demo_photos/...` and `frontend/public/examples/efficientgrip-225-55r17/` |
 
+## Folders reviewed and not used
+
+On 2026-12-25 Sam pasted 84 Google Drive folder links and asked whether they were all logged. They were
+not, and none of them is a source. Every one of the 84 ids was matched against every Markdown, Python and
+JavaScript file in this repository (AG-0202): not one appears, and no folder from that batch is referenced
+by the landing page, by an example set, or by a demo offer. The seven rows above are the complete set of
+source folders. Nothing was imported from the batch, so a later agent needs neither to repeat the review nor
+to go looking for its pictures.
+
+Neither the ids nor the folder names are written down here, deliberately:
+
+- This repository is public, and a Drive folder id with link sharing turned on opens that folder for anyone
+  who has it. That is why six of the seven rows above say "not recorded in this public repository".
+- The session that checked the batch had no Google Drive credentials, so it could not read the folder names.
+  Guessing at them would put invented sources in this log, which rule 5 in `AGENTS.md` forbids.
+
+To check a link without recording it, search the repository for its id:
+
+```
+grep -rn "<the-id-from-the-link>" --include=*.md --include=*.py --include=*.jsx . | grep -v node_modules
+```
+
+No match means the folder has never been used here. The batch is not a queue of pictures waiting to be
+imported: a folder earns a card only when it shows a brand, size or condition a driver is shopping for, and
+`LANDING_TIRE_IMAGES_PLAN.md` records why that is the test.
+
 ## Landing page folders
 
 All seven folders now have a presence on the landing page: one card each in the example strip in
