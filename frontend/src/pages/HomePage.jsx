@@ -217,6 +217,13 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
+              to="/for-shops"
+              className="t4t-focus inline-flex min-h-11 items-center rounded-full border border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] px-4 text-sm font-semibold text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[hsl(var(--t4t-cta-hover))] hover:text-[hsl(var(--t4t-cta))]"
+              data-testid="home-for-shops"
+            >
+              List your shop
+            </Link>
+            <Link
               to={carry("/terms#shops")}
               className="t4t-focus inline-flex min-h-11 items-center rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-4 text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
               data-testid="home-partner-terms"

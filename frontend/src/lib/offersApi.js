@@ -27,6 +27,7 @@ export const adminListOffers = (token, status = "") =>
   axios.get(`${API}/admin/offers`, { ...admin(token), params: status ? { status } : {} }).then((r) => r.data.offers);
 export const adminPublishOffer = (token, id) => axios.post(`${API}/admin/offers/${id}/publish`, null, admin(token)).then((r) => r.data);
 export const adminPauseOffer = (token, id) => axios.post(`${API}/admin/offers/${id}/pause`, null, admin(token)).then((r) => r.data);
+export const adminConfirmOffer = (token, id) => axios.post(`${API}/admin/offers/${id}/confirm`, null, admin(token)).then((r) => r.data);
 
 // Offer photographs (Checkpoint 8). The shop sends pictures of the set it is offering; the operator
 // attaches them here. Uploads are re-encoded and shrunk by the backend before they are stored.

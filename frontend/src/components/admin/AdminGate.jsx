@@ -99,15 +99,36 @@ export default function AdminGate({ children, role }) {
   if (session?.token) {
     return (
       <div data-testid="admin-session">
-        <div className="border-b bg-muted/40">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
-            <p data-testid="admin-who">
-              Signed in as <strong>{session.name}</strong>
-              {session.role ? <span className="text-muted-foreground"> ({session.role})</span> : null}
-            </p>
-            <button type="button" onClick={signOut} className="t4t-focus rounded px-2 py-1 underline underline-offset-4">
-              Sign out
-            </button>
+        <div className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to="/admin/desk"
+                className="t4t-focus rounded font-heading text-base font-bold tracking-tight text-foreground"
+              >
+                Tires<span className="text-[hsl(var(--t4t-cta))]">4</span>Today{" "}
+                <span className="text-xs font-medium text-muted-foreground">Desk</span>
+              </Link>
+              <span aria-hidden="true" className="hidden text-muted-foreground/40 sm:inline">|</span>
+              <p data-testid="admin-who" className="text-xs text-muted-foreground sm:text-sm">
+                Signed in as <strong className="text-foreground">{session.name}</strong>
+                {session.role ? (
+                  <span className="text-muted-foreground"> ({session.role})</span>
+                ) : null}
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs sm:text-sm">
+              <Link to="/" className="t4t-focus rounded px-2 py-1 text-muted-foreground hover:text-foreground">
+                Public site
+              </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                className="t4t-focus rounded border px-2.5 py-1 font-medium hover:border-foreground"
+              >
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
         {children}

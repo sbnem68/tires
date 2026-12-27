@@ -4,11 +4,13 @@ Prefix is /api/shop so it can never be confused with the driver routes (/api/pub
 routes (/api/admin). A shop link therefore leaks exactly one shop's own prices, never a lead.
 """
 from typing import Optional
+from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 import intake
+import photos as photo_rules
 from db import get_session
 
 router = APIRouter(prefix="/api/shop", tags=["shop"])
@@ -30,6 +32,8 @@ def _wrap(fn, *args, **kwargs):
         return fn(*args, **kwargs)
     except intake.IntakeError as exc:
         _fail(exc)
+    except photo_rules.PhotoError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
 
 @router.get("/{token}")
@@ -92,6 +96,37 @@ def add_offer(token: str, body: dict = Body(...), session: Session = Depends(get
     return result
 
 
+@router.get("/{token}/offers/{offer_id}/photos")
+def list_offer_photos(token: str, offer_id: str, session: Session = Depends(get_session)):
+    """Photos attached to one of this shop's own offers."""
+    shop = _shop(token, session)
+    result = _wrap(intake.list_offer_photos, session, shop, offer_id)
+    session.commit()
+    return result
+
+
+@router.post("/{token}/offers/{offer_id}/photos", status_code=201)
+async def upload_offer_photo(token: str, offer_id: str, file: UploadFile = File(...),
+                             caption: str = Form(default=""),
+                             session: Session = Depends(get_session)):
+    """Attach one phone photo directly from the shop's bay. Strips EXIF/GPS and resizes automatically."""
+    shop = _shop(token, session)
+    raw = await file.read()
+    result = _wrap(intake.add_offer_photo, session, shop, offer_id, raw, caption)
+    session.commit()
+    return result
+
+
+@router.delete("/{token}/offers/{offer_id}/photos/{photo_id}")
+def delete_offer_photo(token: str, offer_id: str, photo_id: UUID,
+                       session: Session = Depends(get_session)):
+    """Remove one photo from one of this shop's own offers."""
+    shop = _shop(token, session)
+    result = _wrap(intake.remove_offer_photo, session, shop, offer_id, photo_id)
+    session.commit()
+    return result
+
+
 @router.post("/{token}/offers/{offer_id}/confirm")
 def confirm_offer(token: str, offer_id: str, body: Optional[dict] = Body(default=None),
                   session: Session = Depends(get_session)):
@@ -131,5 +166,15 @@ def set_quiet(token: str, body: Optional[dict] = Body(default=None),
     if opt_in is None:
         opt_in = not bool(shop.nudge_opt_in)
     result = _wrap(intake.set_reminders, session, shop, bool(opt_in))
+    session.commit()
+    return result
+
+
+@router.post("/{token}/requests/{request_id}/answer")
+def answer_request(token: str, request_id: str, body: dict = Body(...),
+                   session: Session = Depends(get_session)):
+    """Answer an open driver inquiry assigned to this shop directly from `/shop/{token}`."""
+    shop = _shop(token, session)
+    result = _wrap(intake.answer_shop_request, session, shop, request_id, body)
     session.commit()
     return result

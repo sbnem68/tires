@@ -1,8 +1,7 @@
 import axios from "axios";
 
-// The operator's desk. One read for the day, and the two actions the desk is allowed to take: copy the
-// exact words to send, and send the receipts that are owed. Everything else stays on the lead's own
-// panel, so there is still only one place a lead can be changed.
+// The operator's desk. One read for the day, plus the safe operational triggers: copy the exact words
+// to send, send owed receipts, preview/run due shop nudges, and read the read-only AI/agent briefing.
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL?.replace(/\/+$/, "");
 const API = BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
 
@@ -26,6 +25,24 @@ export const adminRunReceipts = (token, city = "", confirm = true) =>
 
 export const adminSendReceipt = (token, shopId) =>
   axios.post(`${API}/admin/shops/${shopId}/receipt/send`, null, admin(token)).then((r) => r.data);
+
+// Shop freshness nudges: dry preview first, confirm=true only after explicit operator press.
+export const adminNudgesDue = (token) =>
+  axios.get(`${API}/admin/nudges/due`, admin(token)).then((r) => r.data);
+
+export const adminRunNudges = (token, confirm = false) =>
+  axios.post(`${API}/admin/nudges/run`, null, {
+    ...admin(token), params: { confirm },
+  }).then((r) => r.data);
+
+// AI / agent autopilot supervisor reads: grounded briefing + PII-free event feed.
+export const adminAgentBriefing = (token, city = "") =>
+  axios.get(`${API}/admin/agent/briefing`, { ...admin(token), params: cityParam(city) }).then((r) => r.data);
+
+export const adminAgentEvents = (token, limit = 15, since = "") =>
+  axios.get(`${API}/admin/agent/events`, {
+    ...admin(token), params: { limit, ...(since ? { since } : {}) },
+  }).then((r) => r.data);
 
 // The funnel, counted by the backend from its own audit trail. Read-only and first-party: nothing here
 // sends a visitor anywhere or records one.

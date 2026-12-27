@@ -394,34 +394,47 @@ def queue(session: Session, city_slug: Optional[str] = None) -> dict:
         "nudge": len(nudge),
     }
 
+    def _human_wait(minutes: Optional[int]) -> str:
+        if minutes is None:
+            return ""
+        if minutes < 60:
+            return f"{minutes} minute{'s' if minutes != 1 else ''}"
+        hours = minutes // 60
+        if hours < 24:
+            return f"{hours} hour{'s' if hours != 1 else ''}"
+        days = hours // 24
+        return f"{days} day{'s' if days != 1 else ''}"
+
     # A fresh check sorts first, above the chase list, because it is the only item on this screen where
     # the driver has already been given a price and has come back to say it still matters. Everything
     # below it is us waiting on someone else.
     if recheck:
         first = recheck[0]
-        waited = first["waiting_minutes"]
+        waited = _human_wait(first["waiting_minutes"])
         next_action = (f"Re-check {first['reference']}"
                        + (f" at {first['tire_size']}" if first["tire_size"] else "")
                        + (f" for {first['shop_name']}" if first["shop_name"] else "")
-                       + (f": the driver asked {waited} minutes ago." if waited is not None else "."))
+                       + (f": the driver asked {waited} ago." if waited else "."))
     elif chases:
+        waited = _human_wait(chases[0]["waiting_minutes"])
         next_action = (f"Call {chases[0]['shop_name']} about {chases[0]['reference']}: "
-                       f"asked {chases[0]['waiting_minutes']} minutes ago and no answer.")
+                       f"asked {waited or 'earlier'} ago and no answer.")
     elif waiting:
         first = waiting[0]
         shop = first["recommended"]["shop_name"] if first["recommended"] else None
         next_action = (f"Ask {shop} about {first['reference']}"
                        + (f" at {first['tire_size']}" if first["tire_size"] else "")
                        + "." if shop else f"Work {first['reference']}: no agreed offer to ask about.")
-    elif awaiting:
-        next_action = "Everything asked is still fresh. Nothing to chase yet."
-    elif nudge:
-        next_action = f"Send this week's link to {nudge[0]['name']} before its prices fall off the site."
     elif gone:
         first = gone[0]
         alternative = first["alternatives"][0]["shop_name"] if first["alternatives"] else None
         next_action = (f"{first['gone_shop_name'] or 'The shop'} cannot do {first['reference']}"
                        + (f". Offer {alternative}." if alternative else ". Nothing else is priced - call a shop."))
+    elif awaiting:
+        next_action = "Everything asked is still fresh. Nothing to chase yet."
+    elif nudge:
+        nudge_name = nudge[0].get("shop_name") or nudge[0].get("name") or "this shop"
+        next_action = f"Send this week's link to {nudge_name} before its prices fall off the site."
     elif blocked:
         next_action = f"No shop can answer {blocked[0]['reference']} yet. This is the next shop call."
     else:

@@ -16,6 +16,16 @@ const OUTCOMES = [
   { value: "no_answer", label: "No answer yet", hint: "Records the attempt only." },
 ];
 
+const REASON_CODES = [
+  { value: "", label: "Optional reason code" },
+  { value: "has_it", label: "Has exact set in stock" },
+  { value: "other_brand", label: "Offered different brand" },
+  { value: "other_size", label: "Offered alternate size" },
+  { value: "no_stock", label: "Sold / out of stock" },
+  { value: "price_moved", label: "Supplier price moved" },
+  { value: "closed_that_day", label: "Closed / bays full that day" },
+];
+
 const EVENT_LABELS = {
   shop_assigned: "Shop chosen",
   shop_alert_sent: "Request sent to shop",
@@ -74,6 +84,7 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState("confirmed");
+  const [reasonCode, setReasonCode] = useState("");
   const [price, setPrice] = useState("");
   const [appointment, setAppointment] = useState("");
   const [note, setNote] = useState("");
@@ -113,10 +124,12 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
 
   const record = () => run(async () => {
     const body = { outcome, note: note.trim() };
+    if (reasonCode) body.reason_code = reasonCode;
     if (price.trim()) body.price_all_in_cents = Math.round(Number(price) * 100);
     if (appointment) body.appointment_at = appointment;
     await adminRecordAnswer(token, leadId, body);
     setNote("");
+    setReasonCode("");
     setAppointment("");
   });
 
@@ -236,6 +249,19 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
                 onChange={(e) => setAppointment(e.target.value)}
                 data-testid="admin-availability-appointment"
               />
+            </label>
+            <label className="block text-sm">
+              Reason code (optional)
+              <select
+                className={input}
+                value={reasonCode}
+                onChange={(e) => setReasonCode(e.target.value)}
+                data-testid="admin-availability-reason"
+              >
+                {REASON_CODES.map((r) => (
+                  <option key={r.value || "none"} value={r.value}>{r.label}</option>
+                ))}
+              </select>
             </label>
             <label className="block text-sm">
               Note

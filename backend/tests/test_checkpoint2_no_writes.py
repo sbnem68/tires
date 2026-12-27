@@ -116,6 +116,9 @@ def test_every_api_route_is_read_only():
                             # publish a draft or reach another shop; both are gated by the same token.
                             "/api/shop/{token}/offers/confirm-all",
                             "/api/shop/{token}/quiet",
+                            # Answering an open request right from `/shop/{token}` uses `shop_reply.record`
+                            # under the exact same confirmation rules and shop-token isolation.
+                            "/api/shop/{token}/requests/{request_id}/answer",
                             # The first ten minutes (AG-0074): the shop's own two numbers and the beat it
                             # has reached. Neither touches a price, a lead or another shop.
                             "/api/shop/{token}/profile",
@@ -158,6 +161,15 @@ def test_every_api_route_is_read_only():
                             # it writes one settings row and never a secret in a response; the
                             # test route sends one message and records it, like any other send.
                             "/api/admin/settings/email", "/api/admin/settings/email/test",
+                            # Shop self-onboarding (any geography): stores an application row, never a lead
+                            # or a live shop. Approval and decline sit behind the admin token.
+                            "/api/public/shop-apply",
+                            "/api/admin/shop-applications/{application_id}/approve",
+                            "/api/admin/shop-applications/{application_id}/decline",
+                            # Direct shop photo upload and removal: token-gated to the shop's own offers,
+                            # re-encoded and EXIF-stripped through photos.py; never changes price or status.
+                            "/api/shop/{token}/offers/{offer_id}/photos",
+                            "/api/shop/{token}/offers/{offer_id}/photos/{photo_id}",
                             # The way in (AG-0086): three routes with no token in front of them, on
                             # purpose - a person who cannot get in cannot present one. Asking for a link
                             # writes one row that expires in twenty minutes and emails it; spending it
@@ -191,6 +203,8 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                               # message already owed to the address on the lead: no new contact
                               # detail, no new promise, and rate limited per quote.
                               "/api/public/quotes/{token}/resend",
+                              # Self-driven shop onboarding request from any city/region.
+                              "/api/public/shop-apply",
                               # The shop's reply link (AG-0037): one lead, one answer, nothing else.
                               "/api/public/shop-reply/{token}/answer"]
     # Shop writers all carry a token in the path and refuse an unknown one without touching a row.
@@ -200,22 +214,28 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                             "/api/shop/{token}/offers/confirm-all",
                             "/api/shop/{token}/offers/{offer_id}/confirm",
                             "/api/shop/{token}/offers/{offer_id}/pause",
+                            "/api/shop/{token}/offers/{offer_id}/photos",
+                            "/api/shop/{token}/offers/{offer_id}/photos/{photo_id}",
                             "/api/shop/{token}/profile",
                             "/api/shop/{token}/quiet",
+                            "/api/shop/{token}/requests/{request_id}/answer",
                             "/api/shop/{token}/step"]
     before = record_counts()
     for route in writers:
         path = route.path.replace("{offer_id}", "00000000-0000-0000-0000-000000000000")
+        path = path.replace("{photo_id}", "00000000-0000-0000-0000-000000000000")
+        path = path.replace("{application_id}", "00000000-0000-0000-0000-000000000000")
+        path = path.replace("{request_id}", "00000000-0000-0000-0000-000000000000")
         path = path.replace("{token}", "0000000000000000000000000000000000000000")
         response = client.post(path, content="x")
-        if path in ("/api/public/leads", "/api/public/interest",
+        if path in ("/api/public/leads", "/api/public/interest", "/api/public/shop-apply",
                     "/api/access/admin", "/api/access/shop", "/api/access/verify"):
             assert response.status_code == 422, response.text
             continue
         if path.startswith("/api/shop/"):
             # The shop token is checked before anything else, so an unknown one is a 404 and no write.
-            # 422 is the body being parsed before the token is read; no row is touched either way.
-            assert response.status_code in (404, 422), response.text
+            # 405 is a DELETE-only shop route refusing POST; 422 is body parsing before token lookup.
+            assert response.status_code in (404, 405, 422), response.text
             continue
         if path in ("/api/public/quotes/0000000000000000000000000000000000000000/accept",
                     "/api/public/shop-reply/0000000000000000000000000000000000000000/answer"):

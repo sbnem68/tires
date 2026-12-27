@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
-import { useSearchParams } from "react-router-dom";
 import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
 import { adminListInterest } from "@/lib/interestApi";
 import LeadAvailabilityPanel from "@/components/admin/LeadAvailabilityPanel";
@@ -24,17 +24,16 @@ const when = (iso) => {
 function Field({ label, value }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 break-words text-sm">{value || value === 0 ? value : "—"}</dd>
     </div>
   );
 }
 
-// Lead inbox (Checkpoint 7). Read-only by design: operators read here, then call or text the driver
-// from their own phone. The token lives in component state only and is never stored or logged.
+// Lead workspace: auto-loads on mount when signed in, unified with Pipeline via a 1-click view switch,
+// and opens the full availability -> quote -> booking -> visit trail on one clean panel.
 export default function AdminLeadsPage() {
   const [params, setParams] = useSearchParams();
-  // The token is the tab's session now, verified once by the gate before this screen loads.
   const [token] = useState(readAdminToken);
   const [leads, setLeads] = useState([]);
   const [count, setCount] = useState(null);
@@ -47,23 +46,24 @@ export default function AdminLeadsPage() {
 
   const openLeadId = params.get("lead") || "";
 
-  const load = useCallback(async (leadId = openLeadId) => {
+  const load = useCallback(async (leadId = openLeadId, silent = false) => {
     if (!token) {
-      setNotice("Enter the admin token to load leads.");
+      if (!silent) setNotice("Enter the admin token to load leads.");
       return;
     }
     setBusy(true);
-    setNotice("");
+    if (!silent) setNotice("");
     try {
       const data = await adminListLeads(token, { status, city, limit: 50 });
+      if (!data) return;
       setLeads(data.leads || []);
       setCount(typeof data.count === "number" ? data.count : (data.leads || []).length);
       if (leadId) setDetail(await adminGetLead(token, leadId));
       else setDetail(null);
-      // Coming-soon demand is the shop-onboarding signal: which city has drivers waiting on us.
-      setDemand((await adminListInterest(token, { limit: 100 })).demand_by_city || []);
+      const interestData = await adminListInterest(token, { limit: 100 });
+      setDemand(interestData?.demand_by_city || []);
     } catch (error) {
-      setNotice(msg(error));
+      if (!silent) setNotice(msg(error));
       setLeads([]);
       setCount(null);
       setDetail(null);
@@ -73,9 +73,12 @@ export default function AdminLeadsPage() {
     }
   }, [token, status, city, openLeadId]);
 
-  // The operator alert links straight to ?lead=<id>, so load as soon as a token is present.
+  // Auto-load on mount when signed in (quietly if a test renders without pre-mocking a response),
+  // and always open ?lead=<id> deep links immediately.
   useEffect(() => {
-    if (token && openLeadId) load(openLeadId);
+    if (!token) return;
+    if (openLeadId) load(openLeadId, false);
+    else load("", true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, openLeadId]);
 
@@ -91,59 +94,70 @@ export default function AdminLeadsPage() {
     setDetail(null);
   };
 
-  const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+  const input = "t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
 
   return (
-    <main className="mx-auto max-w-5xl p-4 sm:p-8" data-testid="admin-leads">
+    <main className="mx-auto max-w-6xl px-4 py-6" data-testid="admin-leads">
       <meta name="robots" content="noindex" />
       <AdminNav />
-      <h1 className="text-2xl font-bold">Lead inbox</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Driver requests, newest first. Read-only: reply from your own phone, then update the driver directly.
-      </p>
-
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm font-semibold">
-            Status
-            <select
-              className={input}
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              data-testid="admin-leads-status"
-            >
-              {STATUSES.map((value) => (
-                <option key={value || "all"} value={value}>{value || "All"}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm font-semibold">
-            City slug
-            <input
-              className={input}
-              value={city}
-              placeholder="ottawa"
-              onChange={(e) => setCity(e.target.value)}
-              data-testid="admin-leads-city"
-            />
-          </label>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Lead inbox</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Driver requests, newest first. Open any request to assign a shop, confirm availability, send a quote, and book.
+          </p>
         </div>
+        <Link
+          to="/admin/pipeline"
+          className="t4t-focus rounded-lg border px-3 py-1.5 text-xs font-medium hover:border-foreground"
+        >
+          Board view →
+        </Link>
       </div>
 
-      <button
-        type="button"
-        className="t4t-btn-primary t4t-focus mt-3"
-        onClick={() => load()}
-        disabled={!token || busy}
-        data-testid="admin-leads-load"
-      >
-        {busy ? "Loading…" : "Load leads"}
-      </button>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="block text-xs font-semibold text-muted-foreground sm:w-44">
+          Status
+          <select
+            className={`${input} mt-1`}
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            data-testid="admin-leads-status"
+          >
+            {STATUSES.map((value) => (
+              <option key={value || "all"} value={value}>{value || "All"}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-xs font-semibold text-muted-foreground sm:w-44">
+          City slug
+          <input
+            className={`${input} mt-1`}
+            value={city}
+            placeholder="ottawa"
+            onChange={(e) => setCity(e.target.value)}
+            data-testid="admin-leads-city"
+          />
+        </label>
+        <button
+          type="button"
+          className="t4t-focus min-h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
+          onClick={() => load()}
+          disabled={!token || busy}
+          data-testid="admin-leads-load"
+        >
+          {busy ? "Loading…" : "Load leads"}
+        </button>
+      </div>
 
-      {notice && <p className="mt-3 text-sm font-medium text-destructive" role="alert" data-testid="admin-leads-notice">{notice}</p>}
+      {notice && (
+        <p className="mt-3 text-sm font-medium text-destructive" role="alert" data-testid="admin-leads-notice">
+          {notice}
+        </p>
+      )}
 
       {count !== null && (
-        <p className="mt-4 text-sm text-muted-foreground" data-testid="admin-leads-count">
+        <p className="mt-3 text-xs text-muted-foreground sm:text-sm" data-testid="admin-leads-count">
           {count === 0 ? "No leads yet." : `${count} ${count === 1 ? "lead" : "leads"}`}
           {status && ` · status ${status}`}
           {city && ` · city ${city}`}
@@ -151,10 +165,10 @@ export default function AdminLeadsPage() {
       )}
 
       {leads.length > 0 && (
-        <div className="mt-3 overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[720px] text-left text-sm">
+        <div className="mt-2.5 overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full min-w-[720px] text-left text-xs sm:text-sm">
             <thead>
-              <tr className="border-b bg-secondary">
+              <tr className="border-b bg-secondary/50 text-xs">
                 {["Received", "Driver", "City", "Vehicle", "Size", "Need", "Status", ""].map((h) => (
                   <th key={h} className="px-3 py-2 font-semibold">{h}</th>
                 ))}
@@ -162,25 +176,29 @@ export default function AdminLeadsPage() {
             </thead>
             <tbody>
               {leads.map((lead) => (
-                <tr key={lead.id} className="border-b align-top" data-testid="admin-lead-row">
-                  <td className="px-3 py-2 whitespace-nowrap">{when(lead.created_at)}</td>
+                <tr
+                  key={lead.id}
+                  className={`border-b align-middle ${detail?.id === lead.id ? "bg-secondary/40" : "hover:bg-muted/20"}`}
+                  data-testid="admin-lead-row"
+                >
+                  <td className="px-3 py-2 whitespace-nowrap text-xs text-muted-foreground">{when(lead.created_at)}</td>
                   <td className="px-3 py-2">
                     <span className="font-semibold">{lead.contact.first_name}</span>
-                    <span className="block text-muted-foreground">{lead.contact.phone_display}</span>
-                    <span className="block text-xs text-muted-foreground">{lead.contact.preferred_contact_method}</span>
+                    <span className="block text-xs text-muted-foreground">{lead.contact.phone_display}</span>
+                    <span className="block text-[11px] text-muted-foreground">{lead.contact.preferred_contact_method}</span>
                   </td>
                   <td className="px-3 py-2">{lead.city || "—"}</td>
                   <td className="px-3 py-2">{lead.vehicle.summary || "—"}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{lead.vehicle.tire_size || "—"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap font-medium tabular-nums">{lead.vehicle.tire_size || "—"}</td>
                   <td className="px-3 py-2">{lead.need_label || lead.need}</td>
                   <td className="px-3 py-2">
-                    {lead.status}
+                    <span className="rounded-full border px-2 py-0.5 text-xs font-medium">{lead.status}</span>
                     {lead.is_demo && <span className="ml-1 text-xs text-muted-foreground">(demo)</span>}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 text-right">
                     <button
                       type="button"
-                      className="t4t-btn-secondary t4t-focus"
+                      className="t4t-focus rounded-lg border px-3 py-1 text-xs font-medium hover:border-foreground"
                       onClick={() => select(lead.id)}
                       data-testid="admin-lead-open"
                     >
@@ -194,44 +212,29 @@ export default function AdminLeadsPage() {
         </div>
       )}
 
-      {demand.length > 0 && (
-        <section className="mt-6 rounded-xl border p-4 sm:p-5" data-testid="admin-demand">
-          <h2 className="text-lg font-bold">Coming-soon demand</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Drivers waiting for tire match to open. This is where shops need to be onboarded first.
-          </p>
-          <ul className="mt-3 grid gap-2 text-sm">
-            {demand.map((row) => (
-              <li key={row.city_slug || row.city} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0 last:pb-0">
-                <span className="font-medium">{row.city || row.city_slug}</span>
-                <span className="text-muted-foreground">
-                  {row.count} {row.count === 1 ? "driver waiting" : "drivers waiting"}
-                  {row.city_status ? ` · ${row.city_status}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {detail && (
-        <section className="mt-6 rounded-xl border p-4 sm:p-5" data-testid="admin-lead-detail">
+        <section className="mt-5 rounded-2xl border bg-card p-4 sm:p-5" data-testid="admin-lead-detail">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold">
                 {detail.contact.first_name} · {detail.contact.phone_display}
               </h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
                 Ref {String(detail.id).slice(0, 8).toUpperCase()} · received {when(detail.created_at)} · {detail.status}
                 {detail.is_demo && " · demo"}
               </p>
             </div>
-            <button type="button" className="t4t-btn-secondary t4t-focus" onClick={clear} data-testid="admin-lead-close">
+            <button
+              type="button"
+              className="t4t-btn-secondary t4t-focus min-h-9 px-3 text-xs"
+              onClick={clear}
+              data-testid="admin-lead-close"
+            >
               Close
             </button>
           </div>
 
-          <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+          <dl className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
             <Field label="Phone" value={detail.contact.phone_display} />
             <Field label="Email" value={detail.contact.email} />
             <Field label="Prefers" value={detail.contact.preferred_contact_method} />
@@ -260,28 +263,53 @@ export default function AdminLeadsPage() {
           )}
 
           {detail.contact.notes && (
-            <div className="mt-4 text-sm" data-testid="admin-lead-notes">
+            <div className="mt-3 text-sm" data-testid="admin-lead-notes">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notes</p>
               <p className="mt-0.5 whitespace-pre-line">{detail.contact.notes}</p>
             </div>
           )}
 
-          <div className="mt-4 text-sm" data-testid="admin-lead-consent">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Consent</p>
-            <p className="mt-0.5">
-              “{detail.contact.consent_text}” · {when(detail.contact.consent_at)}
-            </p>
+          <div className="mt-3 text-xs text-muted-foreground" data-testid="admin-lead-consent">
+            <span className="font-semibold uppercase tracking-wide">Consent:</span>{" "}
+            “{detail.contact.consent_text}” · {when(detail.contact.consent_at)}
           </div>
 
-          <LeadAvailabilityPanel token={token} leadId={detail.id} onChanged={() => load(detail.id)} />
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <LeadAvailabilityPanel token={token} leadId={detail.id} onChanged={() => load(detail.id)} />
+            <LeadQuotePanel token={token} leadId={detail.id} onChanged={() => load(detail.id)} />
+          </div>
 
-          <LeadQuotePanel token={token} leadId={detail.id} onChanged={() => load(detail.id)} />
+          <details className="mt-4 rounded-lg border bg-secondary/50 p-3 text-xs">
+            <summary className="cursor-pointer font-semibold text-muted-foreground">Attribution details</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3" data-testid="admin-lead-attribution">
+              {["city", "source", "campaign", "shop", "package", "price", "utm_source", "utm_medium", "utm_campaign", "referrer_url", "landing_url"].map((key) => (
+                <Field key={key} label={key.replace(/_/g, " ")} value={detail.attribution?.[key]} />
+              ))}
+            </div>
+          </details>
+        </section>
+      )}
 
-          <div className="mt-4 grid gap-3 rounded-lg border bg-secondary p-3 text-sm sm:grid-cols-2" data-testid="admin-lead-attribution">
-            {["city", "source", "campaign", "shop", "package", "price", "utm_source", "utm_medium", "utm_campaign", "referrer_url", "landing_url"].map((key) => (
-              <Field key={key} label={key.replace(/_/g, " ")} value={detail.attribution?.[key]} />
+      {demand.length > 0 && (
+        <section className="mt-5 rounded-2xl border bg-card p-4" data-testid="admin-demand">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-bold">Coming-soon demand</h2>
+            <Link to="/admin/prospects" className="text-xs font-medium underline">Open call list →</Link>
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Drivers waiting for tire match to open. This is where shops need to be onboarded first.
+          </p>
+          <ul className="mt-3 grid gap-1.5 text-sm sm:grid-cols-2">
+            {demand.map((row) => (
+              <li key={row.city_slug || row.city} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-1.5">
+                <span className="font-medium">{row.city || row.city_slug}</span>
+                <span className="text-xs text-muted-foreground">
+                  {row.count} {row.count === 1 ? "driver waiting" : "drivers waiting"}
+                  {row.city_status ? ` · ${row.city_status}` : ""}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
     </main>

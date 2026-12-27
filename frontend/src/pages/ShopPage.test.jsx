@@ -482,3 +482,52 @@ test("shows the shop's free customer link and plain commercial terms without dev
   expect(container.querySelector('[data-testid="shop-terms-line"]').textContent).toContain("$45");
   expect(text()).not.toContain("Fields we accept");
 });
+
+test("shows waiting driver inquiries on the counter page and posts answers cleanly", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      pending_requests: [
+        {
+          id: "req-1",
+          reference: "REQ12345",
+          status: "waiting_on_shop",
+          request: {
+            tire_size: "225/65R17",
+            need: "Set of 4",
+            vehicle: "2020 Honda CR-V",
+            timing: "This week",
+            budget: "$700–$900",
+          },
+          offer: { label: "Set of 4 · Michelin", price_display: "$780 all in" },
+          windows: [{ key: "tomorrow_morning", label: "Tomorrow morning" }],
+          price_required: false,
+        },
+      ],
+    }),
+  });
+  await render();
+
+  expect(container.querySelector('[data-testid="shop-pending-requests"]')).not.toBeNull();
+  expect(text()).toContain("225/65R17");
+
+  axios.post.mockResolvedValueOnce({ data: { message: "Confirmed." } });
+  axios.get.mockResolvedValueOnce({ data: view({ pending_requests: [] }) });
+
+  await click("shop-pending-yes-req-1");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/requests/req-1/answer`, {
+    outcome: "confirmed",
+  });
+});
+
+test("planned city shops see a clear launch notice instead of a broken customer link", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      shop: { ...view().shop, city: "Kingston", city_slug: "kingston", city_public: false },
+      driver_link: "",
+    }),
+  });
+  await render();
+
+  expect(container.querySelector('[data-testid="shop-driver-link-card"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shop-driver-link-pending"]')).not.toBeNull();
+});

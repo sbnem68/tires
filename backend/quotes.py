@@ -311,7 +311,7 @@ def create(session: Session, lead: Lead, body: Optional[dict] = None,
             raise QuoteError("The driver has already accepted this quote. Book it, or record what "
                              "went wrong before quoting again.", 409)
         existing.status = "superseded"
-        _event(session, lead, "quote_superseded", payload={"quote_id": str(existing.id)})
+        _event(session, lead, "quote_superseded", actor=actor, payload={"quote_id": str(existing.id)})
 
     brand = (body.get("brand") or (offer.brand if offer else "") or "").strip()[:80]
     if not brand:
@@ -563,7 +563,7 @@ def _deliver_link(session: Session, quote: Quote, lead: Lead) -> dict:
         inclusions=inclusions(offer), checked=checked(session, lead))
 
 
-def send_link(session: Session, quote: Quote) -> dict:
+def send_link(session: Session, quote: Quote, actor: str = "operator") -> dict:
     """Email the driver their quote link.
 
     The token is the credential, so the link is returned to the operator and never written to the
@@ -589,7 +589,7 @@ def send_link(session: Session, quote: Quote) -> dict:
     if quote.status == "draft":
         quote.status = "sent"
     quote.sent_at = quote.sent_at or _now()
-    _event(session, lead, "quote_sent", actor="operator", payload={
+    _event(session, lead, "quote_sent", actor=actor, payload={
         "quote_id": str(quote.id), "channel": "email", "transport": delivery.get("transport"),
         "delivered": bool(delivery.get("ok")), "error": delivery.get("error")})
     session.flush()
@@ -734,7 +734,7 @@ def auto_quote_after_answer(session: Session, lead: Lead, actor: str = "operator
         return {"quoted": False, "sent": False, "reason": reason, "quote": None}
 
     try:
-        create(session, lead)
+        create(session, lead, actor=actor)
     except QuoteError as exc:
         _event(session, lead, "quote_auto_failed", actor=actor, notes=exc.message)
         session.flush()
@@ -754,7 +754,7 @@ def auto_quote_after_answer(session: Session, lead: Lead, actor: str = "operator
         return {"quoted": True, "sent": False, "reason": "no_email", "quote": serialize(quote)}
 
     try:
-        result = send_link(session, quote)
+        result = send_link(session, quote, actor=actor)
     except QuoteError as exc:
         _event(session, lead, "quote_auto_failed", actor=actor, notes=exc.message,
                payload={"quote_id": str(quote.id)})
