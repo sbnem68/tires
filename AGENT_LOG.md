@@ -436,6 +436,7 @@ Add one row when you start; delete your row only when your entry is pushed. Stal
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0233 | Perplexity Computer `/root`, this thread | Reviewing Sam's admin-overhaul patch and integrating it as one branch: the 50-file patch itself plus three corrections in `backend/admin_api.py`, `backend/agent_ops.py` and `backend/public_api.py`, then `AGENT_LOG.md` and `WORKSPACE_STATE.md`. No deploy, no migration run against any database, no hosted-data write, no tag, no force-push | `feat/admin-overhaul` | 2026-12-27 19:43 | this commit |
 | AG-0221 | Perplexity Computer `/root`, this thread | A browser QA pass over PR #82 and PR #83 against the hosted staging site: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No product code, no image, no migration, no deploy command, no hosted-data write, no Railway setting | `log/ag-0221` | 2026-12-26 17:31 | this commit |
 | AG-0217 | Perplexity Computer `/root`, this thread | Verifying the wizard progress line on the live site: `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No code, no image, no deploy command, no Railway setting | `log/ag-0217` | 2026-12-26 15:08 | this commit |
 | AG-0216 | Perplexity Computer `/root`, this thread | The wizard's progress line: `frontend/src/pages/TireMatchPage.jsx`, its test, `AGENT_LOG.md`, `WORKSPACE_STATE.md`. No other step, no copy, no backend, no image, no deploy command | `fix/wizard-stage-name` | 2026-12-26 15:06 | this commit |
