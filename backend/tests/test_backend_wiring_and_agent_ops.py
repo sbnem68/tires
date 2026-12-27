@@ -351,10 +351,13 @@ def test_agent_role_permissions_actor_attribution_and_read_endpoints(client, ses
         lead_id=lead.id,
         shop_id=shop.id,
         quote_id=quote_row.id,
-        tire_count=4,
-        price_all_in_cents=64000,
+        package_type="set_of_4",
+        tire_size=SIZE,
+        install_value_cents=64000,
         referral_fee_cents=4500,
         completed_at=now,
+        statement_week_start=offers.week_start(now),
+        payment_status="pending",
     ))
     session.flush()
     r3 = client.get(f"/api/admin/agent/shops/{shop.id}/readiness", headers=_bearer(agent_token))
