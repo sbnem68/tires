@@ -190,7 +190,10 @@ def test_shop_portal_surfaces_open_inquiries_without_pii_and_answers_cleanly(cli
     body = ans.json()
     assert body["answer"]["outcome"] == "confirmed"
     assert body["answer"]["reason_code"] == "has_it"
-    assert body["auto_quote"] is not None
+    assert body["answer"]["window"] == "tomorrow_morning"
+    # Auto-quoting is the desk's step, on `/api/admin/leads/{id}/availability`; answering from the bay
+    # records the answer and nothing more.
+    assert "auto_quote" not in body
 
     # Once answered, it clears from Shop A's waiting list and cannot be overwritten.
     assert client.get(f"/api/shop/{token_a}").json()["pending_requests"] == []
@@ -298,7 +301,7 @@ def test_agent_role_permissions_actor_attribution_and_read_endpoints(client, ses
     ).status_code == 200
     avail = client.post(
         f"/api/admin/leads/{lead.id}/availability",
-        json={"outcome": "confirmed", "reason_code": "has_it"},
+        json={"outcome": "confirmed", "reason_code": "has_it", "price_all_in_cents": 82500},
         headers=_bearer(agent_token),
     )
     assert avail.status_code == 200, avail.text
