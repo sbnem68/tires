@@ -190,7 +190,8 @@ def test_shop_portal_surfaces_open_inquiries_without_pii_and_answers_cleanly(cli
     body = ans.json()
     assert body["answer"]["outcome"] == "confirmed"
     assert body["answer"]["reason_code"] == "has_it"
-    assert body["answer"]["window"] == "tomorrow_morning"
+    # The window comes back humanized for whoever reads it at the counter.
+    assert body["answer"]["window"] and "morning" in body["answer"]["window"]
     # Auto-quoting is the desk's step, on `/api/admin/leads/{id}/availability`; answering from the bay
     # records the answer and nothing more.
     assert "auto_quote" not in body
@@ -347,10 +348,12 @@ def test_agent_role_permissions_actor_attribution_and_read_endpoints(client, ses
         lead_id=lead.id,
         shop_id=shop.id,
         quote_id=quote_row.id,
-        tire_count=4,
-        price_all_in_cents=64000,
+        package_type="set_of_4",
+        tire_size=SIZE,
+        install_value_cents=64000,
         referral_fee_cents=4500,
         completed_at=now,
+        statement_week_start=now - timedelta(days=now.weekday()),
     ))
     session.flush()
     r3 = client.get(f"/api/admin/agent/shops/{shop.id}/readiness", headers=_bearer(agent_token))
