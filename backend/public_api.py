@@ -32,6 +32,7 @@ import leads
 import offers
 import photos as photo_rules
 import quotes as quote_rules
+import shop_apply
 import shop_reply
 import throttle
 from models import City, OfferPhoto, ShopOffer
@@ -162,9 +163,12 @@ def create_lead(request: Request, body: dict = Body(...),
                 session: Session = Depends(get_session)):
     """Checkpoint 7: the driver's request.
 
-    The only public write route in the application. It creates a lead, stores attribution, and sends
-    the driver confirmation and operator alert. It never creates a quote, booking or install.
-    Submitting again with the same key returns the original lead (200) instead of a duplicate.
+    The driver's public write route: it creates a lead, stores attribution, and sends the driver
+    confirmation and operator alert. It never creates a quote, booking or install. Submitting again
+    with the same key returns the original lead (200) instead of a duplicate.
+
+    `/api/public/shop-apply` is the only other public write: a shop asking to join. It stores an
+    application for the desk to review and never creates a live shop, an offer or a lead.
     """
     _public_guard(request, "leads")
     try:
@@ -291,8 +295,40 @@ def answer_shop_reply(token: str, body: dict = Body(...),
             note=(body or {}).get("note"),
             price_all_in_cents=(body or {}).get("price_all_in_cents"),
             window=(body or {}).get("window"),
+            reason_code=(body or {}).get("reason_code"),
         )
     except shop_reply.ShopReplyError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     session.commit()
     return result
+
+
+@router.post("/shop-apply", status_code=201)
+def apply_as_shop(request: Request, body: dict = Body(...),
+                  session: Session = Depends(get_session)):
+    """Self-driven shop onboarding request, open to any geographical location.
+
+    Creates a pending ShopApplication (never a public shop or offer), notifies the desk and confirms
+    by email, and returns any real unmatched local driver requests already waiting in that city.
+    """
+    _public_guard(request, "shop-apply")
+    try:
+        application, created, demand = shop_apply.submit_application(session, body)
+    except shop_apply.ShopApplyValidationError as exc:
+        raise HTTPException(status_code=422, detail={"problems": exc.problems})
+
+    if created:
+        shop_apply.notify(session, application, demand)
+    session.commit()
+
+    city = session.get(City, application.city_id) if application.city_id else None
+    payload = {
+        "application": shop_apply.serialize(application, city),
+        "local_demand": demand,
+        "duplicate": not created,
+        "message": (
+            f"We received {application.business_name}'s onboarding request. "
+            "Our desk will review it and send your private shop link."
+        ),
+    }
+    return JSONResponse(status_code=201 if created else 200, content=payload)

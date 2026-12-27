@@ -131,23 +131,24 @@ export default function AccessPage() {
   const noDesk = mode === "desk" && state?.desk_open === false;
 
   return (
-    <main className="mx-auto max-w-md px-4 py-12" data-testid="access-page">
+    <main className="mx-auto max-w-md px-4 py-8 sm:py-12" data-testid="access-page">
       <meta name="robots" content="noindex" />
       <h1 className="text-2xl font-semibold">Get in</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        No password to remember. Type the email address this {mode === "shop" ? "shop" : "account"} is
-        already known by, and the link comes to that address. It works once.
+        {mode === "shop"
+          ? "No password to remember or reset. Enter the email address on file for your shop and we will resend your private counter link."
+          : "No password to remember. Type the email address this account is already known by, and the link comes to that address. It works once."}
       </p>
 
       <div className="mt-6 grid grid-cols-2 gap-2" role="tablist" aria-label="Who is signing in">
         <button type="button" role="tab" aria-selected={mode === "desk"} data-testid="access-mode-desk"
           onClick={() => chooseMode("desk")}
-          className={`t4t-focus min-h-11 rounded-lg border px-3 text-sm font-semibold ${mode === "desk" ? "bg-foreground text-background" : "bg-background"}`}>
+          className={`t4t-focus min-h-12 rounded-xl border px-3 text-sm font-semibold ${mode === "desk" ? "bg-foreground text-background" : "bg-background"}`}>
           The desk
         </button>
         <button type="button" role="tab" aria-selected={mode === "shop"} data-testid="access-mode-shop"
           onClick={() => chooseMode("shop")}
-          className={`t4t-focus min-h-11 rounded-lg border px-3 text-sm font-semibold ${mode === "shop" ? "bg-foreground text-background" : "bg-background"}`}>
+          className={`t4t-focus min-h-12 rounded-xl border px-3 text-sm font-semibold ${mode === "shop" ? "bg-foreground text-background" : "bg-background"}`}>
           A shop
         </button>
       </div>
@@ -155,16 +156,16 @@ export default function AccessPage() {
       <form className="mt-6 space-y-4" onSubmit={send}>
         <label className="block text-sm font-semibold">
           Email
-          <input type="email" className={input} value={email} autoComplete="email"
+          <input type="email" inputMode="email" className={`${input} mt-1 min-h-12 rounded-xl`} value={email} autoComplete="email"
             onChange={(event) => setEmail(event.target.value)} data-testid="access-email" />
         </label>
-        <button type="submit" className="t4t-btn-primary w-full" disabled={busy} data-testid="access-submit">
+        <button type="submit" className="t4t-btn-primary min-h-12 w-full" disabled={busy} data-testid="access-submit">
           {busy ? "Sending..." : mode === "shop" ? "Send me my shop link" : "Email me a sign-in link"}
         </button>
       </form>
 
       {notice ? (
-        <p role="status" className="mt-4 text-sm" data-testid="access-notice">{notice}</p>
+        <p role="status" className="mt-4 rounded-xl border bg-[hsl(var(--t4t-wash-1))] p-3 text-sm" data-testid="access-notice">{notice}</p>
       ) : null}
 
       {noDesk ? (
@@ -180,6 +181,21 @@ export default function AccessPage() {
             ? "This deployment has no mail server set up yet, so a link cannot reach you. Whoever runs the deployment has to set one - until then, the token is the only way in."
             : "This deployment is a preview: messages go to the server log rather than to an inbox, so the link will not arrive by email."}
         </p>
+      ) : null}
+
+      {mode === "shop" ? (
+        <div className="mt-6 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4 text-sm text-muted-foreground" data-testid="access-shop-onboard">
+          <p className="font-semibold text-foreground">Not listed yet?</p>
+          <p className="mt-1 text-xs leading-relaxed">
+            Any independent tire shop in any city can join in ~60 seconds — $0 listing fee, no password, runs right from a phone.
+          </p>
+          <Link
+            className="t4t-btn-secondary t4t-focus mt-3 min-h-11 w-full text-sm"
+            to="/for-shops"
+          >
+            Request your shop onboarding link
+          </Link>
+        </div>
       ) : null}
 
       <p className="mt-8 text-sm text-muted-foreground">

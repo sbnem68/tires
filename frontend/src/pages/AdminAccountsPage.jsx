@@ -24,6 +24,7 @@ const ROLE_LABELS = {
   operator: "Operator - works the desk",
   owner: "Owner - can also add and revoke",
   scheduler: "Scheduler - starts the Monday receipt run only",
+  agent: "Agent - AI/automation assistant (read + audited triage)",
 };
 
 function AccountRow({ account, token, you, onChanged }) {
@@ -184,21 +185,21 @@ export default function AdminAccountsPage() {
   const accounts = data?.accounts || [];
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
+    <main className="mx-auto max-w-6xl px-4 py-6">
       <meta name="robots" content="noindex" />
       <AdminNav />
-      <h1 className="text-2xl font-semibold">Accounts</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-        Everyone who works the desk gets their own token, so a laptop lost is one token revoked rather
-        than the whole desk changing its password - and every action on a request says who took it.
-      </p>
-
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Accounts</h1>
+          <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
+            Everyone who works the desk — human or AI agent — gets their own revocable token, and every action carries their name.
+          </p>
+        </div>
         <button
           type="button"
           onClick={load}
           disabled={busy}
-          className="t4t-focus min-h-11 rounded-lg bg-foreground px-4 font-medium text-background disabled:opacity-50"
+          className="t4t-focus min-h-10 rounded-lg border px-4 text-sm font-medium hover:border-foreground disabled:opacity-50"
           data-testid="admin-accounts-load"
         >
           {busy ? "Loading" : "Load accounts"}
@@ -211,24 +212,33 @@ export default function AdminAccountsPage() {
         </p>
       )}
 
-      {data?.roles?.includes("scheduler") && (
-        <p className="mt-3 text-sm text-muted-foreground" data-testid="admin-accounts-scheduler-note">
-          A scheduler account is a machine's key: it can see what receipts are due and start the run, and
-          nothing else. Make one for the Monday workflow and put its token in the repository secret
-          SCHEDULER_TOKEN.
-        </p>
-      )}
-
-      {data?.shared_token && (
-        <p className="mt-3 text-sm text-muted-foreground" data-testid="admin-accounts-shared">
-          {data.shared_token.still_works
-            ? "The old shared token still works. It stops working on its own once an owner account exists."
-            : "The old shared token is off. Everyone signs in with their own token now."}
-        </p>
-      )}
+      <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+        {data?.roles?.includes("scheduler") && (
+          <p data-testid="admin-accounts-scheduler-note">
+            A scheduler account is a machine&apos;s key: it can see what receipts are due and start the run, and
+            nothing else. Make one for the Monday workflow and put its token in the repository secret
+            SCHEDULER_TOKEN.
+          </p>
+        )}
+        {data?.roles?.includes("agent") && (
+          <p data-testid="admin-accounts-agent-note">
+            An agent account is a revocable key for AI assistants and automation: every triage action carries its
+            account name in the lead audit trail, while account and email settings stay owner-only. Endpoints:{" "}
+            <code>/api/admin/agent/briefing</code>, <code>/events</code>, <code>/shops/&#123;id&#125;/readiness</code>,{" "}
+            <code>/requests/&#123;id&#125;/packet</code>.
+          </p>
+        )}
+        {data?.shared_token && (
+          <p data-testid="admin-accounts-shared">
+            {data.shared_token.still_works
+              ? "The old shared token still works. It stops working on its own once an owner account exists."
+              : "The old shared token is off. Everyone signs in with their own token now."}
+          </p>
+        )}
+      </div>
 
       {issued?.token && (
-        <div className="mt-4 rounded-xl border border-foreground p-4" data-testid="admin-accounts-issued">
+        <div className="mt-4 rounded-xl border border-foreground bg-card p-4" data-testid="admin-accounts-issued">
           <h2 className="text-base font-bold">Token for {issued.account?.name}</h2>
           <div className="mt-2 flex flex-wrap gap-2">
             <input
@@ -247,46 +257,45 @@ export default function AdminAccountsPage() {
             </button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Shown once. Send it to them now - it cannot be looked up again, only replaced with a new
-            account.
+            Shown once. Send it to them now — it cannot be looked up again, only replaced with a new account.
           </p>
         </div>
       )}
 
-      <form onSubmit={create} className="mt-6 grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
-        <h2 className="text-base font-bold sm:col-span-2">Add someone</h2>
-        <label className="block text-sm">
-          Name
-          <input
-            className={input}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            data-testid="admin-accounts-name"
-          />
-        </label>
-        <label className="block text-sm">
-          Email (optional)
-          <input
-            className={input}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            data-testid="admin-accounts-email"
-          />
-        </label>
-        <label className="block text-sm">
-          Role
-          <select
-            className={input}
-            value={role}
-            onChange={(event) => setRole(event.target.value)}
-            data-testid="admin-accounts-role"
-          >
-            {(roles.length ? roles : ["operator", "owner"]).map((value) => (
-              <option key={value} value={value}>{ROLE_LABELS[value] || value}</option>
-            ))}
-          </select>
-        </label>
-        <div className="flex items-end">
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_1.35fr] lg:items-start">
+        <form onSubmit={create} className="grid gap-3 rounded-2xl border bg-card p-4">
+          <h2 className="text-base font-bold">Add someone</h2>
+          <label className="block text-sm">
+            Name
+            <input
+              className={input}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              data-testid="admin-accounts-name"
+            />
+          </label>
+          <label className="block text-sm">
+            Email (optional)
+            <input
+              className={input}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              data-testid="admin-accounts-email"
+            />
+          </label>
+          <label className="block text-sm">
+            Role
+            <select
+              className={input}
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+              data-testid="admin-accounts-role"
+            >
+              {(roles.length ? roles : ["operator", "owner"]).map((value) => (
+                <option key={value} value={value}>{ROLE_LABELS[value] || value}</option>
+              ))}
+            </select>
+          </label>
           <button
             type="submit"
             className="t4t-btn-primary t4t-focus min-h-11"
@@ -295,19 +304,19 @@ export default function AdminAccountsPage() {
           >
             Create account
           </button>
-        </div>
-      </form>
+        </form>
 
-      <div className="mt-6 grid gap-3">
-        {accounts.map((account) => (
-          <AccountRow
-            key={account.id}
-            account={account}
-            token={token}
-            you={data?.you}
-            onChanged={load}
-          />
-        ))}
+        <div className="grid gap-3">
+          {accounts.map((account) => (
+            <AccountRow
+              key={account.id}
+              account={account}
+              token={token}
+              you={data?.you}
+              onChanged={load}
+            />
+          ))}
+        </div>
       </div>
     </main>
   );

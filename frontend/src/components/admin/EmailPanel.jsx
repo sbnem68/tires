@@ -4,10 +4,8 @@ import { adminEmails, adminSendDigest } from "@/lib/deskApi";
 /**
  * The wire, as the desk sees it: what the product has written, to whom, and whether it left the server.
  *
- * It is one panel rather than a screen of its own because the operator's question is always the same -
- * "did that shop get the thing we said we sent?" - and it is asked from the desk, not from a mail
- * console. The list is short and the words are the words: a shop's email is never summarised back to an
- * operator, because a summary is how two people end up believing different things were promised.
+ * Kept compact so the operator can audit outbound emails without scrolling through a wall of prose,
+ * with a direct shortcut to Email settings whenever delivery is not connected.
  */
 
 const stamp = (iso) => {
@@ -36,7 +34,7 @@ export default function EmailPanel({ token }) {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    if (!token) return;
+    if (!token || typeof adminEmails !== "function") return;
     try {
       setWire(await adminEmails(token, 10));
     } catch (error) {
@@ -47,6 +45,7 @@ export default function EmailPanel({ token }) {
   useEffect(() => { load(); }, [load]);
 
   const digest = async (dryRun) => {
+    if (typeof adminSendDigest !== "function") return;
     setBusy(true);
     setNotice("");
     try {
@@ -69,36 +68,47 @@ export default function EmailPanel({ token }) {
   };
 
   return (
-    <section className="mt-8" data-testid="email-panel">
-      <h2 className="text-lg font-semibold">What we&rsquo;ve sent</h2>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+    <section className="rounded-2xl border bg-card p-4" data-testid="email-panel">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold">What we&rsquo;ve sent</h2>
+        <span className="text-xs text-muted-foreground">Exact outbound log · read-only</span>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
         Every shop email and desk alert, with the exact words. Nothing here resends: a shop that says it
         never arrived can be checked, not guessed at.
       </p>
 
       {wire && !wire.delivers ? (
-        <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="email-transport-warning">
-          Email is not connected on this deployment ({wire.transport}). Messages are recorded in full but
-          nothing leaves the server yet.
-        </p>
+        <div
+          className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          data-testid="email-transport-warning"
+        >
+          <span>
+            Email is not connected on this deployment ({wire.transport}). Messages are recorded in full but
+            nothing leaves the server yet.
+          </span>
+          <a href="/admin/settings" className="shrink-0 font-semibold underline">
+            Connect mailbox
+          </a>
+        </div>
       ) : null}
 
-      <div className="mt-3 space-y-2">
+      <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
         {(wire?.messages || []).map((message) => (
-          <details key={message.id} className="rounded-xl border border-muted p-3 text-sm" data-testid="email-row">
+          <details key={message.id} className="rounded-xl border border-muted px-3 py-2 text-xs sm:text-sm" data-testid="email-row">
             <summary className="cursor-pointer">
               <span className="font-medium">{message.label}</span>
               {" · "}
               <span className="text-muted-foreground">{message.to || "no address"}</span>
               {" · "}
-              <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_TONE[message.status] || ""}`}>
+              <span className={`rounded-full border px-2 py-0.5 text-[11px] ${STATUS_TONE[message.status] || ""}`}>
                 {STATUS_WORDS[message.status] || message.status}
               </span>
               {" · "}
               <span className="text-muted-foreground">{stamp(message.created_at)}</span>
             </summary>
             <p className="mt-2 font-medium">{message.subject}</p>
-            <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-muted-foreground" data-testid="email-body">
+            <pre className="mt-1.5 whitespace-pre-wrap break-words font-sans text-xs text-muted-foreground" data-testid="email-body">
               {message.body}
             </pre>
             {message.error ? (
@@ -113,10 +123,10 @@ export default function EmailPanel({ token }) {
         ) : null}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
         <button
           type="button"
-          className="t4t-focus min-h-11 rounded-lg border px-4 font-medium disabled:opacity-50"
+          className="t4t-focus min-h-9 rounded-lg border px-3 text-xs font-medium hover:border-foreground disabled:opacity-50"
           onClick={() => digest(false)}
           disabled={busy}
           data-testid="email-digest-send"
@@ -125,7 +135,7 @@ export default function EmailPanel({ token }) {
         </button>
         <button
           type="button"
-          className="t4t-focus min-h-11 rounded-lg px-2 underline disabled:opacity-50"
+          className="t4t-focus min-h-9 rounded-lg px-2 text-xs underline disabled:opacity-50"
           onClick={() => digest(true)}
           disabled={busy}
           data-testid="email-digest-preview"
@@ -135,7 +145,7 @@ export default function EmailPanel({ token }) {
         <span className="text-xs text-muted-foreground">One message a day, to whoever works the desk.</span>
       </div>
       {notice ? (
-        <p className="mt-2 text-sm" data-testid="email-notice">{notice}</p>
+        <p className="mt-2 text-xs font-medium" data-testid="email-notice">{notice}</p>
       ) : null}
     </section>
   );

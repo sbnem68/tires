@@ -1,27 +1,35 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Loader2, Lock, Plus } from "lucide-react";
+import { ArrowRight, Camera, CheckCircle2, Copy, Loader2, Lock, Plus, RefreshCw, Smartphone, X } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import { formatPrice } from "@/lib/offers";
-import { addOffer, confirmAllOffers, confirmOffer, getShop, pauseOffer, saveProfile, setQuiet, shopProblem } from "@/lib/shopApi";
+import {
+  addOffer,
+  answerShopRequest,
+  confirmAllOffers,
+  confirmOffer,
+  deleteShopOfferPhoto,
+  getShop,
+  pauseOffer,
+  saveProfile,
+  setQuiet,
+  shopProblem,
+  uploadShopOfferPhoto,
+} from "@/lib/shopApi";
 
 /**
  * The shop's own page, opened from the private link we email them (Checkpoint 9).
  *
  * One request answers everything, because the person using it is standing behind a counter on a
  * phone. The only action that matters is the weekly one: "still this price?" A shop can also change
- * a price, take a set down, or add a size — but it can never publish itself, because a typo in a
- * price is a promise we would have to honour.
+ * a price, attach phone photos from the bay, mark a set sold and reload the next one, or add a size.
  *
  * Nothing here is a booking, an order or a payment: the shop is telling us what it sells, and we
  * show it to drivers only after the operator has published it.
  *
  * This page is the base, not a copy of an email. A shop should be able to open it cold, on any day,
- * and find everything: the prices that need a tap, the ones showing, the details we hold, and the
- * week's numbers. So the one thing that used to live elsewhere - the four details that decide
- * whether any price can show - is edited here, beside the prices it unblocks. An email that says
- * "your address is missing" sends someone here to fix it; it never asks them to reply with the
- * answer, because a reply is a second place to look.
+ * and find everything: the prices that need a tap, the ones showing, local driver feelers in its city,
+ * the details we hold, and the week's numbers.
  */
 
 const STATE_STYLES = {
@@ -51,12 +59,158 @@ const TIRE_TYPE_OPTIONS = [
   { value: "unknown", label: "Not sure" },
 ];
 
-function OfferCard({ offer, busy, onConfirm, onPause }) {
+const COMMON_RACK_SIZES = ["205/55R16", "215/55R17", "225/65R17", "235/60R18"];
+
+function useLocalPhotoPreviews(files) {
+  const [previews, setPreviews] = useState([]);
+  useEffect(() => {
+    if (!files.length || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+      setPreviews([]);
+      return undefined;
+    }
+    const items = files.map((file) => ({ name: file.name, url: URL.createObjectURL(file) }));
+    setPreviews(items);
+    return () => {
+      items.forEach((item) => {
+        if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(item.url);
+      });
+    };
+  }, [files]);
+  return previews;
+}
+
+function PendingRequestCard({ item, busy, onAnswer }) {
+  const [mode, setMode] = useState("");
+  const [note, setNote] = useState("");
+  const [price, setPrice] = useState("");
+  const [windowKey, setWindowKey] = useState("");
+
+  const submitConfirmed = () => {
+    const body = { outcome: "confirmed" };
+    if (windowKey) body.window = windowKey;
+    if (item.price_required && price.trim()) {
+      const parsed = Math.round(Number(price.replace(/[$,]/g, "")) * 100);
+      if (parsed > 0) body.price_all_in_cents = parsed;
+    }
+    onAnswer(item, body);
+  };
+
+  return (
+    <article className="rounded-2xl border border-amber-400/60 bg-amber-50/70 p-4" data-testid={`shop-pending-req-${item.id}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-semibold text-foreground">
+          {item.request?.tire_size || "Size needed"} · {item.request?.need}
+          {item.request?.vehicle ? ` · ${item.request.vehicle}` : ""}
+        </p>
+        <span className="t4t-price text-xs font-semibold text-muted-foreground">#{item.reference}</span>
+      </div>
+      {item.offer && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Listed: {item.offer.label} · {item.offer.price_display}
+        </p>
+      )}
+      {(item.request?.timing || item.request?.budget) && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {[item.request.timing && `Timing: ${item.request.timing}`, item.request.budget && `Budget: ${item.request.budget}`]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+
+      {item.windows?.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {item.windows.map((w) => (
+            <button
+              key={w.key}
+              type="button"
+              onClick={() => setWindowKey((cur) => (cur === w.key ? "" : w.key))}
+              className={`t4t-focus min-h-[34px] rounded-lg border px-2.5 text-xs font-medium ${
+                windowKey === w.key
+                  ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] text-[hsl(var(--t4t-cta))]"
+                  : "bg-card text-foreground"
+              }`}
+            >
+              {w.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {item.price_required && (
+        <input
+          type="text"
+          inputMode="decimal"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          placeholder="All-in price ($)"
+          className="t4t-focus mt-2.5 min-h-11 w-full rounded-xl border bg-background px-3 text-sm"
+        />
+      )}
+
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          disabled={busy || (item.price_required && !price.trim())}
+          onClick={submitConfirmed}
+          className="t4t-btn-primary t4t-focus min-h-[44px] px-2 text-xs font-semibold disabled:opacity-60"
+          data-testid={`shop-pending-yes-${item.id}`}
+        >
+          Still available
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setMode((cur) => (cur === "alt" ? "" : "alt"))}
+          className="t4t-focus min-h-[44px] rounded-xl border bg-card px-2 text-xs font-semibold"
+          data-testid={`shop-pending-alt-${item.id}`}
+        >
+          Different set
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onAnswer(item, { outcome: "unavailable", reason_code: "no_stock" })}
+          className="t4t-focus min-h-[44px] rounded-xl border bg-card px-2 text-xs font-medium text-muted-foreground"
+          data-testid={`shop-pending-gone-${item.id}`}
+        >
+          Gone
+        </button>
+      </div>
+
+      {mode === "alt" && (
+        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="What brand/size/price can you offer instead?"
+            className="t4t-focus min-h-11 flex-1 rounded-xl border bg-background px-3 text-sm"
+          />
+          <button
+            type="button"
+            disabled={busy || !note.trim()}
+            onClick={() => onAnswer(item, { outcome: "alternative", note: note.trim(), reason_code: "other_brand" })}
+            className="t4t-btn-primary t4t-focus min-h-11 shrink-0 px-4 text-xs font-semibold disabled:opacity-60"
+          >
+            Send option
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, onDeletePhoto }) {
   const [price, setPrice] = useState("");
   const [showPrice, setShowPrice] = useState(false);
   const needsTap = offer.needs_confirmation;
   const canConfirm = offer.state !== "draft";
-  const canPause = offer.state === "live" || offer.state === "expiring" || offer.state === "unconfirmed";
+  const canPause =
+    offer.state === "live" ||
+    offer.state === "expiring" ||
+    offer.state === "unconfirmed" ||
+    offer.state === "expired";
+  const photos = offer.photos || [];
 
   return (
     <article
@@ -65,8 +219,8 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
       data-state={offer.state}
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="flex flex-wrap items-center gap-2 font-semibold" data-testid={`shop-offer-title-${offer.id}`}>
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 text-base font-semibold leading-snug" data-testid={`shop-offer-title-${offer.id}`}>
             <span>{offer.package_label} · {offer.tire_size || "size on request"}</span>
             {offer.condition === "used" && (
               <span
@@ -77,12 +231,12 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
               </span>
             )}
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {offer.brand} · {offer.condition === "used" ? "used" : "new"} ·{" "}
             {offer.tire_type === "unknown" ? "type not set" : offer.tire_type.replace(/_/g, " ")}
           </p>
         </div>
-        <p className="shrink-0 text-right font-semibold tabular-nums" data-testid={`shop-offer-price-${offer.id}`}>
+        <p className="shrink-0 text-right text-lg font-bold tabular-nums leading-tight" data-testid={`shop-offer-price-${offer.id}`}>
           {formatPrice(offer.price_all_in_cents)}
           <span className="block text-xs font-normal text-muted-foreground">all in</span>
         </p>
@@ -92,14 +246,61 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
         {offer.state_label}
       </p>
 
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+      {photos.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2.5" data-testid={`shop-offer-photos-${offer.id}`}>
+          {photos.map((photo) => (
+            <div key={photo.id} className="relative">
+              <img
+                src={photo.url}
+                alt={`${offer.brand} ${offer.tire_size}`}
+                className="h-16 w-16 rounded-xl border object-cover"
+              />
+              {onDeletePhoto && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label="Remove photo"
+                  onClick={() => onDeletePhoto(offer, photo.id)}
+                  className="t4t-focus absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border bg-card text-foreground shadow-sm"
+                  data-testid={`shop-offer-photo-delete-${photo.id}`}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          ))}
+          {onUploadPhotos && photos.length < 11 && (
+            <label
+              className="t4t-focus flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[hsl(var(--t4t-hairline))] bg-card text-[11px] font-semibold text-[hsl(var(--t4t-cta))]"
+              aria-label="Add another photo"
+            >
+              <Camera className="h-4 w-4" aria-hidden="true" />
+              <span className="mt-0.5">Add</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={busy}
+                className="sr-only"
+                onChange={(event) => {
+                  const files = Array.from(event.target.files || []);
+                  event.target.value = "";
+                  if (files.length > 0) onUploadPhotos(offer, files);
+                }}
+              />
+            </label>
+          )}
+        </div>
+      )}
+
+      <div className="mt-3.5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {canConfirm && (
           <button
             type="button"
             onClick={() => onConfirm(offer, price)}
             disabled={busy}
-            className={`t4t-focus inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${
-              needsTap ? "t4t-btn-primary" : "border bg-card"
+            className={`t4t-focus inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-3.5 text-sm font-semibold disabled:opacity-60 ${
+              needsTap ? "t4t-btn-primary col-span-2 sm:w-auto" : "border bg-card"
             }`}
             data-testid={`shop-offer-confirm-${offer.id}`}
           >
@@ -107,11 +308,45 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
             {price ? "Send new price" : "Still this price"}
           </button>
         )}
+        {onUploadPhotos && photos.length < 11 && (
+          <label
+            className="t4t-focus inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-card px-3 text-sm font-medium"
+            data-testid={`shop-offer-photo-label-${offer.id}`}
+          >
+            <Camera className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+            <span>{photos.length > 0 ? `Photos (${photos.length}/11)` : "Add photos"}</span>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={busy}
+              className="sr-only"
+              onChange={(event) => {
+                const files = Array.from(event.target.files || []);
+                event.target.value = "";
+                if (files.length > 0) onUploadPhotos(offer, files);
+              }}
+              data-testid={`shop-offer-photo-input-${offer.id}`}
+            />
+          </label>
+        )}
+        {canPause && onReload && (
+          <button
+            type="button"
+            onClick={() => onReload(offer)}
+            disabled={busy}
+            className="t4t-focus inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[hsl(var(--t4t-cta))]/40 bg-card px-3 text-sm font-semibold text-[hsl(var(--t4t-cta))] disabled:opacity-60"
+            data-testid={`shop-offer-reload-${offer.id}`}
+          >
+            <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Sold — reload
+          </button>
+        )}
         {canConfirm && (
           <button
             type="button"
             onClick={() => setShowPrice((current) => !current)}
-            className="t4t-focus inline-flex min-h-[44px] items-center justify-center rounded-xl border bg-card px-4 text-sm font-medium"
+            className="t4t-focus inline-flex min-h-[46px] items-center justify-center rounded-xl border bg-card px-3 text-sm font-medium"
             data-testid={`shop-offer-change-${offer.id}`}
           >
             {showPrice ? "Cancel" : "Change price"}
@@ -122,7 +357,7 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
             type="button"
             onClick={() => onPause(offer)}
             disabled={busy}
-            className="t4t-focus inline-flex min-h-[44px] items-center justify-center rounded-xl border bg-card px-4 text-sm font-medium text-muted-foreground disabled:opacity-60"
+            className="t4t-focus col-span-2 inline-flex min-h-[44px] items-center justify-center rounded-xl border bg-card px-3.5 text-xs font-medium text-muted-foreground disabled:opacity-60 sm:col-span-1 sm:text-sm"
             data-testid={`shop-offer-pause-${offer.id}`}
           >
             We don’t have this
@@ -131,20 +366,30 @@ function OfferCard({ offer, busy, onConfirm, onPause }) {
       </div>
 
       {showPrice && canConfirm && (
-        <div className="mt-3">
+        <div className="mt-3 rounded-xl border bg-background p-3">
           <label htmlFor={`price-${offer.id}`} className="mb-1 block text-xs font-semibold">
             New all-in price for this {offer.package_label.toLowerCase()} (fitted, taxes included)
           </label>
-          <input
-            id={`price-${offer.id}`}
-            inputMode="decimal"
-            value={price}
-            onChange={(event) => setPrice(event.target.value)}
-            placeholder={formatPrice(offer.price_all_in_cents)}
-            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
-            data-testid={`shop-offer-price-input-${offer.id}`}
-          />
-          <p className="mt-1 text-xs text-muted-foreground">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id={`price-${offer.id}`}
+              inputMode="decimal"
+              value={price}
+              onChange={(event) => setPrice(event.target.value)}
+              placeholder={formatPrice(offer.price_all_in_cents)}
+              className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+              data-testid={`shop-offer-price-input-${offer.id}`}
+            />
+            <button
+              type="button"
+              disabled={busy || !price.trim()}
+              onClick={() => onConfirm(offer, price)}
+              className="t4t-btn-primary t4t-focus min-h-12 shrink-0 px-4 text-sm font-semibold disabled:opacity-50"
+            >
+              Save price
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
             Most changes go up straight away. One big enough to look like a misplaced decimal waits
             for a person to check it first.
           </p>
@@ -332,7 +577,7 @@ function DetailsCard({ token, profile, onSaved }) {
   );
 }
 
-function AddOfferForm({ token, canAdd, capacity, onAdded }) {
+function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     package_type: "set_of_4",
@@ -344,11 +589,36 @@ function AddOfferForm({ token, canAdd, capacity, onAdded }) {
     price_all_in: "",
     availability_note: "",
   });
+  const [photos, setPhotos] = useState([]);
+  const photoPreviews = useLocalPhotoPreviews(photos);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [added, setAdded] = useState("");
 
+  useEffect(() => {
+    if (!prefill) return;
+    setOpen(true);
+    setAdded("");
+    setProblem("");
+    setForm((current) => ({
+      ...current,
+      package_type: prefill.package_type || current.package_type,
+      tire_size: prefill.tire_size !== undefined ? prefill.tire_size : current.tire_size,
+      condition: prefill.condition || current.condition,
+    }));
+  }, [prefill]);
+
   const set = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+
+  const addSelectedPhotos = (fileList) => {
+    const incoming = Array.from(fileList || []);
+    if (!incoming.length) return;
+    setPhotos((current) => [...current, ...incoming].slice(0, 11));
+  };
+
+  const removeSelectedPhoto = (index) => {
+    setPhotos((current) => current.filter((_, i) => i !== index));
+  };
 
   const submit = async (event) => {
     event.preventDefault();
@@ -357,7 +627,27 @@ function AddOfferForm({ token, canAdd, capacity, onAdded }) {
     setAdded("");
     try {
       const result = await addOffer(token, form);
-      setAdded(result.message || "Added. We’ll check it and put it on the site.");
+      let uploaded = 0;
+      const offerId = result?.offer?.id;
+      if (offerId && photos.length > 0) {
+        for (const file of photos) {
+          try {
+            await uploadShopOfferPhoto(token, offerId, file);
+            uploaded += 1;
+          } catch {
+            // Keep going so one unreadable photo never blocks the saved offer.
+          }
+        }
+        setPhotos([]);
+      }
+      const parts = [result.message || "Added. We’ll check it and put it on the site."];
+      if (uploaded > 0) parts.push(`${uploaded} ${uploaded === 1 ? "photo" : "photos"} attached.`);
+      if (result.matching_drivers > 0) {
+        parts.push(
+          `${result.matching_drivers} local ${result.matching_drivers === 1 ? "driver" : "drivers"} recently asked for this size.`
+        );
+      }
+      setAdded(parts.join(" "));
       setForm((current) => ({ ...current, tire_size: "", brand: "", price_all_in: "", availability_note: "" }));
       onAdded?.();
     } catch (error) {
@@ -381,24 +671,33 @@ function AddOfferForm({ token, canAdd, capacity, onAdded }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="t4t-focus inline-flex min-h-[44px] items-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold"
+        className="t4t-focus flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[hsl(var(--t4t-cta))]/50 bg-[hsl(var(--t4t-wash-1))]/60 px-4 py-3 text-left sm:w-auto sm:justify-start"
         data-testid="shop-add-open"
       >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        Add a size you stock
+        <span className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--t4t-cta))] text-white">
+            <Plus className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span>
+            <span className="block text-sm font-semibold text-foreground">Add a size you stock</span>
+            <span className="block text-xs text-muted-foreground">Snap a rack photo + all-in price in ~30 sec</span>
+          </span>
+        </span>
       </button>
     );
   }
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border bg-card p-4" data-testid="shop-add-form">
-      <h2 className="font-heading text-lg font-semibold">Add a size you stock</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
+    <form onSubmit={submit} className="rounded-2xl border bg-card p-4 sm:p-5" data-testid="shop-add-form">
+      <h2 className="font-heading text-lg font-semibold">
+        {prefill?.mode === "reload" ? "Reload this slot with the next pair or set" : "Add a size you stock"}
+      </h2>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         All-in means tires, mounting, balancing, disposal and taxes — the one price a driver sees.
-        We check it before it goes on the site.
+        Post once and it presents fresh daily until it sells.
       </p>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
         <div>
           <label htmlFor="add-package" className="mb-1 block text-xs font-semibold">Package</label>
           <select id="add-package" value={form.package_type} onChange={(event) => set("package_type", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
@@ -409,7 +708,26 @@ function AddOfferForm({ token, canAdd, capacity, onAdded }) {
         </div>
         <div>
           <label htmlFor="add-size" className="mb-1 block text-xs font-semibold">Tire size</label>
-          <input id="add-size" value={form.tire_size} onChange={(event) => set("tire_size", event.target.value)} placeholder="205/55R16" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-size" />
+          <input id="add-size" autoCapitalize="characters" value={form.tire_size} onChange={(event) => set("tire_size", event.target.value)} placeholder="205/55R16" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-size" />
+        </div>
+        <div className="sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-medium text-muted-foreground">Common sizes:</span>
+            {COMMON_RACK_SIZES.map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => set("tire_size", sz)}
+                className={`t4t-focus t4t-price inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-xs font-semibold ${
+                  form.tire_size.trim().toUpperCase() === sz
+                    ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] text-[hsl(var(--t4t-cta))]"
+                    : "border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] text-foreground"
+                }`}
+              >
+                {sz}
+              </button>
+            ))}
+          </div>
         </div>
         <div>
           <label htmlFor="add-brand" className="mb-1 block text-xs font-semibold">Brand</label>
@@ -447,7 +765,63 @@ function AddOfferForm({ token, canAdd, capacity, onAdded }) {
         </div>
         <div>
           <label htmlFor="add-note" className="mb-1 block text-xs font-semibold">Note for drivers (optional)</label>
-          <input id="add-note" value={form.availability_note} onChange={(event) => set("availability_note", event.target.value)} placeholder="In stock today" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" />
+          <input id="add-note" value={form.availability_note} onChange={(event) => set("availability_note", event.target.value)} placeholder="e.g. 9/32 tread, ready for mount" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" />
+        </div>
+        <div className="sm:col-span-2">
+          <div className="rounded-xl border border-dashed border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]/60 p-3">
+            <label
+              htmlFor="add-photos"
+              className="t4t-focus flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-2.5 text-sm font-semibold text-foreground"
+            >
+              <Camera className="h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+              <span>
+                {photos.length > 0 ? `Add more bay photos (${photos.length}/11)` : "Snap or pick tire photos (optional)"}
+              </span>
+            </label>
+            <input
+              id="add-photos"
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(event) => {
+                addSelectedPhotos(event.target.files);
+                event.target.value = "";
+              }}
+              className="sr-only"
+              data-testid="shop-add-photos"
+            />
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Auto-resized and EXIF/GPS metadata stripped before drivers see them.
+            </p>
+            {photos.length > 0 && (
+              <div className="mt-2">
+                <p className="text-xs font-medium text-[hsl(var(--t4t-cta))]">
+                  {photos.length} {photos.length === 1 ? "photo" : "photos"} ready to upload.
+                </p>
+                {photoPreviews.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {photoPreviews.map((item, idx) => (
+                      <div key={`${item.name}-${idx}`} className="relative">
+                        <img
+                          src={item.url}
+                          alt={item.name}
+                          className="h-16 w-16 rounded-lg border object-cover"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Remove selected photo"
+                          onClick={() => removeSelectedPhoto(idx)}
+                          className="t4t-focus absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-foreground shadow-sm"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -457,10 +831,10 @@ function AddOfferForm({ token, canAdd, capacity, onAdded }) {
       {added && <p className="mt-3 text-sm font-medium" data-testid="shop-add-added">{added}</p>}
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={busy} className="t4t-btn-primary t4t-focus min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60" data-testid="shop-add-submit">
+        <button type="submit" disabled={busy} className="t4t-btn-primary t4t-focus min-h-12 px-5 text-sm font-semibold disabled:opacity-60" data-testid="shop-add-submit">
           {busy ? "Sending…" : "Send to us"}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="t4t-focus min-h-[44px] rounded-xl border bg-card px-4 text-sm font-medium">
+        <button type="button" onClick={() => setOpen(false)} className="t4t-focus min-h-12 rounded-xl border bg-card px-4 text-sm font-medium">
           Close
         </button>
       </div>
@@ -475,6 +849,8 @@ export default function ShopPage() {
   const [problem, setProblem] = useState("");
   const [busyId, setBusyId] = useState("");
   const [notice, setNotice] = useState("");
+  const [addPrefill, setAddPrefill] = useState(null);
+  const addSectionRef = useRef(null);
 
   const load = useCallback(() => {
     let live = true;
@@ -501,6 +877,76 @@ export default function ShopPage() {
     } finally {
       setBusyId("");
     }
+  };
+
+  const reloadOffer = async (offer) => {
+    setBusyId(offer.id);
+    setNotice("");
+    try {
+      await pauseOffer(token, offer.id, "Sold — reloaded");
+      setNotice("Marked sold and slot freed. Drop in the next pair or set below.");
+      setAddPrefill({
+        key: Date.now(),
+        mode: "reload",
+        package_type: offer.package_type || "set_of_4",
+        tire_size: "",
+        condition: offer.condition || "new",
+      });
+      load();
+      setTimeout(() => {
+        addSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      }, 60);
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const uploadOfferPhotos = async (offer, files) => {
+    setBusyId(offer.id);
+    setNotice("");
+    let uploaded = 0;
+    let lastError = "";
+    try {
+      for (const file of files) {
+        try {
+          await uploadShopOfferPhoto(token, offer.id, file);
+          uploaded += 1;
+        } catch (error) {
+          lastError = shopProblem(error);
+        }
+      }
+      if (uploaded > 0) {
+        setNotice(`Attached ${uploaded} ${uploaded === 1 ? "photo" : "photos"} to ${offer.brand} ${offer.tire_size}.`);
+        load();
+      } else if (lastError) {
+        setNotice(lastError);
+      }
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const removeOfferPhoto = async (offer, photoId) => {
+    setBusyId(offer.id);
+    setNotice("");
+    try {
+      await deleteShopOfferPhoto(token, offer.id, photoId);
+      setNotice("Photo removed.");
+      load();
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const prefillDemandSize = (tireSize) => {
+    setAddPrefill({ key: Date.now(), mode: "demand", tire_size: tireSize });
+    setTimeout(() => {
+      addSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    }, 60);
   };
 
   const confirmAll = async () => {
@@ -531,27 +977,69 @@ export default function ShopPage() {
     }
   };
 
+  const answerPending = async (item, body) => {
+    setBusyId(`req-${item.id}`);
+    setNotice("");
+    try {
+      const result = await answerShopRequest(token, item.id, body);
+      setNotice(result.message || "Reply recorded. Thank you.");
+      load();
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const shop = view?.shop;
   const summary = view?.summary;
   const capacity = view?.capacity;
   const week = view?.week;
   const offers = view?.offers || [];
+  const pendingRequests = view?.pending_requests || [];
   const needing = offers.filter((offer) => offer.needs_confirmation);
   const live = offers.filter((offer) => !offer.needs_confirmation && (offer.state === "live"));
   const rest = offers.filter((offer) => !needing.includes(offer) && !live.includes(offer));
 
+  const openAddForm = () => {
+    setAddPrefill({ key: Date.now(), mode: "add" });
+    setTimeout(() => {
+      addSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    }, 60);
+  };
+
+  const copyPortalLink = () => {
+    const url =
+      typeof window !== "undefined" ? `${window.location.origin}/shop/${token}` : `/shop/${token}`;
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    setNotice("Copied your private counter link — bookmark or text it to whoever handles tires.");
+  };
+
   return (
     <div className="min-h-screen bg-background" data-testid="shop-page">
       <Seo title="Your prices" indexable={false} />
-      <header className="border-b bg-background">
-        <div className="t4t-container flex h-16 items-center">
+      <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
+        <div className="t4t-container flex h-14 items-center justify-between gap-3 sm:h-16">
           <Link to="/" className="t4t-focus rounded-md font-heading text-xl font-bold tracking-tight" data-testid="shop-wordmark">
             Tires<span className="text-[hsl(var(--t4t-cta))]">4</span>Today
           </Link>
+          {!loading && view && !capacity?.full && (
+            <button
+              type="button"
+              onClick={openAddForm}
+              className="t4t-focus inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))] px-3 text-xs font-semibold text-[hsl(var(--t4t-cta))] sm:text-sm"
+              data-testid="shop-header-add"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add set
+            </button>
+          )}
         </div>
       </header>
 
-      <main className="t4t-container max-w-2xl py-8">
+      <main className="t4t-container max-w-2xl pb-24 pt-6 sm:py-8">
         {loading && <div className="h-64 animate-pulse rounded-2xl border bg-muted" data-testid="shop-loading" />}
 
         {!loading && problem && (
@@ -563,12 +1051,31 @@ export default function ShopPage() {
 
         {!loading && view && (
           <>
-            <h1 className="font-heading text-3xl font-bold tracking-tight" data-testid="shop-heading">
+            <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl" data-testid="shop-heading">
               {shop.name}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground" data-testid="shop-city">
               {shop.city} · prices stay live for {summary.window_days} days after each tap
             </p>
+
+            <div
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3.5 py-2.5 text-xs"
+              data-testid="shop-counter-handoff"
+            >
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <Smartphone className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                No login needed — bookmark on the shop phone or counter tablet.
+              </span>
+              <button
+                type="button"
+                onClick={copyPortalLink}
+                className="t4t-focus inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs font-semibold text-foreground"
+                data-testid="shop-copy-portal-link"
+              >
+                <Copy className="h-3.5 w-3.5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                Copy link for counter
+              </button>
+            </div>
 
             {shop.onboarding_step !== undefined && shop.onboarding_step < 5 && (
               <Link
@@ -667,7 +1174,7 @@ export default function ShopPage() {
               )}
             </section>
 
-            {view.driver_link && (
+            {view.driver_link ? (
               <section
                 className="mt-4 rounded-2xl border bg-[hsl(var(--t4t-wash-1))] p-4"
                 data-testid="shop-driver-link-card"
@@ -710,7 +1217,18 @@ export default function ShopPage() {
                   </p>
                 )}
               </section>
-            )}
+            ) : view.shop?.city_public === false ? (
+              <section
+                className="mt-4 rounded-2xl border border-dashed bg-card p-4 text-xs leading-relaxed text-muted-foreground"
+                data-testid="shop-driver-link-pending"
+              >
+                <p className="font-semibold text-foreground">Your free customer link unlocks at city launch</p>
+                <p className="mt-1">
+                  {shop.city} isn’t public to drivers yet. You can add rack photos and confirm prices
+                  now so you’re ready the moment local drivers open.
+                </p>
+              </section>
+            ) : null}
 
             {notice && (
               <p className="mt-3 rounded-xl border bg-card p-3 text-sm font-medium" role="status" data-testid="shop-notice">
@@ -726,6 +1244,62 @@ export default function ShopPage() {
               profile={view.profile}
               onSaved={(message) => { setNotice(message); load(); }}
             />
+
+            {view.local_demand?.sizes?.length > 0 && (
+              <section
+                className="mt-6 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-wash-1))] p-4"
+                aria-labelledby="shop-demand-heading"
+                data-testid="shop-local-demand"
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-cta))]">
+                  Local driver feelers · last {view.local_demand.days} days
+                </p>
+                <h2 id="shop-demand-heading" className="mt-1 font-heading text-base font-semibold">
+                  Sizes {view.local_demand.city || shop.city} drivers asked for with no local price up yet
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Real requests from drivers in your area. Tap any size sitting on your rack to load it into
+                  the form below — once posted, it presents fresh each day without re-uploading.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {view.local_demand.sizes.map((item) => (
+                    <button
+                      key={item.tire_size}
+                      type="button"
+                      onClick={() => prefillDemandSize(item.tire_size)}
+                      className="t4t-focus inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-3 py-1.5 text-xs font-semibold hover:border-[hsl(var(--t4t-cta))]"
+                      data-testid={`shop-demand-size-${item.tire_size.replace("/", "-")}`}
+                    >
+                      <span className="t4t-price">{item.tire_size}</span>
+                      <span className="text-muted-foreground">
+                        · {item.asked} {item.asked === 1 ? "driver" : "drivers"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {pendingRequests.length > 0 && (
+              <section className="mt-6" aria-labelledby="shop-pending-heading" data-testid="shop-pending-requests">
+                <h2 id="shop-pending-heading" className="font-heading text-lg font-semibold">
+                  Waiting for your yes or no ({pendingRequests.length})
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Answer here so we can send the driver a confirmed price right away — no driver contact info is shown until it is booked.
+                </p>
+                <div className="mt-3 grid gap-3">
+                  {pendingRequests.map((item) => (
+                    <PendingRequestCard
+                      key={item.id}
+                      item={item}
+                      busy={busyId === `req-${item.id}`}
+                      onAnswer={answerPending}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
 
             {needing.length > 0 && (
               <section className="mt-6" aria-labelledby="shop-needing">
@@ -749,6 +1323,9 @@ export default function ShopPage() {
                       busy={busyId === offer.id}
                       onConfirm={(item, price) => act(item, confirmOffer, price)}
                       onPause={(item) => act(item, pauseOffer)}
+                      onReload={reloadOffer}
+                      onUploadPhotos={uploadOfferPhotos}
+                      onDeletePhoto={removeOfferPhoto}
                     />
                   ))}
                 </div>
@@ -770,6 +1347,9 @@ export default function ShopPage() {
                       busy={busyId === offer.id}
                       onConfirm={(item, price) => act(item, confirmOffer, price)}
                       onPause={(item) => act(item, pauseOffer)}
+                      onReload={reloadOffer}
+                      onUploadPhotos={uploadOfferPhotos}
+                      onDeletePhoto={removeOfferPhoto}
                     />
                   ))}
                 </div>
@@ -787,14 +1367,23 @@ export default function ShopPage() {
                       busy={busyId === offer.id}
                       onConfirm={(item, price) => act(item, confirmOffer, price)}
                       onPause={(item) => act(item, pauseOffer)}
+                      onReload={reloadOffer}
+                      onUploadPhotos={uploadOfferPhotos}
+                      onDeletePhoto={removeOfferPhoto}
                     />
                   ))}
                 </div>
               </section>
             )}
 
-            <section className="mt-6">
-              <AddOfferForm token={token} canAdd={view.can_add || []} capacity={capacity} onAdded={load} />
+            <section className="mt-6" ref={addSectionRef}>
+              <AddOfferForm
+                token={token}
+                canAdd={view.can_add || []}
+                capacity={capacity}
+                prefill={addPrefill}
+                onAdded={load}
+              />
             </section>
 
             <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
@@ -814,6 +1403,42 @@ export default function ShopPage() {
           </>
         )}
       </main>
+
+      {!loading && view && (needing.length > 0 || !capacity?.full) && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur sm:hidden"
+          data-testid="shop-mobile-bar"
+        >
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+            {needing.length > 0 ? (
+              <button
+                type="button"
+                onClick={confirmAll}
+                disabled={busyId === "all"}
+                className="t4t-btn-primary t4t-focus min-h-12 w-full text-sm font-semibold disabled:opacity-60"
+              >
+                {busyId === "all"
+                  ? "Confirming…"
+                  : `Confirm all ${needing.length} for this week`}
+              </button>
+            ) : (
+              <>
+                <span className="text-xs font-medium text-muted-foreground">
+                  <strong className="text-foreground">{live.length}</strong> showing daily
+                </span>
+                <button
+                  type="button"
+                  onClick={openAddForm}
+                  className="t4t-btn-primary t4t-focus min-h-12 flex-1 text-sm font-semibold"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Post pair or set
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

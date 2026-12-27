@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import {
+  adminApproveShopApplication,
   adminConvertProspect,
+  adminDeclineShopApplication,
   adminImportProspects,
   adminListProspects,
+  adminListShopApplications,
   adminUpdateProspect,
 } from "@/lib/prospectsApi";
 import { readAdminToken } from "@/lib/adminSession";
@@ -33,21 +36,25 @@ const STATUS_LABEL = {
   converted: "Signed",
 };
 
-const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+const input = "t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
+const PAGE = 25;
 
-// Shop onboarding (Checkpoint 8). Sam's master list is a call list, not offer data: importing it
-// creates prospects only. The order of this page is the point - cities where drivers are already
-// waiting come first, so calls follow demand instead of habit.
+// Shop onboarding: inbound /for-shops requests sit first, CSV import is tucked cleanly into a collapsible
+// drawer, the 38-city priority table stays compact & scrollable with 1-click city filtering, and the
+// call list paginates 25 rows at a time instead of stretching 200+ rows down the screen.
 export default function AdminProspectsPage() {
-  // The token is the tab's session now, verified once by the gate before this screen loads.
+  const [params] = useSearchParams();
   const [token] = useState(readAdminToken);
   const [csv, setCsv] = useState("");
   const [fileName, setFileName] = useState("");
   const [report, setReport] = useState(null);
   const [cities, setCities] = useState([]);
   const [prospects, setProspects] = useState([]);
-  const [city, setCity] = useState("");
+  const [applications, setApplications] = useState([]);
+  const [city, setCity] = useState(() => params.get("city") || "");
   const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(PAGE);
   const [showEmpty, setShowEmpty] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,9 +64,15 @@ export default function AdminProspectsPage() {
     setBusy(true);
     setNotice("");
     try {
-      const data = await adminListProspects(token, { city, status });
+      const [data, appData] = await Promise.all([
+        adminListProspects(token, { city, status }),
+        typeof adminListShopApplications === "function"
+          ? adminListShopApplications(token).catch(() => ({ applications: [] }))
+          : Promise.resolve({ applications: [] }),
+      ]);
       setCities(data.cities || []);
       setProspects(data.prospects || []);
+      setApplications(appData.applications || []);
     } catch (error) {
       setNotice(msg(error));
       setCities([]);
@@ -73,6 +86,39 @@ export default function AdminProspectsPage() {
     if (token) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, city, status]);
+
+  useEffect(() => setLimit(PAGE), [city, status, search]);
+
+  const approveApp = async (app) => {
+    if (typeof adminApproveShopApplication !== "function") return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const res = await adminApproveShopApplication(token, app.id, {});
+      setNotice(
+        `Approved ${res.shop?.name}. Onboarding link: ${res.shop?.start_url || res.shop?.intake_url}`
+      );
+      await load();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const declineApp = async (app) => {
+    if (typeof adminDeclineShopApplication !== "function") return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await adminDeclineShopApplication(token, app.id, {});
+      await load();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const onFile = async (event) => {
     const file = event.target.files?.[0];
@@ -101,7 +147,19 @@ export default function AdminProspectsPage() {
 
   const rows = showEmpty ? cities : cities.filter((row) => row.prospects > 0 || row.drivers_waiting > 0);
 
-  // Recording a call is one click, because the operator is on the phone, not at a desk.
+  const filteredProspects = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return prospects;
+    return prospects.filter((row) =>
+      `${row.business_name || ""} ${row.city || ""} ${row.phone || ""} ${row.notes || ""} ${row.address || ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [prospects, search]);
+
+  const visibleProspects = filteredProspects.slice(0, limit);
+  const remainingProspects = filteredProspects.length - visibleProspects.length;
+
   const record = async (row, contact_status) => {
     setBusy(true);
     setNotice("");
@@ -129,24 +187,106 @@ export default function AdminProspectsPage() {
   };
 
   return (
-    <main className="mx-auto max-w-5xl p-4 sm:p-8" data-testid="admin-prospects">
+    <main className="mx-auto max-w-6xl px-4 py-6" data-testid="admin-prospects">
       <meta name="robots" content="noindex" />
       <AdminNav />
-      <h1 className="text-2xl font-bold">Shop and seller onboarding</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-        Import a shop or private-seller list, then work it in the order below. Drivers waiting with no
-        shops yet come first, because those are the cities where the funnel already has demand. An
-        import creates call list entries only: no shop is live and no offer is public until one is agreed.
+      <h1 className="text-2xl font-bold tracking-tight">Shop and seller onboarding</h1>
+      <p className="mt-0.5 max-w-3xl text-sm text-muted-foreground">
+        Review inbound shop requests, call cities where drivers are waiting first, and mark shops signed to hand them their link.
       </p>
 
+      {notice && (
+        <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm font-medium text-destructive" role="alert" data-testid="admin-prospects-error">
+          {notice}
+        </p>
+      )}
 
-      <section className="mt-6 rounded-xl border p-4" data-testid="admin-prospects-import">
-        <h2 className="font-bold">1. Import a shop or seller list</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          A shop or seller name and city are enough. Add a phone, a Facebook page or a website when you
-          have one; Facebook links can go in the Website or Facebook column. Unknown cities are rejected
-          with the reason, and a business already on the list for that city is skipped, so a corrected
-          list can be imported again safely.
+      {applications.length > 0 && (
+        <section className="mt-4 rounded-2xl border bg-card p-4" data-testid="admin-shop-applications">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold">
+              Inbound shop onboarding requests ({applications.filter((a) => a.status === "pending").length} pending)
+            </h2>
+            <span className="rounded-full bg-[hsl(var(--t4t-wash-1))] px-2.5 py-0.5 text-xs font-semibold text-[hsl(var(--t4t-cta))]">
+              Any city · 1-tap approve
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Shops that requested an onboarding link from <code>/for-shops</code> — approving a new city automatically creates a hidden planned market so they can start right away.
+          </p>
+          <div className="mt-3 grid gap-2.5">
+            {applications.map((app) => (
+              <article key={app.id} className="rounded-xl border p-3 text-sm" data-testid={`admin-shop-app-${app.id}`}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="font-semibold">
+                      {app.business_name}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        &middot; {[app.city_name, app.region].filter(Boolean).join(", ")}
+                        {!app.city_id ? " (new area)" : ""}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      {app.contact_name && <span>{app.contact_name}</span>}
+                      {app.email && (
+                        <a href={`mailto:${app.email}`} className="break-all underline underline-offset-2">
+                          {app.email}
+                        </a>
+                      )}
+                      {app.phone && (
+                        <a href={`tel:${app.phone.replace(/[^+\d]/g, "")}`} className="whitespace-nowrap font-medium text-foreground underline underline-offset-2">
+                          {app.phone}
+                        </a>
+                      )}
+                      {app.install_capacity_per_day != null && <span>&middot; {app.install_capacity_per_day}/day</span>}
+                      {app.sells_used_tires && <span>&middot; sells used</span>}
+                    </p>
+                    {app.sample_inventory && (
+                      <p className="mt-1.5 rounded-lg bg-muted/50 px-2.5 py-1 text-xs text-foreground">
+                        On hand: {app.sample_inventory}
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+                    {app.status === "pending" ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => approveApp(app)}
+                          className="t4t-btn-primary t4t-focus min-h-[40px] px-3 text-xs"
+                          data-testid={`admin-shop-app-approve-${app.id}`}
+                        >
+                          Approve &amp; email link
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => declineApp(app)}
+                          className="t4t-focus min-h-[40px] rounded-xl border px-3 text-xs font-medium text-muted-foreground"
+                          data-testid={`admin-shop-app-decline-${app.id}`}
+                        >
+                          Decline
+                        </button>
+                      </>
+                    ) : (
+                      <span className="col-span-2 inline-flex min-h-[30px] items-center justify-center rounded-full border px-3 py-0.5 text-xs font-semibold capitalize text-muted-foreground">
+                        {app.status}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* CSV Import tucked in a clean collapsible so daily callers jump straight to cities & call list */}
+      <details className="mt-4 rounded-xl border bg-card px-4 py-3" data-testid="admin-prospects-import">
+        <summary className="t4t-focus cursor-pointer text-sm font-bold">1. Import a shop or seller list (CSV)</summary>
+        <p className="mt-2 text-xs text-muted-foreground">
+          A shop or seller name and city are enough. Unknown cities are rejected with the reason, and existing rows for that city are skipped.
         </p>
         <input
           type="file"
@@ -177,12 +317,6 @@ export default function AdminProspectsPage() {
           </button>
         </div>
 
-        {notice && (
-          <p className="mt-3 text-sm font-medium text-destructive" role="alert" data-testid="admin-prospects-error">
-            {notice}
-          </p>
-        )}
-
         {report && (
           <div className="mt-4" data-testid="admin-prospects-report">
             <p className="text-sm">
@@ -191,7 +325,7 @@ export default function AdminProspectsPage() {
               <span className="font-semibold">{report.invalid_count}</span> rejected.
               {report.confirmed && ` Added ${report.created}.`}
             </p>
-            <div className="mt-2 max-h-80 overflow-auto rounded-lg border">
+            <div className="mt-2 max-h-64 overflow-auto rounded-lg border">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -233,17 +367,18 @@ export default function AdminProspectsPage() {
             )}
           </div>
         )}
-      </section>
+      </details>
 
-      <section className="mt-6" data-testid="admin-prospects-order">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Compact capped-height Onboarding Order table — click any city to filter the call list below */}
+      <section className="mt-5" data-testid="admin-prospects-order">
+        <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="font-bold">2. Onboarding order</h2>
-            <p className="text-sm text-muted-foreground">
-              Prospects beside the drivers who registered interest, so calls follow demand.
+            <h2 className="text-base font-bold">2. Onboarding order ({rows.length} {rows.length === 1 ? "city" : "cities"})</h2>
+            <p className="text-xs text-muted-foreground">
+              Click any city to focus the call list below. Cities with waiting drivers sort to the top.
             </p>
           </div>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-xs sm:text-sm">
             <input
               type="checkbox"
               checked={showEmpty}
@@ -254,34 +389,47 @@ export default function AdminProspectsPage() {
           </label>
         </div>
 
-        <div className="mt-3 overflow-x-auto rounded-xl border">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
+        <div className="mt-2 max-h-64 overflow-auto rounded-xl border bg-card">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead className="sticky top-0 z-10 bg-secondary text-[11px] uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="p-2">City</th>
-                <th className="p-2">Status</th>
-                <th className="p-2">Shops on list</th>
-                <th className="p-2">Called</th>
-                <th className="p-2">Interested</th>
-                <th className="p-2">Signed</th>
-                <th className="p-2">Drivers waiting</th>
-                <th className="p-2">Next</th>
+                <th className="px-3 py-2">City</th>
+                <th className="px-2 py-2">Status</th>
+                <th className="px-2 py-2">Shops</th>
+                <th className="px-2 py-2">Called</th>
+                <th className="px-2 py-2">Interested</th>
+                <th className="px-2 py-2">Signed</th>
+                <th className="px-2 py-2">Drivers waiting</th>
+                <th className="px-3 py-2">Next</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => {
                 const priority = PRIORITY[row.priority] || PRIORITY.not_started;
+                const activeCity = city === row.city_slug;
                 return (
-                  <tr key={row.city_slug} className="border-t" data-testid="admin-prospects-city">
-                    <td className="p-2 font-medium">{row.city}</td>
-                    <td className="p-2 text-muted-foreground">{row.city_status}</td>
-                    <td className="p-2">{row.prospects}</td>
-                    <td className="p-2">{row.contacted}</td>
-                    <td className="p-2">{row.interested}</td>
-                    <td className="p-2">{row.converted}</td>
-                    <td className="p-2 font-semibold">{row.drivers_waiting}</td>
-                    <td className="p-2">
-                      <span className={`inline-block rounded-md border px-2 py-0.5 text-xs font-medium ${priority.tone}`}>
+                  <tr
+                    key={row.city_slug}
+                    className={`border-t ${activeCity ? "bg-secondary/60" : "hover:bg-muted/20"}`}
+                    data-testid="admin-prospects-city"
+                  >
+                    <td className="px-3 py-1.5 font-medium">
+                      <button
+                        type="button"
+                        onClick={() => setCity(activeCity ? "" : row.city_slug)}
+                        className="t4t-focus text-left underline decoration-muted-foreground/40 hover:decoration-foreground"
+                      >
+                        {row.city}
+                      </button>
+                    </td>
+                    <td className="px-2 py-1.5 text-muted-foreground">{row.city_status}</td>
+                    <td className="px-2 py-1.5 tabular-nums">{row.prospects}</td>
+                    <td className="px-2 py-1.5 tabular-nums">{row.contacted}</td>
+                    <td className="px-2 py-1.5 tabular-nums">{row.interested}</td>
+                    <td className="px-2 py-1.5 tabular-nums">{row.converted}</td>
+                    <td className="px-2 py-1.5 font-semibold tabular-nums">{row.drivers_waiting}</td>
+                    <td className="px-3 py-1.5">
+                      <span className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${priority.tone}`}>
                         {priority.label}
                       </span>
                     </td>
@@ -300,9 +448,31 @@ export default function AdminProspectsPage() {
         </div>
       </section>
 
-      <section className="mt-6" data-testid="admin-prospects-list">
-        <h2 className="font-bold">3. The call list</h2>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+      {/* Paginated Call List (25/page + live search) */}
+      <section className="mt-5" data-testid="admin-prospects-list">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-bold">
+            3. The call list ({filteredProspects.length})
+          </h2>
+          {(city || status || search) && (
+            <button
+              type="button"
+              onClick={() => { setCity(""); setStatus(""); setSearch(""); }}
+              className="t4t-focus text-xs font-medium underline"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <input
+            type="search"
+            className={input}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search shop, phone or notes"
+            aria-label="Search prospects"
+          />
           <select
             className={input}
             value={city}
@@ -330,23 +500,23 @@ export default function AdminProspectsPage() {
           </select>
         </div>
 
-        <div className="mt-3 overflow-x-auto rounded-xl border">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
+        <div className="mt-2.5 overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead className="bg-secondary/50 text-[11px] uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="p-2">Shop or seller</th>
-                <th className="p-2">City</th>
-                <th className="p-2">Phone</th>
-                <th className="p-2">Website / Facebook</th>
-                <th className="p-2">Status</th>
-                <th className="p-2">Notes</th>
-                <th className="p-2">Action</th>
+                <th className="px-3 py-2">Shop or seller</th>
+                <th className="px-2 py-2">City</th>
+                <th className="px-2 py-2">Phone</th>
+                <th className="px-2 py-2">Website / Facebook</th>
+                <th className="px-2 py-2">Status</th>
+                <th className="px-2 py-2">Notes</th>
+                <th className="px-3 py-2">Action</th>
               </tr>
             </thead>
             <tbody>
-              {prospects.map((row) => (
-                <tr key={row.id} className="border-t" data-testid="admin-prospect">
-                  <td className="p-2 font-medium">
+              {visibleProspects.map((row) => (
+                <tr key={row.id} className="border-t hover:bg-muted/20" data-testid="admin-prospect">
+                  <td className="px-3 py-1.5 font-medium">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {row.business_name}
                       {row.social_source && (
@@ -360,8 +530,8 @@ export default function AdminProspectsPage() {
                     </div>
                     {row.address && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{row.address}</div>}
                   </td>
-                  <td className="p-2">{row.city}</td>
-                  <td className="p-2 whitespace-nowrap">
+                  <td className="px-2 py-1.5">{row.city}</td>
+                  <td className="px-2 py-1.5 whitespace-nowrap">
                     {row.phone ? <a className="underline" href={`tel:${row.phone.replace(/[^\d+]/g, "")}`}>{row.phone}</a> : "—"}
                     {row.email && (
                       <div className="mt-0.5 text-xs">
@@ -369,7 +539,7 @@ export default function AdminProspectsPage() {
                       </div>
                     )}
                   </td>
-                  <td className="p-2 max-w-[16rem] truncate">
+                  <td className="px-2 py-1.5 max-w-[14rem] truncate">
                     {row.website ? (
                       <a className="underline" href={row.website} target="_blank" rel="noreferrer">
                         {row.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
@@ -378,12 +548,12 @@ export default function AdminProspectsPage() {
                       "—"
                     )}
                   </td>
-                  <td className="p-2">
+                  <td className="px-2 py-1.5">
                     {row.converted_shop_id ? (
                       <span className="font-medium text-emerald-700">Signed</span>
                     ) : (
                       <select
-                        className="t4t-focus min-h-9 rounded-md border bg-background px-1 text-sm"
+                        className="t4t-focus min-h-8 rounded-md border bg-background px-1.5 text-xs sm:text-sm"
                         value={row.contact_status}
                         disabled={busy}
                         onChange={(event) => record(row, event.target.value)}
@@ -397,8 +567,8 @@ export default function AdminProspectsPage() {
                       </select>
                     )}
                   </td>
-                  <td className="p-2 text-xs text-muted-foreground">{row.notes || "—"}</td>
-                  <td className="p-2">
+                  <td className="px-2 py-1.5 text-xs text-muted-foreground">{row.notes || "—"}</td>
+                  <td className="px-3 py-1.5">
                     {row.converted_shop_id ? (
                       <Link
                         className="text-xs font-medium underline"
@@ -410,7 +580,7 @@ export default function AdminProspectsPage() {
                     ) : (
                       <button
                         type="button"
-                        className="t4t-btn-secondary t4t-focus whitespace-nowrap text-xs"
+                        className="t4t-btn-secondary t4t-focus min-h-8 whitespace-nowrap px-2.5 text-xs"
                         disabled={busy}
                         onClick={() => signShop(row)}
                         data-testid="admin-prospect-sign"
@@ -421,7 +591,7 @@ export default function AdminProspectsPage() {
                   </td>
                 </tr>
               ))}
-              {prospects.length === 0 && (
+              {filteredProspects.length === 0 && (
                 <tr>
                   <td className="p-3 text-sm text-muted-foreground" colSpan={7}>
                     {token ? "No prospects for this filter." : "Enter the admin token to load the call list."}
@@ -431,6 +601,25 @@ export default function AdminProspectsPage() {
             </tbody>
           </table>
         </div>
+
+        {remainingProspects > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLimit((cur) => cur + PAGE)}
+              className="t4t-focus min-h-10 rounded-lg border px-4 text-sm font-medium hover:border-foreground"
+            >
+              Show {Math.min(PAGE, remainingProspects)} more · {remainingProspects} left
+            </button>
+            <button
+              type="button"
+              onClick={() => setLimit(filteredProspects.length)}
+              className="t4t-focus min-h-10 rounded-lg px-3 text-xs text-muted-foreground underline hover:text-foreground"
+            >
+              Show all ({filteredProspects.length})
+            </button>
+          </div>
+        )}
       </section>
     </main>
   );

@@ -47,6 +47,32 @@ export const pauseOffer = (token, offerId, reason) =>
 export const addOffer = (token, body) =>
   axios.post(`${base(token)}/offers`, body).then((response) => response.data);
 
+/** Attach a phone photo directly to one of this shop's offers (EXIF/GPS stripped on server). */
+export const uploadShopOfferPhoto = (token, offerId, file, caption = "") => {
+  const form = new FormData();
+  form.append("file", file);
+  if (caption) form.append("caption", caption);
+  return axios
+    .post(`${base(token)}/offers/${encodeURIComponent(offerId)}/photos`, form)
+    .then((response) => response.data);
+};
+
+/** Remove one photo from one of this shop's offers. */
+export const deleteShopOfferPhoto = (token, offerId, photoId) =>
+  axios
+    .delete(`${base(token)}/offers/${encodeURIComponent(offerId)}/photos/${encodeURIComponent(photoId)}`)
+    .then((response) => response.data);
+
+/** Answer an open driver request directly from `/shop/{token}` using the same confirmation gate. */
+export const answerShopRequest = (token, requestId, body) =>
+  axios
+    .post(`${base(token)}/requests/${encodeURIComponent(requestId)}/answer`, body)
+    .then((response) => response.data);
+
+/** Public self-driven shop onboarding request, open to any geographical location. */
+export const submitShopApplication = (body) =>
+  axios.post(`${API}/public/shop-apply`, body).then((response) => response.data);
+
 /** A sentence to show for a rejected action, taken from the API when it sends one. */
 export const shopProblem = (error) => {
   const detail = error?.response?.data?.detail;

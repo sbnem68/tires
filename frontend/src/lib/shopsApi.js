@@ -1,8 +1,8 @@
 import axios from "axios";
 
 // The supply side, as the operator works it: the list of signed shops, the link each one owns, and the
-// two decisions only the operator can make - how many installs a day it can absorb, and whether it is
-// launched. Publishing a price is still a separate step on /admin/offers.
+// decisions only the operator can make - capacity, launch status, contact details, listing slots, and
+// delivering links/receipts. Publishing a price stays on /admin/offers.
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL?.replace(/\/+$/, "");
 const API = BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
 
@@ -11,11 +11,11 @@ const admin = (token) => ({ headers: { Authorization: `Bearer ${token}` } });
 export const adminListShops = (token, { city = "", status = "" } = {}) =>
   axios.get(`${API}/admin/shops`, { ...admin(token), params: { city, status } }).then((r) => r.data);
 
-// One shop with its history: counts, open requests, recent prices and the activity trail. Read-only.
+// One shop with its history and automation readiness ladder. Read-only.
 export const adminGetShop = (token, shopId) =>
   axios.get(`${API}/admin/shops/${shopId}`, admin(token)).then((r) => r.data);
 
-// Capacity and status in one call. `status: "active"` is the launch switch; it publishes nothing.
+// Capacity, status, email, phone, address, contact_name, sells_used_tires. `status: "active"` is the launch switch.
 export const adminUpdateShop = (token, shopId, body) =>
   axios.patch(`${API}/admin/shops/${shopId}`, body, admin(token)).then((r) => r.data);
 
@@ -34,3 +34,7 @@ export const adminIssueIntakeLinks = (token, { status = "onboarding", city = "",
 // re-sending is a reminder, replacing the page the shop is already looking at is not.
 export const adminSendWelcome = (token, shopId) =>
   axios.post(`${API}/admin/shops/${shopId}/welcome`, {}, admin(token)).then((r) => r.data);
+
+// Honour a shop's "stop reminders" request right from the desk.
+export const adminStopShopNudges = (token, shopId) =>
+  axios.post(`${API}/admin/shops/${shopId}/nudge-stop`, {}, admin(token)).then((r) => r.data);

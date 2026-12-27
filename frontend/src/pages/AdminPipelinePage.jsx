@@ -19,7 +19,7 @@ const age = (minutes) => {
   return `${Math.floor(minutes / (60 * 24))}d`;
 };
 
-const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+const input = "t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
 
 function Tag({ children, tone = "border-muted text-muted-foreground" }) {
   return (
@@ -56,14 +56,13 @@ function Card({ lead }) {
   );
 }
 
-// The pipeline: every request in the stage it stands in, oldest first inside each column, so the top of
-// a column is the thing that has waited longest. It is an index, not a workspace - clicking a card opens
-// the lead's own panel, because a lead must not be editable in two places.
+// The pipeline: every request in the stage it stands in, oldest first inside each column.
 export default function AdminPipelinePage() {
   const [token] = useState(readAdminToken);
   const [city, setCity] = useState("");
   const [applied, setApplied] = useState("");
   const [board, setBoard] = useState(null);
+  const [hideEmpty, setHideEmpty] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -84,7 +83,6 @@ export default function AdminPipelinePage() {
     }
   }, [token, applied]);
 
-  // A signed-in tab opens on the board, the same way the desk opens on the day.
   useEffect(() => {
     if (token) load("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,19 +94,28 @@ export default function AdminPipelinePage() {
     load(city.trim());
   };
 
-  const stages = board?.stages || [];
+  const stages = (board?.stages || []).filter((s) => !hideEmpty || s.count > 0);
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8" data-testid="admin-pipeline">
+    <main className="mx-auto max-w-6xl px-4 py-6" data-testid="admin-pipeline">
       <meta name="robots" content="noindex" />
       <AdminNav />
-      <h1 className="text-2xl font-semibold">Pipeline</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-        Every request in the stage it stands in, oldest first. The top of a column is the request that
-        has waited longest. Read-only: open a card to work the lead on its own panel.
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Pipeline</h1>
+          <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
+            Every request in the stage it stands in, oldest first. Click any card to work the lead.
+          </p>
+        </div>
+        <Link
+          to="/admin/leads"
+          className="t4t-focus rounded-lg border px-3 py-1.5 text-xs font-medium hover:border-foreground"
+        >
+          List view →
+        </Link>
+      </div>
 
-      <form onSubmit={apply} className="mt-4 flex flex-col gap-2 sm:flex-row">
+      <form onSubmit={apply} className="mt-4 flex flex-wrap items-center gap-2">
         <input
           className={`${input} sm:max-w-[12rem]`}
           placeholder="City (blank = all)"
@@ -119,24 +126,35 @@ export default function AdminPipelinePage() {
         <button
           type="submit"
           disabled={busy}
-          className="t4t-focus min-h-11 rounded-lg bg-foreground px-4 font-medium text-background disabled:opacity-50"
+          className="t4t-focus min-h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
         >
           {busy ? "Loading..." : "Load board"}
         </button>
+        {board && (
+          <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={hideEmpty}
+              onChange={(e) => setHideEmpty(e.target.checked)}
+              data-testid="pipeline-hide-empty"
+            />
+            Hide empty stages
+          </label>
+        )}
       </form>
 
-      {notice ? <p className="mt-3 text-sm" data-testid="pipeline-notice">{notice}</p> : null}
+      {notice ? <p className="mt-3 text-sm text-destructive" data-testid="pipeline-notice">{notice}</p> : null}
 
       {board ? (
-        <p className="mt-4 text-sm text-muted-foreground" data-testid="pipeline-total">
+        <p className="mt-3 text-xs text-muted-foreground sm:text-sm" data-testid="pipeline-total">
           {board.total} request{board.total === 1 ? "" : "s"} in {board.city}
           {board.truncated ? " (showing the most recent 200)" : ""}.
         </p>
       ) : null}
 
       {board ? (
-        <div className="mt-4 overflow-x-auto pb-2">
-          <div className="grid auto-cols-[minmax(13rem,1fr)] grid-flow-col gap-3">
+        <div className="mt-3 overflow-x-auto pb-2">
+          <div className="grid auto-cols-[minmax(12.5rem,1fr)] grid-flow-col gap-3">
             {stages.map((stage) => (
               <section
                 key={stage.key}
@@ -144,8 +162,8 @@ export default function AdminPipelinePage() {
                 className="rounded-2xl border border-muted bg-muted/20 p-3"
               >
                 <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-sm font-semibold uppercase tracking-wide">{stage.label}</h2>
-                  <span className="text-sm tabular-nums text-muted-foreground">{stage.count}</span>
+                  <h2 className="text-xs font-semibold uppercase tracking-wide">{stage.label}</h2>
+                  <span className="text-xs font-semibold tabular-nums text-muted-foreground">{stage.count}</span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {stage.count === 0 ? "Nothing here" : `Oldest ${age(stage.oldest_minutes) || "—"}`}

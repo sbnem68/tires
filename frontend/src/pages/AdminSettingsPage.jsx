@@ -209,18 +209,22 @@ export default function AdminSettingsPage() {
   const chosenProvider = providers.find((entry) => entry?.key === providerKey);
 
   return (
-    <main className="mx-auto max-w-3xl p-4 sm:p-8" data-testid="admin-settings">
+    <main className="mx-auto max-w-6xl px-4 py-6" data-testid="admin-settings">
       <meta name="robots" content="noindex" />
       <AdminNav />
-      <h1 className="text-2xl font-bold">Email and delivery</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <h1 className="text-2xl font-bold tracking-tight">Email and delivery</h1>
+      <p className="mt-0.5 max-w-3xl text-sm text-muted-foreground">
         Every message the product sends leaves through this mailbox: asks to shops, quotes to drivers,
         sign-in links and the Monday receipts. Saving here changes how the next message is sent, without
         a redeploy.
       </p>
 
       <section
-        className="mt-5 rounded-xl border p-4"
+        className={`mt-4 rounded-2xl border p-4 ${
+          state?.delivers
+            ? "border-emerald-300 bg-emerald-50/70"
+            : "border-amber-300 bg-amber-50/70"
+        }`}
         data-testid="settings-status"
         aria-live="polite"
       >
@@ -240,7 +244,7 @@ export default function AdminSettingsPage() {
         </p>
       </section>
 
-      <form className="mt-6 space-y-5" onSubmit={save}>
+      <form className="mt-5 space-y-4" onSubmit={save}>
         <section className="rounded-xl border p-4">
           <h2 className="font-bold">The mailbox</h2>
           <p className="mt-1 text-sm text-muted-foreground">

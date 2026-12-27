@@ -14,7 +14,7 @@ export default function ConversionPanel({ token, city = "", days = 30 }) {
 
   useEffect(() => {
     let live = true;
-    if (!token) return undefined;
+    if (!token || typeof adminMetrics !== "function") return undefined;
     (async () => {
       try {
         const result = await adminMetrics(token, days, city);
@@ -33,6 +33,7 @@ export default function ConversionPanel({ token, city = "", days = 30 }) {
 
   const requests = data.stages[0]?.count ?? 0;
   const came = data.stages[data.stages.length - 1]?.count ?? 0;
+  const maxCount = Math.max(1, ...data.stages.map((s) => s.count || 0));
   const quality = data.quality || {};
   const notes = [];
   if (data.median_hours_to_first_answer !== null && data.median_hours_to_first_answer !== undefined) {
@@ -48,34 +49,54 @@ export default function ConversionPanel({ token, city = "", days = 30 }) {
     + (quality.booked_without_accepted_quote || 0) + (quality.came_without_booking || 0);
 
   return (
-    <section className="mt-8" data-testid="conversion-panel">
-      <h2 className="text-lg font-semibold">The last {data.window?.days || days} days</h2>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-        {requests === 0
-          ? "No requests in this window, so there is no rate to show yet."
-          : `${requests} requested, ${came} came in. Counted once per driver, from the day they asked.`}
-      </p>
+    <section className="rounded-2xl border bg-card p-4" data-testid="conversion-panel">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold">The last {data.window?.days || days} days</h2>
+        <p className="text-xs text-muted-foreground">
+          {requests === 0
+            ? "No requests in this window, so there is no rate to show yet."
+            : `${requests} requested, ${came} came in. Counted once per driver, from the day they asked.`}
+        </p>
+      </div>
       <div className="mt-3 overflow-hidden rounded-xl border border-muted">
         <table className="w-full text-sm">
-          <thead className="bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="bg-muted/30 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="px-3 py-2 font-medium">Stage</th>
-              <th className="px-3 py-2 text-right font-medium">Drivers</th>
-              <th className="px-3 py-2 text-right font-medium">From the step before</th>
+              <th className="px-3 py-1.5 font-medium">Stage</th>
+              <th className="px-3 py-1.5 text-right font-medium">Drivers</th>
+              <th className="px-3 py-1.5 text-right font-medium">From step before</th>
             </tr>
           </thead>
           <tbody>
-            {data.stages.map((stage) => (
-              <tr key={stage.key} className="border-t border-muted" data-testid="conversion-stage">
-                <td className="px-3 py-2">{stage.label}</td>
-                <td className="px-3 py-2 text-right tabular-nums" data-testid="conversion-count">
-                  {stage.count}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums text-muted-foreground" data-testid="conversion-rate">
-                  {rate(stage.rate_from_previous)}
-                </td>
-              </tr>
-            ))}
+            {data.stages.map((stage) => {
+              const pct = requests > 0 ? Math.round(((stage.count || 0) / maxCount) * 100) : 0;
+              return (
+                <tr key={stage.key} className="border-t border-muted/70" data-testid="conversion-stage">
+                  <td className="px-3 py-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1">{stage.label}</span>
+                      {requests > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:inline-block"
+                        >
+                          <span
+                            className="block h-full rounded-full bg-foreground/70"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-3 py-1.5 text-right font-medium tabular-nums" data-testid="conversion-count">
+                    {stage.count}
+                  </td>
+                  <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground" data-testid="conversion-rate">
+                    {rate(stage.rate_from_previous)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

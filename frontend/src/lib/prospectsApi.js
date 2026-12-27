@@ -31,3 +31,21 @@ export const adminConvertProspect = (token, id, body = {}) =>
   axios
     .post(`${API}/admin/prospects/${id}/convert`, body, { headers: admin(token) })
     .then((response) => response.data);
+
+/** Inbound self-onboarding shop requests from `/for-shops` across any geographical location. */
+export const adminListShopApplications = (token, status = "") =>
+  axios
+    .get(`${API}/admin/shop-applications`, { headers: admin(token), params: status ? { status } : {} })
+    .then((response) => response.data);
+
+/** Approve an inbound shop application: creates Shop, mints token, emails `/shop/{token}/start`. */
+export const adminApproveShopApplication = (token, id, body = {}) =>
+  axios
+    .post(`${API}/admin/shop-applications/${id}/approve`, body, { headers: admin(token) })
+    .then((response) => response.data);
+
+/** Decline an inbound shop application with an optional note. */
+export const adminDeclineShopApplication = (token, id, body = {}) =>
+  axios
+    .post(`${API}/admin/shop-applications/${id}/decline`, body, { headers: admin(token) })
+    .then((response) => response.data);

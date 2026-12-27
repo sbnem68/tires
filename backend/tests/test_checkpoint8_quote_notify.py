@@ -152,7 +152,10 @@ def test_sending_is_recorded_without_the_token(client, session, outbox):
     lead, shop, quote = make_lead_and_quote(session)
     send(client, quote)
     event = session.query(LeadEvent).filter_by(lead_id=lead.id, event_type="quote_sent").one()
-    assert event.actor == "operator"
+    # The acting account's name, recorded rather than guessed: this request came through the bootstrap
+    # shared token, which has no person behind it. Same expectation as the referral events in
+    # test_checkpoint11_referrals.py.
+    assert event.actor == "shared token"
     assert event.payload["channel"] == "email"
     assert event.payload["delivered"] is True
     assert quote.public_token not in str(event.payload)

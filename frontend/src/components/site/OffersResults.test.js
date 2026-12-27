@@ -194,12 +194,15 @@ test("sets over the driver's budget are not pushed at them", async () => {
   expect(c.querySelector('[data-testid="results-bigger-package"]')).toBeNull();
 });
 
-test("freshnessLine says who checked and when, and never claims stock", () => {
+// Standing daily presentation: within the active 7-day confirmation window a shop's
+// confirmed offer presents as active today rather than aging into "3–4 days ago" mid-week,
+// while still never claiming locked stock or reservation.
+test("freshnessLine presents confirmed offers as active today within the window, and never claims stock", () => {
   const dayAgo = new Date(Date.now() - 86400000).toISOString();
-  expect(freshnessLine({ freshness: { confirmed_at: dayAgo } })).toBe("Confirmed by the shop yesterday");
-  expect(freshnessLine({ confirmed_at: new Date().toISOString() })).toBe("Confirmed by the shop today");
+  expect(freshnessLine({ freshness: { confirmed_at: dayAgo } })).toBe("Active today · confirmed by the shop");
+  expect(freshnessLine({ confirmed_at: new Date().toISOString() })).toBe("Active today · confirmed by the shop");
   expect(freshnessLine({ freshness: { confirmed_at: new Date(Date.now() - 4 * 86400000).toISOString() } }))
-    .toBe("Confirmed by the shop 4 days ago");
+    .toBe("Active today · confirmed by the shop");
   expect(freshnessLine({})).toBeNull();
   expect(freshnessLine({ freshness: { confirmed_at: "not-a-date" } })).toBeNull();
   for (const line of [freshnessLine({ confirmed_at: dayAgo })]) {
@@ -214,7 +217,7 @@ test("the card shows the confirmation line when the shop stood behind the price"
   ]);
   const c = await render({ need: "buy_4_tires" });
   expect(c.querySelector('[data-testid="offer-freshness"]').textContent).toContain(
-    "Confirmed by the shop yesterday",
+    "Active today · confirmed by the shop",
   );
 });
 

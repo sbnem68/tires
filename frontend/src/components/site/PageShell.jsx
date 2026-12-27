@@ -108,6 +108,11 @@ const SiteFooter = () => {
           <div className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">Shops &amp; desk</div>
           <ul className="mt-3 space-y-2">
             <li>
+              <Link to="/for-shops" className="t4t-focus rounded text-sm font-semibold text-[hsl(var(--t4t-cta))] hover:underline" data-testid="footer-for-shops">
+                List your shop
+              </Link>
+            </li>
+            <li>
               <Link to={carry("/terms#shops")} className="t4t-focus rounded text-sm font-medium text-foreground/80 hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-partner-terms">
                 Partner shop terms
               </Link>

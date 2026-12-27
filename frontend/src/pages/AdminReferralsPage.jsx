@@ -69,7 +69,7 @@ export default function AdminReferralsPage() {
   const current = report?.statuses || STATUSES;
 
   return (
-    <main className="t4t-container py-8" data-testid="admin-referrals">
+    <main className="mx-auto max-w-6xl px-4 py-6" data-testid="admin-referrals">
       <AdminNav />
       <header>
         <h1 className="text-2xl font-semibold">Referrals</h1>

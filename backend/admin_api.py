@@ -19,6 +19,7 @@ from db import get_session
 from models import City, Install, InterestRegistration, Lead, Prospect, Shop, ShopOffer
 from sqlalchemy.orm import joinedload
 import adminauth
+import agent_ops
 import intake
 import locations as location_rules
 import interest
@@ -38,6 +39,7 @@ import receipt as receipt_rules
 import referrals as referral_rules
 import quotes as quote_rules
 import routing
+import shop_apply
 import shop_history
 import throttle
 import visits as visit_rules
@@ -147,11 +149,14 @@ def list_offers(status: str = "", session: Session = Depends(get_session)):
     if status:
         q = q.where(ShopOffer.status == status)
     rows = session.scalars(q).all()
-    return {"offers": [{"id": str(o.id), "shop": o.shop.name, "city": o.shop.city.name, "status": o.status,
+    now = datetime.now(timezone.utc)
+    return {"offers": [{"id": str(o.id), "shop_id": str(o.shop_id), "shop": o.shop.name, "city": o.shop.city.name, "status": o.status,
                         "package_type": o.package_type, "tire_sizes": o.tire_sizes, "brand": o.brand,
                         "brand_tier": o.brand_tier, "condition": o.condition,
                         "price_all_in_cents": o.price_all_in_cents,
                         "valid_until": o.valid_until.date().isoformat() if o.valid_until else None,
+                        "confirmed_at": o.confirmed_at.isoformat() if o.confirmed_at else None,
+                        "is_fresh": offers.is_fresh(o, now),
                         "photos": photo_rules.coverage(session, o),
                         "updated_at": o.updated_at.date().isoformat() if o.updated_at else None,
                         "why_not_public": offers.why_not_public(session, o)}
@@ -452,12 +457,13 @@ def get_availability(lead_id: UUID, session: Session = Depends(get_session)):
 
 
 @router.post("/leads/{lead_id}/assign")
-async def assign_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+async def assign_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session),
+                      who: adminauth.Who = Depends(require_admin)):
     """Choose the shop to ask. With no body, the best agreed offer in the city is chosen for you."""
     lead = _lead_or_404(session, lead_id)
     body = await _body(request)
     try:
-        result = routing.assign(session, lead, body.get("shop_id"), body.get("offer_id"))
+        result = routing.assign(session, lead, body.get("shop_id"), body.get("offer_id"), actor=who.name)
     except routing.RoutingError as exc:
         _routing_error(exc)
     session.commit()
@@ -465,15 +471,16 @@ async def assign_lead(lead_id: UUID, request: Request, session: Session = Depend
 
 
 @router.post("/leads/{lead_id}/ask")
-async def ask_shop(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+async def ask_shop(lead_id: UUID, request: Request, session: Session = Depends(get_session),
+                   who: adminauth.Who = Depends(require_admin)):
     """Send the availability request to the assigned shop, or record that it was asked by phone."""
     lead = _lead_or_404(session, lead_id)
     body = await _body(request)
     try:
         if str(body.get("how") or "").lower() in ("phone", "in_person", "in person"):
-            result = routing.mark_asked(session, lead, body.get("how"))
+            result = routing.mark_asked(session, lead, body.get("how"), actor=who.name)
         else:
-            result = routing.send_alert(session, lead)
+            result = routing.send_alert(session, lead, actor=who.name)
     except routing.RoutingError as exc:
         session.commit()  # the failed attempt is still worth keeping on the lead
         _routing_error(exc)
@@ -482,16 +489,17 @@ async def ask_shop(lead_id: UUID, request: Request, session: Session = Depends(g
 
 
 @router.post("/leads/{lead_id}/availability")
-async def record_availability(lead_id: UUID, request: Request, session: Session = Depends(get_session)):
+async def record_availability(lead_id: UUID, request: Request, session: Session = Depends(get_session),
+                              who: adminauth.Who = Depends(require_admin)):
     """Record the answer: still available, a different set, gone, or no answer yet."""
     lead = _lead_or_404(session, lead_id)
     try:
-        state = routing.record_answer(session, lead, await _body(request))
+        state = routing.record_answer(session, lead, await _body(request), actor=who.name, via="operator")
     except routing.RoutingError as exc:
         _routing_error(exc)
     # The answer is recorded; now let a yes draw its own quote. Never raises, and commits with the
     # answer so an operator sees one outcome, not a half-done one.
-    state["auto_quote"] = quote_rules.auto_quote_after_answer(session, lead)
+    state["auto_quote"] = quote_rules.auto_quote_after_answer(session, lead, actor=who.name)
     session.commit()
     return state
 
@@ -523,13 +531,14 @@ async def create_quote(lead_id: UUID, request: Request, session: Session = Depen
 
 
 @router.post("/quotes/{quote_id}/send")
-async def send_quote_link(quote_id: UUID, session: Session = Depends(get_session)):
+async def send_quote_link(quote_id: UUID, session: Session = Depends(get_session),
+                          who: adminauth.Who = Depends(require_admin)):
     """Email the driver their quote link. Returns the link for the operator to read out if it fails."""
     quote = session.get(quote_rules.Quote, quote_id)
     if quote is None:
         raise HTTPException(status_code=404, detail="Quote not found")
     try:
-        result = quote_rules.send_link(session, quote)
+        result = quote_rules.send_link(session, quote, actor=who.name)
     except quote_rules.QuoteError as exc:
         _quote_error(exc)
     session.commit()
@@ -885,6 +894,7 @@ def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = 
                             detail=f"Add the email {shop.name} actually reads, then send the link.")
     result = email_rules.shop_welcome(session, shop, rotate=rotate)
     if not result["ok"]:
+        session.commit()
         raise HTTPException(status_code=502,
                             detail=f"The link to {shop.name} did not send: {result.get('error')}.")
     session.commit()
@@ -983,6 +993,11 @@ def _shop_row(session: Session, shop: Shop, now: datetime,
         "city": shop.city.name if shop.city else None,
         "city_slug": shop.city.slug if shop.city else None,
         "email": shop.email, "phone": shop.phone,
+        "address": shop.address,
+        # The column is `counter_contact_name`; the API keeps calling it `contact_name` for the screens.
+        "contact_name": shop.counter_contact_name,
+        "sells_used_tires": bool(shop.sells_used_tires),
+        "nudge_opt_in": bool(shop.nudge_opt_in),
         "install_capacity_per_day": shop.install_capacity_per_day,
         "active_offers": len(active), "confirmed_this_week": len(fresh),
         "stale_offers": len(active) - len(fresh),
@@ -993,6 +1008,7 @@ def _shop_row(session: Session, shop: Shop, now: datetime,
         # The token is the shop's only credential, and the operator issued it. It is shown here so the
         # link can be sent without a second call that would rotate the token out from under the shop.
         "intake_url": _intake_url(shop.intake_token) if shop.intake_token else None,
+        "start_url": f"{_intake_url(shop.intake_token)}/start" if shop.intake_token else None,
         "intake_last_seen_at": shop.intake_last_seen_at.isoformat() if shop.intake_last_seen_at else None,
     }
 
@@ -1035,12 +1051,16 @@ def get_shop(shop_id: UUID, session: Session = Depends(get_session)):
     if shop is None:
         raise HTTPException(status_code=404, detail="Shop not found")
     now = datetime.now(timezone.utc)
-    return {**_shop_row(session, shop, now), "history": shop_history.history(session, shop, now)}
+    return {
+        **_shop_row(session, shop, now),
+        "history": shop_history.history(session, shop, now),
+        "automation": agent_ops.shop_readiness(session, shop, now),
+    }
 
 
 @router.patch("/shops/{shop_id}")
 async def update_shop(shop_id: UUID, request: Request, session: Session = Depends(get_session)):
-    """The two things only the operator can decide about a signed shop: its capacity, and its status.
+    """Update a signed shop's launch controls (capacity, status) and contact details.
 
     Capacity is the gate the public results apply; a shop with none is invisible however many prices it
     has published. Status is the launch switch. Neither publishes an offer: publishing still goes
@@ -1076,9 +1096,34 @@ async def update_shop(shop_id: UUID, request: Request, session: Session = Depend
         shop.email = email or None
         changed.append("email")
 
+    if "phone" in body:
+        phone = str(body.get("phone") or "").strip()
+        if len(phone) > 32:
+            raise HTTPException(status_code=422, detail="Phone number is too long.")
+        shop.phone = phone or None
+        changed.append("phone")
+
+    if "address" in body:
+        address = str(body.get("address") or "").strip()
+        if len(address) > 240:
+            raise HTTPException(status_code=422, detail="Address is too long.")
+        shop.address = address or None
+        changed.append("address")
+
+    if "contact_name" in body:
+        contact_name = str(body.get("contact_name") or "").strip()
+        if len(contact_name) > 120:
+            raise HTTPException(status_code=422, detail="Contact name is too long.")
+        shop.counter_contact_name = contact_name or None
+        changed.append("contact_name")
+
+    if "sells_used_tires" in body:
+        shop.sells_used_tires = bool(body.get("sells_used_tires"))
+        changed.append("sells_used_tires")
+
     if not changed:
         raise HTTPException(status_code=422,
-                            detail="Send install_capacity_per_day, status or email.")
+                            detail="Send install_capacity_per_day, status, email, phone, address, contact_name or sells_used_tires.")
     session.commit()
     session.refresh(shop)
     return {"shop": _shop_row(session, shop, datetime.now(timezone.utc)), "changed": changed}
@@ -1263,8 +1308,10 @@ def send_shop_receipt(shop_id: UUID, days: int = Query(7, ge=1, le=90),
     result = email_rules.send(session, "shop_receipt", shop=shop,
                               subject=message["subject"], body=message["text"])
     if not result["ok"]:
+        session.commit()  # record failed send attempt in email_messages
         raise HTTPException(status_code=502,
                             detail=f"The receipt to {shop.name} did not send: {result.get('error')}.")
+    session.commit()
     return {"shop_id": str(shop.id), "sent_at": datetime.now(timezone.utc).isoformat(),
             "transport": result["transport"], "subject": message["subject"],
             "text": message["text"], "receipt": message["receipt"]}
@@ -1325,3 +1372,96 @@ async def test_email_settings(request: Request, who: adminauth.Who = Depends(req
         _settings_error(exc)
     session.commit()
     return result
+
+
+# --------------------------------------------------------------------------- self-onboarding applications
+
+@router.get("/shop-applications")
+def list_shop_applications(
+    status: str = Query("", pattern="^$|^(pending|approved|declined)$"),
+    limit: int = Query(100, ge=1, le=200),
+    who: adminauth.Who = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Inbound self-onboarding shop requests from `/for-shops`, across any geographical location."""
+    rows = shop_apply.list_applications(session, status=status or None, limit=limit)
+    return {"applications": rows, "pending_count": sum(1 for r in rows if r["status"] == "pending")}
+
+
+@router.post("/shop-applications/{application_id}/approve")
+async def approve_shop_application(
+    application_id: UUID,
+    request: Request,
+    who: adminauth.Who = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Approve an inbound shop request: create the Shop, mint its link, and send welcome mail."""
+    body = await _body(request)
+    try:
+        result = shop_apply.approve(session, application_id, body, actor=who.name)
+    except shop_apply.ShopApplyError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+    return result
+
+
+@router.post("/shop-applications/{application_id}/decline")
+async def decline_shop_application(
+    application_id: UUID,
+    request: Request,
+    who: adminauth.Who = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Decline an inbound shop request with an optional note."""
+    body = await _body(request)
+    try:
+        result = shop_apply.decline(session, application_id, notes=body.get("notes") or body.get("note"))
+    except shop_apply.ShopApplyError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+    return result
+
+
+# --------------------------------------------------------------------------- AI / agent scaling endpoints
+
+@router.get("/agent/briefing")
+def agent_briefing(city: str = Query("", max_length=120),
+                   session: Session = Depends(get_session)):
+    """Single read-only work-packet for an AI agent or supervisor: desk queue, email health,
+    pending shop applications, missed demand, stale offers, and enforceable safety rails."""
+    try:
+        return agent_ops.briefing(session, city or None)
+    except routing.RoutingError as exc:
+        _routing_error(exc)
+    except receipt_rules.ReceiptError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+@router.get("/agent/shops/{shop_id}/readiness")
+def agent_shop_readiness(shop_id: UUID, session: Session = Depends(get_session)):
+    """Earned automation ladder rung (0..3) and measurable gates for one shop."""
+    shop = _shop_or_404(session, shop_id)
+    return agent_ops.shop_readiness(session, shop)
+
+
+@router.get("/agent/requests/{request_id}/packet")
+def agent_request_packet(request_id: UUID, session: Session = Depends(get_session)):
+    """Full decision context for one request (availability, quote, candidate shop readiness)."""
+    lead = _lead_or_404(session, request_id)
+    return agent_ops.request_packet(session, lead)
+
+
+@router.get("/agent/events")
+def agent_activity_feed(since: str = Query("", max_length=64),
+                        limit: int = Query(50, ge=1, le=200),
+                        session: Session = Depends(get_session)):
+    """Chronological PII-free operational event stream for external agents with cursor support."""
+    since_dt = None
+    if since.strip():
+        try:
+            since_dt = datetime.fromisoformat(since.strip().replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="since must be an ISO-8601 timestamp.") from exc
+        if since_dt.tzinfo is None:
+            since_dt = since_dt.replace(tzinfo=timezone.utc)
+    return agent_ops.activity_feed(session, since=since_dt, limit=limit)
