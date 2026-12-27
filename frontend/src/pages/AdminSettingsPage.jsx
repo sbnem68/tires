@@ -59,6 +59,20 @@ const linkTone = (check) => {
   return check.reachable ? "ok" : "bad";
 };
 
+// The address in the bar above the person reading this screen. It is the one address known to work from
+// where they are sitting, which is why it is offered rather than described: the field's own placeholder
+// used to name the very host that had stopped answering.
+const currentAddress = () => (typeof window !== "undefined" ? window.location.origin : "");
+
+const offerCurrentAddress = (check) => {
+  if (!window?.location?.origin) return false;
+  if (!/^https?:$/.test(window.location.protocol)) return false;
+  // Only when something is wrong, and only when the answer is a different address than the page's own.
+  if (!check || check.failed) return false;
+  if (check.reachable) return false;
+  return currentAddress().replace(/\/+$/, "") !== String(check.url || "").replace(/\/+$/, "");
+};
+
 const linksSentence = (check, checking) => {
   if (!check) return checking ? "Checking where the email links point..." : "Where the email links point: not checked yet.";
   if (check.failed) return "Could not check that address just now. Nothing in the product changed because of this - try again.";
@@ -166,6 +180,13 @@ export default function AdminSettingsPage() {
     return () => { alive = false; };
   }, [token]);
 
+  // Filling the field, not saving it: the person still presses Save, so nothing changes by a stray click.
+  const useCurrentAddress = () => {
+    setForm((current) => ({ ...current, public_app_url: currentAddress() }));
+    setSaved("");
+    setNotice("");
+  };
+
   const checkLinks = useCallback(async (force = false) => {
     if (!token) return;
     setChecking(true);
@@ -214,6 +235,8 @@ export default function AdminSettingsPage() {
       const payload = { ...form, smtp_port: form.smtp_port === "" ? null : form.smtp_port };
       const next = await adminSaveEmailSettings(token, payload);
       apply(next);
+      // The address may have just been corrected, so look again rather than keep describing the old one.
+      checkLinks(true);
       setSaved(
         next.transport === "smtp" && next.delivers
           ? "Saved. Email now leaves the server: the next message to a shop or a driver uses this mailbox."
@@ -403,7 +426,7 @@ export default function AdminSettingsPage() {
             </Field>
             <Field label="Public app URL" hint="Every link in an email is built from this, so it must be the live address." source={source("public_app_url")} testId="settings-url-field">
               <input className={input} value={form.public_app_url} onChange={set("public_app_url")}
-                placeholder="https://t4.up.railway.app" data-testid="settings-url" />
+                placeholder="https://tires4today.ca" data-testid="settings-url" />
             </Field>
           </div>
           <div
@@ -414,16 +437,33 @@ export default function AdminSettingsPage() {
               <p data-testid="settings-links-sentence">
                 {linksSentence(linkCheck, checking)}
               </p>
-              <button
-                type="button"
-                onClick={() => checkLinks(true)}
-                disabled={checking}
-                data-testid="settings-links-recheck"
-                className="t4t-focus min-h-11 shrink-0 rounded-lg border bg-background px-3 font-medium disabled:opacity-60"
-              >
-                {checking ? "Checking..." : "Check now"}
-              </button>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {offerCurrentAddress(linkCheck) ? (
+                  <button
+                    type="button"
+                    onClick={useCurrentAddress}
+                    data-testid="settings-links-use-this"
+                    className="t4t-focus min-h-11 rounded-lg border border-emerald-400 bg-background px-3 font-medium text-emerald-900"
+                  >
+                    Use {currentAddress()}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => checkLinks(true)}
+                  disabled={checking}
+                  data-testid="settings-links-recheck"
+                  className="t4t-focus min-h-11 shrink-0 rounded-lg border bg-background px-3 font-medium disabled:opacity-60"
+                >
+                  {checking ? "Checking..." : "Check now"}
+                </button>
+              </div>
             </div>
+            {offerCurrentAddress(linkCheck) ? (
+              <p className="mt-1 text-xs" data-testid="settings-links-offer">
+                This page is open at {currentAddress()}, which works - use that address for every link.
+              </p>
+            ) : null}
             {linkCheck?.checked_at ? (
               <p className="mt-1 text-xs opacity-80">Checked {when(linkCheck.checked_at)}.</p>
             ) : null}

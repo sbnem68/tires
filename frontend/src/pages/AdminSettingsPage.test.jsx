@@ -282,3 +282,46 @@ test("a failed check says so without pretending the links are broken", async () 
   );
   await act(async () => { root.unmount(); });
 });
+
+// The field used to suggest the very host that had stopped answering, in its placeholder. So when the
+// address is wrong, the screen offers the one address known to work from where the person is sitting:
+// the one in the bar they are reading it on. Filling the field is not saving it - the Save button is
+// still the only thing that changes anything.
+test("offers the address this page is on when the configured one does not answer", async () => {
+  adminCheckPublicLinks.mockResolvedValue({
+    url: "https://t4.up.railway.app",
+    configured: true,
+    reachable: false,
+    status: 404,
+    detail: "Nothing is there: the host answered 404.",
+    checked_at: "2026-12-27T20:00:00+00:00",
+  });
+  const { host, root } = await mount();
+  const offer = host.querySelector('[data-testid="settings-links-use-this"]');
+  expect(offer).not.toBeNull();
+  expect(offer.textContent).toMatch(new RegExp(`Use ${window.location.origin}`));
+  expect(host.querySelector('[data-testid="settings-links-offer"]').textContent).toMatch(/which works/);
+  await act(async () => { offer.click(); });
+  expect(host.querySelector('[data-testid="settings-url"]').value).toBe(window.location.origin);
+  // Filling the field is not saving it.
+  expect(adminSaveEmailSettings).not.toHaveBeenCalled();
+  await act(async () => { root.unmount(); });
+});
+
+test("does not offer anything when the address already answers", async () => {
+  const { host, root } = await mount();
+  expect(host.querySelector('[data-testid="settings-links-use-this"]')).toBeNull();
+  expect(host.querySelector('[data-testid="settings-links-offer"]')).toBeNull();
+  await act(async () => { root.unmount(); });
+});
+
+test("a save looks at the address again rather than keeping the old answer", async () => {
+  adminSaveEmailSettings.mockResolvedValue({ ...LOADED, updated_at: "2026-12-27T21:00:00+00:00" });
+  const { host, root } = await mount();
+  await act(async () => {
+    host.querySelector('[data-testid="settings-save"]').click();
+  });
+  await flush();
+  expect(adminCheckPublicLinks).toHaveBeenLastCalledWith("secret", true);
+  await act(async () => { root.unmount(); });
+});
