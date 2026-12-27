@@ -29,6 +29,7 @@ import settings
 from db import get_session
 import interest
 import leads
+import notifications
 import offers
 import photos as photo_rules
 import quotes as quote_rules
@@ -74,11 +75,18 @@ def listed_cities_query():
 
 @router.get("/config")
 def public_config():
+    """The few facts the front end needs before it can render honestly.
+
+    `site_url` is the address the product calls itself - the same stored value every link in every email
+    is built from, so a page can name one canonical address instead of accepting whichever host the
+    visitor arrived on. Empty when nobody has set it, and the page then falls back to its own address.
+    """
     return {
         "environment": settings.APP_ENV,
         # Staging-only review tools (state preview, attribution inspector).
         "preview_enabled": not settings.is_production(),
         "site_indexing_enabled": settings.site_indexing_enabled(),
+        "site_url": notifications.public_app_url(),
     }
 
 

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminSettingsPage from "@/pages/AdminSettingsPage";
 import {
+  adminCheckPublicLinks,
   adminGetEmailProviders,
   adminGetEmailSettings,
   adminSaveEmailSettings,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/settingsApi";
 
 jest.mock("@/lib/settingsApi", () => ({
+  adminCheckPublicLinks: jest.fn(),
   adminGetEmailProviders: jest.fn(),
   adminGetEmailSettings: jest.fn(),
   adminSaveEmailSettings: jest.fn(),
@@ -109,6 +111,14 @@ beforeEach(() => {
   signIn();
   adminGetEmailSettings.mockResolvedValue(LOADED);
   adminGetEmailProviders.mockResolvedValue({ providers: PROVIDERS });
+  adminCheckPublicLinks.mockResolvedValue({
+    url: "https://tires4today.ca",
+    configured: true,
+    reachable: true,
+    status: 200,
+    detail: "Answered normally - this address serves the app.",
+    checked_at: "2026-12-27T20:00:00+00:00",
+  });
 });
 
 test("shows the saved mailbox and where each value came from", async () => {
@@ -220,5 +230,55 @@ test("the provider list is a convenience: the fields still work when it cannot b
   expect(host.querySelector('[data-testid="settings-host"]').value).toBe("smtp.postmarkapp.com");
   await type(host.querySelector('[data-testid="settings-host"]'), "smtp.example.com");
   expect(host.querySelector('[data-testid="settings-host"]').value).toBe("smtp.example.com");
+  await act(async () => { root.unmount(); });
+});
+
+// The setting can be read back all day and prove nothing: a domain can move and every emailed link can
+// point at a host that answers 404. So the screen asks the address itself, and says which of the two
+// answers it got.
+test("shows where the email links point and that the address answered", async () => {
+  const { host, root } = await mount();
+  const panel = host.querySelector('[data-testid="settings-links-check"]');
+  expect(adminCheckPublicLinks).toHaveBeenCalledWith("secret", false);
+  expect(host.querySelector('[data-testid="settings-links-sentence"]').textContent).toMatch(
+    /Links point at https:\/\/tires4today\.ca/
+  );
+  expect(panel.textContent).toMatch(/answered normally/i);
+  expect(panel.textContent).toMatch(/Checked/);
+  await act(async () => { root.unmount(); });
+});
+
+test("a dead address is called out rather than shown as fine", async () => {
+  adminCheckPublicLinks.mockResolvedValue({
+    url: "https://t4.up.railway.app",
+    configured: true,
+    reachable: false,
+    status: 404,
+    detail: "Nothing is there: the host answered 404, which is what an address looks like once the service behind it is gone.",
+    checked_at: "2026-12-27T20:00:00+00:00",
+  });
+  const { host, root } = await mount();
+  const panel = host.querySelector('[data-testid="settings-links-check"]');
+  expect(panel.textContent).toMatch(/Nothing is there/);
+  expect(panel.className).toMatch(/amber/);
+  await act(async () => { root.unmount(); });
+});
+
+test("check now asks again instead of reporting the last answer", async () => {
+  const { host, root } = await mount();
+  await act(async () => {
+    host.querySelector('[data-testid="settings-links-recheck"]').click();
+  });
+  await flush();
+  expect(adminCheckPublicLinks).toHaveBeenLastCalledWith("secret", true);
+  await act(async () => { root.unmount(); });
+});
+
+test("a failed check says so without pretending the links are broken", async () => {
+  adminCheckPublicLinks.mockRejectedValue(new Error("offline"));
+  const { host, root } = await mount();
+  expect(host.querySelector('[data-testid="settings-links-sentence"]').textContent).toMatch(
+    /Could not check that address just now/
+  );
   await act(async () => { root.unmount(); });
 });

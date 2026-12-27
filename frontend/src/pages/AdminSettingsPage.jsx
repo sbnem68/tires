@@ -4,6 +4,7 @@ import { readAdminToken } from "@/lib/adminSession";
 import {
   adminGetEmailProviders,
   adminGetEmailSettings,
+  adminCheckPublicLinks,
   adminSaveEmailSettings,
   adminTestEmail,
 } from "@/lib/settingsApi";
@@ -43,6 +44,27 @@ const when = (value) => {
 };
 
 const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
+
+const LINK_TONE = {
+  ok: "border-emerald-300 bg-emerald-50 text-emerald-900",
+  bad: "border-amber-300 bg-amber-50 text-amber-900",
+  unknown: "border-muted bg-muted/30 text-muted-foreground",
+};
+
+// Three states, because "we have not asked yet" is not the same sentence as "we asked and it is fine",
+// and an operator deciding whether to trust a link deserves to know which one they are reading.
+const linkTone = (check) => {
+  if (!check) return "unknown";
+  if (check.failed) return "unknown";
+  return check.reachable ? "ok" : "bad";
+};
+
+const linksSentence = (check, checking) => {
+  if (!check) return checking ? "Checking where the email links point..." : "Where the email links point: not checked yet.";
+  if (check.failed) return "Could not check that address just now. Nothing in the product changed because of this - try again.";
+  const where = check.configured && check.url ? `Links point at ${check.url}. ` : "";
+  return `${where}${check.detail || ""}`.trim();
+};
 
 const SOURCE_WORDS = {
   saved: "saved here",
@@ -101,6 +123,10 @@ export default function AdminSettingsPage() {
   // typed by hand, which is exactly what it was before the picker existed.
   const [providers, setProviders] = useState([]);
   const [providerKey, setProviderKey] = useState("");
+  // What the address in the field above did when something actually asked it. Reading the setting back
+  // proves only that it was typed; a domain can move and leave every emailed link pointing at nothing.
+  const [linkCheck, setLinkCheck] = useState(null);
+  const [checking, setChecking] = useState(false);
 
   const apply = useCallback((payload) => {
     setState(payload);
@@ -139,6 +165,20 @@ export default function AdminSettingsPage() {
       .catch(() => { if (alive) setProviders([]); });
     return () => { alive = false; };
   }, [token]);
+
+  const checkLinks = useCallback(async (force = false) => {
+    if (!token) return;
+    setChecking(true);
+    try {
+      setLinkCheck(await adminCheckPublicLinks(token, force));
+    } catch (error) {
+      setLinkCheck({ failed: true });
+    } finally {
+      setChecking(false);
+    }
+  }, [token]);
+
+  useEffect(() => { checkLinks(false); }, [checkLinks]);
 
   // Choosing a provider fills the four values that provider publishes, and nothing else: the password
   // is still typed, the From address is still the deployment's own, and the username is only filled
@@ -365,6 +405,28 @@ export default function AdminSettingsPage() {
               <input className={input} value={form.public_app_url} onChange={set("public_app_url")}
                 placeholder="https://t4.up.railway.app" data-testid="settings-url" />
             </Field>
+          </div>
+          <div
+            className={`mt-4 rounded-lg border p-3 text-sm ${LINK_TONE[linkTone(linkCheck)]}`}
+            data-testid="settings-links-check"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <p data-testid="settings-links-sentence">
+                {linksSentence(linkCheck, checking)}
+              </p>
+              <button
+                type="button"
+                onClick={() => checkLinks(true)}
+                disabled={checking}
+                data-testid="settings-links-recheck"
+                className="t4t-focus min-h-11 shrink-0 rounded-lg border bg-background px-3 font-medium disabled:opacity-60"
+              >
+                {checking ? "Checking..." : "Check now"}
+              </button>
+            </div>
+            {linkCheck?.checked_at ? (
+              <p className="mt-1 text-xs opacity-80">Checked {when(linkCheck.checked_at)}.</p>
+            ) : null}
           </div>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-3" data-testid="settings-audience">
             <div>
