@@ -39,21 +39,17 @@ const FieldLabel = ({ htmlFor, children, optional = false }) => (
 
 const STEP_NAMES = ["City", "Need", "Size", "Preferences", "Prices", "Request"];
 
-const WizardProgress = ({ step }) => (
+const WizardProgress = ({ step, canJumpBack = false, onGotoStep }) => (
   <div className="mb-7" data-testid="wizard-progress">
     <div className="mb-3 flex items-baseline justify-between gap-4">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(var(--t4t-slate))]" data-testid="wizard-progress-label">
+      <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[hsl(var(--t4t-slate))]" data-testid="wizard-progress-label">
         Step {step} of {STEP_NAMES.length}
       </span>
-      {/* The stage's own name used to sit here, beside the count. It was the third place on this
-          screen saying where the driver is - the label to the left counts the steps, the list
-          below names every one with the current in bold, and the heading below asks the question
-          that stage asks - so it repeated the others without telling anyone anything new. */}
       <span
-        className="text-[11px] font-normal uppercase tracking-[0.14em] text-[hsl(var(--t4t-slate))]"
+        className="text-xs font-medium text-[hsl(var(--t4t-slate))]"
         data-testid="wizard-progress-remaining"
       >
-        {step === 6 ? "last step" : `${STEP_NAMES.length - step} to go`}
+        {step === 6 ? "Last step" : `${STEP_NAMES.length - step} to go`}
       </span>
     </div>
     <div
@@ -67,21 +63,72 @@ const WizardProgress = ({ step }) => (
       {STEP_NAMES.map((name, index) => (
         <span
           key={name}
-          className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+          className={`h-2 flex-1 rounded-full transition-colors duration-300 ${
             index + 1 <= step ? "bg-[hsl(var(--t4t-cta))]" : "bg-[hsl(var(--t4t-hairline))]"
           }`}
         />
       ))}
     </div>
-    <ol className="mt-2.5 hidden justify-between gap-1 text-[11px] font-medium text-[hsl(var(--t4t-slate))] sm:flex" aria-hidden="true">
-      {STEP_NAMES.map((name, index) => (
-        <li key={name} className={index + 1 === step ? "font-semibold text-foreground" : ""}>
-          {name}
-        </li>
-      ))}
+    <ol className="mt-3 hidden justify-between gap-1 text-xs font-medium text-[hsl(var(--t4t-slate))] sm:flex">
+      {STEP_NAMES.map((name, index) => {
+        const target = index + 1;
+        const done = target < step;
+        const active = target === step;
+        return (
+          <li key={name} className="flex items-center gap-1">
+            {done && canJumpBack && onGotoStep ? (
+              <button
+                type="button"
+                onClick={() => onGotoStep(target)}
+                className="t4t-focus inline-flex items-center gap-1 rounded px-1 py-0.5 text-[hsl(var(--t4t-cta))] hover:underline"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                {name}
+              </button>
+            ) : (
+              <span className={active ? "font-semibold text-foreground" : ""}>{name}</span>
+            )}
+          </li>
+        );
+      })}
     </ol>
   </div>
 );
+
+/**
+ * Compact mobile summary strip (Steps 2-5) so phone users can always see what they picked and tap
+ * back to edit without hunting for Back buttons.
+ */
+const MobileSummaryStrip = ({ state, city, dispatch }) => {
+  if (state.step <= 1 || state.step >= 6 || state.request.status === "sent") return null;
+  const needLabel = NEED_OPTIONS.find((option) => option.value === state.need)?.label;
+  const chips = [
+    city?.name ? { key: "city", label: city.name, step: 1 } : null,
+    needLabel && state.step > 2 ? { key: "need", label: needLabel, step: 2 } : null,
+    state.vehicle.tireSize && state.step > 3 ? { key: "size", label: state.vehicle.tireSize, step: 3 } : null,
+  ].filter(Boolean);
+  if (chips.length === 0) return null;
+
+  return (
+    <div
+      className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3.5 py-2.5 text-sm lg:hidden"
+      data-testid="wizard-summary-mobile"
+    >
+      <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-slate))]">So far:</span>
+      {chips.map((chip) => (
+        <button
+          key={chip.key}
+          type="button"
+          onClick={() => dispatch({ type: "goto-step", step: chip.step })}
+          className="t4t-focus inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-3 text-xs font-semibold text-foreground hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
+        >
+          {chip.label}
+          <span className="text-[hsl(var(--t4t-cta))]">· Edit</span>
+        </button>
+      ))}
+    </div>
+  );
+};
 
 /**
  * Everything the driver has already told us, in one place, with a way back to each answer.
@@ -109,7 +156,7 @@ const WizardSummary = ({ state, city, dispatch }) => {
         <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[var(--t4t-shadow-card)]">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Your request so far</h2>
-            <span className="rounded-full bg-[hsl(var(--t4t-surface-2))] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--t4t-slate))]">
+            <span className="rounded-full bg-[hsl(var(--t4t-surface-2))] px-2.5 py-0.5 text-xs font-medium text-[hsl(var(--t4t-slate))]">
               Private
             </span>
           </div>
@@ -162,20 +209,22 @@ const WizardSummary = ({ state, city, dispatch }) => {
 
 const ChoiceCard = ({ checked, label, name, onChange, value, testId }) => (
   <label
-    className={`t4t-focus flex min-h-[56px] cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors ${
-      checked ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]" : "bg-card hover:bg-muted"
+    className={`t4t-focus flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-xl border p-4 text-base transition-[border-color,background-color,box-shadow] duration-150 ${
+      checked
+        ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] shadow-[0_0_0_1px_hsl(var(--t4t-cta))]"
+        : "border-[hsl(var(--input))] bg-card hover:border-[hsl(var(--t4t-cta))]/50 hover:bg-[hsl(var(--t4t-surface-2))]"
     }`}
     data-testid={testId}
   >
     <input
-      className="h-4 w-4 accent-[hsl(var(--t4t-cta))]"
+      className="h-5 w-5 shrink-0 accent-[hsl(var(--t4t-cta))]"
       type="radio"
       name={name}
       value={value}
       checked={checked}
       onChange={() => onChange(value)}
     />
-    <span className="font-medium">{label}</span>
+    <span className="font-medium leading-snug">{label}</span>
   </label>
 );
 
@@ -297,7 +346,12 @@ export default function TireMatchPage() {
           <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
           <div className={state.step === 6 ? "lg:col-span-12" : "lg:col-span-9"}>
           <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[var(--t4t-shadow-card)] sm:p-8">
-            <WizardProgress step={state.step} />
+            <WizardProgress
+              step={state.step}
+              canJumpBack={state.request.status !== "sent"}
+              onGotoStep={(target) => dispatch({ type: "goto-step", step: target })}
+            />
+            <MobileSummaryStrip state={state} city={city} dispatch={dispatch} />
 
             {loading && (
               <div className="py-8 text-center text-sm text-muted-foreground" role="status" data-testid="wizard-loading">
@@ -322,7 +376,7 @@ export default function TireMatchPage() {
                   <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="step-heading">
                     Which city are you in?
                   </h1>
-                  <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+                  <p className="mt-3 text-base leading-relaxed text-[hsl(var(--t4t-slate))]">
                     We only show offers from shops that actually install in your city.
                   </p>
                 </div>
@@ -330,9 +384,31 @@ export default function TireMatchPage() {
                 <div className="space-y-5">
                   <div>
                     <FieldLabel htmlFor="wizard-city">City</FieldLabel>
+                    {cities.length > 0 && cities.length <= 6 && (
+                      <div className="mb-3 flex flex-wrap gap-2" data-testid="wizard-city-chips">
+                        {cities.map((availableCity) => {
+                          const active = state.citySlug === availableCity.slug;
+                          return (
+                            <button
+                              key={availableCity.slug}
+                              type="button"
+                              onClick={() => chooseCity(availableCity.slug)}
+                              className={`t4t-focus inline-flex min-h-[46px] items-center rounded-xl border px-4 text-base font-semibold transition-colors ${
+                                active
+                                  ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] text-foreground shadow-[0_0_0_1px_hsl(var(--t4t-cta))]"
+                                  : "border-[hsl(var(--input))] bg-card text-foreground hover:border-[hsl(var(--t4t-cta))]/50 hover:bg-[hsl(var(--t4t-surface-2))]"
+                              }`}
+                              data-testid={`wizard-city-chip-${availableCity.slug}`}
+                            >
+                              {availableCity.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     <select
                       id="wizard-city"
-                      className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+                      className="t4t-focus t4t-input"
                       value={state.citySlug}
                       onChange={(event) => chooseCity(event.target.value)}
                       required
@@ -361,7 +437,7 @@ export default function TireMatchPage() {
                       value={state.postalCode}
                       onChange={(event) => dispatch({ type: "set-postal", value: event.target.value })}
                       placeholder="Example: K1A 0B1"
-                      className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+                      className="t4t-focus t4t-input"
                       data-testid="postal-code-input"
                     />
                   </div>
@@ -370,7 +446,7 @@ export default function TireMatchPage() {
                     <FieldLabel htmlFor="wizard-radius" optional>How far can you travel?</FieldLabel>
                     <select
                       id="wizard-radius"
-                      className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+                      className="t4t-focus t4t-input"
                       value={state.radius}
                       onChange={(event) => dispatch({ type: "set-radius", value: event.target.value })}
                       data-testid="travel-radius-select"

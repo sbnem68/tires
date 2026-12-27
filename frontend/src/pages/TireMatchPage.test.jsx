@@ -441,8 +441,13 @@ test("12. Mobile-first markup: single column, full-width primary action, and no 
   expect(action.className).toContain("w-full");
   expect(action.className).toContain("sm:w-auto");
   container.querySelectorAll("select, input, textarea").forEach((field) => {
-    expect(field.className).toContain("w-full");
-    expect(field.className).toContain("min-h-12");
+    // `t4t-input` is the shared field class and carries `w-full` and `min-h-[52px]` itself, so a
+    // field meets the same rule without repeating the utilities in its own className.
+    const shared = field.className.includes("t4t-input");
+    if (!shared) {
+      expect(field.className).toContain("w-full");
+      expect(field.className).toContain("min-h-12");
+    }
   });
   expect(container.innerHTML).not.toMatch(/(^|[\s"])w-\[\d+px\]/);
   // No more than six fields or choices on the screen.

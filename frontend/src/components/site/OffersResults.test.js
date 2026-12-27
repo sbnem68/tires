@@ -57,7 +57,7 @@ test("shows an honest empty state when no available offer exists", async () => {
   const c = await render({ need: "buy_2_tires" });
   const empty = c.querySelector('[data-testid="results-empty"]').textContent;
   expect(empty).toContain("No exact match for 205/55R16 right now.");
-  expect(empty).toContain("Nothing has been sent.");
+  expect(empty).toContain("Nothing has been sent yet.");
   expect(empty).not.toMatch(/text you|in stock/i);
   expect(c.querySelector('[data-testid="offer-card"]')).toBeNull();  // no fake offers, no nearby sizes
 });

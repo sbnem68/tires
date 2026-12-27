@@ -402,8 +402,15 @@ export default function QuotePage() {
                 <p className="font-semibold">This quote has expired</p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Prices only hold for a few days, and this one has passed. Reply to the message you
-                  got and we’ll ask the shop for a current price.
+                  got and we’ll ask the shop for a current price, or start a fresh request below.
                 </p>
+                <Link
+                  to="/tire-match"
+                  className="t4t-btn-primary t4t-focus mt-4 inline-flex min-h-[44px] w-full sm:w-auto"
+                  data-testid="quote-expired-restart"
+                >
+                  Start a new tire match
+                </Link>
               </div>
             )}
 

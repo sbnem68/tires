@@ -332,9 +332,13 @@ export default function OffersResults({
               )}
             </>
           ) : (
-            <p className="mt-2 text-[hsl(var(--t4t-slate))]">We can still check nearby sizes and partner-shop inventory.</p>
+            <p className="mt-2 text-[hsl(var(--t4t-slate))]">
+              Partner shops stock more sizes than the few posted online. Send a quick request and we will
+              check local shops in your city and come back with a real all-in installed price for {tireSize}.
+            </p>
           )}
-          <p className="mt-2 text-[hsl(var(--t4t-slate))]">Nothing has been sent. Offers are confirmed by shops and may change.</p>
+          <p className="mt-2 text-xs font-medium text-foreground">{DESK_PROMISE}</p>
+          <p className="mt-1.5 text-xs text-[hsl(var(--t4t-slate))]">Nothing has been sent yet. Offers are confirmed by shops and may change.</p>
           {onRequestOffer && (
             <button
               type="button"
@@ -342,7 +346,9 @@ export default function OffersResults({
               className="t4t-btn-primary t4t-focus mt-3 w-full sm:w-auto"
               data-testid="results-request-options"
             >
-              Ask about these options
+              {overBudget.length > 0 || usedAvailable.length > 0 || biggerPackage
+                ? "Ask about these options"
+                : `Check local shops for ${tireSize}`}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}

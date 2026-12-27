@@ -3,6 +3,8 @@ import { ArrowLeft, Check } from "lucide-react";
 import TireSizeLookup from "@/components/site/TireSizeLookup";
 import { CONDITION_OPTIONS, guessTireSize, normalizeTireSize, TIRE_TYPE_OPTIONS } from "@/lib/tireMatchWizard";
 
+const COMMON_SIZES = ["205/55R16", "215/60R16", "225/65R17", "225/55R17", "235/55R18"];
+
 const fieldClass = "t4t-focus min-h-12 w-full rounded-xl border border-[hsl(var(--t4t-hairline))] bg-background px-3 text-base shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)]";
 const labelClass = "mb-2 block text-sm font-semibold";
 
@@ -166,6 +168,28 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
                   : "Enter the full tire size to continue, for example 205/55R16. If you used the finder above, type the size it showed here."}
               </p>
             )}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="common-tire-sizes">
+              <span className="mr-1 text-xs font-medium text-[hsl(var(--t4t-slate))]">Common sizes:</span>
+              {COMMON_SIZES.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => {
+                    setRepair(null);
+                    setShowError(false);
+                    dispatch({ type: "set-vehicle-field", field: "tireSize", value: size });
+                  }}
+                  className={`t4t-focus t4t-price inline-flex min-h-[44px] items-center rounded-full border px-3 text-xs font-semibold transition-colors ${
+                    normalized === size
+                      ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-cta))] text-white"
+                      : "border-[hsl(var(--t4t-hairline))] bg-card text-foreground hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
+                  }`}
+                  data-testid={`quick-size-${size.replace("/", "-")}`}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
             <details className="mt-3 rounded-lg border border-[hsl(var(--t4t-hairline))] bg-card px-3 py-2" data-testid="size-help-details">
               <summary className="t4t-focus cursor-pointer text-sm font-semibold">Where do I find my tire size?</summary>
               <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">

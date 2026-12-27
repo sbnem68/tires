@@ -20,7 +20,7 @@ const INCLUDED = [
 ];
 
 export default function HomePage() {
-  const { cities, loading, error, reload, stateOf, findCity, openSelector } = useSite();
+  const { config, previewState, cities, loading, error, reload, stateOf, findCity, openSelector } = useSite();
   const { search } = useLocation();
   const carry = useCarry();
 
@@ -29,13 +29,14 @@ export default function HomePage() {
   if (requested) return <Navigate to={{ pathname: `/${requested.slug}`, search }} replace />;
 
   const openCities = cities.filter((city) => stateOf(city) === "live");
+  const indexable = Boolean(config?.site_indexing_enabled && !previewState);
 
   return (
     <PageShell>
       <Seo
         title="Tires installed at a clear all-in price"
         description="Tell us your vehicle and tire needs and get a clear all-in installed price from a local partner shop."
-        indexable={false}
+        indexable={indexable}
         path="/"
       />
       <section className="t4t-container pt-6 sm:pt-10" data-testid="home-hero">
@@ -215,6 +216,13 @@ export default function HomePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link
+              to={carry("/terms#shops")}
+              className="t4t-focus inline-flex min-h-11 items-center rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-4 text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
+              data-testid="home-partner-terms"
+            >
+              Partner terms
+            </Link>
             <Link
               to="/access?mode=shop"
               className="t4t-focus inline-flex min-h-11 items-center rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-4 text-sm font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
