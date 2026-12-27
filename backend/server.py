@@ -13,6 +13,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 import email_settings
 import notifications
+import public_address
 import settings
 from db import engine, get_session
 from models import Base, City, Install, Lead, MarketGroup, Prospect, ProvinceConfig, Quote, Shop, ShopOffer
@@ -129,6 +130,26 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ---- Knowing which address works, from the traffic that proves it ---------------------------------
+# Every link the product sends is built from one stored address, and a stored address can outlive the
+# host it names - which is exactly what happened here: links kept pointing at a Railway host that had
+# answered its own 404 for months. A request is proof of the opposite fact. If this process just served
+# a page on some address, that address works for the person who asked for it, and it is the best
+# candidate for replacing one that does not. So each request's host is remembered, cheaply, and the
+# background watcher in `public_address` uses it. Nothing is written and nothing is delayed here.
+@app.middleware("http")
+async def _remember_the_address_a_page_was_served_on(request, call_next):
+    forwarded = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
+    public_address.note_request(forwarded or request.url.scheme,
+                                request.headers.get("host") or request.url.hostname)
+    return await call_next(request)
+
+
+# The watcher only runs where the deployment allows it to correct the stored address, and it starts with
+# the app rather than on the first request so a fresh deploy measures its own address immediately.
+app.add_event_handler("startup", public_address.start)
 
 
 # ---- Optional static frontend -------------------------------------------------------------

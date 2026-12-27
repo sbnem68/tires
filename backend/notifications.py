@@ -92,9 +92,19 @@ def email_reply_to() -> str:
 
 
 def public_app_url() -> str:
-    import email_settings
+    """The address a link is built from - one stored value, unless that value is proven wrong.
 
-    return str(email_settings.value("public_app_url") or "").strip().rstrip("/")
+    Every link the product sends reads this: a shop's page, a driver's quote, the dashboard, the receipt.
+    The stored value is the answer until `public_address` has measured, recently, that it does not serve
+    this app while a specific other address does - the address the product has just served a page on.
+    Then that proven address is the answer, so a link is never knowingly built from a host that answers
+    nothing, and the reading costs nothing when nothing has been measured.
+    """
+    import email_settings
+    import public_address
+
+    stored = str(email_settings.value("public_app_url") or "").strip().rstrip("/")
+    return public_address.effective(stored)
 
 
 def dashboard_link(lead_id) -> str:

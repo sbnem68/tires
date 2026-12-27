@@ -36,6 +36,15 @@ COPY --from=web /web/build ./static
 # The API serves the bundle from here (see the static block at the end of server.py).
 ENV STATIC_DIR=/app/static
 
+# Every link the product sends is built from one stored public address, and a stored address can outlive
+# the host it names: this deployment mailed a Railway host that had stopped existing for months while the
+# site answered on its own domain. With this set, the app measures that address on a background thread
+# and, when it provably does not serve this app while an address it has just served a page on provably
+# does, corrects the stored value itself - attributed in the settings row to "public address repair". It
+# only writes on that pair of measurements, so a value that answers is never touched and nothing is
+# invented. Unset (as on a developer's machine and in the test suite), the app describes but never writes.
+ENV PUBLIC_APP_URL_REPAIR=on
+
 EXPOSE 8080
 
 # Migrations and the idempotent location seed run on boot, then the API and the site come up.
