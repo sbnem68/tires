@@ -120,7 +120,7 @@ const MobileSummaryStrip = ({ state, city, dispatch }) => {
           key={chip.key}
           type="button"
           onClick={() => dispatch({ type: "goto-step", step: chip.step })}
-          className="t4t-focus inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-3 text-xs font-semibold text-foreground hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
+          className="t4t-focus inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-3 text-xs font-semibold text-foreground hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
         >
           {chip.label}
           <span className="text-[hsl(var(--t4t-cta))]">· Edit</span>

@@ -179,7 +179,7 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
                     setShowError(false);
                     dispatch({ type: "set-vehicle-field", field: "tireSize", value: size });
                   }}
-                  className={`t4t-focus t4t-price rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`t4t-focus t4t-price inline-flex min-h-[44px] items-center rounded-full border px-3 text-xs font-semibold transition-colors ${
                     normalized === size
                       ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-cta))] text-white"
                       : "border-[hsl(var(--t4t-hairline))] bg-card text-foreground hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
