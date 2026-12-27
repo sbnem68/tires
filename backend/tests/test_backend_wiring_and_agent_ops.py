@@ -330,9 +330,11 @@ def test_agent_role_permissions_actor_attribution_and_read_endpoints(client, ses
     assert "driver-secret@example.com" not in feed_json
     assert "6135550198" not in feed_json
 
-    # Simulate 3+ high-answer asks -> shop reaches Rung 2 (`auto_ask`), and +install +5 asks -> Rung 3 (`auto_relay`).
+    # Simulate high-answer asks -> shop reaches Rung 2 (`auto_ask`), and +install +5 asks -> Rung 3 (`auto_relay`).
+    # Five, not four: the ladder counts asks the shop itself saw, and the phone ask recorded above carries only
+    # `{"how": "phone"}` with no `shop_id`, so `receipt._event_lead_ids` cannot attribute it to this shop.
     now = datetime.now(timezone.utc)
-    for i in range(4):
+    for i in range(5):
         extra = _make_lead(session, first_name=f"D{i}")
         session.add(LeadEvent(
             lead_id=extra.id, event_type="shop_alert_sent", actor="triage-agent",
