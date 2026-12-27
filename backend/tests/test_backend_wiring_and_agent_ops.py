@@ -329,7 +329,9 @@ def test_agent_role_permissions_actor_attribution_and_read_endpoints(client, ses
 
     # Simulate 3+ high-answer asks -> shop reaches Rung 2 (`auto_ask`), and +install +5 asks -> Rung 3 (`auto_relay`).
     now = datetime.now(timezone.utc)
-    for i in range(4):
+    # Five complete ask/answer cycles is what rung 3 asks for (agent_ops.shop_readiness), each recorded
+    # as the events the ladder counts rather than through the assign/ask routes.
+    for i in range(5):
         extra = _make_lead(session, first_name=f"D{i}")
         session.add(LeadEvent(
             lead_id=extra.id, event_type="shop_alert_sent", actor="triage-agent",
