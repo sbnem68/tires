@@ -130,7 +130,7 @@ def _make_lead(session: Session, city_slug="ottawa", size=SIZE, first_name="Jord
         tire_size_normalized=size,
         tire_type="all_season",
         urgency="this_week",
-        budget="600_900",
+        budget="600_800",
         status="new",
         is_demo=False,
         lead_origin="tires4today",
