@@ -357,7 +357,7 @@ def test_agent_role_permissions_actor_attribution_and_read_endpoints(client, ses
     ))
     session.flush()
     r3 = client.get(f"/api/admin/agent/shops/{shop.id}/readiness", headers=_bearer(agent_token))
-    assert r3.json()["rung"] == 3
+    assert r3.json()["rung"] == 3, r3.json()["metrics"]
     assert r3.json()["eligible_for_auto_relay"] is True
 
     # Shop detail endpoint also surfaces the live automation readiness summary.
