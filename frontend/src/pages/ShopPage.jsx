@@ -799,8 +799,17 @@ export default function ShopPage() {
 
             <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
               <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              This link is private to your shop: anyone who has it can see and update these prices. If
-              it was shared by mistake, ask us for a new one and the old link stops working.
+              <span>
+                This link is private to your shop: anyone who has it can see and update these prices. If
+                it was shared by mistake, ask us for a new one and the old link stops working.{" "}
+                <Link to="/terms#shops" className="t4t-focus underline" data-testid="shop-page-terms-link">
+                  Partner terms
+                </Link>
+                {" · "}
+                <Link to="/contact" className="t4t-focus underline" data-testid="shop-page-contact-link">
+                  Contact desk
+                </Link>
+              </span>
             </p>
           </>
         )}

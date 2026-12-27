@@ -41,9 +41,9 @@ export const LiveHero = ({ city }) => {
     <HeroFrame testId="hero-live" state="live">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
         <motion.div className="lg:col-span-7" {...enter}>
-          <p className="t4t-eyebrow" data-testid="hero-eyebrow">{city.name}, Ontario &middot; winter tires</p>
+          <p className="t4t-eyebrow" data-testid="hero-eyebrow">{city.name}, Ontario &middot; all-season, winter &amp; used tires</p>
           <h1 className="mt-4 text-balance text-[2.1rem] font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.4rem]" data-testid="hero-title">
-            Winter Tires Installed in {city.name}
+            Tires Installed in {city.name}
           </h1>
           <p className="mt-4 font-heading text-lg font-semibold text-[hsl(var(--t4t-cta))] sm:text-xl" data-testid="hero-subhead">
             Real all-in prices, confirmed by the shop that fits them.

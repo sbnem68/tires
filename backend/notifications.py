@@ -79,15 +79,16 @@ def email_from() -> str:
 
 
 def email_reply_to() -> str:
-    """Where a shop's reply actually lands.
+    """Where a shop's or driver's reply actually lands.
 
-    `EMAIL_FROM` defaults to `no-reply@tires4today.ca` while the receipt and the ask email both invite a
-    reply, so without this header a shop that answers is writing to nobody. One setting, one header, on
-    every outbound message.
+    `EMAIL_FROM` defaults to `no-reply@tires4today.ca` while outbound messages invite a reply, so
+    without this header anyone who answers writes into a void. Falls back to the configured desk
+    email when no separate reply-to address is set.
     """
     import email_settings
 
-    return str(email_settings.value("email_reply_to") or "").strip()
+    explicit = str(email_settings.value("email_reply_to") or "").strip()
+    return explicit or operator_email()
 
 
 def public_app_url() -> str:

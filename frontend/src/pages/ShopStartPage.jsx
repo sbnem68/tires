@@ -306,7 +306,7 @@ export default function ShopStartPage() {
                         data-testid="shop-start-profile-email"
                       />
                       <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                        Whoever reads this one. It is the only way we reach you.
+                        Whoever reads this one. We send one Monday summary and any driver price checks here — nothing else.
                       </span>
                     </label>
                     <label className="mt-3 block text-sm font-medium">
@@ -423,6 +423,11 @@ export default function ShopStartPage() {
                       up as soon as you send it, because you are the one standing behind it.
                     </>
                   )}
+                </p>
+                <p className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground" data-testid="shop-start-visibility-disclosure">
+                  Drivers searching that size in your city see your shop name and all-in price. Your street
+                  address and phone number are shared only after a driver accepts a confirmed quote and a
+                  visit is booked.
                 </p>
                 <form className="space-y-3" onSubmit={submitOffer} data-testid="shop-start-offer-form">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -610,6 +615,13 @@ export default function ShopStartPage() {
                       <span className="break-all font-mono text-xs text-foreground">{view.driver_link}</span>
                     </p>
                   )}
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    Pause any price in one tap, leave any time with no lock-in, and review every billed
+                    arrival on your weekly statement.{" "}
+                    <Link to="/terms#shops" className="t4t-focus font-medium underline" data-testid="shop-start-terms-link">
+                      Read full partner terms
+                    </Link>
+                  </p>
                 </div>
                 <div className="rounded-2xl border bg-card p-5">
                   <p className="text-sm text-muted-foreground">

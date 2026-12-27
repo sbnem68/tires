@@ -5,10 +5,18 @@ import { InterestDialog } from "@/components/site/InterestDialog";
 import { ReviewBar } from "@/components/site/ReviewBar";
 import { useSite } from "@/context/SiteContext";
 
-/** Internal links keep the current query string so attribution parameters pass through. */
+/**
+ * Internal links keep the current query string so attribution parameters pass through.
+ *
+ * A path may name a fragment (`/terms#shops`). React Router refuses an object `to` whose `pathname`
+ * contains `#`, so the fragment is split out into `hash`; a path without one is unchanged.
+ */
 export const useCarry = () => {
   const { search } = useLocation();
-  return (pathname) => ({ pathname, search });
+  return (target) => {
+    const [pathname, hash] = target.split("#");
+    return hash ? { pathname, search, hash: `#${hash}` } : { pathname, search };
+  };
 };
 
 const SiteHeader = ({ city }) => {
@@ -69,7 +77,7 @@ const SiteFooter = () => {
           </p>
           <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[hsl(var(--t4t-slate))]">
             <li>No account</li>
-            <li>No payment taken</li>
+            <li>Pay the shop at install</li>
             <li>No obligation</li>
           </ul>
         </div>
@@ -100,6 +108,11 @@ const SiteFooter = () => {
           <div className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">Shops &amp; desk</div>
           <ul className="mt-3 space-y-2">
             <li>
+              <Link to={carry("/terms#shops")} className="t4t-focus rounded text-sm font-medium text-foreground/80 hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-partner-terms">
+                Partner shop terms
+              </Link>
+            </li>
+            <li>
               <Link to="/access?mode=shop" className="t4t-focus rounded text-sm font-medium text-foreground/80 hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-signin-shop">
                 Shop sign-in
               </Link>
@@ -113,9 +126,20 @@ const SiteFooter = () => {
         </nav>
       </div>
       <div className="border-t border-[hsl(var(--t4t-hairline))]">
-        <div className="t4t-container flex flex-col gap-2 py-5 text-xs text-[hsl(var(--t4t-slate))] sm:flex-row sm:items-center sm:justify-between">
+        <div className="t4t-container flex flex-col gap-3 py-5 text-xs text-[hsl(var(--t4t-slate))] sm:flex-row sm:items-center sm:justify-between">
           <span>&copy; {new Date().getFullYear()} Tires4Today. Installation is carried out by independent local partner shops.</span>
-          <span>Made in Hamilton, Ontario.</span>
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legal and contact" data-testid="footer-trust-links">
+            <Link to={carry("/contact")} className="t4t-focus rounded hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-contact-link">
+              Contact
+            </Link>
+            <Link to={carry("/privacy")} className="t4t-focus rounded hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-privacy-link">
+              Privacy
+            </Link>
+            <Link to={carry("/terms")} className="t4t-focus rounded hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-terms-link">
+              Terms
+            </Link>
+            <span>Made in Hamilton, Ontario.</span>
+          </nav>
         </div>
       </div>
     </footer>

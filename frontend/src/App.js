@@ -18,13 +18,16 @@ import AdminShopPage from "@/pages/AdminShopPage";
 import AdminSettingsPage from "@/pages/AdminSettingsPage";
 import ArchitectureReviewPage from "@/pages/ArchitectureReviewPage";
 import CityPage from "@/pages/CityPage";
+import ContactPage from "@/pages/ContactPage";
 import HomePage from "@/pages/HomePage";
 import NotFoundPage from "@/pages/NotFoundPage";
+import PrivacyPage from "@/pages/PrivacyPage";
 import QuotePage from "@/pages/QuotePage";
 import ShopPage from "@/pages/ShopPage";
 import ShopQuietPage from "@/pages/ShopQuietPage";
 import ShopStartPage from "@/pages/ShopStartPage";
 import ShopReplyPage from "@/pages/ShopReplyPage";
+import TermsPage from "@/pages/TermsPage";
 import TireMatchPage from "@/pages/TireMatchPage";
 
 // Capture the landing URL, referrer and campaign parameters once, before any routing or redirect.
@@ -37,6 +40,9 @@ function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/tire-match" element={<TireMatchPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/contact" element={<ContactPage />} />
           {/* Staging-only internal page; its API returns 404 in production. */}
           <Route path="/internal/architecture" element={<ArchitectureReviewPage />} />
           {/* One sign-in for every admin screen: the gate verifies the token before a screen loads. */}

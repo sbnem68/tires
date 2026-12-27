@@ -197,7 +197,7 @@ export default function ContactStep({
           {[
             "A person checks your request and rings the shop.",
             "You get the all-in price, the shop and a time, in one message.",
-            "You accept if it suits you. Nothing is charged, here or at the shop.",
+            "You accept if it suits you. Nothing is charged here — you pay the shop when your tires are fitted.",
           ].map((line, index) => (
             <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
               <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--t4t-surface-2))] text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">
@@ -358,6 +358,18 @@ export default function ContactStep({
               />
               <span className="font-medium">{CONSENT_TEXT}</span>
             </label>
+            <p className="mt-2 pl-8 text-xs text-[hsl(var(--t4t-slate))]">
+              Used only to send your confirmed options.{" "}
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="t4t-focus font-medium text-[hsl(var(--t4t-cta))] underline underline-offset-4"
+                data-testid="contact-privacy-link"
+              >
+                Read our privacy policy
+              </a>
+            </p>
             <FieldError message={problems["contact.consent"]} />
           </div>
         </div>
@@ -396,7 +408,7 @@ export default function ContactStep({
             {[
               "A person checks your request and rings the shop.",
               "You get the all-in price, the shop and a time, in one message.",
-              "You accept if it suits you. Nothing is charged, here or at the shop.",
+              "You accept if it suits you. Nothing is charged here — you pay the shop when your tires are fitted.",
             ].map((line, index) => (
               <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-card text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">

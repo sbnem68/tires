@@ -51,10 +51,10 @@ export default function CityPage() {
   return (
     <PageShell city={city}>
       <Seo
-        title={isLive ? `Winter Tires Installed in ${city.name}` : `Tires4Today in ${city.name}`}
+        title={isLive ? `Tires Installed in ${city.name}` : `Tires4Today in ${city.name}`}
         description={
           isLive
-            ? `Winter tires installed in ${city.name}. Real all-in prices including tires, mounting, balancing, disposal, and taxes.`
+            ? `All-season, winter, and used tires installed in ${city.name}. Real all-in prices including tires, mounting, balancing, disposal, and taxes.`
             : `Tires4Today is not taking tire-match requests in ${city.name} yet.`
         }
         indexable={indexable}
