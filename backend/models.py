@@ -37,6 +37,7 @@ CONTACT_METHODS = ("email", "text", "call")
 QUOTE_STATUSES = ("draft", "sent", "accepted", "declined", "expired", "superseded")
 PAYMENT_STATUSES = ("pending", "paid", "disputed")
 OVERRIDE_TYPES = ("initial_pilot", "five_shop_exception", "combined_market")
+SHOP_APPLICATION_STATUSES = ("pending", "approved", "declined")
 
 
 def _in(column: str, values: tuple, nullable: bool = False) -> str:
@@ -543,9 +544,6 @@ class Quote(Base, Timestamps):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
-# `scheduler` is a machine, not a person: it may start the weekly receipt run and read what is due, and
-# nothing else. Keeping it a role rather than a second shared secret means it is revoked like anyone
-# else, and a leaked cron credential cannot read a lead or hand out access.
 EMAIL_STATUSES = ("sent", "failed", "held", "skipped")
 # The three nudges that have a trigger in the database. A fourth - "you never opened your welcome email
 # and it is tomorrow" - is deliberately absent: the welcome message already carries the link and the
@@ -553,7 +551,10 @@ EMAIL_STATUSES = ("sent", "failed", "held", "skipped")
 NUDGE_KINDS = ("first_price_missing", "request_waiting", "dormant")
 NUDGE_OUTCOMES = ("sent", "failed", "held", "skipped", "suppressed")
 
-ADMIN_ROLES = ("owner", "operator", "scheduler")
+# `scheduler` starts scheduled receipt/nudge runs only. `agent` is a named AI/automation assistant
+# account: it can read desk/agent briefings and execute bounded, audited triage actions attributed to
+# its own account name, while owner-only gates (accounts, email settings) remain closed (403).
+ADMIN_ROLES = ("owner", "operator", "scheduler", "agent")
 # Two front doors and two kinds of one-time link. A shop's link lands on its own page; an admin's
 # mints a short session, so an emailed link never carries the long-lived account token.
 ACCESS_PURPOSES = ("admin", "shop")
@@ -801,3 +802,34 @@ class EmailSettings(Base, Timestamps):
     last_tested_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     last_test_ok: Mapped[Optional[bool]] = mapped_column(Boolean)
     last_test_error: Mapped[Optional[str]] = mapped_column(String(200))
+
+
+class ShopApplication(Base, Timestamps):
+    """A shop that asked to join Tires4Today directly from `/for-shops` (any geography).
+
+    Unlike `Prospect`, `city_id` is nullable so independent shops outside the currently seeded
+    cities can still apply and enter the operator's queue without being dropped.
+    """
+    __tablename__ = "shop_applications"
+    __table_args__ = (
+        CheckConstraint(_in("status", SHOP_APPLICATION_STATUSES), name="ck_shop_applications_status"),
+        CheckConstraint("install_capacity_per_day IS NULL OR install_capacity_per_day >= 0",
+                        name="ck_shop_applications_capacity"),
+        Index("ix_shop_applications_status_created", "status", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    city_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("cities.id", ondelete="SET NULL"))
+    business_name: Mapped[str] = mapped_column(String(200))
+    contact_name: Mapped[Optional[str]] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(200))
+    phone: Mapped[Optional[str]] = mapped_column(String(32))
+    address: Mapped[Optional[str]] = mapped_column(String(240))
+    city_name: Mapped[str] = mapped_column(String(120))
+    region: Mapped[Optional[str]] = mapped_column(String(80))
+    sells_used_tires: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    install_capacity_per_day: Mapped[Optional[int]] = mapped_column(Integer)
+    sample_inventory: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
+    converted_shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))
+    notes: Mapped[Optional[str]] = mapped_column(Text)

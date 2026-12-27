@@ -28,16 +28,21 @@ operator can see, for any city, how much of what drivers are shown was actually 
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+import missed_demand
 import notifications
 import offers as offer_rules
+import photos as photo_rules
 import receipt
-from models import City, Shop, ShopOffer
+import shop_reply
+from models import City, Lead, Shop, ShopOffer
 
 TOKEN_BYTES = 24  # 32 url-safe characters
 MAX_OFFERS_PER_RESPONSE = 60
@@ -161,8 +166,9 @@ STATE_COPY = {
 }
 
 
-def serialize_offer(offer: ShopOffer) -> dict:
+def serialize_offer(offer: ShopOffer, session: Optional[Session] = None) -> dict:
     state = offer_state(offer)
+    photos = photo_rules.photo_strip(session, offer.id) if session is not None else []
     return {
         "id": str(offer.id),
         "package_type": offer.package_type,
@@ -179,7 +185,50 @@ def serialize_offer(offer: ShopOffer) -> dict:
         "confirmed_at": offer_rules.confirmed_stamp(offer).isoformat() if offer_rules.confirmed_stamp(offer) else None,
         "valid_until": offer.valid_until.date().isoformat() if offer.valid_until else None,
         "needs_confirmation": state in ("unconfirmed", "expiring"),
+        "photos": photos,
+        "photo_count": len(photos),
     }
+
+
+def local_demand_for_city(session: Session, city: Optional[City], days: int = 30, limit: int = 8) -> dict:
+    """Real unmatched driver feelers in this shop's city from `missed_demand`.
+
+    Never invents a count and never returns driver contact details — only tire sizes and real counts
+    from the database so a shop knows what local drivers are already asking for.
+    """
+    if city is None:
+        return {"days": days, "city": None, "total_asked": 0, "sizes": []}
+    report = missed_demand.report(session, days=days, city=city)
+    rows = report.get("cities") or []
+    if not rows:
+        return {"days": report["days"], "city": city.name, "total_asked": 0, "sizes": []}
+    gaps = [
+        {"tire_size": g["tire_size"], "asked": g["asked"], "open": g["open"]}
+        for g in (rows[0].get("gaps") or [])[:limit]
+    ]
+    return {
+        "days": report["days"],
+        "city": city.name,
+        "total_asked": sum(g["asked"] for g in gaps),
+        "sizes": gaps,
+    }
+
+
+def matching_demand_count(session: Session, shop: Shop, tire_size: str, days: int = 30) -> int:
+    """How many real non-demo Tires4Today drivers in this shop's city asked for this exact size recently."""
+    if not tire_size or shop.city_id is None:
+        return 0
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    count = session.scalar(
+        select(func.count(Lead.id))
+        .where(Lead.requested_city_id == shop.city_id)
+        .where(Lead.tire_size_normalized == tire_size)
+        .where(Lead.created_at >= cutoff)
+        .where(Lead.is_demo.is_(False))
+        .where(Lead.lead_origin == "tires4today")
+        .where(Lead.status.in_(missed_demand.OPEN))
+    )
+    return int(count or 0)
 
 
 def slot_capacity(session: Session, shop: Shop) -> dict:
@@ -255,12 +304,46 @@ def intake_url(shop: Shop, anchor: str = "") -> str:
 
 
 def driver_url(shop: Shop, city: Optional[City]) -> str:
-    """The shop's own free driver link: opens Tire Match in its city with its offers first and $0 fee."""
-    if not shop.slug or city is None or not city.slug:
+    """The shop's own free driver link: opens Tire Match in its city with its offers first and $0 fee.
+
+    Only issued when the city's public funnel is actually open (`public_listing_enabled=True`) so an
+    onboarded shop in an unlaunched/planned market is never handed a link that rejects its customers.
+    """
+    if not shop.slug or city is None or not city.slug or not city.public_listing_enabled:
         return ""
     base = notifications.public_app_url()
     path = f"/tire-match?city={city.slug}&shop={shop.slug}&source=shop_link"
     return f"{base}{path}" if base else path
+
+
+def pending_requests_for_shop(session: Session, shop: Shop, limit: int = 20) -> list[dict]:
+    """Open driver inquiries currently assigned to this shop awaiting its answer on `/shop/{token}`.
+
+    Uses `shop_reply.public_state` so this list obeys the exact same PII allow-list (never exposes
+    driver name, phone, email, postal code, or `ask_reply_token`).
+    """
+    rows = session.scalars(
+        select(Lead)
+        .where(
+            Lead.assigned_shop_id == shop.id,
+            Lead.shop_alert_sent_at.is_not(None),
+            Lead.shop_confirmed_at.is_(None),
+            Lead.shop_confirmation.is_(None),
+            Lead.status.notin_(("booked", "completed", "lost")),
+        )
+        .order_by(Lead.shop_alert_sent_at.desc())
+        .limit(limit)
+    ).all()
+    items = []
+    for lead in rows:
+        state = shop_reply.public_state(session, lead)
+        if state.get("can_answer"):
+            items.append({
+                "id": str(lead.id),
+                "asked_at": lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else None,
+                **state,
+            })
+    return items
 
 
 def _terms(shop: Shop) -> dict:
@@ -445,6 +528,7 @@ def start_view(session: Session, shop: Shop) -> dict:
         "shop": {
             "name": shop.name,
             "city": city.name if city else None,
+            "city_public": bool(city and city.public_listing_enabled),
             "status": shop.status,
             "nudge_opt_in": bool(shop.nudge_opt_in),
             "went_live_at": shop.went_live_at.isoformat() if shop.went_live_at else None,
@@ -464,6 +548,7 @@ def start_view(session: Session, shop: Shop) -> dict:
         },
         "driver_link": driver_url(shop, city),
         "terms": _terms(shop),
+        "local_demand": local_demand_for_city(session, city),
         "can_add": EDITABLE_FIELDS,
     }
 
@@ -471,7 +556,7 @@ def start_view(session: Session, shop: Shop) -> dict:
 def shop_view(session: Session, shop: Shop) -> dict:
     """Everything the shop's page needs in one response, so the phone makes one request, not five."""
     now = datetime.now(timezone.utc)
-    rows = [serialize_offer(o) for o in shop_offers(session, shop)]
+    rows = [serialize_offer(o, session=session) for o in shop_offers(session, shop)]
     live = [r for r in rows if r["state"] in ("live", "expiring")]
     needing = [r for r in rows if r["needs_confirmation"]]
     city = session.get(City, shop.city_id)
@@ -480,6 +565,7 @@ def shop_view(session: Session, shop: Shop) -> dict:
             "name": shop.name,
             "city": city.name if city else None,
             "city_slug": city.slug if city else None,
+            "city_public": bool(city and city.public_listing_enabled),
             "status": shop.status,
             "address": shop.address,
             "phone": shop.phone,
@@ -517,8 +603,10 @@ def shop_view(session: Session, shop: Shop) -> dict:
         # What the listing did for the shop recently. Two numbers, not a dashboard: this is the reason
         # to keep answering, and the shop should not have to wait for an email to see it.
         "week": receipt.week_numbers(session, shop),
+        "pending_requests": pending_requests_for_shop(session, shop),
         "driver_link": driver_url(shop, city),
         "terms": _terms(shop),
+        "local_demand": local_demand_for_city(session, city),
         "can_add": EDITABLE_FIELDS,
     }
 
@@ -627,25 +715,25 @@ def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] =
                 offer_rules.confirm(session, offer, via="intake")
                 went_live = offer_rules.maybe_activate(session, shop)
                 session.flush()
-                return {"offer": serialize_offer(offer),
+                return {"offer": serialize_offer(offer, session=session),
                         "went_live": went_live,
                         "message": "Price updated and showing to drivers."}
             offer.status = "draft"
             offer.confirmed_at = None
             offer.confirmed_via = None
             session.flush()
-            return {"offer": serialize_offer(offer),
+            return {"offer": serialize_offer(offer, session=session),
                     "went_live": False,
                     "message": "Price updated. That is a big change from your last price, so we will "
                                "check it before it shows."}
     offer_rules.confirm(session, offer, via="intake")
     if offer.status != "active":
         # Re-confirming a paused or expired offer never silently republishes it.
-        return {"offer": serialize_offer(offer), "went_live": False,
+        return {"offer": serialize_offer(offer, session=session), "went_live": False,
                 "message": "Saved. This set is not live yet."}
     went_live = offer_rules.maybe_activate(session, shop)
     session.flush()
-    return {"offer": serialize_offer(offer), "went_live": went_live,
+    return {"offer": serialize_offer(offer, session=session), "went_live": went_live,
             "message": "Confirmed for this week."}
 
 
@@ -684,7 +772,7 @@ def pause_offer(session: Session, shop: Shop, offer_id, reason: Optional[str] = 
     offer.status = "inactive"
     offer.availability_note = _clean(reason, 200) or offer.availability_note
     session.flush()
-    return {"offer": serialize_offer(offer), "message": "Taken off the site."}
+    return {"offer": serialize_offer(offer, session=session), "message": "Taken off the site."}
 
 
 def add_offer(session: Session, shop: Shop, body: dict) -> dict:
@@ -704,7 +792,24 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
         session.flush()
     _validate(session, shop, values)
     _check_capacity(session, shop, values["package_type"])
+    # Retiring expired active rows prevents stale past-date offers from triggering a unique index collision.
+    session.execute(
+        update(ShopOffer)
+        .where(
+            ShopOffer.shop_id == shop.id,
+            ShopOffer.status == "active",
+            ShopOffer.package_type == values["package_type"],
+            ShopOffer.brand_tier == values["brand_tier"],
+            ShopOffer.condition == values["condition"],
+            ShopOffer.tire_sizes.contains([values["tire_size"]]),
+            ShopOffer.valid_until < func.now(),
+        )
+        .values(status="inactive")
+    )
     opening = not any(o.status in SLOT_HOLDING_STATUSES for o in shop_offers(session, shop))
+    if opening and offer_rules.duplicate_active_offer(session, shop.id, values):
+        raise IntakeError(
+            "You already have an active offer for this size, package, tier and condition.", 409)
     offer = ShopOffer(
         shop_id=shop.id, package_type=values["package_type"],
         tire_count=offer_rules.PACKAGE_TIRE_COUNT[values["package_type"]],
@@ -717,18 +822,77 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
         **{f: True for f in offer_rules.INCLUDE_FIELDS},
     )
     session.add(offer)
-    session.flush()
+    try:
+        with session.begin_nested():
+            session.flush()
+    except IntegrityError as exc:
+        raise IntakeError(
+            "You already have an active offer for this size, package, tier and condition.", 409) from exc
+    matching = matching_demand_count(session, shop, values["tire_size"])
     if not opening:
-        return {"offer": serialize_offer(offer), "went_live": False,
+        return {"offer": serialize_offer(offer, session=session), "went_live": False,
+                "matching_drivers": matching,
                 "message": "Added. We'll check it and put it on the site."}
     offer_rules.confirm(session, offer, via="intake")
     went_live = offer_rules.maybe_activate(session, shop)
     if shop.onboarding_step < 3:
         shop.onboarding_step = 3
     session.flush()
-    return {"offer": serialize_offer(offer), "went_live": went_live,
+    return {"offer": serialize_offer(offer, session=session), "went_live": went_live,
+            "matching_drivers": matching,
             "message": "That is your first price, and it is showing to drivers now."
                        if went_live else "That is your first price, and it is saved."}
+
+
+def answer_shop_request(session: Session, shop: Shop, request_id, body: dict) -> dict:
+    """Answer an open driver inquiry assigned to this shop via `/shop/{token}`."""
+    import uuid as _uuid
+    try:
+        lid = _uuid.UUID(str(request_id))
+    except (ValueError, AttributeError, TypeError):
+        raise IntakeError("That request reference is not valid.", 404)
+    lead = session.get(Lead, lid)
+    if lead is None or lead.assigned_shop_id != shop.id or lead.shop_alert_sent_at is None:
+        # Cross-shop isolation: never confirm whether another shop holds a request.
+        raise IntakeError("That request is not on your list.", 404)
+    body = body if isinstance(body, dict) else {}
+    outcome = str(body.get("outcome") or "").strip().lower()
+    if outcome not in shop_reply.CHOICES:
+        raise IntakeError("Answer must be one of: " + ", ".join(shop_reply.CHOICES) + ".", 422)
+    try:
+        return shop_reply.record(
+            session,
+            lead,
+            outcome,
+            note=body.get("note"),
+            price_all_in_cents=body.get("price_all_in_cents"),
+            window=body.get("window"),
+            reason_code=body.get("reason_code"),
+        )
+    except shop_reply.ShopReplyError as exc:
+        raise IntakeError(exc.message, exc.status_code) from exc
+
+
+def list_offer_photos(session: Session, shop: Shop, offer_id) -> dict:
+    """List photos attached to one of this shop's own offers."""
+    offer = _own_offer(session, shop, offer_id)
+    return {
+        "photos": photo_rules.serialize_many(photo_rules.photos_of(session, offer.id)),
+        "coverage": photo_rules.coverage(session, offer),
+    }
+
+
+def add_offer_photo(session: Session, shop: Shop, offer_id, raw: bytes,
+                    caption: Optional[str] = None) -> dict:
+    """Attach one phone photo directly from the shop's private link. Strips EXIF/GPS via photos.add."""
+    offer = _own_offer(session, shop, offer_id)
+    return photo_rules.add(session, offer, raw, caption)
+
+
+def remove_offer_photo(session: Session, shop: Shop, offer_id, photo_id: UUID) -> dict:
+    """Delete one photo from one of this shop's own offers."""
+    offer = _own_offer(session, shop, offer_id)
+    return photo_rules.remove(session, offer, photo_id)
 
 
 def _own_offer(session: Session, shop: Shop, offer_id) -> ShopOffer:

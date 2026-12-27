@@ -49,6 +49,8 @@ OUTCOME_LABELS = {"confirmed": "Still available", "alternative": "Different set 
                   "unavailable": "Gone", "no_answer": "No answer yet"}
 OUTCOME_EVENTS = {"confirmed": "shop_availability_confirmed", "alternative": "shop_alternative_offered",
                   "unavailable": "shop_availability_gone", "no_answer": "shop_did_not_answer"}
+# Optional structured reason codes for analytics & agent routing without replacing human notes.
+REASON_CODES = ("has_it", "other_brand", "other_size", "no_stock", "price_moved", "closed_that_day")
 
 ROUTING_REASONS = {"shop_link": "the driver arrived from this shop's link",
                    "selected_offer": "the driver asked about this shop's offer",
@@ -233,7 +235,7 @@ def _event(session: Session, lead: Lead, event_type: str, actor: str = "operator
 
 
 def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
-           offer_id: Optional[str] = None) -> dict:
+           offer_id: Optional[str] = None, actor: str = "operator") -> dict:
     """Choose the shop to ask. Records why, and moves a new lead to `matched`.
 
     A lead that already has a recorded shop answer cannot be reassigned here: undoing a confirmed
@@ -294,7 +296,7 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
     lead.routing_reason = reason
     if lead.status == "new":
         lead.status = "matched"
-    _event(session, lead, "shop_assigned", payload={
+    _event(session, lead, "shop_assigned", actor=actor, payload={
         "shop_id": str(shop.id), "shop_name": shop.name, "offer_id": str(chosen_offer.id),
         "price_all_in_cents": chosen_offer.price_all_in_cents, "reason": reason,
     })
@@ -425,7 +427,7 @@ def shop_alert_text(lead: Lead, shop: Shop, city_name: str, offer: Optional[Shop
     return "\n".join(lines)
 
 
-def send_alert(session: Session, lead: Lead) -> dict:
+def send_alert(session: Session, lead: Lead, actor: str = "operator") -> dict:
     """Ask the assigned shop. Records the attempt whether or not delivery worked."""
     if lead.assigned_shop_id is None:
         raise RoutingError("Assign a shop before asking.", 409)
@@ -455,10 +457,10 @@ def send_alert(session: Session, lead: Lead) -> dict:
 
     if result["ok"]:
         lead.shop_alert_sent_at = _now()
-        _event(session, lead, "shop_alert_sent", payload={
+        _event(session, lead, "shop_alert_sent", actor=actor, payload={
             "shop_id": str(shop.id), "to": result["to"], "transport": result["transport"]})
     else:
-        _event(session, lead, "shop_alert_failed", notes=result.get("error"), payload={
+        _event(session, lead, "shop_alert_failed", actor=actor, notes=result.get("error"), payload={
             "shop_id": str(shop.id), "to": result["to"], "transport": result["transport"]})
     session.flush()
     if not result["ok"]:
@@ -467,14 +469,15 @@ def send_alert(session: Session, lead: Lead) -> dict:
             "transport": result["transport"], "message": body}
 
 
-def mark_asked(session: Session, lead: Lead, how: str = "phone") -> dict:
+def mark_asked(session: Session, lead: Lead, how: str = "phone", actor: str = "operator") -> dict:
     """The operator asked by phone or in person. Counts as asked, so an answer can be recorded."""
     if lead.assigned_shop_id is None:
         raise RoutingError("Assign a shop before recording that you asked.", 409)
     how = (how or "phone").strip()[:40]
     if lead.shop_alert_sent_at is None:
         lead.shop_alert_sent_at = _now()
-    _event(session, lead, "shop_asked_by_operator", notes=f"Asked by {how}.", payload={"how": how})
+    _event(session, lead, "shop_asked_by_operator", actor=actor, notes=f"Asked by {how}.",
+           payload={"how": how})
     session.flush()
     return {"asked_at": lead.shop_alert_sent_at, "how": how}
 
@@ -506,11 +509,13 @@ def _appointment(value) -> Optional[datetime]:
     return parsed
 
 
-def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operator") -> dict:
+def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operator",
+                  via: Optional[str] = None) -> dict:
     """Record what the shop said. This is the gate: no answer means no quote and no booking.
 
-    `actor` is `operator` when the answer is typed in on the lead, and `shop` when it came from the
-    shop's own reply link. The rules are identical; only the audit trail says who said it.
+    `actor` is the authenticated operator/agent name (for audit events) or `shop` when it came
+    from the shop's own reply link; `via` distinguishes `operator` vs `shop` on the driver-facing
+    confirmation card so internal account names are never leaked to drivers.
     """
     outcome = str((body or {}).get("outcome") or "").strip().lower()
     if outcome not in OUTCOMES:
@@ -527,6 +532,10 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
             f"Ask {shop.name} first. Send the request or record that you asked by phone.", 409)
 
     note = (str(body.get("note") or "").strip())[:500]
+    raw_reason = str(body.get("reason_code") or "").strip().lower()
+    if raw_reason and raw_reason not in REASON_CODES:
+        raise RoutingError("Reason code must be one of: " + ", ".join(REASON_CODES) + ".")
+    reason_code = raw_reason or None
     price = _price_cents(body.get("price_all_in_cents"))
     appointment = _appointment(body.get("appointment_at"))
 
@@ -535,6 +544,7 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
     if outcome == "alternative" and not note:
         raise RoutingError("Say what the shop offered instead, so the driver gets a real option.")
 
+    resolved_via = via or ("shop" if actor == "shop" else "operator")
     payload = {"shop_id": str(shop.id), "shop_name": shop.name, "outcome": outcome,
                "price_all_in_cents": price,
                "appointment_at": appointment.isoformat() if appointment else None, "note": note or None,
@@ -544,7 +554,9 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
                "window_label": (str(body.get("window_label") or "").strip() or None),
                # Who answered. The driver-facing quote says the shop confirmed it; this is how the
                # page knows whether a person typed it in or the shop tapped it themselves.
-               "via": actor}
+               "via": resolved_via}
+    if reason_code:
+        payload["reason_code"] = reason_code
     if outcome == "confirmed":
         lead.shop_confirmed_at = _now()
         lead.shop_confirmation = {**payload, "confirmed_at": lead.shop_confirmed_at.isoformat()}

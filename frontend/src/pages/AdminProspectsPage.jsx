@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import {
+  adminApproveShopApplication,
   adminConvertProspect,
+  adminDeclineShopApplication,
   adminImportProspects,
   adminListProspects,
+  adminListShopApplications,
   adminUpdateProspect,
 } from "@/lib/prospectsApi";
 import { readAdminToken } from "@/lib/adminSession";
@@ -46,6 +49,7 @@ export default function AdminProspectsPage() {
   const [report, setReport] = useState(null);
   const [cities, setCities] = useState([]);
   const [prospects, setProspects] = useState([]);
+  const [applications, setApplications] = useState([]);
   const [city, setCity] = useState("");
   const [status, setStatus] = useState("");
   const [showEmpty, setShowEmpty] = useState(false);
@@ -64,10 +68,47 @@ export default function AdminProspectsPage() {
       setNotice(msg(error));
       setCities([]);
       setProspects([]);
+    }
+    // Inbound shop requests are a second, optional list: if that read fails, the call list it sits
+    // beside must still render, so this never shares a try block with the prospects above.
+    try {
+      const appData = await adminListShopApplications(token);
+      setApplications(appData.applications || []);
+    } catch {
+      setApplications([]);
     } finally {
       setBusy(false);
     }
   }, [token, city, status]);
+
+  const approveApp = async (app) => {
+    setBusy(true);
+    setNotice("");
+    try {
+      const res = await adminApproveShopApplication(token, app.id, {});
+      setNotice(
+        `Approved ${res.shop?.name}. Onboarding link: ${res.shop?.start_url || res.shop?.intake_url}`
+      );
+      await load();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const declineApp = async (app) => {
+    setBusy(true);
+    setNotice("");
+    try {
+      await adminDeclineShopApplication(token, app.id, {});
+      await load();
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (token) load();
@@ -234,6 +275,85 @@ export default function AdminProspectsPage() {
           </div>
         )}
       </section>
+
+      {applications.length > 0 && (
+        <section className="mt-6 rounded-2xl border bg-card p-4 sm:p-5" data-testid="admin-shop-applications">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold">Inbound shop onboarding requests ({applications.filter((a) => a.status === "pending").length} pending)</h2>
+            <span className="rounded-full bg-[hsl(var(--t4t-wash-1))] px-2.5 py-0.5 text-xs font-semibold text-[hsl(var(--t4t-cta))]">
+              Any city · 1-tap approve
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Shops that requested an onboarding link from <code>/for-shops</code> — approving a new city automatically creates a hidden planned market so they can start right away.
+          </p>
+          <div className="mt-3 grid gap-3">
+            {applications.map((app) => (
+              <article key={app.id} className="rounded-xl border p-4 text-sm" data-testid={`admin-shop-app-${app.id}`}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="font-semibold">
+                      {app.business_name}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        &middot; {[app.city_name, app.region].filter(Boolean).join(", ")}
+                        {!app.city_id ? " (new area)" : ""}
+                      </span>
+                    </p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      {app.contact_name && <span>{app.contact_name}</span>}
+                      {app.email && (
+                        <a href={`mailto:${app.email}`} className="break-all underline underline-offset-2">
+                          {app.email}
+                        </a>
+                      )}
+                      {app.phone && (
+                        <a href={`tel:${app.phone.replace(/[^+\d]/g, "")}`} className="whitespace-nowrap font-medium text-foreground underline underline-offset-2">
+                          {app.phone}
+                        </a>
+                      )}
+                      {app.install_capacity_per_day != null && <span>&middot; {app.install_capacity_per_day}/day</span>}
+                      {app.sells_used_tires && <span>&middot; sells used</span>}
+                    </p>
+                    {app.sample_inventory && (
+                      <p className="mt-1.5 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">
+                        On hand: {app.sample_inventory}
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+                    {app.status === "pending" ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => approveApp(app)}
+                          className="t4t-btn-primary t4t-focus min-h-[44px] px-3 text-xs"
+                          data-testid={`admin-shop-app-approve-${app.id}`}
+                        >
+                          Approve &amp; email link
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => declineApp(app)}
+                          className="t4t-focus min-h-[44px] rounded-xl border px-3 text-xs font-medium text-muted-foreground"
+                          data-testid={`admin-shop-app-decline-${app.id}`}
+                        >
+                          Decline
+                        </button>
+                      </>
+                    ) : (
+                      <span className="col-span-2 inline-flex min-h-[32px] items-center justify-center rounded-full border px-3 py-0.5 text-xs font-semibold capitalize text-muted-foreground">
+                        {app.status}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mt-6" data-testid="admin-prospects-order">
         <div className="flex flex-wrap items-end justify-between gap-3">

@@ -6,6 +6,7 @@ import {
   adminConvertProspect,
   adminImportProspects,
   adminListProspects,
+  adminListShopApplications,
   adminUpdateProspect,
 } from "@/lib/prospectsApi";
 // The token now lives in the tab's session rather than in a box on each screen, so a test signs in
@@ -18,9 +19,12 @@ const signIn = (token = "secret") =>
 
 
 jest.mock("@/lib/prospectsApi", () => ({
+  adminApproveShopApplication: jest.fn(),
   adminConvertProspect: jest.fn(),
+  adminDeclineShopApplication: jest.fn(),
   adminImportProspects: jest.fn(),
   adminListProspects: jest.fn(),
+  adminListShopApplications: jest.fn(),
   adminUpdateProspect: jest.fn(),
 }));
 
@@ -82,6 +86,7 @@ beforeEach(() => {
   signIn("secret");
   jest.clearAllMocks();
   adminListProspects.mockResolvedValue({ prospects: PROSPECTS, count: 2, cities: CITIES });
+  adminListShopApplications.mockResolvedValue({ applications: [], pending_count: 0 });
   adminUpdateProspect.mockResolvedValue({});
   adminConvertProspect.mockResolvedValue({ shop: { id: "s1", status: "onboarding" } });
 });

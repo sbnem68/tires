@@ -164,6 +164,7 @@ def public_state(session: Session, lead: Lead) -> dict:
             "outcome": answered.get("outcome"),
             "label": routing.OUTCOME_LABELS.get(answered.get("outcome") or "", ""),
             "note": answered.get("note"),
+            "reason_code": answered.get("reason_code"),
             "at": answered.get("confirmed_at") or answered.get("recorded_at"),
             "window": answered.get("window_label"),
             "counts_as_confirmation": lead.shop_confirmed_at is not None,
@@ -235,7 +236,8 @@ def links(lead: Lead, token: str, base_url: str) -> dict:
 # --------------------------------------------------------------------------- recording it
 
 def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = None,
-           price_all_in_cents: Optional[int] = None, window: Optional[str] = None) -> dict:
+           price_all_in_cents: Optional[int] = None, window: Optional[str] = None,
+           reason_code: Optional[str] = None) -> dict:
     """Record what the shop tapped, with the same rules as the operator's own entry.
 
     Idempotent on the same answer: a shop that taps twice, or reloads and taps again, is not an
@@ -256,6 +258,8 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
             "You have already answered this one. Call or email Sam if it has changed.", 409)
 
     body: dict = {"outcome": outcome, "note": (note or "").strip()[:500]}
+    if reason_code is not None and str(reason_code).strip():
+        body["reason_code"] = str(reason_code).strip().lower()
     if outcome == "confirmed":
         # The listed price is the agreed price. Only when no offer exists does the shop have to
         # name one, because there is nothing on file to confirm.
@@ -277,7 +281,10 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
         body["window_label"] = window_label(at)
         body["appointment_at"] = at.isoformat()
 
-    routing.record_answer(session, lead, body, actor="shop")
+    try:
+        routing.record_answer(session, lead, body, actor="shop", via="shop")
+    except routing.RoutingError as exc:
+        raise ShopReplyError(exc.message, exc.status_code) from exc
     if outcome == "confirmed":
         # The yes draws its own quote and emails the driver, so the shop's tap is the whole handoff.
         import quotes as quote_rules

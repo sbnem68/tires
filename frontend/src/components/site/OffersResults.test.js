@@ -194,12 +194,15 @@ test("sets over the driver's budget are not pushed at them", async () => {
   expect(c.querySelector('[data-testid="results-bigger-package"]')).toBeNull();
 });
 
+// The line states who checked and when. A check today or yesterday keeps its day; anything older
+// inside the 7-day window is said as a week rather than a creeping day count, which never claims
+// locked stock or a reservation.
 test("freshnessLine says who checked and when, and never claims stock", () => {
   const dayAgo = new Date(Date.now() - 86400000).toISOString();
   expect(freshnessLine({ freshness: { confirmed_at: dayAgo } })).toBe("Confirmed by the shop yesterday");
   expect(freshnessLine({ confirmed_at: new Date().toISOString() })).toBe("Confirmed by the shop today");
   expect(freshnessLine({ freshness: { confirmed_at: new Date(Date.now() - 4 * 86400000).toISOString() } }))
-    .toBe("Confirmed by the shop 4 days ago");
+    .toBe("Confirmed by the shop this week");
   expect(freshnessLine({})).toBeNull();
   expect(freshnessLine({ freshness: { confirmed_at: "not-a-date" } })).toBeNull();
   for (const line of [freshnessLine({ confirmed_at: dayAgo })]) {
