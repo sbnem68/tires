@@ -152,7 +152,11 @@ def test_sending_is_recorded_without_the_token(client, session, outbox):
     lead, shop, quote = make_lead_and_quote(session)
     send(client, quote)
     event = session.query(LeadEvent).filter_by(lead_id=lead.id, event_type="quote_sent").one()
-    assert event.actor == "operator"
+    # The bootstrap shared token has no name, and every other quote event already records it as
+    # `shared token` - creating, accepting and booking all pass `who.name` through. Sending used to
+    # hardcode "operator" and so disagreed with its own siblings for the same actor; it now records the
+    # identity that actually acted, which is the same rule `test_checkpoint11_referrals` pins.
+    assert event.actor == "shared token"
     assert event.payload["channel"] == "email"
     assert event.payload["delivered"] is True
     assert quote.public_token not in str(event.payload)

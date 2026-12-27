@@ -102,7 +102,7 @@ def make_offer(session, shop, size=SIZE):
         valid_until=now + timedelta(days=6),
         confirmed_at=now,
         price_week_start=offers.week_start(now),
-        confirmed_via="shop_link",
+        confirmed_via="migration",
     )
     session.add(offer)
     session.flush()
@@ -164,7 +164,7 @@ def test_shop_apply_accepts_any_unlisted_city_and_deduplicates_idempotently(clie
     sent = session.scalars(
         select(EmailMessage).where(EmailMessage.kind == "shop_application_received")
     ).all()
-    assert any(m.to_email == "jordan@chinooktire.example" for m in sent)
+    assert any(m.to_address == "jordan@chinooktire.example" for m in sent)
 
     # Re-submitting the same business + email returns 200 without duplicating rows.
     second = client.post("/api/public/shop-apply", json=payload)
