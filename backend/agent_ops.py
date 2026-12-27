@@ -205,9 +205,11 @@ def _email_health(session: Session, moment: datetime) -> dict:
     ).all()
     counts = {status: int(count) for status, count in rows}
     return {
-        "transport": settings_view["effective"]["transport"],
-        "can_deliver": bool(settings_view["effective"]["can_deliver"]),
-        "reason": settings_view["effective"].get("reason"),
+        # `email_settings.serialize` names these at the top level - `transport`, `delivers` - and has no
+        # `effective` sub-object, so this reads the view that exists rather than one that does not.
+        "transport": settings_view["transport"],
+        "can_deliver": bool(settings_view["delivers"]),
+        "has_password": bool(settings_view["has_password"]),
         "last_24h": {
             "sent": counts.get("sent", 0),
             "held": counts.get("held", 0),

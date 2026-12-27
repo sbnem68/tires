@@ -333,10 +333,13 @@ def test_shop_can_upload_list_and_delete_own_offer_photos_and_cannot_touch_anoth
     assert denied_upload.status_code == 404
     assert client.get(f"/api/shop/{token_a}/offers/{offer_b.id}/photos").status_code == 404
 
-    # Delete removes the photo cleanly.
+    # Delete removes the photo cleanly. The delete answers with what it deleted and the remaining
+    # coverage - not a photo strip - so the absence is confirmed through the list the shop page reads.
     deleted = client.delete(f"/api/shop/{token_a}/offers/{offer_a.id}/photos/{photo_id}")
     assert deleted.status_code == 200, deleted.text
-    assert deleted.json()["photos"] == []
+    assert deleted.json()["deleted"] == photo_id
+    remaining = client.get(f"/api/shop/{token_a}/offers/{offer_a.id}/photos")
+    assert remaining.json()["photos"] == []
 
 
 # ---- local demand feelers and matching_drivers on add_offer -----------------
