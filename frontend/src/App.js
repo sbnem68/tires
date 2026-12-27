@@ -19,6 +19,7 @@ import AdminSettingsPage from "@/pages/AdminSettingsPage";
 import ArchitectureReviewPage from "@/pages/ArchitectureReviewPage";
 import CityPage from "@/pages/CityPage";
 import ContactPage from "@/pages/ContactPage";
+import ForShopsPage from "@/pages/ForShopsPage";
 import HomePage from "@/pages/HomePage";
 import NotFoundPage from "@/pages/NotFoundPage";
 import PrivacyPage from "@/pages/PrivacyPage";
@@ -40,6 +41,7 @@ function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/tire-match" element={<TireMatchPage />} />
+          <Route path="/for-shops" element={<ForShopsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/contact" element={<ContactPage />} />

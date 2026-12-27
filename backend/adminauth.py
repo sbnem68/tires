@@ -10,6 +10,8 @@ An account here is deliberately small - a name, a role, and a token you can revo
 
     owner     can create and revoke accounts, and do everything an operator can
     operator  can work the desk: offers, leads, quotes, visits, receipts
+    scheduler can only start due receipt/nudge runs
+    agent     AI/automation assistant with revocable token, named actor trail, and no owner rights
 
 The token is shown once, at creation, and only its SHA-256 is stored. The last four characters are kept
 so a person can recognise their own row without the token being recoverable.
@@ -67,6 +69,10 @@ class Who:
     @property
     def is_owner(self) -> bool:
         return self.role == "owner"
+
+    @property
+    def is_agent(self) -> bool:
+        return self.role == "agent"
 
 
 LEGACY_WHO = Who(name=LEGACY_NAME, role="owner", legacy=True)

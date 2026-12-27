@@ -24,6 +24,7 @@ const ROLE_LABELS = {
   operator: "Operator - works the desk",
   owner: "Owner - can also add and revoke",
   scheduler: "Scheduler - starts the Monday receipt run only",
+  agent: "Agent - AI/automation assistant (read + audited triage)",
 };
 
 function AccountRow({ account, token, you, onChanged }) {
@@ -216,6 +217,13 @@ export default function AdminAccountsPage() {
           A scheduler account is a machine's key: it can see what receipts are due and start the run, and
           nothing else. Make one for the Monday workflow and put its token in the repository secret
           SCHEDULER_TOKEN.
+        </p>
+      )}
+
+      {data?.roles?.includes("agent") && (
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="admin-accounts-agent-note">
+          An agent account is a revocable key for AI assistants and automation: every triage action carries its
+          account name in the lead audit trail, while account and email settings stay owner-only.
         </p>
       )}
 

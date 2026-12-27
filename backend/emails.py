@@ -90,6 +90,16 @@ KINDS: dict[str, dict] = {
         "label": "A test of the mailbox",
         "about": "Sent from /admin/settings, through the real transport, to prove the wire works.",
     },
+    "shop_application_received": {
+        "audience": "shop",
+        "label": "Self-onboarding request received",
+        "about": "Sent to a shop that requested onboarding from /for-shops.",
+    },
+    "admin_shop_application": {
+        "audience": "admin",
+        "label": "New inbound shop application",
+        "about": "Sent to the desk when a shop from any location asks to join via /for-shops.",
+    },
 }
 
 
@@ -251,6 +261,7 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
         token = intake_rules.issue_token(session, shop, now=now)
     import intake as intake_rules
     share = intake_rules.intake_url_for_token(token)
+    start_link = intake_rules.intake_url_for_token(token, "/start")
     person = (shop.counter_contact_name or "").strip()
     greeting = f"Hi {person}," if person else "Hi,"
     fee_set = _money_plain(getattr(shop, "referral_fee_set_cents", 4500) or 4500)
@@ -258,19 +269,23 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
     lines = [
         greeting,
         "",
-        f"Thanks for the call. Here is {shop.name}'s page:",
+        f"Thanks for the call. Here is {shop.name}'s onboarding link:",
         "",
-        share,
+        start_link or share,
+        "",
+        f"(Your main prices page bookmark: {share})",
         "",
         "It takes about five minutes, on your phone, and you can stop and come back to it - the page "
         "remembers where you were.",
         "",
-        "What is on it:",
+        "How it moves pairs and sets sitting on your racks:",
         "- Check the four details we wrote down at the counter - email, phone, address, how many sets a "
         "day you can take. Change anything we got wrong.",
-        "- Put up one all-in price (new or used). Once your address and daily capacity are set, it shows "
-        "to drivers right away.",
-        "- After that it is one tap a week: we ask whether the price is still right.",
+        "- Put up one all-in price (new or used) and attach phone photos straight from the bay. Once your "
+        "address and daily capacity are set, it shows to local drivers right away.",
+        "- You do not re-upload or delete it every day: while that pair or set is on your rack, it "
+        "presents fresh to local drivers every day until it sells. One tap a week confirms it is still "
+        "right, and when it sells, one tap reloads the next set.",
         "",
         f"There is no listing fee and no monthly charge. Our flat fee is {fee_set} per set of four "
         f"({fee_pair} per pair), and it is only charged when a driver we bring you actually turns up and "
@@ -285,6 +300,87 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
     return send(session, "shop_welcome", shop=shop,
                 subject=f"{shop.name} — your page, and one price to start",
                 body="\n".join(lines), dedupe_key=key, now=now)
+
+
+def shop_application_received(session: Session, application, demand: Optional[dict] = None,
+                              now: Optional[datetime] = None) -> dict:
+    """Confirmation to a shop that self-applied from /for-shops (any geographical location)."""
+    person = (application.contact_name or "").strip()
+    greeting = f"Hi {person}," if person else "Hi,"
+    where = ", ".join(p for p in (application.city_name, application.region) if p)
+    lines = [
+        greeting,
+        "",
+        f"We received your partner shop request for {application.business_name} ({where}).",
+        "",
+        "What happens next:",
+        "- A person on our desk reviews your details and sends back your private shop link (no password).",
+        "- From that link on your phone, you drop in a pair or set (size, all-in price, and phone photos) "
+        "and it presents fresh every day to local drivers until it sells — no re-uploading or deleting.",
+        "- When a driver asks, we check with you first. When a set installs, one tap reloads the next one.",
+        "",
+        "Plain deal: $0 listing fee, $0 monthly fee, and a flat referral fee ($45 per set of four / "
+        "$22.50 per pair) only when a driver we bring you actually turns up and gets tires put on. Your "
+        "own shop link for your own customers is always $0 fee.",
+    ]
+    if demand and demand.get("sizes"):
+        top_sizes = ", ".join(f"{s['tire_size']} ({s['asked']})" for s in demand["sizes"][:4])
+        lines += [
+            "",
+            f"Local driver requests already waiting in {demand.get('city') or application.city_name} "
+            f"(last {demand.get('days', 30)} days): {top_sizes}.",
+        ]
+    lines += [
+        "",
+        "Reply to this email if you want to share sizes or photos right away. A person reads it.",
+        "",
+        "— Tires4Today",
+    ]
+    return send(
+        session,
+        "shop_application_received",
+        to=application.email,
+        subject=f"Tires4Today — we received {application.business_name}'s onboarding request",
+        body="\n".join(lines),
+        dedupe_key=f"shop_app:{application.id}:received",
+        now=now,
+    )
+
+
+def admin_shop_application_alert(session: Session, application,
+                                 now: Optional[datetime] = None) -> list[dict]:
+    """Alert every desk recipient when a shop from any geography requests self-onboarding."""
+    where = ", ".join(p for p in (application.city_name, application.region) if p)
+    base = notifications.public_app_url()
+    link = f"{base}/admin/prospects" if base else "/admin/prospects"
+    lines = [
+        f"New self-onboarding shop request: {application.business_name}",
+        "",
+        f"- Location: {where}" + (" (matched existing city)" if application.city_id else " (new area — not yet in cities table)"),
+        f"- Contact: {application.contact_name or 'not given'}",
+        f"- Email: {application.email}",
+        f"- Phone: {application.phone or 'not given'}",
+        f"- Address: {application.address or 'not given'}",
+        f"- Installs/day: {application.install_capacity_per_day if application.install_capacity_per_day is not None else 'not given'}",
+        f"- Sells used tires: {'yes' if application.sells_used_tires else 'no'}",
+    ]
+    if application.sample_inventory:
+        lines.append(f"- Pairs/sets on hand: {application.sample_inventory}")
+    lines += [
+        "",
+        f"Review and approve in one click: {link}",
+    ]
+    subject = f"New shop onboarding request — {application.business_name} ({where})"
+    body = "\n".join(lines)
+    recipients = admin_recipients(session)
+    if not recipients:
+        return [send(session, "admin_shop_application", subject=subject, body=body,
+                     dedupe_key=f"shop_app:{application.id}:admin", now=now)]
+    return [
+        send(session, "admin_shop_application", to=address, subject=subject, body=body,
+             dedupe_key=f"shop_app:{application.id}:admin:{address}", now=now)
+        for address in recipients
+    ]
 
 
 def shop_went_live(session: Session, shop: Shop, now: Optional[datetime] = None) -> Optional[dict]:
