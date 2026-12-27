@@ -336,7 +336,10 @@ def test_shop_can_upload_list_and_delete_own_offer_photos_and_cannot_touch_anoth
     # Delete removes the photo cleanly.
     deleted = client.delete(f"/api/shop/{token_a}/offers/{offer_a.id}/photos/{photo_id}")
     assert deleted.status_code == 200, deleted.text
-    assert deleted.json()["photos"] == []
+    # `photos.remove` answers with what it deleted and the offer's remaining coverage, which is the
+    # shape the admin routes already read.
+    assert deleted.json()["deleted"] == photo_id
+    assert deleted.json()["coverage"]["count"] == 0
 
 
 # ---- local demand feelers and matching_drivers on add_offer -----------------

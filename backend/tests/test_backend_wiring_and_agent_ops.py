@@ -120,7 +120,7 @@ def _make_lead(session: Session, city_slug="ottawa", size=SIZE, first_name="Jord
         first_name=first_name,
         phone="6135550198",
         email="driver-secret@example.com",
-        postal_code="K1A 0B1",
+        driver_postal_code="K1A 0B1",
         preferred_contact_method="email",
         consent_given=True,
         consent_text="Yes, contact me about my tire request.",
