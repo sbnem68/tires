@@ -384,28 +384,6 @@ export default function TireMatchPage() {
                 <div className="space-y-5">
                   <div>
                     <FieldLabel htmlFor="wizard-city">City</FieldLabel>
-                    {cities.length > 0 && cities.length <= 6 && (
-                      <div className="mb-3 flex flex-wrap gap-2" data-testid="wizard-city-chips">
-                        {cities.map((availableCity) => {
-                          const active = state.citySlug === availableCity.slug;
-                          return (
-                            <button
-                              key={availableCity.slug}
-                              type="button"
-                              onClick={() => chooseCity(availableCity.slug)}
-                              className={`t4t-focus inline-flex min-h-[46px] items-center rounded-xl border px-4 text-base font-semibold transition-colors ${
-                                active
-                                  ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] text-foreground shadow-[0_0_0_1px_hsl(var(--t4t-cta))]"
-                                  : "border-[hsl(var(--input))] bg-card text-foreground hover:border-[hsl(var(--t4t-cta))]/50 hover:bg-[hsl(var(--t4t-surface-2))]"
-                              }`}
-                              data-testid={`wizard-city-chip-${availableCity.slug}`}
-                            >
-                              {availableCity.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
                     <select
                       id="wizard-city"
                       className="t4t-focus t4t-input"
