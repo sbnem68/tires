@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import intake  # noqa: E402
 import offers  # noqa: E402
+import quotes  # noqa: E402
 import routing  # noqa: E402
 import server  # noqa: E402
 from db import engine, get_session  # noqa: E402
@@ -190,7 +191,10 @@ def test_shop_portal_surfaces_open_inquiries_without_pii_and_answers_cleanly(cli
     body = ans.json()
     assert body["answer"]["outcome"] == "confirmed"
     assert body["answer"]["reason_code"] == "has_it"
-    assert body["auto_quote"] is not None
+    # The shop route answers with the shop's own state, which has never carried an `auto_quote` key;
+    # the thing worth proving is that the yes actually drew the driver a quote.
+    drawn = quotes.current_quote(session, lead)
+    assert drawn is not None and drawn.status in ("draft", "sent")
 
     # Once answered, it clears from Shop A's waiting list and cannot be overwritten.
     assert client.get(f"/api/shop/{token_a}").json()["pending_requests"] == []
@@ -296,9 +300,12 @@ def test_agent_role_permissions_actor_attribution_and_read_endpoints(client, ses
         json={"how": "phone"},
         headers=_bearer(agent_token),
     ).status_code == 200
+    # A confirmation has to carry the all-in installed price the shop quoted - the route refuses
+    # otherwise, on purpose - so the desk sends the price on file for the offer it assigned.
     avail = client.post(
         f"/api/admin/leads/{lead.id}/availability",
-        json={"outcome": "confirmed", "reason_code": "has_it"},
+        json={"outcome": "confirmed", "reason_code": "has_it",
+              "price_all_in_cents": offer.price_all_in_cents},
         headers=_bearer(agent_token),
     )
     assert avail.status_code == 200, avail.text
