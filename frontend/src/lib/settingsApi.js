@@ -22,3 +22,11 @@ export const adminTestEmail = (token, to = "") =>
 // and `custom` is always in the list so an unlisted provider is still a first-class way to send.
 export const adminGetEmailProviders = (token) =>
   axios.get(`${API}/admin/settings/email/providers`, admin(token)).then((r) => r.data);
+
+// Whether the address every email link is built from actually answers. The desk can read the setting
+// back all day and learn nothing; this asks the address itself. `force` is the button that means now,
+// otherwise the server answers from the check it already did a few minutes ago.
+export const adminCheckPublicLinks = (token, force = false) =>
+  axios
+    .get(`${API}/admin/settings/links/check`, { ...admin(token), params: force ? { force: true } : {} })
+    .then((r) => r.data);

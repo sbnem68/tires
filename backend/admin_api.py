@@ -21,6 +21,7 @@ from sqlalchemy.orm import joinedload
 import adminauth
 import agent_ops
 import intake
+import link_check
 import locations as location_rules
 import interest
 import leads
@@ -1372,6 +1373,22 @@ async def test_email_settings(request: Request, who: adminauth.Who = Depends(req
         _settings_error(exc)
     session.commit()
     return result
+
+
+@router.get("/settings/links/check")
+def check_public_links(force: bool = Query(False), who: adminauth.Who = Depends(require_owner)):
+    """Whether the address every email link is built from actually answers, in one sentence.
+
+    The same stored value builds a shop's private page, a driver's quote, the desk's dashboard and the
+    Monday receipt, so one wrong string breaks all of them at once and none of them say so. This asks the
+    address itself, through its health route, which is the only question that cannot be answered by
+    reading the setting back to the person who set it.
+
+    Owner-only, because it reports on the field the owner is the one allowed to change. Cached for a few
+    minutes; `force` is the button that means now. It reads the address and nothing else - no write, and
+    it never raises, so a wrong address describes itself instead of erroring on the screen that fixes it.
+    """
+    return link_check.check(notifications.public_app_url(), force=force)
 
 
 # --------------------------------------------------------------------------- self-onboarding applications
