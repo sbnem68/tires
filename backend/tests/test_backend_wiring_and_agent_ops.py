@@ -104,7 +104,7 @@ def _make_offer(session: Session, shop: Shop, size=SIZE, cents=64000, fresh=True
         valid_until=now + timedelta(days=6),
         confirmed_at=confirmed_at,
         price_week_start=offers.week_start(confirmed_at),
-        confirmed_via="shop_link",
+        confirmed_via="migration",
     )
     session.add(offer)
     session.flush()
@@ -370,7 +370,7 @@ def test_send_shop_receipt_persists_email_message(client, session):
         select(EmailMessage).where(EmailMessage.shop_id == shop.id, EmailMessage.kind == "shop_receipt")
     )
     assert msg is not None
-    assert msg.to_email == "receipts@bay.example"
+    assert msg.to_address == "receipts@bay.example"
 
 
 def test_admin_shop_contact_edit_offers_freshness_and_relay_human_wait(client, session):
