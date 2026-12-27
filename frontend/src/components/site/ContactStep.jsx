@@ -20,8 +20,8 @@ const FieldError = ({ message }) =>
   ) : null;
 
 const inputClass = (invalid) =>
-  `t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base ${
-    invalid ? "border-destructive" : ""
+  `t4t-focus min-h-[52px] w-full rounded-xl border bg-background px-3.5 text-base shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)] transition-colors duration-150 ${
+    invalid ? "border-destructive" : "border-[hsl(var(--input))] hover:border-[hsl(var(--t4t-cta))]/50"
   }`;
 
 const FIELD_KEYS = { firstName: "first_name", phone: "phone", email: "email", method: "preferred_contact_method", consent: "consent" };
@@ -220,8 +220,8 @@ export default function ContactStep({
       >
         <div className="space-y-5">
           <fieldset>
-            <legend className="mb-2 text-sm font-semibold">How should we reach you?</legend>
-            <p className="mb-2 text-xs text-muted-foreground" data-testid="contact-method-hint">
+            <legend className="mb-2 text-[15px] font-semibold">How should we reach you?</legend>
+            <p className="mb-3 text-sm text-[hsl(var(--t4t-slate))]" data-testid="contact-method-hint">
               Pick the speed you want. Email needs nothing else; text or call needs a mobile number.
             </p>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -231,27 +231,27 @@ export default function ContactStep({
                 return (
                   <label
                     key={option.value}
-                    className={`t4t-focus flex min-h-[64px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
+                    className={`t4t-focus flex min-h-[72px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-[border-color,background-color,box-shadow] duration-150 ${
                       checked
-                        ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]"
-                        : "bg-card hover:bg-muted"
+                        ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] shadow-[0_0_0_1px_hsl(var(--t4t-cta))]"
+                        : "border-[hsl(var(--input))] bg-card hover:border-[hsl(var(--t4t-cta))]/50 hover:bg-[hsl(var(--t4t-surface-2))]"
                     }`}
                     data-testid={`contact-method-${option.value}`}
                   >
                     <input
                       type="radio"
                       name="contact-method"
-                      className="mt-1 h-4 w-4 accent-[hsl(var(--t4t-cta))]"
+                      className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--t4t-cta))]"
                       value={option.value}
                       checked={checked}
                       onChange={() => edit("method", option.value)}
                     />
                     <span>
-                      <span className="flex items-center gap-2 font-medium">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      <span className="flex items-center gap-2 text-base font-semibold">
+                        <Icon className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                         {option.label}
                       </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">{option.hint}</span>
+                      <span className="mt-1 block text-[13px] leading-snug text-[hsl(var(--t4t-slate))]">{option.hint}</span>
                     </span>
                   </label>
                 );

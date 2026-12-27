@@ -101,10 +101,10 @@ export const Faq = () => (
       <Accordion type="single" collapsible className="overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card lg:col-span-8">
         {FAQS.map(({ slug, q, a }) => (
           <AccordionItem key={slug} value={slug} className="border-b border-[hsl(var(--t4t-hairline))] px-5 last:border-b-0 sm:px-6" data-testid={`faq-item-${slug}`}>
-            <AccordionTrigger className="py-5 text-left text-[15px] font-semibold hover:no-underline sm:text-base" data-testid={`faq-trigger-${slug}`}>
+            <AccordionTrigger className="min-h-[56px] py-5 text-left text-base font-semibold leading-snug hover:no-underline sm:text-[17px]" data-testid={`faq-trigger-${slug}`}>
               {q}
             </AccordionTrigger>
-            <AccordionContent className="pb-5 pr-6 text-sm leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-[15px]" data-testid={`faq-answer-${slug}`}>
+            <AccordionContent className="pb-5 pr-4 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))] sm:pr-6 sm:text-base" data-testid={`faq-answer-${slug}`}>
               {a}
             </AccordionContent>
           </AccordionItem>

@@ -17,35 +17,35 @@
         --secondary: 210 24% 96%;
         --secondary-foreground: 222 47% 11%;
         --muted: 210 24% 96%;
-        --muted-foreground: 215 18% 34%;
+        --muted-foreground: 215 20% 32%;
         --accent: 199 89% 92%;
         --accent-foreground: 222 47% 11%;
-        --destructive: 0 84% 55%;
+        --destructive: 0 84% 50%;
         --destructive-foreground: 210 40% 98%;
-        --border: 215 24% 90%;
-        --input: 215 24% 86%;
+        --border: 215 22% 87%;
+        --input: 215 22% 76%;
         --ring: 214 88% 40%;
         --radius: 0.75rem;
 
         --t4t-cta: 214 88% 40%;
         --t4t-cta-hover: 214 88% 34%;
-        --t4t-focus: 199 89% 40%;
-        --t4t-wash-1: 199 89% 92%;
+        --t4t-focus: 199 89% 38%;
+        --t4t-wash-1: 199 89% 94%;
         --t4t-wash-2: 210 33% 99%;
         --t4t-warning-bg: 40 100% 95%;
         --t4t-warning-border: 38 80% 70%;
         --t4t-warning-ink: 28 80% 22%;
         --t4t-internal: 222 30% 14%;
 
-        /* Polish layer: a cooler ink, a hairline that reads as a drawn rule rather than a box,
-           and two shadows that separate "resting" surfaces from "raised" ones without a glow. */
+        /* Polish layer: a cooler ink, high-legibility slate (>= 6.5:1 on white), a crisp hairline
+           that reads cleanly on any screen, and calm elevation shadows without harsh glow. */
         --t4t-ink: 222 47% 9%;
-        --t4t-slate: 215 18% 38%;
-        --t4t-hairline: 215 24% 90%;
+        --t4t-slate: 215 20% 33%;
+        --t4t-hairline: 215 22% 87%;
         --t4t-surface: 0 0% 100%;
-        --t4t-surface-2: 210 32% 97%;
-        --t4t-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -12px rgba(15, 23, 42, 0.18);
-        --t4t-shadow-lift: 0 2px 4px rgba(15, 23, 42, 0.05), 0 18px 32px -20px rgba(15, 23, 42, 0.28);
+        --t4t-surface-2: 210 30% 97%;
+        --t4t-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 20px -12px rgba(15, 23, 42, 0.16);
+        --t4t-shadow-lift: 0 2px 6px rgba(15, 23, 42, 0.06), 0 18px 32px -18px rgba(15, 23, 42, 0.24);
     }
 
     * {
@@ -55,6 +55,7 @@
     body {
         @apply bg-background text-foreground;
         margin: 0;
+        font-size: 16px;
         font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
@@ -69,7 +70,7 @@
     }
 
     p {
-        line-height: 1.62;
+        line-height: 1.65;
     }
 
     .font-mono-internal {
@@ -83,11 +84,11 @@
     }
 
     .t4t-focus {
-        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--t4t-focus))] focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+        @apply focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[hsl(var(--t4t-focus))] focus-visible:ring-offset-2 focus-visible:ring-offset-background;
     }
 
     .t4t-btn-primary {
-        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[hsl(var(--t4t-cta))] px-6 text-base font-semibold text-white shadow-[0_1px_2px_rgba(15,23,42,0.14),0_10px_20px_-14px_rgba(15,23,42,0.5)] transition-[background-color,box-shadow,transform] duration-150 hover:bg-[hsl(var(--t4t-cta-hover))] hover:shadow-[0_2px_4px_rgba(15,23,42,0.16),0_14px_26px_-16px_rgba(15,23,42,0.55)] active:translate-y-px active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[hsl(var(--t4t-cta))];
+        @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[hsl(var(--t4t-cta))] px-6 text-base font-semibold text-white shadow-[0_1px_2px_rgba(15,23,42,0.14),0_10px_20px_-14px_rgba(15,23,42,0.5)] transition-[background-color,box-shadow,transform] duration-150 hover:bg-[hsl(var(--t4t-cta-hover))] hover:shadow-[0_2px_4px_rgba(15,23,42,0.16),0_14px_26px_-16px_rgba(15,23,42,0.55)] active:translate-y-px active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[hsl(var(--t4t-cta))];
     }
 
     .t4t-btn-primary svg {
@@ -99,7 +100,12 @@
     }
 
     .t4t-btn-secondary {
-        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-5 text-base font-medium text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[background-color,border-color,transform] duration-150 hover:border-[hsl(215_24%_84%)] hover:bg-muted active:translate-y-px;
+        @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[hsl(var(--input))] bg-card px-5 text-base font-medium text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[background-color,border-color,transform] duration-150 hover:border-[hsl(var(--t4t-cta))]/50 hover:bg-muted active:translate-y-px;
+    }
+
+    /* Crisp, high-visibility form input sized for comfortable reading and tapping on any device. */
+    .t4t-input {
+        @apply min-h-[52px] w-full rounded-xl border border-[hsl(var(--input))] bg-background px-3.5 text-base text-foreground shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)] transition-colors duration-150 hover:border-[hsl(var(--t4t-cta))]/50;
     }
 
     /* A surface with a drawn rule instead of a floating card: used for panels that sit inside

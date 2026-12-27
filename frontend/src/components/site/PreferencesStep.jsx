@@ -10,16 +10,16 @@ import {
 const ChoiceCard = ({ checked, label, name, onChange, value, testId, compact = false, hint = null }) => (
   <label
     className={`t4t-focus group flex cursor-pointer items-center rounded-xl border transition-[border-color,background-color,box-shadow] duration-150 ${
-      compact ? "min-h-[56px] gap-2.5 px-3 py-2.5" : "min-h-[56px] gap-3 p-4"
+      compact ? "min-h-[60px] gap-3 px-3.5 py-3" : "min-h-[60px] gap-3.5 p-4"
     } ${
       checked
         ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] shadow-[0_0_0_1px_hsl(var(--t4t-cta))]"
-        : "border-[hsl(var(--t4t-hairline))] bg-card hover:border-[hsl(var(--t4t-cta))]/40 hover:bg-[hsl(var(--t4t-surface-2))]"
+        : "border-[hsl(var(--input))] bg-card hover:border-[hsl(var(--t4t-cta))]/50 hover:bg-[hsl(var(--t4t-surface-2))]"
     }`}
     data-testid={testId}
   >
     <input
-      className="h-4 w-4 shrink-0 accent-[hsl(var(--t4t-cta))]"
+      className="h-5 w-5 shrink-0 accent-[hsl(var(--t4t-cta))]"
       type="radio"
       name={name}
       value={value}
@@ -27,8 +27,8 @@ const ChoiceCard = ({ checked, label, name, onChange, value, testId, compact = f
       onChange={() => onChange(value)}
     />
     <span className="min-w-0">
-      <span className={compact ? "block whitespace-nowrap text-sm font-semibold" : "block font-medium"}>{label}</span>
-      {hint && <span className="mt-0.5 block text-xs leading-snug text-[hsl(var(--t4t-slate))]">{hint}</span>}
+      <span className={compact ? "block whitespace-nowrap text-[15px] font-semibold" : "block text-base font-medium leading-snug"}>{label}</span>
+      {hint && <span className="mt-0.5 block text-sm leading-snug text-[hsl(var(--t4t-slate))]">{hint}</span>}
     </span>
   </label>
 );
@@ -37,8 +37,8 @@ const ChoiceCard = ({ checked, label, name, onChange, value, testId, compact = f
 // three questions fit in far less scrolling than a single tall column of cards.
 const PreferenceGroup = ({ legend, hint, options, field, preferences, dispatch, testIdPrefix, compact = false, columns = "sm:grid-cols-2" }) => (
   <fieldset className="mt-7" data-testid={`${testIdPrefix}-group`}>
-    <legend className="text-sm font-semibold">{legend}</legend>
-    {hint && <p className="mt-1 text-xs text-[hsl(var(--t4t-slate))]">{hint}</p>}
+    <legend className="text-[15px] font-semibold text-foreground">{legend}</legend>
+    {hint && <p className="mt-1 text-sm text-[hsl(var(--t4t-slate))]">{hint}</p>}
     <div className={`mt-3 grid gap-2.5 ${columns} ${compact ? "grid-cols-2" : ""}`}>
       {options.map((option) => (
         <ChoiceCard
