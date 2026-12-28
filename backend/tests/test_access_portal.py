@@ -322,3 +322,42 @@ def test_a_minted_link_outlives_the_request_that_made_it(monkeypatch):
             check.delete(user)
         check.commit()
         check.close()
+
+
+def test_demo_shop_access_request_stays_non_enumerating_and_logs_skipped_row(client, session, monkeypatch):
+    """Decision 2: Shop.is_demo.is_(False) stays unconditional in every environment, but a demo
+    shop hitting /access must record a skipped row in email_messages instead of vanishing silently."""
+    city = session.scalar(select(City).order_by(City.name))
+    demo_shop = Shop(
+        city_id=city.id, name="Demo Counter Tire", slug=f"demo-counter-{uuid.uuid4().hex[:6]}",
+        status="active", is_demo=True, email="demo-counter@example.test",
+        intake_token=uuid.uuid4().hex + uuid.uuid4().hex[:8],
+    )
+    session.add(demo_shop)
+    session.flush()
+
+    for env in ("staging", "production"):
+        monkeypatch.setattr(access.settings, "APP_ENV", env)
+        resp = client.post("/api/access/shop", json={"email": "Demo-Counter@Example.Test"})
+        unknown = client.post("/api/access/shop", json={"email": "nobody@example.test"})
+        assert resp.status_code == 200
+        assert resp.json() == unknown.json()
+
+    rows = one_message(session, "shop_link", to="demo-counter@example.test")
+    assert len(rows) == 1
+    assert rows[0].status == "skipped"
+    assert rows[0].shop_id == demo_shop.id
+    assert "demo shop" in (rows[0].error or "").lower()
+    # Never leaks or sends the intake token for a demo shop.
+    assert demo_shop.intake_token not in rows[0].body
+
+
+def test_access_state_recognizes_https_transports_resend_and_postmark(client, session, monkeypatch):
+    for provider in ("resend", "postmark"):
+        monkeypatch.setenv("NOTIFY_TRANSPORT", provider)
+        st = client.get("/api/access/state").json()
+        assert st["transport"] == provider
+        assert st["can_email"] is True
+        resp = client.post("/api/access/shop", json={"email": "nobody@example.test"}).json()
+        assert "page link is on its way" in resp["message"]
+

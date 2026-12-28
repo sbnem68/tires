@@ -286,3 +286,32 @@ def test_run_all_cities_refuses_production_and_seeds_demo_shops_with_links_in_st
         assert shop_info["is_demo"] is True
         assert "/shop/" in shop_info["intake_url"]
         assert "source=shop_link" in shop_info["driver_url"]
+
+
+def test_demo_shops_have_completed_setup_matching_slot_limit_and_fresh_confirmations(session, hamilton_is_planned):
+    scenario.run(session, "hamilton", 2, None)
+    session.flush()
+    for slug in ("demo-hamilton-tire-north", "demo-hamilton-tire-south"):
+        shop = session.scalars(select(Shop).where(Shop.slug == slug)).one()
+        active_offers = [o for o in shop.offers if o.status == "active"]
+        assert shop.onboarding_step == 5
+        assert shop.went_live_at is not None
+        assert shop.offer_slot_limit >= len(active_offers)
+        assert shop.offer_slot_limit % 2 == 0
+        assert all(o.confirmed_at is not None for o in active_offers)
+        assert all(offers.is_fresh(o) for o in active_offers)
+
+
+def test_ensure_test_shop_refuses_production_and_creates_non_demo_shop_in_staging(session, hamilton_is_planned, monkeypatch):
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    with pytest.raises(scenario.ScenarioError):
+        scenario.ensure_test_shop(session, "hamilton", "inbox@example.test")
+
+    monkeypatch.setattr(settings, "APP_ENV", "staging")
+    shop = scenario.ensure_test_shop(session, "hamilton", "Inbox@Example.Test")
+    assert shop.is_demo is False
+    assert shop.status == "active"
+    assert shop.onboarding_step == 5
+    assert shop.email == "inbox@example.test"
+    assert shop.intake_token
+

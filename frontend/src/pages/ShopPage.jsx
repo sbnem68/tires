@@ -233,6 +233,95 @@ function PendingRequestCard({ item, busy, onAnswer }) {
   );
 }
 
+function formatVisitWhen(iso) {
+  if (!iso) return "Time confirmed with the desk";
+  try {
+    return new Date(iso).toLocaleString("en-CA", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+/**
+ * On-page counter view of confirmed upcoming driver arrivals (zero driver PII).
+ * Ensures the shop never depends solely on email to know a driver is coming to the bay.
+ */
+function UpcomingVisitsSection({ visits }) {
+  if (!visits || visits.length === 0) return null;
+  return (
+    <section
+      className="mt-5 rounded-2xl border-2 border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]/60 p-4"
+      aria-labelledby="shop-upcoming-visits-heading"
+      data-testid="shop-upcoming-visits"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="shop-upcoming-visits-heading" className="font-heading text-base font-bold text-foreground">
+          Upcoming confirmed visits ({visits.length})
+        </h2>
+        <span className="text-xs font-medium text-muted-foreground">
+          Match the Arrival Code when the driver pulls in
+        </span>
+      </div>
+      <div className="mt-3 grid gap-2.5">
+        {visits.map((visit) => (
+          <article
+            key={visit.lead_id}
+            className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card p-3.5"
+            data-testid={`shop-visit-card-${visit.lead_id}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {visit.arrival_reference && (
+                  <span
+                    className="t4t-price rounded-lg bg-foreground px-2.5 py-1 text-xs font-bold tracking-wider text-background"
+                    data-testid={`shop-visit-code-${visit.lead_id}`}
+                  >
+                    {visit.arrival_reference}
+                  </span>
+                )}
+                {visit.is_today && (
+                  <span className="rounded-full bg-[hsl(var(--t4t-cta))]/15 px-2 py-0.5 text-[11px] font-semibold text-[hsl(var(--t4t-cta))]">
+                    Today
+                  </span>
+                )}
+              </div>
+              <span className="text-xs font-semibold text-foreground">
+                {formatVisitWhen(visit.appointment_at)}
+              </span>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-sm font-semibold text-foreground">
+                {[visit.package_label, visit.tire_size, visit.brand].filter(Boolean).join(" · ")}
+                {visit.condition === "used" ? " (Used)" : ""}
+              </p>
+              {visit.price_all_in_cents ? (
+                <p className="t4t-price text-sm font-bold text-[hsl(var(--t4t-cta))]">
+                  {formatPrice(visit.price_all_in_cents)}{" "}
+                  <span className="text-[11px] font-normal text-muted-foreground">all in</span>
+                </p>
+              ) : null}
+            </div>
+
+            {visit.vehicle && (
+              <p className="mt-1 text-xs text-muted-foreground">Vehicle: {visit.vehicle}</p>
+            )}
+          </article>
+        ))}
+      </div>
+      <p className="mt-2.5 text-[11px] text-muted-foreground">
+        Driver contact details stay private with the desk. Confirm the Arrival Code at the counter.
+      </p>
+    </section>
+  );
+}
+
 /**
  * 4-Slot Visual Rack Board (2 Pairs + 2 Sets of 4).
  * Lets counter staff see all 4 featured offers at a glance and tap any empty slot to post in ~30 sec.
@@ -348,7 +437,9 @@ function FourSlotRackBoard({ offers, capacity, onSelectEmptySlot, onFocusOffer }
           </p>
         </div>
         <span className="t4t-price rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-2.5 py-0.5 text-xs font-semibold text-foreground">
-          {Math.min(usedSlots, totalSlots)} / {totalSlots} filled
+          {usedSlots > totalSlots
+            ? `${usedSlots} active (${totalSlots} standard)`
+            : `${usedSlots} / ${totalSlots} filled`}
         </span>
       </div>
 
@@ -1880,7 +1971,9 @@ export default function ShopPage() {
               </button>
             </div>
 
-            {shop.onboarding_step !== undefined && shop.onboarding_step < 5 && (
+            {(shop.needs_setup !== undefined
+              ? Boolean(shop.needs_setup)
+              : (shop.onboarding_step !== undefined && shop.onboarding_step < 5)) && (
               <Link
                 to={`/shop/${token}/start`}
                 className="t4t-focus mt-4 flex items-center justify-between rounded-2xl border border-dashed p-4 text-sm"
@@ -1947,10 +2040,21 @@ export default function ShopPage() {
               )}
               {capacity && (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-capacity">
-                  Your listing: {capacity.used} of {capacity.limit} prices used
-                  {" — "}
-                  {capacity.packages.pair.used} of {capacity.packages.pair.cap} pairs,{" "}
-                  {capacity.packages.set_of_4.used} of {capacity.packages.set_of_4.cap} sets of 4.
+                  {capacity.used > capacity.limit ? (
+                    <>
+                      Your listing: {capacity.used} active prices ({capacity.limit} included in standard
+                      listing — {capacity.packages.pair.used} pairs,{" "}
+                      {capacity.packages.set_of_4.used} sets of 4). Pause older sets or reply to expand
+                      your listing.
+                    </>
+                  ) : (
+                    <>
+                      Your listing: {capacity.used} of {capacity.limit} prices used
+                      {" — "}
+                      {capacity.packages.pair.used} of {capacity.packages.pair.cap} pairs,{" "}
+                      {capacity.packages.set_of_4.used} of {capacity.packages.set_of_4.cap} sets of 4.
+                    </>
+                  )}
                 </p>
               )}
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border bg-[hsl(var(--t4t-surface-2))] px-3 py-2.5">
@@ -1983,6 +2087,8 @@ export default function ShopPage() {
                 onSaved={(message) => { setNotice(message); load(); }}
               />
             )}
+
+            <UpcomingVisitsSection visits={view.upcoming_visits || []} />
 
             {pendingRequests.length > 0 && (
               <section className="mt-6" aria-labelledby="shop-pending-heading" data-testid="shop-pending-requests">
