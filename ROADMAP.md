@@ -885,6 +885,25 @@ Any agent who discovers a necessary scope change, upgrade, or deviation must:
 
 Do not silently expand scope. Do not mark a change approved without Sam's confirmation.
 
+### 2026-12-28 — The vehicle and CASL audience ships, and the relay goes double-blind (AG-0247 to AG-0250)
+
+- Checkpoint: scope continuation of the shop onboarding, relay and audience work; not a new checkpoint
+- Type: two patches from Sam, reviewed and repaired, then merged on his explicit instruction
+- Proposed by: Sam, who supplied both patches and asked that each be made sound before it shipped; the
+  merges were his words, "Merge PR #107 into main" and "Merge PR #108 into main"
+- Reason: the vehicle-capture and CASL patch carried four send-blocking defects, including a CASL mailing
+  address that was optional although the law requires one; the blind relay patch is what actually keeps a
+  driver from bypassing the shop and a shop from bypassing the platform, so its wiring had to be right
+  before it shipped rather than after
+- Impact: PR #107 merged as `b6b7d3c` with migration `0024_vehicle_casl_segments`; PR #108 merged as
+  `dcce3e1` with migration `0025_post_visit_checkin`. Both deploys run `alembic upgrade head`, so the
+  hosted schema moved with the merges. Backend 758 passed with 14 deselected and frontend 435 across 45
+  suites on `dcce3e1`, measured after both landed. The shop economics, the relay's deliberate
+  `blind=False` exceptions and the five leaks left as commercial decisions for Sam are written up in
+  `docs/SHOP_VALUE_MAP.md`, which `AGENTS.md` now points at
+- Status: merged on `main`; the open decisions in `docs/SHOP_VALUE_MAP.md` section 4 are Sam's, not a
+  later agent's to patch
+
 ### 2026-12-09 — The warmest signal gets a row, and "gone" gets an answer (AG-0089)
 
 - Checkpoint: 9 (the desk) and the relay plan, Slice A of `RELAY_AUTOMATION_PLAN.md`

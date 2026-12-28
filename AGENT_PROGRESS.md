@@ -827,3 +827,57 @@ tests. `main` ended green at backend 676 passed with 14 deselected and frontend 
 still block a real walkthrough, unchanged from before: no SMTP app password, so the staging host's transport is the
 console and no mail leaves it, and no session here has held an admin token, so the authenticated screens are proven
 by routes, tests and bundle strings rather than by being rendered with real rows.
+
+## 2026-12-28 — The vehicle, CASL and blind relay work ships, and the log catches up with it
+
+Two patches arrived from a session that had run out of credits, and both needed work before they could
+carry a promise. The first, the vehicle-capture and CASL audience patch, arrived with a review that named
+four blockers and a test suite that could not pass as written. The CASL mailing address was optional in
+three modules although the law requires one in a commercial message, so a marketing send now refuses
+with `MailingAddressMissing`; Rack Drop promoted shops without checking whether they were paused and now
+checks; the unsubscribe link's sender duplicated the notification layer's own and now delegates to it;
+and the unsubscribe page returned raw JSON until `?ui=1` rendered something a person can read. The
+prospect pitch had no identification or unsubscribe footer, could 500 on a same-day resend, and stated an
+invented $500 of "estimated work if all booked" - the footer and a same-day dedupe were added and the
+number was deleted, because a figure no code produces is the kind of claim this repository has already
+been burned by. Two data defects followed the patch: a used-tire lead had nothing to carry its condition,
+so `lead.wants_used_tires` and the `_condition_for_db` restriction landed in migration
+`0024_vehicle_casl_segments`, and `opted_in_count_for_size` ran one query per row until
+`opted_in_counts_for_sizes` batched it. The patch's own two failing frontend cases and its backend test
+that opened a city without the launch approval were fixed as tests; the schema was right and the test was
+wrong. That branch ended green at 755 backend and 435 frontend tests and merged as PR #107, `b6b7d3c`.
+
+The second patch, the double-blind relay, did not apply to this repository at all. It had been cut
+against a base carrying an unpublished merchant-feed module - `_feed_item`, `_render_merchant_xml`,
+`_load_city_feed_items` and the feed tests - that exists nowhere in git, so `git apply` refused it and
+`--3way` had no blob to fall back on. The branch was rebuilt from the first patch's head with
+`git apply --reject`, and the five rejected files were applied by hand against what the code actually
+says: the Rack Drop link carrying `source=rack_drop` and copy that promises the shop's name and address
+with the Arrival Code; the shop flyer `indexable = false` because it is unlisted; `public_city_shop`
+serializing with `blind=False` inside a `noindex, nofollow` response, since a shop's own flyer must name
+the shop while staying out of search; and `seo.py` dropping both the shop pages from the sitemap and the
+`seller` object from the city JSON-LD, because a blind listing cannot name a seller without ending the
+relay. Four defects surfaced beyond the patch and were fixed rather than logged: the admin channel kit
+served two audiences through one serializer and anonymised a shop's own kit to itself; the quote email
+printed its label twice; a check-in discrepancy alert had no desk address and vanished silently, which
+now logs a warning; and a check-in run could sweep months-old visits until `CHECKIN_MAX_AGE_DAYS`
+stopped it at fourteen days.
+
+The relay's soundness was the question Sam actually asked, and it holds in both directions. Before
+`lead.released_at`, no shop-side message carries a driver's name, phone or email, `shop_reply.public_state`
+returns the area label with `identity_hidden: True`, and the driver's quote copy says the shop's name,
+street address and phone arrive with the Arrival Code. After release, the full details unlock alongside
+that code. The `blind=False` call sites are the unlisted flyer, the SEO shop flyer, the admin's internal
+snapshot and the per-shop kits - the smallest set that lets a shop share its own page and an operator see
+the truth - and adding a new one is a product decision, not an implementation detail. That branch ended
+green at 758 backend and 435 frontend tests and merged as PR #108, `dcce3e1`, after a rebase onto the
+squashed `main` was needed because squashing #107 left the branch with pre-squash history.
+
+The log then had to catch up: its newest entry was AG-0246 at the PR #105 merge, so both merges were
+invisible to the next agent. AG-0247 to AG-0250 now record them from the branches, checks and review
+record, all 47 stale Active Claims rows were released, and `docs/SHOP_VALUE_MAP.md` was written so the
+next agent can see what a shop pays and where the code charges it, how the relay creates that value,
+which surface of the shop journey each improvement belongs to, and which five leaks are recorded rather
+than patched - the free `source=shop_link` path first among them, because a shop can publish that link
+and never pay for a visit it generated. On `dcce3e1` the suite re-measured at 758 backend tests and 435
+frontend tests, matching what CI measured on both merges.

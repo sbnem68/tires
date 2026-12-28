@@ -17,6 +17,9 @@ below in order. Do not skip step 1 and do not skip step 6.
    - `frontend/UI_SYSTEM.md` — the interface system: tokens, primitives, layout rules, the copy and test
      ids the suite pins, and the build/test commands that actually work here. Read it before changing any
      public screen.
+   - `docs/SHOP_VALUE_MAP.md` — the shop's economics, the relay's blind-and-release rules, and where value
+     can be added at each surface of the shop journey. Read it before changing anything a shop sees, pays,
+     or is trusted with, and before proposing a pricing, outreach or identity change.
    - `git log --oneline -15` and `git status` — what actually landed.
 2. **Check for collisions.** If an Active Claim covers the same files or checkpoint as your task, stop
    and ask Sam rather than doing it twice. Overlapping work is the failure mode this repository has
@@ -104,6 +107,7 @@ Exact environment setup is in `WORKSPACE_STATE.md`.
 | `AGENTS.md` | This protocol |
 | `AGENT_LOG.md` | Mandatory append-only interaction log and claim board |
 | `docs/IMAGE_LOG.md` | Image work folder by folder; read before touching any picture, and check with `python3 scripts/image_log_check.py` |
+| `docs/SHOP_VALUE_MAP.md` | Where a shop's value is created, what the code charges, which leaks are recorded rather than fixed, and what would add value next |
 | `WORKSPACE_STATE.md` | Current snapshot: branch, environment, approvals, blockers |
 | `AGENT_PROGRESS.md` | Narrative history of completed work |
 | `CHECKPOINTS.md` | Checkpoint scope and acceptance |
