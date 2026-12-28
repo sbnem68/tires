@@ -17,8 +17,8 @@ It does not cover changing application code, merging to `main`, touching the exi
 staging service, DNS changes at a registrar, Resend account changes, or section 10 steps 4-8
 of `docs/LAUNCH_DECISIONS.md`.
 
-Read `AGENTS.md`, `AGENT_LOG.md` (Status Snapshot, Active Claims, last three entries),
-`WORKSPACE_STATE.md`, and `docs/LAUNCH_DECISIONS.md` sections 2, 3, 10 before you act. Where
+Read `AGENTS.md`, `AGENT_LOG.md` in full (rules, current snapshot, claims board, newest entries), the index
+of every part in `agent_log/`, `WORKSPACE_STATE.md`, and `docs/LAUNCH_DECISIONS.md` sections 2, 3, 10 before you act. Where
 this brief conflicts with `AGENTS.md`, `AGENTS.md` wins except for the two exceptions above
 (deploy, and hosted migrations against the new production database only). Record both
 exceptions as approved in your `AGENT_LOG.md` entry.
