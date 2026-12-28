@@ -558,3 +558,69 @@ test("4-slot rack board lets a shop tap an empty pair slot, see live keep-math, 
   await click("shop-share-post-copy");
   expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("ready-to-paste");
 });
+
+test("an active shop with needs_setup false never shows the setup nag banner even if onboarding_step is low", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({ shop: { ...view().shop, onboarding_step: 0, needs_setup: false } }),
+  });
+  await render();
+  expect(container.querySelector('[data-testid="shop-start-banner"]')).toBeNull();
+});
+
+test("an over-cap listing explains standard vs active prices instead of printing 10 of 4 prices used", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      capacity: {
+        limit: 4,
+        used: 10,
+        left: 0,
+        per_package_cap: 2,
+        full: true,
+        packages: {
+          pair: { used: 5, cap: 2, left: 0, label: "Pair" },
+          set_of_4: { used: 5, cap: 2, left: 0, label: "Set of 4" },
+        },
+        upsell: "Reply to this email and we will add more.",
+      },
+    }),
+  });
+  await render();
+  const cap = container.querySelector('[data-testid="shop-capacity"]').textContent;
+  expect(cap).toContain("10 active prices (4 included in standard listing");
+  expect(cap).not.toContain("10 of 4 prices used");
+});
+
+test("upcoming confirmed visits render on the shop page with arrival code and zero booking-promise copy", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      upcoming_visits: [
+        {
+          lead_id: "lead-visit-1",
+          lead_reference: "LEADVIS1",
+          arrival_reference: "T4T-BAY777",
+          appointment_at: "2026-12-29T15:00:00+00:00",
+          released_at: "2026-12-28T19:00:00+00:00",
+          vehicle: "2021 Honda CR-V",
+          tire_size: "225/65R17",
+          brand: "Michelin",
+          condition: "new",
+          package_type: "set_of_4",
+          package_label: "Set of 4",
+          tire_count: 4,
+          price_all_in_cents: 64000,
+          price_display: "$640",
+          is_today: false,
+        },
+      ],
+    }),
+  });
+  await render();
+  const section = container.querySelector('[data-testid="shop-upcoming-visits"]');
+  expect(section).not.toBeNull();
+  expect(section.textContent).toContain("T4T-BAY777");
+  expect(section.textContent).toContain("2021 Honda CR-V");
+  expect(section.textContent).toContain("225/65R17");
+  expect(section.textContent).toContain("$640");
+  expect(text()).not.toMatch(/reserved|is booked|has been charged|checkout|add to cart/i);
+});
+

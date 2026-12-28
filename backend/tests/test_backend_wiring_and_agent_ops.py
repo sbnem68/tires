@@ -424,3 +424,57 @@ def test_admin_shop_contact_edit_offers_freshness_and_relay_human_wait(client, s
     q_chase = client.get("/api/admin/relay/queue?city=ottawa", headers=ADMIN)
     assert q_chase.status_code == 200, q_chase.text
     assert "16 days ago" in q_chase.json()["next_action"]
+
+
+def test_shop_view_shows_zero_pii_upcoming_visits_and_honest_needs_setup(client, session):
+    """PR 2: Active configured shops do not get 'needs_setup=True', and booked/released visits appear
+    on /api/shop/{token} with Arrival Code + tire details and strictly zero driver PII."""
+    shop = _make_shop(session, name="Bayfront Installers", address="100 Bank St", email="bay@example.com")
+    shop.onboarding_step = 0  # seeded/imported active shop with address + capacity + offer
+    intake.issue_token(session, shop)
+    _make_offer(session, shop)
+
+    now = datetime.now(timezone.utc)
+    lead = _make_lead(session, city_slug="ottawa", first_name="SecretDriverName")
+    lead.email = "secret-driver@example.test"
+    lead.phone = "+16135559999"
+    lead.driver_postal_code = "K1A0B1"
+    lead.vehicle_year = 2021
+    lead.vehicle_make = "Honda"
+    lead.vehicle_model = "CR-V"
+    lead.assigned_shop_id = shop.id
+    lead.status = "booked"
+    lead.released_at = now
+    lead.arrival_reference = "T4T-BAY777"
+    session.flush()
+
+    quote = Quote(
+        lead_id=lead.id, shop_id=shop.id, public_token="secret-quote-token-xyz",
+        status="accepted", package_type="set_of_4", tire_count=4, brand="Michelin",
+        condition="new", tire_size=SIZE, price_all_in_cents=64000,
+        sent_at=now - timedelta(hours=1), accepted_at=now,
+        expires_at=now + timedelta(hours=72), appointment_at=now + timedelta(hours=24),
+        is_demo=False,
+    )
+    session.add(quote)
+    session.flush()
+
+    res = client.get(f"/api/shop/{shop.intake_token}")
+    assert res.status_code == 200, res.text
+    body = res.json()
+
+    assert body["shop"]["needs_setup"] is False
+    visits = body["upcoming_visits"]
+    assert len(visits) == 1
+    v = visits[0]
+    assert v["arrival_reference"] == "T4T-BAY777"
+    assert v["vehicle"] == "2021 Honda CR-V"
+    assert v["tire_size"] == SIZE
+    assert v["brand"] == "Michelin"
+    assert v["price_all_in_cents"] == 64000
+    assert v["price_display"] == "$640"
+
+    raw = json.dumps(visits)
+    for forbidden in ("SecretDriverName", "secret-driver@example.test", "5559999", "K1A0B1", "secret-quote-token-xyz"):
+        assert forbidden not in raw
+
