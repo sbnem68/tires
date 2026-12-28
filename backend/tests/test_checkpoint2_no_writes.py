@@ -76,6 +76,9 @@ def test_every_api_route_is_read_only():
                             # and it sends nothing, so it cannot promise anything on its own.
                             "/api/admin/quotes/{quote_id}/copied",
                             "/api/admin/leads/{lead_id}/booking",
+                            # PR 3 (AG-0255): closing a lead as lost. It records one reason and one
+                            # event on a lead already on file, creates nothing and messages nobody.
+                            "/api/admin/leads/{lead_id}/close",
                             # Checkpoint 10: the visit outcome. It records that the driver came or did
                             # not, once, after a booking - and it is the only route that creates an
                             # install, which is why it is named here rather than folded into the above.
@@ -295,6 +298,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
         "/api/admin/leads/{lead_id}/ask-message",
         "/api/admin/leads/{lead_id}/assign",
         "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/booking",
+        # PR 3 (AG-0255): the desk closing a lead as lost, one recorded reason and nothing else.
+        "/api/admin/leads/{lead_id}/close",
         "/api/admin/leads/{lead_id}/quote",
         # Checkpoint 10: came or did not come, recorded once after the booking.
         "/api/admin/leads/{lead_id}/visit", "/api/admin/quotes/{quote_id}/accept",
@@ -315,6 +320,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
                  # PR 1 (AG-0252): recording that a link was copied by hand, one event only.
                  "/api/admin/quotes/{quote_id}/copied",
                  "/api/admin/leads/{lead_id}/booking",
+                 # PR 3 (AG-0255): closing a lead as lost records one reason and one event.
+                 "/api/admin/leads/{lead_id}/close",
                  # Checkpoint 10: came or did not come, recorded once after the booking.
                  "/api/admin/leads/{lead_id}/visit",
                  # Issuing a shop's own link. It writes one token onto one shop and nothing else.

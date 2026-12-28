@@ -227,7 +227,13 @@ export default function OffersResults({
           const affordable = maxPriceCents ? sets.filter((offer) => offer.price_all_in_cents <= maxPriceCents) : sets;
           if (affordable.length > 0) setBiggerPackage(affordable);
         }
-        if (!cancelled) setResult({ status: "done", offers });
+        if (!cancelled) {
+          setResult({
+            status: "done",
+            offers,
+            unconfirmedCount: Number(offers?.unconfirmedMatchCount || 0),
+          });
+        }
         // A pair with results may still be the smaller half of a better deal next door. Same budget,
         // same size: if this read fails the deck simply shows what it already had.
         if (!cancelled && offers.length > 0 && apiNeedFor(need) === "buy_2_tires") {
@@ -239,7 +245,7 @@ export default function OffersResults({
           }
         }
       } catch {
-        if (!cancelled) setResult({ status: "error", offers: [] });
+        if (!cancelled) setResult({ status: "error", offers: [], unconfirmedCount: 0 });
       }
     })();
     return () => { cancelled = true; };
@@ -259,6 +265,7 @@ export default function OffersResults({
   const secondaryOffers = offers.slice(1, 3);
   const overBudget = [...(result.overBudget || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const usedAvailable = [...(result.usedAvailable || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
+  const unconfirmedCount = Number(result.unconfirmedCount || 0);
   const cheapest = offers.length > 0 ? Math.min(...offers.map((o) => o.price_all_in_cents)) : undefined;
   const primaryBadge = priority === "known_brand" && primaryOffer?.brand_tier === "well_known"
     ? "Best brand match"
@@ -300,7 +307,21 @@ export default function OffersResults({
 
       {package_ && result.status === "done" && offers.length === 0 && (
         <div className="mt-4 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4 text-sm" data-testid="results-empty">
-          <p className="font-semibold text-foreground">No exact match for {tireSize} right now.</p>
+          {overBudget.length === 0 && usedAvailable.length === 0 && !biggerPackage && unconfirmedCount > 0 ? (
+            <div data-testid="results-unconfirmed-match">
+              <p className="font-semibold text-foreground">
+                Local partner shops carry {tireSize} — we’re confirming today’s all-in price.
+              </p>
+              <p className="mt-2 text-[hsl(var(--t4t-slate))]">
+                We only show prices a shop has confirmed this week so you never see an outdated number.
+                Send a quick request below and we’ll verify the current all-in price directly with{" "}
+                {unconfirmedCount === 1 ? "our local partner" : `${unconfirmedCount} local partner offers`}{" "}
+                for you.
+              </p>
+            </div>
+          ) : (
+            <p className="font-semibold text-foreground">No exact match for {tireSize} right now.</p>
+          )}
           {overBudget.length > 0 ? (
             <>
               <p className="mt-2 text-[hsl(var(--t4t-slate))]">

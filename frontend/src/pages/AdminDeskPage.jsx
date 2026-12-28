@@ -92,6 +92,7 @@ function Section({ title, note, badge, children, testId, compactEmpty = false })
 export default function AdminDeskPage() {
   const [token] = useState(readAdminToken);
   const [city, setCity] = useState("");
+  const [includeDemo, setIncludeDemo] = useState(null);
   const [focus, setFocus] = useState("all");
   const [day, setDay] = useState(null);
   const [briefing, setBriefing] = useState(null);
@@ -103,7 +104,7 @@ export default function AdminDeskPage() {
   const [receiptResult, setReceiptResult] = useState(null);
   const [nudgePreview, setNudgePreview] = useState(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (demoOverride = includeDemo) => {
     if (!token) {
       setNotice("Enter the admin token to open the desk.");
       return;
@@ -112,7 +113,9 @@ export default function AdminDeskPage() {
     setNotice("");
     try {
       const [deskData, briefData, feedData] = await Promise.all([
-        adminDesk(token, city),
+        typeof demoOverride === "boolean"
+          ? adminDesk(token, city, demoOverride)
+          : adminDesk(token, city),
         typeof adminAgentBriefing === "function"
           ? adminAgentBriefing(token, city).catch(() => null)
           : Promise.resolve(null),
@@ -128,7 +131,7 @@ export default function AdminDeskPage() {
     } finally {
       setBusy(false);
     }
-  }, [token, city]);
+  }, [token, city, includeDemo]);
 
   useEffect(() => {
     if (token) load();
@@ -318,9 +321,22 @@ export default function AdminDeskPage() {
             value={city}
             onChange={(event) => setCity(event.target.value)}
           />
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={includeDemo !== null ? includeDemo : Boolean(day?.include_demo)}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setIncludeDemo(next);
+                load(next);
+              }}
+              data-testid="desk-include-demo"
+            />
+            Show demo
+          </label>
           <button
             type="button"
-            onClick={load}
+            onClick={() => load()}
             disabled={busy}
             className="t4t-focus min-h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
           >

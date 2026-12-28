@@ -139,6 +139,32 @@ app.add_middleware(
 )
 
 
+# ---- Canonical host 301 redirect (optional, query-string preserving) ------------------------------
+# When CANONICAL_PUBLIC_APP_URL is set (for example `https://tires4today.ca`), page requests arriving
+# on an alternate domain (such as `tires4today.com`) redirect 301 to the canonical origin while
+# strictly preserving both the path and the full query string (`?token=...`, `/q/{token}`, UTMs) so
+# live sign-in and quote links in inboxes never break and admin sessions stay on one origin.
+# Health probes and `/api/*` calls are never redirected.
+@app.middleware("http")
+async def _canonical_host_redirect(request, call_next):
+    from urllib.parse import urlparse
+    from fastapi.responses import RedirectResponse
+
+    canonical = os.environ.get("CANONICAL_PUBLIC_APP_URL", "").strip().rstrip("/")
+    if canonical and request.method in ("GET", "HEAD") and not request.url.path.startswith("/api/"):
+        parsed = urlparse(canonical)
+        target_host = (parsed.netloc or "").lower()
+        incoming_host = (request.headers.get("host") or request.url.hostname or "").split(",")[0].strip().lower()
+        # Never redirect localhost/testserver or already-canonical traffic.
+        host_only = incoming_host.split(":")[0]
+        if target_host and incoming_host and incoming_host != target_host and host_only not in ("localhost", "127.0.0.1", "testserver"):
+            dest = f"{canonical}{request.url.path}"
+            if request.url.query:
+                dest = f"{dest}?{request.url.query}"
+            return RedirectResponse(url=dest, status_code=301)
+    return await call_next(request)
+
+
 # ---- Knowing which address works, from the traffic that proves it ---------------------------------
 # Every link the product sends is built from one stored address, and a stored address can outlive the
 # host it names - which is exactly what happened here: links kept pointing at a Railway host that had

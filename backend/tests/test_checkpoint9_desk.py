@@ -180,3 +180,73 @@ def test_the_desk_and_the_queue_cannot_disagree(client, session):
     assert body["counts"]["waiting"] == queue["counts"]["waiting"]
     assert body["counts"]["chase"] == len([i for i in queue["awaiting_shop"] if i["chase"]])
     assert body["calls_now"] + body["one_email"] == queue["counts"]["awaiting_shop"]
+
+
+def test_desk_and_leads_include_demo_is_environment_aware_and_overridable(client, session, monkeypatch):
+    import settings as app_settings
+
+    shop = make_shop(session, slug="desk-demo-toggle")
+    make_offer(session, shop)
+    demo_lead = make_lead(session, is_demo=True)
+    real_lead = make_lead(session, is_demo=False)
+
+    # Staging default: include_demo=True so staging desk is never emptied.
+    monkeypatch.setattr(app_settings, "APP_ENV", "staging")
+    staging_desk = client.get("/api/admin/desk", headers=ADMIN).json()
+    assert staging_desk["include_demo"] is True
+    staging_ids = {item["lead_id"] for item in staging_desk["waiting"]}
+    assert str(demo_lead.id) in staging_ids and str(real_lead.id) in staging_ids
+
+    # Production default: include_demo=False so demo leads stay off the live desk.
+    monkeypatch.setattr(app_settings, "APP_ENV", "production")
+    prod_desk = client.get("/api/admin/desk", headers=ADMIN).json()
+    assert prod_desk["include_demo"] is False
+    prod_ids = {item["lead_id"] for item in prod_desk["waiting"]}
+    assert str(demo_lead.id) not in prod_ids and str(real_lead.id) in prod_ids
+
+    # Explicit override works either way.
+    override = client.get("/api/admin/desk?include_demo=true", headers=ADMIN).json()
+    assert override["include_demo"] is True
+    assert str(demo_lead.id) in {item["lead_id"] for item in override["waiting"]}
+
+
+def test_operator_can_close_a_stale_or_mismatched_lead_and_completed_leads_are_protected(client, session):
+    stale = make_lead(session, status="new")
+    res = client.post(
+        f"/api/admin/leads/{stale.id}/close",
+        headers=ADMIN,
+        json={"reason": "17-day-old demo lead with mismatched size"},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["lead"]["status"] == "lost"
+    session.refresh(stale)
+    assert stale.status == "lost"
+    assert stale.lost_reason == "17-day-old demo lead with mismatched size"
+
+    done = make_lead(session, status="completed")
+    refused = client.post(f"/api/admin/leads/{done.id}/close", headers=ADMIN, json={"reason": "nope"})
+    assert refused.status_code == 409
+
+
+def test_canonical_host_redirect_preserves_path_and_query_string_and_skips_api(client, monkeypatch):
+    monkeypatch.setenv("CANONICAL_PUBLIC_APP_URL", "https://tires4today.ca")
+    resp = client.get(
+        "/access?token=live-token-123&mode=shop",
+        headers={"host": "tires4today.com"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 301
+    assert resp.headers["location"] == "https://tires4today.ca/access?token=live-token-123&mode=shop"
+
+    quote_resp = client.get(
+        "/q/abc-quote-token",
+        headers={"host": "tires4today.com"},
+        follow_redirects=False,
+    )
+    assert quote_resp.status_code == 301
+    assert quote_resp.headers["location"] == "https://tires4today.ca/q/abc-quote-token"
+
+    # API & health routes are never redirected.
+    api_resp = client.get("/api/health", headers={"host": "tires4today.com"}, follow_redirects=False)
+    assert api_resp.status_code == 200
+

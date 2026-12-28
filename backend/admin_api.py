@@ -439,16 +439,37 @@ async def rack_drop_send(
 def list_leads(status: str = Query("", pattern="^$|^(new|matched|quoted|booked|completed|lost|needs_operator_review)$"),
                city: str = Query("", max_length=120),
                limit: int = Query(50, ge=1, le=200),
+               include_demo: Optional[bool] = Query(None),
                session: Session = Depends(get_session)):
     """Newest first. The operator alert links here; nothing on this route writes."""
+    import settings
+
+    show_demo = (not settings.is_production()) if include_demo is None else bool(include_demo)
     q = select(Lead).options(joinedload(Lead.requested_city)).order_by(Lead.created_at.desc()).limit(limit)
     if status:
         q = q.where(Lead.status == status)
     if city:
         q = q.join(City, City.id == Lead.requested_city_id).where(City.slug == city.lower())
+    if not show_demo:
+        q = q.where(Lead.is_demo.is_(False))
     rows = session.scalars(q).unique().all()
     return {"leads": [leads.serialize_lead(lead, lead.requested_city) for lead in rows],
-            "count": len(rows)}
+            "count": len(rows), "include_demo": show_demo}
+
+
+@router.post("/leads/{lead_id}/close")
+async def close_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session),
+                     who: adminauth.Who = Depends(require_admin)):
+    """Dismiss or close an open/stale lead as lost with an explicit recorded reason."""
+    lead = _lead_or_404(session, lead_id)
+    body = await _body(request)
+    reason = str(body.get("reason") or "").strip()
+    try:
+        serialized = leads.close_lead(session, lead, reason=reason, actor=who.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    session.commit()
+    return {"lead": serialized}
 
 
 @router.get("/metrics")
@@ -473,6 +494,7 @@ def conversion_metrics(days: int = Query(30, ge=1, le=365),
 @router.get("/pipeline")
 def pipeline_board(city: str = Query("", max_length=120),
                    limit: int = Query(200, ge=1, le=pipeline_rules.MAX_LIMIT),
+                   include_demo: Optional[bool] = Query(None),
                    session: Session = Depends(get_session)):
     """Every request in the stage it stands in, oldest first inside each stage.
 
@@ -485,7 +507,7 @@ def pipeline_board(city: str = Query("", max_length=120),
         match = session.scalar(select(City).where(City.slug == city.lower()))
         if match is None:
             raise HTTPException(status_code=404, detail="City not found")
-    return pipeline_rules.board(session, city=match, limit=limit)
+    return pipeline_rules.board(session, city=match, limit=limit, include_demo=include_demo)
 
 
 @router.get("/missed-demand")
@@ -1394,14 +1416,16 @@ def confirm_offer(offer_id: UUID, session: Session = Depends(get_session)):
 # ---- The operator's desk: one ordered list per city, and what a shop's listing is worth ----
 
 @router.get("/relay/queue")
-def relay_queue(city: str = Query("", max_length=120), session: Session = Depends(get_session)):
+def relay_queue(city: str = Query("", max_length=120),
+                include_demo: Optional[bool] = Query(None),
+                session: Session = Depends(get_session)):
     """Everything that needs a person, in the order it should be done.
 
     Read-only on purpose. Asking a shop is still POST /leads/{id}/ask, so the queue can never become a
     second, quieter way to write to a lead and its audit trail stays the only record of what happened.
     """
     try:
-        return relay.queue(session, city or None)
+        return relay.queue(session, city or None, include_demo=include_demo)
     except routing.RoutingError as exc:
         _routing_error(exc)
 
@@ -1481,14 +1505,16 @@ def send_desk_digest(dry_run: bool = False, session: Session = Depends(get_sessi
 
 
 @router.get("/desk")
-def desk(city: str = Query("", max_length=120), session: Session = Depends(get_session)):
+def desk(city: str = Query("", max_length=120),
+         include_demo: Optional[bool] = Query(None),
+         session: Session = Depends(get_session)):
     """The operator's day in one read: what expires, what is owed, and the one thing to do first.
 
     Composition only - the queue keeps its ordering and the receipt keeps its numbers. Read-only, so
     the desk can never become a second way to write to a lead.
     """
     try:
-        return desk_rules.today(session, city or None)
+        return desk_rules.today(session, city or None, include_demo=include_demo)
     except routing.RoutingError as exc:
         _routing_error(exc)
     except receipt_rules.ReceiptError as exc:

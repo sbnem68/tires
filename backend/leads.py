@@ -400,6 +400,66 @@ def create_lead(session: Session, payload: dict, now: Optional[datetime] = None)
     return lead, True
 
 
+def _trigger_stale_offer_taps(session: Session, lead: Lead, city_name: str) -> list[dict]:
+    """When a real request arrives for a size whose only matches are stale offers, nudge those shops.
+
+    Deduped per shop per price week so a busy afternoon sends at most one reminder per shop, and
+    strictly best-effort so a mail issue can never break lead creation.
+    """
+    package = {"buy_2": "pair", "buy_4": "set_of_4"}.get(lead.need_type)
+    if not package or not lead.tire_size:
+        return []
+    import intake as intake_rules
+    import offers as offer_rules
+
+    now = datetime.now(timezone.utc)
+    # Only nudge if no fresh public offer already matched this size in this city.
+    city = session.get(City, lead.requested_city_id)
+    if city is None:
+        return []
+    fresh_q = offer_rules.public_offers_query(city.slug, f"{lead.need_type}_tires", lead.tire_size)
+    if fresh_q is not None and session.scalars(fresh_q).first() is not None:
+        return []
+
+    shops = offer_rules.stale_matching_shops(session, city.id, package, lead.tire_size, now=now)
+    sent = []
+    week_key = offer_rules.week_start(now).isoformat()
+    for shop in shops:
+        if not shop.intake_token:
+            intake_rules.issue_token(session, shop, now=now)
+        url = intake_rules.intake_url(shop)
+        pkg_plain = offer_rules.PACKAGE_PLAIN.get(package, package)
+        body = "\n".join([
+            f"Hi {shop.name},",
+            "",
+            f"A driver in {city_name} just asked for {pkg_plain} in {lead.tire_size}.",
+            "Your price for that size wasn't shown to them because it needs this week's one-tap confirmation.",
+            "",
+            f"Tap here to confirm your current all-in price so it goes live again:\n{url}",
+            "",
+            "- Tires4Today",
+        ])
+        result = emails.send(
+            session,
+            "shop_nudge",
+            shop=shop,
+            lead_id=lead.id,
+            subject=f"Driver looking for {lead.tire_size} in {city_name} — tap to confirm your price",
+            body=body,
+            dedupe_key=f"demand-tap:{shop.id}:{week_key}",
+            now=now,
+        )
+        session.add(LeadEvent(
+            lead_id=lead.id,
+            event_type="stale_offer_tap_sent",
+            actor="system",
+            notes=f"Nudged {shop.name} to confirm stale {lead.tire_size} offer",
+            payload={"shop_id": str(shop.id), "email_id": result.get("id"), "status": result.get("status")},
+        ))
+        sent.append({"shop_id": str(shop.id), "email_id": result.get("id"), "status": result.get("status")})
+    return sent
+
+
 def notify(session: Session, lead: Lead, city_name: str) -> dict:
     """Send both messages and record the outcome. Never raises for a delivery problem."""
     need_label = NEED_LABELS.get(lead.need_type, lead.need_type)
@@ -430,8 +490,36 @@ def notify(session: Session, lead: Lead, city_name: str) -> dict:
             notes=result.get("error"),
             payload={"transport": result["transport"], "to": result["to"], "subject": result["subject"]},
         ))
+    stale_taps = []
+    try:
+        stale_taps = _trigger_stale_offer_taps(session, lead, city_name)
+    except Exception:
+        stale_taps = []
     session.commit()
-    return {"driver_confirmation": driver, "operator_alert": operator}
+    return {"driver_confirmation": driver, "operator_alert": operator, "stale_taps": stale_taps}
+
+
+def close_lead(session: Session, lead: Lead, reason: str = "", actor: str = "operator") -> dict:
+    """Dismiss or close an open/stale lead as lost with an audit event.
+
+    Refuses completed leads (which represent a billed install). Idempotent on already-lost leads.
+    """
+    if lead.status == "completed":
+        raise ValueError("Completed leads cannot be closed.")
+    cleaned = (reason or "").strip()[:200] or "Closed by operator"
+    prev = lead.status
+    lead.status = "lost"
+    lead.lost_reason = cleaned
+    session.add(LeadEvent(
+        lead_id=lead.id,
+        event_type="lead_closed",
+        actor=actor,
+        notes=cleaned,
+        payload={"previous_status": prev, "reason": cleaned},
+    ))
+    session.flush()
+    city = session.get(City, lead.requested_city_id)
+    return serialize_lead(lead, city)
 
 
 def serialize_lead(lead: Lead, city: Optional[City] = None) -> dict:

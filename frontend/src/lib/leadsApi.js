@@ -21,11 +21,22 @@ export const problemsFrom = (error) => {
 // Admin lead view (bearer token, held in memory only).
 const admin = (token) => ({ headers: { Authorization: `Bearer ${token}` } });
 
-export const adminListLeads = (token, { status = "", city = "", limit = 50 } = {}) =>
-  axios.get(`${API}/admin/leads`, { ...admin(token), params: { status, city, limit } }).then((r) => r.data);
+export const adminListLeads = (token, { status = "", city = "", limit = 50, includeDemo = null } = {}) =>
+  axios.get(`${API}/admin/leads`, {
+    ...admin(token),
+    params: {
+      status,
+      city,
+      limit,
+      ...(typeof includeDemo === "boolean" ? { include_demo: includeDemo } : {}),
+    },
+  }).then((r) => r.data);
 
 export const adminGetLead = (token, id) =>
   axios.get(`${API}/admin/leads/${id}`, admin(token)).then((r) => r.data);
+
+export const adminCloseLead = (token, id, reason = "") =>
+  axios.post(`${API}/admin/leads/${id}/close`, { reason }, admin(token)).then((r) => r.data);
 
 // The availability conversation (Checkpoint 8). Asking a shop is not promising a driver anything:
 // these four calls record who was asked, that the ask went out, and what the shop said back.

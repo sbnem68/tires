@@ -424,3 +424,15 @@ test("says nothing about email when no address is on file", async () => {
   await render();
   expect(container.querySelector('[data-testid="quote-email"]')).toBeNull();
 });
+
+test("never renders a doubled full stop after timestamps ending in p.m.", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  const checked = container.querySelector('[data-testid="quote-checked"]')?.textContent || "";
+  const email = container.querySelector('[data-testid="quote-email-line"]')?.textContent || "";
+  const expiry = container.querySelector('[data-testid="quote-expiry"]')?.textContent || "";
+  expect(checked).not.toContain("..");
+  expect(email).not.toContain("..");
+  expect(expiry).not.toContain("..");
+});
+

@@ -146,8 +146,17 @@ def public_offers(
     q = offers.public_offers_query(city, need, size, condition, max_price * 100 if max_price else None, shop, limit,
                                    tire_type=tire_type)
     if q is None:
-        return {"offers": []}
-    return {"offers": [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]}
+        return {"offers": [], "unconfirmed_match_count": 0}
+    matched = [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]
+    unconfirmed = 0
+    if not matched:
+        unconfirmed = offers.unconfirmed_offers_count(
+            session, city, need, size,
+            condition=condition,
+            max_price_cents=max_price * 100 if max_price else None,
+            tire_type=tire_type,
+        )
+    return {"offers": matched, "unconfirmed_match_count": unconfirmed}
 
 
 @router.get("/cities/{slug}/offers")

@@ -8,8 +8,14 @@ const API = BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
 const admin = (token) => ({ headers: { Authorization: `Bearer ${token}` } });
 const cityParam = (city) => (city ? { city } : {});
 
-export const adminDesk = (token, city = "") =>
-  axios.get(`${API}/admin/desk`, { ...admin(token), params: cityParam(city) }).then((r) => r.data);
+export const adminDesk = (token, city = "", includeDemo = null) =>
+  axios.get(`${API}/admin/desk`, {
+    ...admin(token),
+    params: {
+      ...cityParam(city),
+      ...(typeof includeDemo === "boolean" ? { include_demo: includeDemo } : {}),
+    },
+  }).then((r) => r.data);
 
 // The words, not a summary of them: whatever is copied here is what the shop reads, so the operator
 // never has to paraphrase a request into existence.

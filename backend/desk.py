@@ -23,9 +23,10 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def today(session: Session, city_slug: Optional[str] = None) -> dict:
+def today(session: Session, city_slug: Optional[str] = None,
+          include_demo: Optional[bool] = None) -> dict:
     """The whole day: what expires, what is owed, what the numbers add up to."""
-    queue = relay.queue(session, city_slug)
+    queue = relay.queue(session, city_slug, include_demo=include_demo)
     receipts = receipt_rules.receipts_due(session, city_slug)
 
     # What the operator would otherwise work out by hand: how much of the day is a phone call, how much
@@ -57,6 +58,7 @@ def today(session: Session, city_slug: Optional[str] = None) -> dict:
     return {
         "city": queue["city"],
         "city_slug": queue["city_slug"],
+        "include_demo": queue["include_demo"],
         "checked_at": _now().isoformat(),
         "headline": headline,
         "counts": {**queue["counts"], "receipts_due": due,
