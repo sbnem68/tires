@@ -207,11 +207,25 @@ def _email_health(session: Session, moment: datetime) -> dict:
     # `email_settings.serialize` answers flat: `transport` is the effective transport and `delivers`
     # is whether it can actually put a message on the wire. There is no nested "effective" object.
     transport = settings_view.get("transport")
+    configured = bool(settings_view.get("configured"))
     can_deliver = bool(settings_view.get("delivers"))
+    last_test_ok = settings_view.get("last_test_ok")
+    last_test_error = settings_view.get("last_test_error")
+    if can_deliver:
+        reason = None
+    elif configured and last_test_ok is False:
+        reason = f"email transport {transport} failed last send ({last_test_error or 'error'})"
+    elif configured:
+        reason = f"email transport {transport} is configured but not yet verified by a successful send"
+    else:
+        reason = f"email transport is {transport} and cannot deliver"
     return {
         "transport": transport,
+        "configured": configured,
         "can_deliver": can_deliver,
-        "reason": None if can_deliver else f"email transport is {transport} and cannot deliver",
+        "last_test_ok": last_test_ok,
+        "last_test_error": last_test_error,
+        "reason": reason,
         "last_24h": {
             "sent": counts.get("sent", 0),
             "held": counts.get("held", 0),

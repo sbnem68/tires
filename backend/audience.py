@@ -710,7 +710,22 @@ def send_rack_drop(
             f"Unsubscribe in one click: {unsub}",
         ]
         subject = f"Just verified in {city.name}: {primary_size} tires{for_car}"
-        outcome = _send_with_list_unsubscribe(sub.email, subject, "\n".join(lines), unsub)
+        import emails as email_rules
+
+        outcome = email_rules.send(
+            session,
+            "driver_rack_drop",
+            to=sub.email,
+            shop=shop,
+            subject=subject,
+            body="\n".join(lines),
+            dedupe_key=dedupe_key,
+            headers={
+                "List-Unsubscribe": f"<{unsub}>",
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            },
+            now=moment,
+        )
         status = "sent" if outcome["ok"] else ("held" if outcome["transport"] == "none" else "failed")
         session.add(
             AudienceCampaignSend(

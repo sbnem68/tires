@@ -446,3 +446,42 @@ def test_a_held_message_does_not_permanently_block_a_later_send(session, monkeyp
                        dedupe_key=f"shop:{shop.id}:welcome")
     assert sent["deduped"] is False and sent["status"] == "sent"
     assert len([r for r in rows(session) if r.kind == "shop_welcome"]) == 2
+
+
+# --------------------------------------------------------------------------- driver & per-lead trail
+
+def test_driver_and_lead_emails_are_recorded_and_filterable_by_lead_id(client, session, monkeypatch):
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    shop = make_shop(session)
+    lead = make_lead(session)
+
+    res = emails.send(
+        session, "driver_confirmation", to=lead.email, shop=shop, lead_id=lead.id,
+        subject="Your Tires4Today request has been received", body="We received it.",
+    )
+    assert res["ok"] is True
+    session.flush()
+
+    listed = client.get(f"/api/admin/emails?lead_id={lead.id}", headers=ADMIN)
+    assert listed.status_code == 200, listed.text
+    messages = listed.json()["messages"]
+    assert len(messages) == 1
+    assert messages[0]["kind"] == "driver_confirmation"
+    assert messages[0]["audience"] == "driver"
+    assert messages[0]["lead_id"] == str(lead.id)
+    assert messages[0]["to"] == lead.email
+
+
+def test_driver_email_without_address_never_falls_back_to_shop_email(session, monkeypatch):
+    """Only `audience == 'shop'` may fall back to `shop.email`; driver messages must skip instead."""
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    shop = make_shop(session, email="shop@example.com")
+    lead = make_lead(session, email=None)
+
+    res = emails.send(
+        session, "driver_quote", to="", shop=shop, lead_id=lead.id,
+        subject="Your quote", body="Quote body",
+    )
+    assert res["ok"] is False and res["status"] == "skipped"
+    assert res["to"] == ""
+    assert notifications.OUTBOX == []

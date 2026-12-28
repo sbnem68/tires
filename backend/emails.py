@@ -22,6 +22,7 @@ The transport itself stays in `notifications`: `smtp` when configured, `console`
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
@@ -100,6 +101,51 @@ KINDS: dict[str, dict] = {
         "label": "New inbound shop application",
         "about": "Sent to the desk when a shop from any location asks to join via /for-shops.",
     },
+    "driver_confirmation": {
+        "audience": "driver",
+        "label": "Request confirmation to driver",
+        "about": "Sent to a driver right after they submit a Tire Match request.",
+    },
+    "driver_quote": {
+        "audience": "driver",
+        "label": "Quote link to driver",
+        "about": "Sent to a driver with their confirmed all-in price and acceptance link.",
+    },
+    "driver_release": {
+        "audience": "driver",
+        "label": "Booking directions to driver",
+        "about": "Sent at booking with the shop name, street address, phone, time, and Arrival Code.",
+    },
+    "shop_booking": {
+        "audience": "shop",
+        "label": "Booked visit notice to shop",
+        "about": "Sent at booking with the set, price, appointment time, and Arrival Code (zero driver PII).",
+    },
+    "admin_recheck": {
+        "audience": "admin",
+        "label": "Driver re-check alert to desk",
+        "about": "Sent to the desk when a driver taps 'check this price again' on an aged quote.",
+    },
+    "driver_checkin": {
+        "audience": "driver",
+        "label": "24h post-visit check-in",
+        "about": "Sent 24 hours after release so the driver can confirm the quoted price was honoured.",
+    },
+    "admin_checkin_alert": {
+        "audience": "admin",
+        "label": "Post-visit discrepancy alert to desk",
+        "about": "Sent to the desk when a driver reports an unreported install or a counter price change.",
+    },
+    "driver_rack_drop": {
+        "audience": "driver",
+        "label": "Rack Drop alert to opted-in driver",
+        "about": "Sent to CASL-opted-in drivers when a local partner shop posts matching sizes.",
+    },
+    "prospect_pitch": {
+        "audience": "shop",
+        "label": "Outreach pitch to prospective shop",
+        "about": "Honest local-demand outreach sent from the prospect call list.",
+    },
 }
 
 
@@ -154,10 +200,11 @@ def shop_recipient(shop: Shop) -> Optional[str]:
 
 # --------------------------------------------------------------------------- the one send
 
-def _record(session: Session, *, kind: str, audience: str, shop_id, to_address: str,
+def _record(session: Session, *, kind: str, audience: str, shop_id, lead_id, to_address: str,
             subject: str, body: str, dedupe_key: Optional[str]) -> EmailMessage:
-    row = EmailMessage(kind=kind, audience=audience, shop_id=shop_id, to_address=to_address,
-                       subject=subject, body=body, status="held", dedupe_key=dedupe_key)
+    row = EmailMessage(kind=kind, audience=audience, shop_id=shop_id, lead_id=lead_id,
+                       to_address=to_address, subject=subject, body=body, status="held",
+                       dedupe_key=dedupe_key)
     session.add(row)
     session.flush()
     return row
@@ -171,9 +218,36 @@ def _existing(session: Session, kind: str, dedupe_key: Optional[str]) -> Optiona
     ).first()
 
 
+def _apply_transport_result(session: Session, row: EmailMessage, result: dict,
+                            now: Optional[datetime] = None) -> dict:
+    import email_settings
+
+    transport = result.get("transport")
+    if result.get("ok"):
+        row.status = "sent"
+        row.sent_at = now or datetime.now(timezone.utc)
+        row.error = None
+    elif transport == "none":
+        # Not a failure: there is no mailbox configured, so the words are kept for the day there is.
+        row.status = "held"
+        row.error = "no transport configured"
+    else:
+        row.status = "failed"
+        row.error = (result.get("error") or "delivery failed")[:200]
+    row.transport = transport
+    session.flush()
+    if transport in notifications.REAL_TRANSPORTS:
+        email_settings.note_delivery_outcome(
+            session, ok=bool(result.get("ok")), error=row.error, transport=transport
+        )
+    return {"id": str(row.id), "ok": row.status == "sent", "deduped": False, "status": row.status,
+            "transport": transport, "to": row.to_address, "subject": row.subject,
+            "kind": row.kind, "error": row.error}
+
+
 def send(session: Session, kind: str, *, subject: str, body: str, to: Optional[str] = None,
-         shop: Optional[Shop] = None, dedupe_key: Optional[str] = None,
-         now: Optional[datetime] = None) -> dict:
+         shop: Optional[Shop] = None, lead_id=None, dedupe_key: Optional[str] = None,
+         headers: Optional[dict[str, str]] = None, now: Optional[datetime] = None) -> dict:
     """Compose nothing, deliver one message, and record what happened.
 
     `to` wins when given, because a digest goes to several people at once; otherwise the shop's own
@@ -184,54 +258,117 @@ def send(session: Session, kind: str, *, subject: str, body: str, to: Optional[s
     if spec is None:
         raise EmailError(f"Unknown email kind: {kind}", 500)
     audience = spec["audience"]
-    recipient = (to or "").strip() or (shop_recipient(shop) if shop is not None else None)
+    recipient = (to or "").strip() or (shop_recipient(shop) if (shop is not None and audience == "shop") else None)
 
     duplicate = _existing(session, kind, dedupe_key)
     if duplicate is not None:
         current_transport = notifications.transport_name()
-        # A message that actually went out on the current transport (or on real SMTP) is a true
-        # duplicate. A prior attempt that was held/failed/skipped, or logged only to console before
-        # SMTP was turned on, must not permanently block delivery: keep the old row for the audit
-        # trail, release its dedupe key, and send cleanly.
+        # A message that actually went out on a real transport (or on the current non-real transport)
+        # is a true duplicate. A prior attempt that was held/failed/skipped, or logged only to console
+        # before a real transport was turned on, must not permanently block delivery.
         blocks = duplicate.status == "sent" and (
-            duplicate.transport == "smtp" or current_transport != "smtp"
+            duplicate.transport in notifications.REAL_TRANSPORTS
+            or current_transport not in notifications.REAL_TRANSPORTS
         )
         if blocks:
             return {"id": str(duplicate.id), "ok": duplicate.status == "sent", "deduped": True,
                     "status": duplicate.status, "transport": duplicate.transport,
-                    "to": duplicate.to_address, "kind": kind, "error": duplicate.error}
+                    "to": duplicate.to_address, "subject": duplicate.subject,
+                    "kind": kind, "error": duplicate.error}
         duplicate.dedupe_key = None
         session.flush()
 
     if not recipient:
         row = _record(session, kind=kind, audience=audience,
-                      shop_id=shop.id if shop is not None else None, to_address="",
-                      subject=subject, body=body, dedupe_key=dedupe_key)
+                      shop_id=shop.id if shop is not None else None, lead_id=lead_id,
+                      to_address="", subject=subject, body=body, dedupe_key=dedupe_key)
         row.status = "skipped"
         row.error = "no email address on file"
         session.flush()
         return {"id": str(row.id), "ok": False, "deduped": False, "status": "skipped",
-                "transport": None, "to": "", "kind": kind, "error": row.error}
+                "transport": notifications.transport_name(), "to": "", "subject": subject,
+                "kind": kind, "error": row.error}
 
     row = _record(session, kind=kind, audience=audience,
-                  shop_id=shop.id if shop is not None else None, to_address=recipient,
-                  subject=subject, body=body, dedupe_key=dedupe_key)
-    result = notifications._send(recipient, subject, body)
-    transport = result.get("transport")
-    if result.get("ok"):
-        row.status = "sent"
-        row.sent_at = now or datetime.now(timezone.utc)
-    elif transport == "none":
-        # Not a failure: there is no mailbox configured, so the words are kept for the day there is.
-        row.status = "held"
-        row.error = "no transport configured"
-    else:
-        row.status = "failed"
-        row.error = (result.get("error") or "delivery failed")[:200]
-    row.transport = transport
-    session.flush()
-    return {"id": str(row.id), "ok": row.status == "sent", "deduped": False, "status": row.status,
-            "transport": transport, "to": recipient, "kind": kind, "error": row.error}
+                  shop_id=shop.id if shop is not None else None, lead_id=lead_id,
+                  to_address=recipient, subject=subject, body=body, dedupe_key=dedupe_key)
+    result = notifications._send(recipient, subject, body, headers=headers)
+    return _apply_transport_result(session, row, result, now=now)
+
+
+def send_many_concurrent(session: Session, messages: list[dict],
+                         now: Optional[datetime] = None) -> list[dict]:
+    """Send 2+ independent messages concurrently when on a real network transport, and record all rows.
+
+    Used at booking release so the driver directions and shop booking notice never pay sequential
+    network timeouts back to back. On non-network transports (`console`, `none`), runs inline in order
+    so test outboxes remain deterministic.
+    """
+    if len(messages) <= 1 or notifications.transport_name() not in notifications.REAL_TRANSPORTS:
+        return [send(session, **item, now=now) for item in messages]
+
+    prepared: list[tuple[Optional[EmailMessage], Optional[dict], Optional[dict]]] = []
+    for item in messages:
+        kind = item["kind"]
+        spec = KINDS.get(kind)
+        if spec is None:
+            raise EmailError(f"Unknown email kind: {kind}", 500)
+        shop = item.get("shop")
+        recipient = (item.get("to") or "").strip() or (shop_recipient(shop) if (shop is not None and spec["audience"] == "shop") else None)
+        if not recipient:
+            row = _record(
+                session, kind=kind, audience=spec["audience"],
+                shop_id=shop.id if shop is not None else None, lead_id=item.get("lead_id"),
+                to_address="", subject=item["subject"], body=item["body"],
+                dedupe_key=item.get("dedupe_key"),
+            )
+            row.status = "skipped"
+            row.error = "no email address on file"
+            session.flush()
+            prepared.append((None, {
+                "id": str(row.id), "ok": False, "deduped": False, "status": "skipped",
+                "transport": notifications.transport_name(), "to": "", "subject": item["subject"],
+                "kind": kind, "error": row.error,
+            }, None))
+            continue
+        row = _record(
+            session, kind=kind, audience=spec["audience"],
+            shop_id=shop.id if shop is not None else None, lead_id=item.get("lead_id"),
+            to_address=recipient, subject=item["subject"], body=item["body"],
+            dedupe_key=item.get("dedupe_key"),
+        )
+        prepared.append((row, None, {
+            "to_address": recipient,
+            "subject": item["subject"],
+            "body": item["body"],
+            "headers": item.get("headers"),
+        }))
+
+    to_dispatch = [(idx, payload) for idx, (_row, _done, payload) in enumerate(prepared) if payload is not None]
+    outcomes: dict[int, dict] = {}
+    if to_dispatch:
+        with ThreadPoolExecutor(max_workers=min(4, len(to_dispatch))) as pool:
+            futures = {
+                idx: pool.submit(
+                    notifications._send,
+                    payload["to_address"],
+                    payload["subject"],
+                    payload["body"],
+                    payload.get("headers"),
+                )
+                for idx, payload in to_dispatch
+            }
+            for idx, fut in futures.items():
+                outcomes[idx] = fut.result()
+
+    results: list[dict] = []
+    for idx, (row, done, _payload) in enumerate(prepared):
+        if done is not None:
+            results.append(done)
+        else:
+            assert row is not None
+            results.append(_apply_transport_result(session, row, outcomes[idx], now=now))
+    return results
 
 
 def _money_plain(cents: int) -> str:
@@ -445,10 +582,12 @@ def admin_request(session: Session, lead: Lead, city_name: str, need_label: str,
     body = notifications.operator_alert_text(lead, city_name, need_label)
     subject = f"New Tire Match request — {lead.first_name or 'no name given'}, {city_name}"
     recipients = admin_recipients(session)
-    results = [send(session, "admin_request", to=address, subject=subject, body=body, now=now)
+    results = [send(session, "admin_request", to=address, lead_id=lead.id,
+                    subject=subject, body=body, now=now)
                for address in recipients]
     if not results:
-        results = [send(session, "admin_request", subject=subject, body=body, now=now)]
+        results = [send(session, "admin_request", lead_id=lead.id,
+                        subject=subject, body=body, now=now)]
     return {"ok": any(r["ok"] for r in results), "transport": results[0]["transport"],
             "to": ", ".join(r["to"] for r in results if r["to"]), "subject": subject,
             "recipients": len(results), "results": results}
@@ -571,11 +710,12 @@ def serialize(row: EmailMessage) -> dict:
         "label": KINDS.get(row.kind, {}).get("label", row.kind),
         "audience": row.audience,
         "shop_id": str(row.shop_id) if row.shop_id else None,
+        "lead_id": str(row.lead_id) if row.lead_id else None,
         "to": row.to_address,
         "subject": row.subject,
         "status": row.status,
         "transport": row.transport,
-        "delivered": row.transport == "smtp" and row.status == "sent",
+        "delivered": row.transport in notifications.REAL_TRANSPORTS and row.status == "sent",
         "error": row.error,
         "body": row.body,
         "created_at": row.created_at.isoformat() if row.created_at else None,
@@ -584,7 +724,10 @@ def serialize(row: EmailMessage) -> dict:
 
 
 def recent(session: Session, limit: int = 50, kind: Optional[str] = None,
-           status: Optional[str] = None, shop_id=None, audience: Optional[str] = None) -> dict:
+           status: Optional[str] = None, shop_id=None, audience: Optional[str] = None,
+           lead_id=None) -> dict:
+    import email_settings
+
     query = select(EmailMessage).order_by(EmailMessage.created_at.desc()).limit(min(limit, 200))
     if kind:
         query = query.where(EmailMessage.kind == kind)
@@ -594,12 +737,15 @@ def recent(session: Session, limit: int = 50, kind: Optional[str] = None,
         query = query.where(EmailMessage.audience == audience)
     if shop_id is not None:
         query = query.where(EmailMessage.shop_id == shop_id)
+    if lead_id is not None:
+        query = query.where(EmailMessage.lead_id == lead_id)
     rows = session.scalars(query).all()
     return {
         "messages": [serialize(row) for row in rows],
         "kinds": [{"kind": key, **spec} for key, spec in KINDS.items()],
-        # The honest headline: SMTP is the only transport that reaches an inbox, so a desk reading this
-        # page needs to know at a glance whether the numbers above are deliveries or intentions.
+        # Tied to a verified real send, not merely saved settings, so the desk never reads "live"
+        # while every outbound message is failing on the wire.
         "transport": notifications.transport_name(),
-        "delivers": notifications.transport_name() == "smtp",
+        "configured": email_settings.is_configured(),
+        "delivers": email_settings.can_deliver(),
     }

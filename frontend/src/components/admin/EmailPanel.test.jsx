@@ -123,3 +123,27 @@ test("a second tap the same day reports the digest already went", async () => {
 
   expect(text()).toContain("already gone");
 });
+
+
+test("filtering by driver queries only driver emails", async () => {
+  axios.get.mockResolvedValueOnce({ data: wire() });
+  await render();
+  axios.get.mockResolvedValueOnce({
+    data: wire({
+      messages: [{
+        id: "m2", kind: "driver_quote", label: "Quote link to driver", audience: "driver",
+        to: "driver@example.com", subject: "Your quote", body: "Price $520", status: "sent",
+        transport: "resend", delivered: true, error: null, created_at: "2026-12-09T14:05:00+00:00",
+      }],
+      transport: "resend",
+      configured: true,
+      delivers: true,
+    }),
+  });
+  await click("email-filter-driver");
+  expect(axios.get).toHaveBeenLastCalledWith("/api/admin/emails", {
+    headers: { Authorization: `Bearer ${token}` },
+    params: { limit: 10, audience: "driver" },
+  });
+  expect(text()).toContain("Quote link to driver");
+});

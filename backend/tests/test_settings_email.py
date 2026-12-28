@@ -49,10 +49,13 @@ def client(session, monkeypatch):
     monkeypatch.setenv("APP_ENV", "staging")
     monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
     for name in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_USE_TLS",
+                 "RESEND_API_KEY", "POSTMARK_SERVER_TOKEN",
                  "EMAIL_FROM", "EMAIL_REPLY_TO", "OPERATOR_ALERT_EMAIL", "PUBLIC_APP_URL"):
         monkeypatch.delenv(name, raising=False)
     email_settings._cache = {}
     email_settings._loaded_at = 0.0
+    email_settings._env_verified_ok = None
+    email_settings._env_verified_error = None
     notifications.reset_outbox()
     server.app.dependency_overrides[get_session] = lambda: session
     try:
@@ -61,6 +64,8 @@ def client(session, monkeypatch):
         server.app.dependency_overrides.clear()
         email_settings._cache = {}
         email_settings._loaded_at = 0.0
+        email_settings._env_verified_ok = None
+        email_settings._env_verified_error = None
         notifications.reset_outbox()
 
 
@@ -108,7 +113,9 @@ def test_saving_the_mailbox_changes_how_the_next_message_leaves(client, session)
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["transport"] == "smtp"
-    assert body["delivers"] is True
+    assert body["configured"] is True
+    # Saving credentials alone proves intent, not egress: delivers stays False until a real send passes.
+    assert body["delivers"] is False
     assert body["has_password"] is True
     assert body["fields"]["smtp_host"]["source"] == "saved"
     assert body["fields"]["public_app_url"]["value"] == "https://t4.up.railway.app"
@@ -272,7 +279,8 @@ def test_picking_a_provider_fills_values_that_save_and_deliver(client, session):
     }
     response = client.put("/api/admin/settings/email", json=payload, headers=ADMIN)
     assert response.status_code == 200, response.text
-    assert response.json()["delivers"] is True
+    assert response.json()["configured"] is True
+    assert response.json()["delivers"] is False
     row = session.get(EmailSettings, 1)
     assert row.smtp_host == "smtp.resend.com" and row.smtp_port == 587 and row.smtp_use_tls is True
     assert notifications.transport_name() == "smtp"
@@ -280,40 +288,158 @@ def test_picking_a_provider_fills_values_that_save_and_deliver(client, session):
 
 # --------------------------------------------------------------------------- saying it out loud
 
-def test_the_health_probe_says_whether_mail_can_leave(client):
+def test_the_health_probe_says_whether_mail_can_leave(client, monkeypatch):
     """A deployment that records every message and sends none is a state the outside can now see.
 
-    The probe is public, so it says only the transport's name and a boolean - never a host, an address
-    or anything that could be replayed.
+    The probe is public, so it says only the transport's name and booleans - never a host, an address
+    or anything that could be replayed. Saving a host and password sets `configured: True`, while
+    `delivers: True` requires a real send to succeed on that mailbox.
     """
     before = client.get("/api/health").json()["email"]
-    assert before == {"transport": "console", "delivers": False}
+    assert before == {"transport": "console", "configured": False, "delivers": False}
 
     client.put("/api/admin/settings/email", json=MAILBOX, headers=ADMIN)
+    unverified = client.get("/api/health").json()
+    assert unverified["status"] == "ok"
+    assert unverified["email"] == {"transport": "smtp", "configured": True, "delivers": False}
+
+    # Proving a real send flips `delivers` to True across settings and /api/health.
+    monkeypatch.setattr(
+        notifications, "_send",
+        lambda to, subject, body, headers=None: {
+            "to": to, "subject": subject, "transport": "smtp", "ok": True, "error": None
+        },
+    )
+    tested = client.post("/api/admin/settings/email/test", json={"to": "sam@tires4today.ca"}, headers=ADMIN)
+    assert tested.status_code == 200 and tested.json()["settings"]["delivers"] is True
     after = client.get("/api/health").json()
-    assert after["status"] == "ok"
-    assert after["email"] == {"transport": "smtp", "delivers": True}
+    assert after["email"] == {"transport": "smtp", "configured": True, "delivers": True}
     for leaked in ("smtp.postmarkapp.com", "s3cret-token", "sam@tires4today.ca"):
         assert leaked not in str(after)
 
 
 # --------------------------------------------------------------------------- a host is not delivery
 
-def test_a_host_without_a_password_says_it_cannot_deliver(client):
-    """The page and the probe must give the same answer about the same mailbox.
-
-    `transport: auto` with a host saved already answers `smtp`, so before this test the health probe
-    said `delivers: true` for a mailbox with no password while the screen said "nothing can leave yet".
-    """
+def test_a_host_without_a_password_says_it_cannot_deliver(client, monkeypatch):
+    """Saved credentials without a passing send are `configured` but never `delivers`, and changing
+    the mailbox resets verification until a fresh send succeeds."""
     client.put("/api/admin/settings/email",
                json={**MAILBOX, "smtp_password": "", "clear_password": True}, headers=ADMIN)
     state = client.get("/api/admin/settings/email", headers=ADMIN).json()
     assert state["transport"] == "smtp"
     assert state["has_password"] is False
+    assert state["configured"] is False
     assert state["delivers"] is False
-    assert client.get("/api/health").json()["email"] == {"transport": "smtp", "delivers": False}
+    assert client.get("/api/health").json()["email"] == {
+        "transport": "smtp", "configured": False, "delivers": False
+    }
 
-    # A password is the other half, and it flips both answers together.
+    # Adding the password marks it configured, still unverified until a send passes.
     client.put("/api/admin/settings/email", json=MAILBOX, headers=ADMIN)
-    assert client.get("/api/admin/settings/email", headers=ADMIN).json()["delivers"] is True
-    assert client.get("/api/health").json()["email"] == {"transport": "smtp", "delivers": True}
+    assert client.get("/api/admin/settings/email", headers=ADMIN).json()["configured"] is True
+    assert client.get("/api/admin/settings/email", headers=ADMIN).json()["delivers"] is False
+
+    monkeypatch.setattr(
+        notifications, "_send",
+        lambda to, subject, body, headers=None: {
+            "to": to, "subject": subject, "transport": "smtp", "ok": True, "error": None
+        },
+    )
+    client.post("/api/admin/settings/email/test", json={"to": "sam@tires4today.ca"}, headers=ADMIN)
+    assert client.get("/api/health").json()["email"]["delivers"] is True
+
+    # Editing the host invalidates prior verification so stale proof never vouches for new settings.
+    client.put("/api/admin/settings/email", json={**MAILBOX, "smtp_host": "smtp.mailgun.org"}, headers=ADMIN)
+    assert client.get("/api/admin/settings/email", headers=ADMIN).json()["delivers"] is False
+
+
+def test_https_resend_and_postmark_transports_deliver_over_443_and_verify_health(client, monkeypatch):
+    """HTTPS API transports (Resend and Postmark) bypass blocked SMTP ports and prove delivery."""
+    calls = []
+
+    class FakeResp:
+        def __init__(self, status_code=200, payload=None):
+            self.status_code = status_code
+            self._payload = payload or {"id": "msg_123"}
+            self.text = str(self._payload)
+
+        def json(self):
+            return self._payload
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+        return FakeResp(200)
+
+    import httpx
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    # Resend HTTPS API
+    saved = client.put("/api/admin/settings/email", json={
+        "transport": "resend",
+        "smtp_password": "re_live_secret_key",
+        "email_from": "Tires4Today <desk@tires4today.ca>",
+        "email_reply_to": "sam@tires4today.ca",
+        "desk_email": "sam@tires4today.ca",
+    }, headers=ADMIN)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["transport"] == "resend"
+    assert saved.json()["configured"] is True
+    assert saved.json()["delivers"] is False
+
+    test_res = client.post("/api/admin/settings/email/test", json={"to": "sam@tires4today.ca"}, headers=ADMIN)
+    assert test_res.status_code == 200, test_res.text
+    assert test_res.json()["result"]["ok"] is True
+    assert test_res.json()["settings"]["delivers"] is True
+    assert calls[-1]["url"] == "https://api.resend.com/emails"
+    assert calls[-1]["headers"]["Authorization"] == "Bearer re_live_secret_key"
+    assert calls[-1]["json"]["to"] == ["sam@tires4today.ca"]
+    assert client.get("/api/health").json()["email"] == {
+        "transport": "resend", "configured": True, "delivers": True
+    }
+
+    # Postmark HTTPS API
+    pm_saved = client.put("/api/admin/settings/email", json={
+        "transport": "postmark",
+        "smtp_password": "pm_server_token_123",
+        "email_from": "Tires4Today <desk@tires4today.ca>",
+        "desk_email": "sam@tires4today.ca",
+    }, headers=ADMIN)
+    assert pm_saved.status_code == 200 and pm_saved.json()["delivers"] is False
+    pm_test = client.post("/api/admin/settings/email/test", json={"to": "sam@tires4today.ca"}, headers=ADMIN)
+    assert pm_test.status_code == 200 and pm_test.json()["settings"]["delivers"] is True
+    assert calls[-1]["url"] == "https://api.postmarkapp.com/email"
+    assert calls[-1]["headers"]["X-Postmark-Server-Token"] == "pm_server_token_123"
+
+
+def test_smtp_port_465_uses_implicit_ssl_instead_of_plain_starttls(client, monkeypatch):
+    """Port 465 speaks implicit TLS from byte 0; plain smtplib.SMTP hangs until timeout."""
+    import smtplib
+
+    used = []
+
+    class FakeSSL:
+        def __init__(self, host, port, timeout=None):
+            used.append(("SMTP_SSL", host, port, timeout))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def starttls(self):
+            raise AssertionError("starttls must never be called on implicit SSL port 465")
+
+        def login(self, user, password):
+            used.append(("login", user))
+
+        def send_message(self, message):
+            used.append(("send", message["To"]))
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSSL)
+    client.put("/api/admin/settings/email", json={
+        **MAILBOX, "smtp_port": 465, "smtp_use_tls": True,
+    }, headers=ADMIN)
+    res = client.post("/api/admin/settings/email/test", json={"to": "sam@tires4today.ca"}, headers=ADMIN)
+    assert res.status_code == 200 and res.json()["result"]["ok"] is True
+    assert used[0][0] == "SMTP_SSL" and used[0][2] == 465

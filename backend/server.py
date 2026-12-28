@@ -53,9 +53,13 @@ def _email_readiness() -> dict:
     A configuration that cannot be read must not fail a liveness check, so it degrades to `unknown`.
     """
     try:
-        return {"transport": notifications.transport_name(), "delivers": email_settings.can_deliver()}
+        return {
+            "transport": notifications.transport_name(),
+            "configured": email_settings.is_configured(),
+            "delivers": email_settings.can_deliver(),
+        }
     except Exception:  # noqa: BLE001 - a health check reports, it does not raise
-        return {"transport": "unknown", "delivers": False}
+        return {"transport": "unknown", "configured": False, "delivers": False}
 
 
 @api.get("/system/architecture")

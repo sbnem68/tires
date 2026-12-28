@@ -28,19 +28,30 @@ const STATUS_WORDS = {
   skipped: "no address",
 };
 
+const AUDIENCES = [
+  { key: "", label: "All" },
+  { key: "driver", label: "Driver" },
+  { key: "shop", label: "Shop" },
+  { key: "admin", label: "Desk" },
+];
+
 export default function EmailPanel({ token }) {
   const [wire, setWire] = useState(null);
+  const [audience, setAudience] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (selectedAudience = audience) => {
     if (!token || typeof adminEmails !== "function") return;
     try {
-      setWire(await adminEmails(token, 10));
+      const data = selectedAudience
+        ? await adminEmails(token, 10, { audience: selectedAudience })
+        : await adminEmails(token, 10);
+      setWire(data);
     } catch (error) {
       setNotice(error?.response?.data?.detail || "Could not read the email record.");
     }
-  }, [token]);
+  }, [token, audience]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -74,9 +85,27 @@ export default function EmailPanel({ token }) {
         <span className="text-xs text-muted-foreground">Exact outbound log · read-only</span>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Every shop email and desk alert, with the exact words. Nothing here resends: a shop that says it
-        never arrived can be checked, not guessed at.
+        Every driver, shop, and desk email, with the exact words. Nothing here resends: whether a driver
+        or shop heard from us can be checked from one place, not guessed at.
       </p>
+
+      <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Filter emails by audience">
+        {AUDIENCES.map((item) => (
+          <button
+            key={item.key || "all"}
+            type="button"
+            onClick={() => setAudience(item.key)}
+            className={`t4t-focus rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+              audience === item.key
+                ? "border-foreground bg-foreground text-background"
+                : "bg-background text-muted-foreground hover:border-foreground"
+            }`}
+            data-testid={`email-filter-${item.key || "all"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
       {wire && !wire.delivers ? (
         <div
@@ -84,11 +113,12 @@ export default function EmailPanel({ token }) {
           data-testid="email-transport-warning"
         >
           <span>
-            Email is not connected on this deployment ({wire.transport}). Messages are recorded in full but
-            nothing leaves the server yet.
+            {wire.configured
+              ? `Email transport (${wire.transport}) is configured but not verified by a successful send yet.`
+              : `Email is not connected on this deployment (${wire.transport}). Messages are recorded in full but nothing leaves the server yet.`}
           </span>
           <a href="/admin/settings" className="shrink-0 font-semibold underline">
-            Connect mailbox
+            {wire.configured ? "Verify mailbox" : "Connect mailbox"}
           </a>
         </div>
       ) : null}

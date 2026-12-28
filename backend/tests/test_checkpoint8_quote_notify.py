@@ -229,3 +229,33 @@ def test_quote_text_calls_the_time_the_shops_not_the_drivers(session):
         lead, quote, "Ottawa", "America/Toronto")
     assert "Time the shop offered:" in body
     assert "asked for" not in body
+
+
+def test_admin_quote_state_includes_the_live_link_and_records_manual_copy_without_token(client, session):
+    lead, shop, quote = make_lead_and_quote(session)
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+
+    state = client.get(f"/api/admin/leads/{lead.id}/quote", headers=headers)
+    assert state.status_code == 200, state.text
+    assert state.json()["link"].endswith(f"/q/{quote.public_token}")
+
+    copied = client.post(
+        f"/api/admin/quotes/{quote.id}/copied",
+        json={"note": "fallback after mail failure"},
+        headers=headers,
+    )
+    assert copied.status_code == 200, copied.text
+    assert copied.json()["recorded"] is True
+    assert copied.json()["link"].endswith(f"/q/{quote.public_token}")
+
+    ev = session.query(LeadEvent).filter_by(lead_id=lead.id, event_type="quote_link_copied").one()
+    assert ev.actor == "shared token"
+    assert ev.payload["channel"] == "manual_copy"
+    assert quote.public_token not in str(ev.payload)
+
+
+def test_expired_quote_cannot_be_marked_copied(client, session):
+    lead, shop, quote = make_lead_and_quote(session, hours=-1)
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    res = client.post(f"/api/admin/quotes/{quote.id}/copied", json={}, headers=headers)
+    assert res.status_code == 409

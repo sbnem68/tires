@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminGetVisit, adminRecordVisit,
-  adminSendQuoteLink,
+  adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminGetVisit,
+  adminMarkQuoteLinkCopied, adminRecordVisit, adminSendQuoteLink,
 } from "@/lib/leadsApi";
 
 const msg = (error) => {
@@ -38,10 +38,13 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   const [state, setState] = useState(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState("");
   const [price, setPrice] = useState("");
   const [appointment, setAppointment] = useState("");
   const [note, setNote] = useState("");
   const [delivery, setDelivery] = useState(null);
+  const [sentLink, setSentLink] = useState("");
+  const [copiedNotice, setCopiedNotice] = useState("");
   const [visit, setVisit] = useState(null);
   const [visitNote, setVisitNote] = useState("");
 
@@ -71,17 +74,24 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
 
   useEffect(() => { load(); }, [load]);
 
-  const run = async (fn) => {
+  const run = async (fn, name = "") => {
     setBusy(true);
+    setAction(name);
     setNotice("");
     try {
       await fn();
       await load();
       onChanged?.();
     } catch (error) {
-      setNotice(msg(error));
+      const errText = msg(error);
+      // Reload state even on refusal (e.g., 409 "This lead is booked." after a retry or slow send)
+      // so the header badge and buttons never stay stuck on stale pre-booking state.
+      await load();
+      onChanged?.();
+      setNotice(errText);
     } finally {
       setBusy(false);
+      setAction("");
     }
   };
 
@@ -103,25 +113,63 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   const sendLink = () => run(async () => {
     const result = await adminSendQuoteLink(token, current.id);
     setDelivery(result?.delivery || null);
-  });
+    if (result?.link) setSentLink(result.link);
+  }, "sendLink");
+
+  const copyQuoteLink = async () => {
+    const url = sentLink || state?.link || "";
+    if (!url) return;
+    setCopiedNotice("");
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      }
+      setCopiedNotice("Quote link copied — send only to this driver's own channel.");
+    } catch {
+      setCopiedNotice("Select and copy the link above — send only to this driver's own channel.");
+    }
+    if (current?.id && typeof adminMarkQuoteLinkCopied === "function") {
+      try {
+        await adminMarkQuoteLinkCopied(token, current.id, {
+          note: delivery && !delivery.ok ? `fallback after mail failure: ${delivery.error || "failed"}` : "",
+        });
+      } catch {
+        // Copying already worked; never block the operator if the audit ping fails.
+      }
+    }
+  };
 
   if (!token) return null;
   const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";
   const current = state?.current_quote;
-  const booked = state?.lead_status === "booked";
+  const completed = state?.lead_status === "completed";
+  const booked = state?.lead_status === "booked" || completed;
+  const readyToBook = Boolean(state && !booked && state.can_book);
+  const quoteLink = sentLink || state?.link || "";
+  const effectiveQuoteDelivery = delivery || state?.last_quote_delivery || null;
+  const quoteMailFailed = Boolean(effectiveQuoteDelivery && !effectiveQuoteDelivery.ok);
+  const releaseDelivery = state?.release_delivery || null;
 
   return (
     <section className="mt-5 rounded-xl border p-4" data-testid="admin-quote">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-base font-bold">Quote and booking</h3>
-        {booked ? (
+        {!state ? (
+          <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="admin-quote-loading">
+            Checking…
+          </span>
+        ) : booked ? (
           <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold" data-testid="admin-quote-booked">
-            {state?.released_at ? "Released" : "Booked"} {current?.appointment_at ? when(current.appointment_at) : ""}
+            {completed ? "Completed" : state?.released_at ? "Released" : "Booked"} {current?.appointment_at ? when(current.appointment_at) : ""}
             {state?.arrival_reference ? ` · ${state.arrival_reference}` : ""}
+          </span>
+        ) : readyToBook ? (
+          <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900" data-testid="admin-quote-ready">
+            Ready to book
           </span>
         ) : (
           <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="admin-quote-blocked">
-            Booking blocked: {state?.booking_blocked || "checking"}
+            Booking blocked: {state.booking_blocked || "not ready"}
           </span>
         )}
       </div>
@@ -164,17 +212,48 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
               >
                 Email the driver the link
               </button>
-              {state?.link && (
-                <div className="break-all rounded border bg-background p-2 text-xs" data-testid="admin-quote-link">
-                  {state.link}
+              {quoteLink && (
+                <div
+                  className={`rounded-lg border p-2.5 text-xs ${
+                    quoteMailFailed
+                      ? "border-amber-400 bg-amber-50/80"
+                      : "bg-background"
+                  }`}
+                  data-testid="admin-quote-link-box"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      {quoteMailFailed ? "Mail failed — copy link for driver" : "Driver quote link"}
+                    </span>
+                    <button
+                      type="button"
+                      className="t4t-focus rounded-md border bg-card px-2.5 py-1 text-xs font-semibold hover:border-foreground"
+                      onClick={copyQuoteLink}
+                      data-testid="admin-quote-copy-link"
+                    >
+                      Copy quote link
+                    </button>
+                  </div>
+                  <div className="mt-1.5 break-all rounded border bg-background px-2 py-1.5 font-mono text-[11px]" data-testid="admin-quote-link">
+                    {quoteLink}
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Driver&rsquo;s own channel only — this link lets the driver accept the quote. Shop name and
+                    street stay hidden until you book and release.
+                  </p>
+                  {copiedNotice && (
+                    <p className="mt-1 text-[11px] font-medium text-foreground" role="status" data-testid="admin-quote-copied">
+                      {copiedNotice}
+                    </p>
+                  )}
                 </div>
               )}
-              {delivery && (
-                <p className={delivery.ok ? "text-xs text-muted-foreground" : "text-xs font-medium text-destructive"}
+              {effectiveQuoteDelivery && (
+                <p className={effectiveQuoteDelivery.ok ? "text-xs text-muted-foreground" : "text-xs font-medium text-destructive"}
                    data-testid="admin-quote-delivery">
-                  {delivery.ok
-                    ? `Sent to ${delivery.to}.`
-                    : `Not sent: ${delivery.error}. Read the link out instead.`}
+                  {effectiveQuoteDelivery.ok
+                    ? `Sent to ${effectiveQuoteDelivery.to}.`
+                    : `Not sent: ${effectiveQuoteDelivery.error || "delivery failed"}. Copy or read the link out instead.`}
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
@@ -210,12 +289,12 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
               </label>
               <button
                 type="button"
-                className="t4t-btn-primary t4t-focus"
-                onClick={() => run(() => adminBookLead(token, leadId, appointment ? { appointment_at: appointment } : {}))}
+                className="t4t-btn-primary t4t-focus disabled:opacity-60"
+                onClick={() => run(() => adminBookLead(token, leadId, appointment ? { appointment_at: appointment } : {}), "book")}
                 disabled={busy || !state?.can_book}
                 data-testid="admin-quote-book"
               >
-                Book and release
+                {busy && action === "book" ? "Booking and releasing…" : "Book and release"}
               </button>
               <p className="text-xs text-muted-foreground">
                 Booking sends the driver the shop's name, address, phone and an arrival reference in
@@ -279,6 +358,41 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
           >
             {current ? "Replace the quote" : "Send quote"}
           </button>
+        </div>
+      )}
+
+      {booked && releaseDelivery && (
+        <div
+          className={`mt-3 rounded-lg border p-3 text-xs ${
+            (!releaseDelivery.driver?.ok || !releaseDelivery.shop?.ok)
+              ? "border-amber-400 bg-amber-50/80 text-amber-950"
+              : "bg-secondary/40 text-muted-foreground"
+          }`}
+          data-testid="admin-quote-release-delivery"
+        >
+          <p className="font-semibold text-foreground">Release email status</p>
+          <ul className="mt-1 space-y-1">
+            {releaseDelivery.driver && (
+              <li>
+                <strong>Driver directions:</strong>{" "}
+                {releaseDelivery.driver.ok
+                  ? (releaseDelivery.driver.delivered
+                      ? `sent to ${releaseDelivery.driver.to}`
+                      : `recorded only (${releaseDelivery.driver.transport || "console"} — did not leave server)`)
+                  : `NOT SENT (${releaseDelivery.driver.error || releaseDelivery.driver.status}) — relay shop address & Arrival Code ${state?.arrival_reference || ""} directly`}
+              </li>
+            )}
+            {releaseDelivery.shop && (
+              <li>
+                <strong>Shop booking notice:</strong>{" "}
+                {releaseDelivery.shop.ok
+                  ? (releaseDelivery.shop.delivered
+                      ? `sent to ${releaseDelivery.shop.to}`
+                      : `recorded only (${releaseDelivery.shop.transport || "console"} — did not leave server)`)
+                  : `NOT SENT (${releaseDelivery.shop.error || releaseDelivery.shop.status}) — confirm with shop counter directly`}
+              </li>
+            )}
+          </ul>
         </div>
       )}
 

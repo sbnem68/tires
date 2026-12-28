@@ -632,6 +632,25 @@ async def send_quote_link(quote_id: UUID, session: Session = Depends(get_session
     return result
 
 
+@router.post("/quotes/{quote_id}/copied")
+async def mark_quote_link_copied(quote_id: UUID, request: Request,
+                                 session: Session = Depends(get_session),
+                                 who: adminauth.Who = Depends(require_admin)):
+    """Record that an operator copied a live quote link to relay manually to the driver."""
+    quote = session.get(quote_rules.Quote, quote_id)
+    if quote is None:
+        raise HTTPException(status_code=404, detail="Quote not found")
+    body = await _body(request)
+    try:
+        result = quote_rules.record_link_copied(
+            session, quote, actor=who.name, note=body.get("note")
+        )
+    except quote_rules.QuoteError as exc:
+        _quote_error(exc)
+    session.commit()
+    return result
+
+
 @router.post("/quotes/{quote_id}/accept")
 async def accept_quote(quote_id: UUID, request: Request, session: Session = Depends(get_session),
                        who: adminauth.Who = Depends(require_admin)):
@@ -1435,14 +1454,15 @@ async def set_shop_listing(shop_id: UUID, request: Request, session: Session = D
 @router.get("/emails")
 def list_emails(limit: int = Query(50, ge=1, le=200), kind: str = Query("", max_length=40),
                 status: str = Query("", max_length=12), audience: str = Query("", max_length=10),
-                shop_id: Optional[UUID] = None, session: Session = Depends(get_session)):
+                shop_id: Optional[UUID] = None, lead_id: Optional[UUID] = None,
+                session: Session = Depends(get_session)):
     """What the product has written, to whom, and what the transport did with it.
 
-    Read-only on purpose. The record exists so a person can answer "did that shop get it"; a screen that
-    could also resend from here would turn every email question into a second send.
+    Read-only on purpose. The record exists so a person can answer "did the driver or shop get it"; a
+    screen that could also resend from here would turn every email question into a second send.
     """
     return email_rules.recent(session, limit=limit, kind=kind or None, status=status or None,
-                              audience=audience or None, shop_id=shop_id)
+                              audience=audience or None, shop_id=shop_id, lead_id=lead_id)
 
 
 @router.post("/emails/digest")

@@ -718,9 +718,10 @@ class EmailMessage(Base, Timestamps):
     __tablename__ = "email_messages"
     __table_args__ = (
         CheckConstraint(_in("status", EMAIL_STATUSES), name="ck_email_messages_status"),
-        CheckConstraint(_in("audience", ("shop", "admin")), name="ck_email_messages_audience"),
+        CheckConstraint(_in("audience", ("shop", "admin", "driver")), name="ck_email_messages_audience"),
         Index("ix_email_messages_created_at", "created_at"),
         Index("ix_email_messages_shop_id", "shop_id"),
+        Index("ix_email_messages_lead_id", "lead_id"),
         Index("ix_email_messages_kind", "kind"),
         Index("uq_email_messages_dedupe", "kind", "dedupe_key", unique=True,
               postgresql_where=text("dedupe_key IS NOT NULL")),
@@ -731,6 +732,8 @@ class EmailMessage(Base, Timestamps):
     audience: Mapped[str] = mapped_column(String(10))
     shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("shops.id", ondelete="SET NULL"))
+    lead_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("leads.id", ondelete="SET NULL"))
     to_address: Mapped[str] = mapped_column(String(200), default="", server_default="")
     subject: Mapped[str] = mapped_column(String(300))
     body: Mapped[str] = mapped_column(Text, default="", server_default="")
@@ -809,7 +812,7 @@ class EmailSettings(Base, Timestamps):
     __tablename__ = "email_settings"
     __table_args__ = (
         CheckConstraint("id = 1", name="ck_email_settings_single_row"),
-        CheckConstraint(_in("transport", ("auto", "smtp", "console", "none")),
+        CheckConstraint(_in("transport", ("auto", "smtp", "resend", "postmark", "console", "none")),
                         name="ck_email_settings_transport"),
     )
 
