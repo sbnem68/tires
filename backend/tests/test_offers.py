@@ -380,3 +380,23 @@ def test_same_fsa_competing_shops_get_neutral_partner_letters_without_leaking_id
     assert all(c["shop_identity_hidden"] is True and c["shop_slug"] is None for c in cards)
 
 
+def test_no_postal_code_competing_shops_still_get_neutral_partner_letters(client, session):
+    shop_a = make_shop(session)
+    shop_a.name = "Secret No Postal Alpha"
+    shop_a.postal_code = None
+
+    shop_b = make_shop(session)
+    shop_b.name = "Secret No Postal Beta"
+    shop_b.postal_code = None
+
+    active_offer(session, shop_a, package="set_of_4", price=41000)
+    active_offer(session, shop_b, package="set_of_4", price=45000)
+    session.flush()
+
+    cards = public(client, "buy_4_tires")
+    assert len(cards) == 2
+    labels = [c["shop_name"] for c in cards]
+    assert labels[0].startswith("Verified Partner A · Hamilton")
+    assert labels[1].startswith("Verified Partner B · Hamilton")
+    assert "Secret No Postal" not in str(cards)
+    assert all(c["shop_identity_hidden"] is True and c["shop_slug"] is None for c in cards)

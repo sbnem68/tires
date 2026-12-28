@@ -342,11 +342,11 @@ test("when shops carry the size but need weekly confirmation, shows honest copy 
 
 test("4 competing shops in the same city all stay reachable without dropping option #4, prioritizing distinct areas", async () => {
   fetchPublicOffers.mockResolvedValue([
-    { ...setForm("set_of_4"), id: "a1", brand: "Sumitomo", brand_tier: "semi_known", shop_name: "Verified Partner · Ottawa (K1G)", shop_identity_hidden: true, price_all_in_cents: 39000 },
-    { ...setForm("set_of_4"), id: "a2", brand: "Goodyear", brand_tier: "well_known", shop_name: "Verified Partner · Ottawa (K1G)", shop_identity_hidden: true, price_all_in_cents: 41000 },
-    { ...setForm("set_of_4"), id: "b1", brand: "Kumho", brand_tier: "semi_known", shop_name: "Verified Partner · Ottawa · Centretown (K2P)", shop_identity_hidden: true, price_all_in_cents: 42000 },
-    { ...setForm("set_of_4"), id: "c1", brand: "Michelin", brand_tier: "well_known", shop_name: "Verified Partner · Ottawa · Kanata (K2K)", shop_identity_hidden: true, price_all_in_cents: 45500 },
-    { ...setForm("set_of_4"), id: "d1", brand: "Toyo", brand_tier: "well_known", shop_name: "Verified Partner · Ottawa · Orléans (K1E)", shop_identity_hidden: true, price_all_in_cents: 48000 },
+    { ...setForm("set_of_4"), id: "a1", brand: "Sumitomo", brand_tier: "semi_known", shop_name: "Verified Partner · Ottawa (K1G)", partner_area: "Ottawa (K1G)", shop_identity_hidden: true, price_all_in_cents: 39000 },
+    { ...setForm("set_of_4"), id: "a2", brand: "Goodyear", brand_tier: "well_known", shop_name: "Verified Partner · Ottawa (K1G)", partner_area: "Ottawa (K1G)", shop_identity_hidden: true, price_all_in_cents: 41000 },
+    { ...setForm("set_of_4"), id: "b1", brand: "Kumho", brand_tier: "semi_known", shop_name: "Verified Partner · Ottawa · Centretown (K2P)", partner_area: "Ottawa · Centretown (K2P)", shop_identity_hidden: true, price_all_in_cents: 42000 },
+    { ...setForm("set_of_4"), id: "c1", brand: "Michelin", brand_tier: "well_known", shop_name: "Verified Partner · Ottawa · Kanata (K2K)", partner_area: "Ottawa · Kanata (K2K)", shop_identity_hidden: true, price_all_in_cents: 45500 },
+    { ...setForm("set_of_4"), id: "d1", brand: "Toyo", brand_tier: "well_known", shop_name: "Verified Partner · Ottawa · Orléans (K1E)", partner_area: "Ottawa · Orléans (K1E)", shop_identity_hidden: true, price_all_in_cents: 48000 },
   ]);
 
   const c = await render({ need: "buy_4_tires", onRequestOffer: () => {} });
@@ -364,7 +364,9 @@ test("4 competing shops in the same city all stay reachable without dropping opt
   expect(shownBrands[3]).toContain("Toyo");
   // Exactly one primary badge, while secondary cards carry subtle differentiator pills.
   expect(c.querySelectorAll('[data-testid="offer-badge-lowest"]')).toHaveLength(1);
-  expect(c.querySelectorAll('[data-testid="offer-diff-pill"]').length).toBeGreaterThanOrEqual(2);
+  const backupPills = [...c.querySelectorAll('[data-testid="offer-diff-pill"]')].map((el) => el.textContent);
+  expect(backupPills.length).toBeGreaterThanOrEqual(2);
+  expect(backupPills).toContain("Different area");
 
   // 5th offer is still one click away via "Show 1 more local option".
   const showAll = c.querySelector('[data-testid="results-show-all-more"]');
@@ -403,4 +405,20 @@ test("a backup in another neighbourhood still reads as a different area", async 
   const pills = [...c.querySelectorAll('[data-testid="offer-diff-pill"]')].map((el) => el.textContent);
   expect(pills).toContain("Different area");
   expect(pills).not.toContain("Another local partner");
+});
+
+test("under a brand priority a cheaper backup than the promoted card reads as lower price", async () => {
+  fetchPublicOffers.mockResolvedValue([
+    { ...setForm("set_of_4"), id: "w1", brand: "Michelin", brand_tier: "well_known", price_all_in_cents: 45000,
+      shop_name: "Verified Partner · Ottawa (K1G)", partner_area: "Ottawa (K1G)", shop_identity_hidden: true },
+    { ...setForm("set_of_4"), id: "s1", brand: "Sailun", brand_tier: "semi_known", price_all_in_cents: 40000,
+      shop_name: "Verified Partner · Ottawa · Kanata (K2K)", partner_area: "Ottawa · Kanata (K2K)", shop_identity_hidden: true },
+  ]);
+
+  const c = await render({ need: "buy_4_tires", priority: "known_brand", onRequestOffer: () => {} });
+  await act(async () => { c.querySelector('[data-testid="results-compare-more"]').click(); });
+
+  // The promoted card is the well-known one, so the cheaper backup is the only way to see this pill.
+  const cheapest = c.querySelector('[data-testid="offer-diff-pill"]');
+  expect(cheapest.textContent).toBe("Lower price");
 });
