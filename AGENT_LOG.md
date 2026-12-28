@@ -457,6 +457,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| PR 1 mail transport / email log / quote link | Perplexity Computer (session 2026-12-28) | `fix/pr1-mail-transport-log-quote-booking`: backend mail transport + email log + quotes/admin_api, frontend LeadQuotePanel/EmailPanel, tests, `WORKSPACE_STATE.md` (AG-0252) | `fix/pr1-mail-transport-log-quote-booking` | 2026-12-28 19:30 | active |
 
 ## Entries
 
