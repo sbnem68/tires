@@ -79,6 +79,18 @@ below in order. Do not skip step 1 and do not skip step 6.
 - Demo partner data stays behind `is_demo` and out of production (`APP_ENV=production`).
 - Secrets live in environment variables only.
 
+## Repository protection
+
+`main` is protected. A merge needs the `backend`, `frontend` and `log` checks green and the branch level
+with `main`; force pushes and deleting the branch are refused for every account, admins included. So the
+route to `main` is: push your branch, open a pull request, wait for the three checks, merge. If a push is
+rejected for a protection rule, the rule is the point - do not weaken it to land a slice, and do not
+`--force` anything; append a log entry saying what blocked you instead.
+
+A private mirror of this repository, every branch and tag, lives at `sbnem68/tires-backup`. It is a
+restore source, not a working copy: never commit to it, and refresh it from a full `git clone --mirror`
+of this repository when a large slice lands.
+
 ## Admin access
 
 The `/api/admin` routes take one of two bearer tokens:
