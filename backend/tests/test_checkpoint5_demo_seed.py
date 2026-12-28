@@ -65,6 +65,7 @@ def test_multi_shop_demo_seed_creates_four_ottawa_partners_with_overlapping_size
     shops = session.scalars(select(Shop).where(Shop.slug.in_(expected_slugs))).all()
     assert {s.slug for s in shops} == expected_slugs
     assert all(s.is_demo and s.status == "active" and s.postal_code for s in shops)
+    assert all(s.onboarding_step == 5 and s.offer_slot_limit >= 4 and s.offer_slot_limit % 2 == 0 for s in shops)
     # Every partner lives in a distinct FSA so drivers see realistic geographic options across Ottawa.
     assert len({s.postal_code[:3] for s in shops}) == 4
 
@@ -98,3 +99,11 @@ def test_multi_shop_demo_prices_fit_the_slots_they_occupy(session):
     # `ck_shop_offers_confirmed_via` admits import, intake, admin and migration only.
     assert {o.confirmed_via for o in demo_offers} == {"admin"}
     assert all(o.confirmed_at is not None and o.price_week_start is not None for o in demo_offers)
+
+
+def test_multi_shop_demo_refuses_to_seed_in_production(session, monkeypatch):
+    """The guard has to stand on its own, not only inside `_seed_demo_shop`."""
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    with pytest.raises(RuntimeError, match="multi-shop demo"):
+        seed.seed_multi_shop_demo(session)
+    assert session.scalars(select(Shop).where(Shop.slug == "rideau-tire-auto")).one_or_none() is None

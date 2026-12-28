@@ -481,10 +481,8 @@ export default function OffersResults({
               <button
                 type="button"
                 onClick={() => {
-                  setShowMoreOffers((cur) => {
-                    if (cur) setShowAllSecondary(false);
-                    return !cur;
-                  });
+                  if (showMoreOffers) setShowAllSecondary(false);
+                  setShowMoreOffers((cur) => !cur);
                 }}
                 className="t4t-btn-secondary t4t-focus w-full text-sm sm:w-auto"
                 data-testid="results-compare-more"

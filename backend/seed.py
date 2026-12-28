@@ -251,6 +251,9 @@ TORONTO_DEMO_OFFERS = [
 # Additional Ottawa demo locations (staging-only, opted in via `--with-multi-shop-demo`) so operators
 # can verify 2, 3, or 4 competing same-city locations with overlapping sizes, varied prices, areas,
 # and new/used choices without altering the baseline `seed_demo_offers` contract.
+# Note: `seed_data.py` has no `LocationSubarea` rows for Ottawa yet, so `subarea_slug` stays optional
+# (resolving to `None` until Ottawa subareas exist) and these four partners separate cleanly by FSA
+# (`K1G`, `K2P`, `K2K`, `K1E`) without inserting unflagged non-demo rows into `location_subareas`.
 OTTAWA_MULTI_SHOP_DEMOS = [
     (
         {
@@ -470,9 +473,14 @@ def seed_multi_shop_demo(session: Session) -> dict:
     """Seed 3 additional Ottawa demo locations alongside ABC Auto (4 total locations in Ottawa).
 
     Staging-only and idempotent: refuses production, never touches real partners, and creates
-    overlapping sizes (`205/55R16`, `225/65R17`) across distinct neighbourhoods and price bands so
+    overlapping sizes (`205/55R16`, `225/65R17`) across distinct FSAs and price bands so
     multi-shop comparison, blind area labeling, and multi-offer email flows can be verified end to end.
     """
+    import settings
+
+    if settings.is_production():
+        raise RuntimeError("Refusing to seed multi-shop demo data outside staging or development.")
+
     shops = [_seed_demo_shop(session, DEMO_SHOP, DEMO_OFFERS)]
     for spec, shop_offers in OTTAWA_MULTI_SHOP_DEMOS:
         shops.append(_seed_demo_shop(session, spec, shop_offers))
