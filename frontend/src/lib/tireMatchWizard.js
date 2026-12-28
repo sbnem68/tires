@@ -28,10 +28,27 @@ export const INITIAL_WIZARD_STATE = {
   winterNeedsNewTires: null,
   issueDescription: "",
   outcome: null,
-  vehicle: { tireSize: "", tireType: "any", conditions: [], saved: false },
+  vehicle: {
+    tireSize: "",
+    tireType: "any",
+    conditions: [],
+    year: "",
+    make: "",
+    model: "",
+    trim: "",
+    saved: false,
+  },
   preferences: { priority: "", budget: "", urgency: "" },
   // Checkpoint 7. Held in memory only: contact details are never written to localStorage.
-  contact: { firstName: "", phone: "", email: "", method: "", consent: false, notes: "" },
+  contact: {
+    firstName: "",
+    phone: "",
+    email: "",
+    method: "",
+    consent: false,
+    marketingOptIn: false,
+    notes: "",
+  },
   selectedOffer: null,
   request: { status: "idle", problem: null, confirmation: null },
 };
@@ -138,14 +155,45 @@ export const guessTireSize = (value = "") => {
 };
 
 const readVehicle = (value) => {
-  const field = (name, limit) => typeof value?.[name] === "string" ? value[name].slice(0, limit) : "";
+  const field = (name, limit) => (typeof value?.[name] === "string" ? value[name].slice(0, limit) : "");
   const tireSize = field("tireSize", 40);
   return {
     tireSize,
     tireType: TIRE_TYPES.includes(value?.tireType) ? value.tireType : "any",
     conditions: Array.isArray(value?.conditions) ? CONDITION_OPTIONS.map((o) => o.value).filter((v) => value.conditions.includes(v)) : [],
+    year: field("year", 4).replace(/\D/g, ""),
+    make: field("make", 80),
+    model: field("model", 80),
+    trim: field("trim", 120),
     saved: value?.saved === true && Boolean(normalizeTireSize(tireSize)),
   };
+};
+
+/** Build a compact display label like "2020 Ford Explorer Limited" from optional vehicle fields. */
+export const formatVehicleSummary = (vehicle = {}) =>
+  [vehicle.year, vehicle.make, vehicle.model, vehicle.trim]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ");
+
+/**
+ * Parse a single quick-type line like "2020 Ford Explorer Limited" into optional vehicle fields.
+ * Leaves unknown slots empty instead of guessing.
+ */
+export const parseVehicleLine = (raw = "") => {
+  const tokens = String(raw || "").trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+  let year = "";
+  let idx = 0;
+  if (/^(19|20)\d{2}$/.test(tokens[0])) {
+    year = tokens[0];
+    idx = 1;
+  }
+  const make = tokens[idx] || "";
+  const model = tokens[idx + 1] || "";
+  const trim = tokens.slice(idx + 2).join(" ").slice(0, 120);
+  if (!year && !make && !model) return null;
+  return { year, make: make.slice(0, 80), model: model.slice(0, 80), trim };
 };
 
 const safeStorage = (providedStorage) => {
@@ -453,7 +501,16 @@ export const wizardReducer = (state, action) => {
         citySlug: action.citySlug,
         need,
         outcome: "vehicle_tire_size",
-        vehicle: { tireSize, tireType, conditions, saved: Boolean(tireSize) },
+        vehicle: {
+          tireSize,
+          tireType,
+          conditions,
+          year: state.vehicle?.year || "",
+          make: state.vehicle?.make || "",
+          model: state.vehicle?.model || "",
+          trim: state.vehicle?.trim || "",
+          saved: Boolean(tireSize),
+        },
         preferences: {
           priority: state.preferences.priority || "best_value",
           budget: state.preferences.budget || "not_sure",

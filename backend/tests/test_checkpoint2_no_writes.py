@@ -176,7 +176,14 @@ def test_every_api_route_is_read_only():
                             # marks that row used and mints a session. None of the three can create a
                             # lead, a price, a shop or a driver's contact detail, and the answers are
                             # identical for known and unknown addresses.
-                            "/api/access/admin", "/api/access/shop", "/api/access/verify"}
+                            "/api/access/admin", "/api/access/shop", "/api/access/verify",
+                            # CASL opt-in audience alerts & prospect teaser pitch (Patch 2):
+                            # - Token-gated admin teaser email to a prospective shop with email on file.
+                            # - Token-gated Rack Drop alert strictly to CASL-opted-in subscribers.
+                            # - Public RFC 8058 one-click unsubscribe keyed by a unique random token.
+                            "/api/admin/prospects/{prospect_id}/send-pitch",
+                            "/api/admin/audience/rack-drop-send",
+                            "/api/public/unsubscribe/{token}"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes
@@ -206,7 +213,9 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                               # Self-driven shop onboarding request from any city/region.
                               "/api/public/shop-apply",
                               # The shop's reply link (AG-0037): one lead, one answer, nothing else.
-                              "/api/public/shop-reply/{token}/answer"]
+                              "/api/public/shop-reply/{token}/answer",
+                              # RFC 8058 one-click CASL unsubscribe (random token, idempotent).
+                              "/api/public/unsubscribe/{token}"]
     # Shop writers all carry a token in the path and refuse an unknown one without touching a row.
     shop_writers = sorted(r.path for r in writers if r.path.startswith("/api/shop/"))
     assert shop_writers == ["/api/shop/{token}/numbers",
@@ -238,7 +247,8 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
             assert response.status_code in (404, 405, 422), response.text
             continue
         if path in ("/api/public/quotes/0000000000000000000000000000000000000000/accept",
-                    "/api/public/shop-reply/0000000000000000000000000000000000000000/answer"):
+                    "/api/public/shop-reply/0000000000000000000000000000000000000000/answer",
+                    "/api/public/unsubscribe/0000000000000000000000000000000000000000"):
             # 422 is the body being parsed before the token is read; no row is touched either way.
             assert response.status_code in (404, 422), response.text
             continue

@@ -446,6 +446,14 @@ class Lead(Base, Timestamps):
     consent_given: Mapped[bool] = mapped_column(Boolean)
     consent_text: Mapped[str] = mapped_column(Text)
     consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Separate optional CASL express opt-in for seasonal promos, Rack Drops & matched offers.
+    marketing_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    marketing_opt_in_text: Mapped[Optional[str]] = mapped_column(Text)
+    marketing_opt_in_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    marketing_opt_in_source: Mapped[Optional[str]] = mapped_column(String(40))
+    # The "also include used tires" tick. A buying preference, so it is never written to
+    # `current_tire_condition`, which records the state of the tires already on the car.
+    wants_used_tires: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     locale: Mapped[str] = mapped_column(String(10), default="en-CA", server_default="en-CA")
     notes: Mapped[Optional[str]] = mapped_column(Text)
 
@@ -842,3 +850,98 @@ class ShopApplication(Base, Timestamps):
     status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
     converted_shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))
     notes: Mapped[Optional[str]] = mapped_column(Text)
+
+
+VEHICLE_CLASSES = ("compact_sedan", "suv_crossover", "light_truck_van", "ev_hybrid", "unknown")
+VEHICLE_AGE_BANDS = ("0_3_yrs", "4_8_yrs", "9_plus_yrs", "unknown")
+
+
+class EmailSubscription(Base, Timestamps):
+    """One CASL-auditable email profile per normalized email address.
+
+    Never auto-opts a driver in from transactional `leads.consent_given`. `opted_in` is True only
+    when the driver explicitly checks the separate unchecked marketing checkbox.
+    """
+    __tablename__ = "email_subscriptions"
+    __table_args__ = (
+        Index("ix_email_subscriptions_city_optin", "city_id", "opted_in"),
+        Index("ix_email_subscriptions_fsa", "postal_fsa"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    email: Mapped[str] = mapped_column(String(200), unique=True)
+    first_name: Mapped[Optional[str]] = mapped_column(String(80))
+    city_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("cities.id", ondelete="SET NULL"))
+    postal_fsa: Mapped[Optional[str]] = mapped_column(String(6))
+    opted_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    consent_text: Mapped[Optional[str]] = mapped_column(Text)
+    consent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    consent_source: Mapped[Optional[str]] = mapped_column(String(40))
+    unsubscribe_token: Mapped[str] = mapped_column(String(64), unique=True)
+    unsubscribed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_emailed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_campaign_key: Mapped[Optional[str]] = mapped_column(String(160))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+    vehicles: Mapped[list["DriverVehicle"]] = relationship(
+        back_populates="subscription", cascade="all, delete-orphan"
+    )
+
+
+class DriverVehicle(Base, Timestamps):
+    """Household garage row linked to an email profile (supports 2+ cars per household)."""
+    __tablename__ = "driver_vehicles"
+    __table_args__ = (
+        CheckConstraint(_in("vehicle_class", VEHICLE_CLASSES), name="ck_driver_vehicles_class"),
+        CheckConstraint(_in("vehicle_age_band", VEHICLE_AGE_BANDS), name="ck_driver_vehicles_age_band"),
+        Index("ix_driver_vehicles_sub", "subscription_id"),
+        Index("ix_driver_vehicles_size", "tire_size_normalized"),
+        Index("ix_driver_vehicles_class", "vehicle_class"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    subscription_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("email_subscriptions.id", ondelete="CASCADE")
+    )
+    lead_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
+    year: Mapped[Optional[int]] = mapped_column(Integer)
+    make: Mapped[Optional[str]] = mapped_column(String(80))
+    model: Mapped[Optional[str]] = mapped_column(String(80))
+    trim: Mapped[Optional[str]] = mapped_column(String(120))
+    tire_size_normalized: Mapped[Optional[str]] = mapped_column(String(20))
+    rim_size: Mapped[Optional[int]] = mapped_column(Integer)
+    vehicle_class: Mapped[str] = mapped_column(String(30), default="unknown", server_default="unknown")
+    vehicle_age_band: Mapped[str] = mapped_column(String(20), default="unknown", server_default="unknown")
+    tire_type: Mapped[Optional[str]] = mapped_column(String(20))
+    wants_used: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    last_need_type: Mapped[Optional[str]] = mapped_column(String(20))
+    priority: Mapped[Optional[str]] = mapped_column(String(30))
+    budget: Mapped[Optional[str]] = mapped_column(String(20))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+    subscription: Mapped[EmailSubscription] = relationship(back_populates="vehicles")
+
+
+class AudienceCampaignSend(Base):
+    """Append-only send & cooldown log for Rack Drop alerts and targeted sponsor digests."""
+    __tablename__ = "audience_campaign_sends"
+    __table_args__ = (
+        Index("ix_audience_campaign_sends_sub_sent", "subscription_id", "sent_at"),
+        Index("ix_audience_campaign_sends_shop", "shop_id"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    kind: Mapped[str] = mapped_column(String(40))
+    city_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("cities.id", ondelete="SET NULL"))
+    shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))
+    subscription_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("email_subscriptions.id", ondelete="CASCADE")
+    )
+    segment_key: Mapped[Optional[str]] = mapped_column(String(160))
+    subject: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(16))
+    dedupe_key: Mapped[Optional[str]] = mapped_column(String(200), unique=True)
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+

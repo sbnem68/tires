@@ -429,3 +429,95 @@ def apply_as_shop(request: Request, body: dict = Body(...),
         ),
     }
     return JSONResponse(status_code=201 if created else 200, content=payload)
+
+
+@router.get("/unsubscribe/{token}", include_in_schema=False)
+def unsubscribe_confirm_page(token: str, session: Session = Depends(get_session)):
+    """Read-only confirmation page so inbox link scanners never unsubscribe a driver by accident."""
+    from html import escape
+    from fastapi.responses import HTMLResponse
+    import audience as audience_rules
+    from models import EmailSubscription
+
+    raw = (token or "").strip()
+    sub = session.scalar(select(EmailSubscription).where(EmailSubscription.unsubscribe_token == raw))
+    if sub is None:
+        return HTMLResponse(
+            "<!doctype html><html><body style='font-family:system-ui;max-width:480px;margin:48px auto;padding:0 16px'>"
+            "<h1>Link not recognized</h1><p>This unsubscribe link is invalid or expired.</p></body></html>",
+            status_code=404,
+            headers={"X-Robots-Tag": "noindex, nofollow"},
+        )
+    safe_token = escape(raw)
+    already = not sub.opted_in and sub.unsubscribed_at is not None
+    if already:
+        body = (
+            "<h1>You're already unsubscribed</h1>"
+            "<p>You won't receive seasonal tire deals or Rack Drop alerts from Tires4Today.</p>"
+        )
+    else:
+        body = (
+            "<h1>Unsubscribe from Tires4Today alerts?</h1>"
+            "<p>Tap below to stop receiving seasonal tire deals, changeover reminders, and local shop offers. "
+            "This does not cancel an active tire quote you asked for.</p>"
+            f"<form method='post' action='/api/public/unsubscribe/{safe_token}?ui=1'>"
+            "<button type='submit' style='background:#0c60c0;color:#fff;border:0;border-radius:10px;"
+            "padding:12px 20px;font-size:16px;font-weight:600;cursor:pointer'>Unsubscribe</button></form>"
+        )
+    try:
+        footer = escape(audience_rules.mailing_address_footer())
+    except audience_rules.MailingAddressMissing:
+        # No mailing address configured is a reason not to send commercial email, not a reason to
+        # break the page a driver is standing on.
+        footer = "Tires4Today"
+    return HTMLResponse(
+        f"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='robots' content='noindex'>"
+        f"<title>Unsubscribe — Tires4Today</title></head>"
+        f"<body style='font-family:system-ui;max-width:480px;margin:48px auto;padding:0 16px;line-height:1.5'>"
+        f"{body}<hr style='margin:28px 0;border:0;border-top:1px solid #e2e8f0'>"
+        f"<p style='font-size:12px;color:#64748b'>{footer}</p></body></html>",
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
+
+
+@router.post("/unsubscribe/{token}")
+def unsubscribe_execute(token: str, ui: int = Query(0), session: Session = Depends(get_session)):
+    """Execute one-click CASL unsubscribe (also compatible with RFC 8058 List-Unsubscribe-Post).
+
+    A mail client's one-click POST and a driver pressing the button on the confirmation page hit the
+    same URL, so the page's form says `?ui=1` and gets a page back. Without it a driver who pressed
+    Unsubscribe would be shown the JSON body meant for a mail server.
+    """
+    import audience as audience_rules
+
+    sub = audience_rules.unsubscribe_by_token(session, token)
+    if sub is None:
+        if ui:
+            from fastapi.responses import HTMLResponse
+            return HTMLResponse(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<meta name='robots' content='noindex'><title>Link not recognized — Tires4Today</title>"
+                "</head><body style='font-family:system-ui;max-width:480px;margin:48px auto;padding:0 16px'>"
+                "<h1>Link not recognized</h1><p>This unsubscribe link is invalid or expired.</p>"
+                "</body></html>",
+                status_code=404,
+                headers={"X-Robots-Tag": "noindex, nofollow"},
+            )
+        raise HTTPException(status_code=404, detail="Unsubscribe link is not valid.")
+    session.commit()
+    if ui:
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse(
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='robots' content='noindex'><title>Unsubscribed — Tires4Today</title>"
+            "</head><body style='font-family:system-ui;max-width:480px;margin:48px auto;padding:0 16px;"
+            "line-height:1.5'><h1>You're unsubscribed</h1>"
+            "<p>You won't receive seasonal tire deals or Rack Drop alerts from Tires4Today. "
+            "An active tire quote you asked for is not affected.</p></body></html>",
+            headers={"X-Robots-Tag": "noindex, nofollow"},
+        )
+    return {
+        "unsubscribed": True,
+        "message": "You have been unsubscribed from Tires4Today promotional and Rack Drop emails.",
+    }
+

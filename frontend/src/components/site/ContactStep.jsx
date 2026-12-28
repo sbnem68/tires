@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, CheckCircle2, Loader2, Lock, Mail, MessageSquare, Phone } from "lucide-react";
 import {
   CONSENT_TEXT,
+  MARKETING_CONSENT_TEXT,
   CONTACT_METHOD_LABELS,
   CONTACT_METHOD_OPTIONS,
   canSubmitContact,
@@ -38,6 +39,7 @@ export default function ContactStep({
   need,
   needLabel,
   tireSize,
+  vehicleSummary = "",
   preferences,
   selectedOffer,
   onField,
@@ -167,6 +169,7 @@ export default function ContactStep({
         <div className="px-4 py-3">
           <ul className="grid gap-1.5 text-[13px] text-[hsl(var(--t4t-slate))]">
             {needLabel && <li>{needLabel}</li>}
+            {vehicleSummary && <li data-testid="request-summary-vehicle">Vehicle: {vehicleSummary}</li>}
             {tireCount && (
               <li data-testid="request-summary-tires">
                 Tires: {tireCount}, {tireWord} - the all-in price covers all {tireCount}
@@ -372,6 +375,27 @@ export default function ContactStep({
             </p>
             <FieldError message={problems["contact.consent"]} />
           </div>
+
+          {(effectiveContactMethod(contact) === "email" || String(contact.email || "").trim()) && (
+            <div className="rounded-xl border border-dashed border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4" data-testid="contact-marketing-optin-box">
+              <label className="flex cursor-pointer items-start gap-3 text-sm" data-testid="contact-marketing-consent-wrapper">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 accent-[hsl(var(--t4t-cta))]"
+                  checked={contact.marketingOptIn === true}
+                  onChange={(event) => onField("marketingOptIn", event.target.checked)}
+                  data-testid="contact-marketing-optin"
+                />
+                <span className="font-normal text-foreground">
+                  {MARKETING_CONSENT_TEXT}
+                  <span className="ml-1 text-xs text-[hsl(var(--t4t-slate))]">(Optional)</span>
+                </span>
+              </label>
+              <p className="mt-1.5 pl-8 text-xs text-[hsl(var(--t4t-slate))]">
+                Sent by Tires4Today — we never sell your email address to third parties.
+              </p>
+            </div>
+          )}
         </div>
 
         {request.status === "error" && Object.keys(request.problem || {}).length === 0 && (

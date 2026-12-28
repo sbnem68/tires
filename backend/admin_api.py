@@ -349,6 +349,92 @@ async def convert_prospect(prospect_id: UUID, request: Request,
             "prospect": prospect_rules.serialize(prospect, session.get(City, prospect.city_id))}
 
 
+@router.get("/prospects/{prospect_id}/pitch-kit")
+def prospect_pitch_kit(
+    prospect_id: UUID,
+    days: int = Query(30, ge=1, le=365),
+    session: Session = Depends(get_session),
+):
+    """Honest, live call/email/DM/dead-stock pitch scripts for a prospective shop (zero driver PII)."""
+    prospect = _prospect(session, prospect_id)
+    return prospect_rules.build_pitch_kit(session, prospect, days=days)
+
+
+@router.post("/prospects/{prospect_id}/send-pitch")
+def send_prospect_pitch(
+    prospect_id: UUID,
+    days: int = Query(30, ge=1, le=365),
+    session: Session = Depends(get_session),
+):
+    """Email the 'reply with 1 photo' teaser note to a prospective shop with an email on file."""
+    import audience as audience_rules
+    prospect = _prospect(session, prospect_id)
+    try:
+        result = prospect_rules.send_pitch_email(session, prospect, days=days)
+    except prospect_rules.ProspectError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except audience_rules.MailingAddressMissing as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    session.commit()
+    return result
+
+
+@router.get("/audience/segments")
+def audience_segments(
+    city: str = Query("", max_length=120),
+    days: int = Query(365, ge=1, le=730),
+    session: Session = Depends(get_session),
+):
+    """Aggregate, zero-PII CASL-opted-in audience cohorts for shop recruiting & sponsor pitches."""
+    import audience as audience_rules
+    return audience_rules.segments_report(session, city_slug=city or None, days=days)
+
+
+@router.get("/audience/rack-drop-preview")
+def rack_drop_preview(
+    shop_id: UUID,
+    cooldown_days: int = Query(14, ge=1, le=90),
+    session: Session = Depends(get_session),
+):
+    """Preview how many opted-in local drivers match one shop's fresh rack offers (no emails leaked)."""
+    import audience as audience_rules
+    shop = session.get(Shop, shop_id)
+    if shop is None:
+        raise HTTPException(status_code=404, detail="Shop not found")
+    return audience_rules.rack_drop_candidates(session, shop, cooldown_days=cooldown_days)
+
+
+@router.post("/audience/rack-drop-send")
+async def rack_drop_send(
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    """Send a Tires4Today-branded Rack Drop alert to opted-in drivers matching a shop's live sizes."""
+    import audience as audience_rules
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    shop_id_raw = (body or {}).get("shop_id")
+    if not shop_id_raw:
+        raise HTTPException(status_code=422, detail="shop_id is required.")
+    try:
+        shop = session.get(Shop, UUID(str(shop_id_raw)))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="shop_id is not a valid UUID.")
+    if shop is None:
+        raise HTTPException(status_code=404, detail="Shop not found")
+    offer_ids = body.get("offer_ids") if isinstance(body.get("offer_ids"), list) else None
+    cooldown = int(body.get("cooldown_days") or 14)
+    try:
+        result = audience_rules.send_rack_drop(session, shop, offer_ids=offer_ids, cooldown_days=cooldown)
+    except audience_rules.MailingAddressMissing as exc:
+        # Nothing was sent: refusing loudly beats shipping commercial email with no sender address.
+        raise HTTPException(status_code=409, detail=str(exc))
+    session.commit()
+    return result
+
+
 @router.get("/leads")
 def list_leads(status: str = Query("", pattern="^$|^(new|matched|quoted|booked|completed|lost|needs_operator_review)$"),
                city: str = Query("", max_length=120),

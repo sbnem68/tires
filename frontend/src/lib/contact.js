@@ -10,6 +10,9 @@
 
 export const CONSENT_TEXT = "I agree to be contacted about my tire request.";
 
+export const MARKETING_CONSENT_TEXT =
+  "Email me seasonal tire deals, changeover reminders, and local shop offers matched to my vehicle (unsubscribe anytime).";
+
 export const CONTACT_METHODS = ["email", "text", "call"];
 
 /**
