@@ -36,14 +36,14 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
     dispatch({ type: "set-vehicle-field", field, value: event.target.value });
   };
 
-  function applyQuickVehicle(raw) {
+  function applyQuickVehicle(raw, expand = false) {
     const parsed = parseVehicleLine(raw);
     if (!parsed) return;
     if (parsed.year) dispatch({ type: "set-vehicle-field", field: "year", value: parsed.year });
     if (parsed.make) dispatch({ type: "set-vehicle-field", field: "make", value: parsed.make });
     if (parsed.model) dispatch({ type: "set-vehicle-field", field: "model", value: parsed.model });
     if (parsed.trim) dispatch({ type: "set-vehicle-field", field: "trim", value: parsed.trim });
-    setShowVehicleFields(true);
+    if (expand) setShowVehicleFields(true);
   }
 
   useEffect(() => {
@@ -72,11 +72,13 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
   function submit(event) {
     event.preventDefault();
     if (vehicleQuick.trim() && !vehicle.make && !vehicle.model) {
-      applyQuickVehicle(vehicleQuick);
+      applyQuickVehicle(vehicleQuick, false);
     }
     if (normalized) {
       setShowError(false);
-      dispatch({ type: "save-vehicle" });
+      // If we just repaired a mistyped size, pause on the confirmation card so the driver can verify
+      // it matches the sidewall; otherwise advance directly to preferences in one click.
+      dispatch({ type: repair ? "save-vehicle" : "save-and-continue-vehicle" });
       return;
     }
     // Blur normally got here first; this covers Enter, which never blurs.
@@ -332,7 +334,13 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
           </fieldset>
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-relaxed text-muted-foreground">Your progress is saved on this device only. Nothing is submitted.</p>
-            <button type="submit" className="t4t-btn-primary w-full sm:w-auto">Save tire size</button>
+            <button
+              type="submit"
+              onMouseDown={(event) => event.preventDefault()}
+              className="t4t-btn-primary w-full sm:w-auto"
+            >
+              Save &amp; continue
+            </button>
           </div>
         </form>
       )}

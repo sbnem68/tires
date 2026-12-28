@@ -136,3 +136,23 @@ def test_an_empty_board_says_zero_rather_than_hiding_the_stage(client, session):
 
 def test_the_route_needs_the_admin_token(client):
     assert client.get("/api/admin/pipeline").status_code == 401
+
+
+def test_pipeline_filters_demo_leads_in_production_and_honors_toggle(client, session, monkeypatch):
+    import settings as app_settings
+
+    demo = make_lead(session, "new", minutes_open=20, is_demo=True)
+    real = make_lead(session, "new", minutes_open=10, is_demo=False)
+
+    monkeypatch.setattr(app_settings, "APP_ENV", "production")
+    prod = client.get("/api/admin/pipeline", headers=ADMIN).json()
+    refs = [c["reference"] for c in column(prod, "new")["leads"]]
+    assert prod["include_demo"] is False
+    assert str(demo.id)[:8].upper() not in refs
+    assert str(real.id)[:8].upper() in refs
+
+    shown = client.get("/api/admin/pipeline?include_demo=true", headers=ADMIN).json()
+    shown_refs = [c["reference"] for c in column(shown, "new")["leads"]]
+    assert shown["include_demo"] is True
+    assert str(demo.id)[:8].upper() in shown_refs
+

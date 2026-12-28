@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminAssignLead, adminAskShop, adminGetAvailability, adminRecordAnswer } from "@/lib/leadsApi";
+import { adminConfirmOffer } from "@/lib/offersApi";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -43,8 +44,9 @@ const when = (iso) => {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
 };
 
-function Candidate({ offer, onAsk, busy }) {
+function Candidate({ offer, onAsk, onConfirmFresh, busy }) {
   const label = offer.matches ? "Matches the request" : offer.differences.join(" ");
+  const isStale = offer.is_fresh === false;
   return (
     <li className="rounded-lg border p-3" data-testid="admin-availability-candidate">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -59,15 +61,37 @@ function Candidate({ offer, onAsk, busy }) {
         {label}
         {offer.shop_email ? "" : " · no email on file, so call the shop"}
       </p>
-      <button
-        type="button"
-        className="t4t-btn-secondary t4t-focus mt-2"
-        onClick={() => onAsk(offer)}
-        disabled={busy}
-        data-testid="admin-availability-ask-this"
-      >
-        Ask this shop
-      </button>
+      {isStale && (
+        <p
+          className="mt-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-950"
+          data-testid="admin-candidate-stale"
+        >
+          Hidden from drivers — needs weekly tap
+          {offer.stale_days ? ` (last confirmed ${offer.stale_days}d ago)` : ""}.
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="t4t-btn-secondary t4t-focus"
+          onClick={() => onAsk(offer)}
+          disabled={busy}
+          data-testid="admin-availability-ask-this"
+        >
+          Ask this shop
+        </button>
+        {isStale && typeof onConfirmFresh === "function" && (
+          <button
+            type="button"
+            className="t4t-focus min-h-10 rounded-lg border border-amber-400 bg-background px-3 text-xs font-semibold text-amber-950 disabled:opacity-50"
+            onClick={() => onConfirmFresh(offer)}
+            disabled={busy}
+            data-testid={`admin-candidate-confirm-${offer.offer_id}`}
+          >
+            Confirm price for this week
+          </button>
+        )}
+      </div>
     </li>
   );
 }
@@ -201,6 +225,9 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
               offer={offer}
               busy={busy}
               onAsk={(picked) => run(() => adminAssignLead(token, leadId, { shop_id: picked.shop_id, offer_id: picked.offer_id }))}
+              onConfirmFresh={typeof adminConfirmOffer === "function"
+                ? (picked) => run(() => adminConfirmOffer(token, picked.offer_id))
+                : null}
             />
           ))}
         </ul>

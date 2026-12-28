@@ -425,6 +425,12 @@ export const wizardReducer = (state, action) => {
         ? { ...state, vehicle: { ...state.vehicle, tireSize, saved: true } }
         : state;
     }
+    case "save-and-continue-vehicle": {
+      const tireSize = normalizeTireSize(state.vehicle.tireSize);
+      return state.step === 3 && tireSize
+        ? { ...state, step: 4, vehicle: { ...state.vehicle, tireSize, saved: true } }
+        : state;
+    }
     case "edit-vehicle":
       return state.step === 3 || state.step === 4 || state.step === 5
         ? { ...state, step: 3, vehicle: { ...state.vehicle, saved: false } }

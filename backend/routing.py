@@ -150,6 +150,12 @@ def _differences(offer: ShopOffer, lead: Lead, size: str) -> list[str]:
 
 def _candidate(offer: ShopOffer, lead: Lead, size: str) -> dict:
     diffs = _differences(offer, lead, size)
+    now = _now()
+    fresh = offer_rules.is_fresh(offer, now)
+    stamp = offer_rules.confirmed_stamp(offer)
+    if stamp is not None and stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    stale_days = 0 if fresh or stamp is None else max(0, (now - stamp).days)
     return {
         "offer_id": str(offer.id),
         "shop_id": str(offer.shop_id),
@@ -165,6 +171,9 @@ def _candidate(offer: ShopOffer, lead: Lead, size: str) -> dict:
         "tire_sizes": list(offer.tire_sizes or []),
         "price_all_in_cents": offer.price_all_in_cents,
         "availability_note": offer.availability_note,
+        "is_fresh": fresh,
+        "confirmed_at": stamp.isoformat() if stamp else None,
+        "stale_days": stale_days,
         "matches": not diffs,
         "differences": diffs,
     }

@@ -326,3 +326,17 @@ test("a new-only search that finds nothing offers used sets when local shops hav
   await act(async () => { await Promise.resolve(); });
   expect(c.querySelector('[data-testid="offer-badge-used"]').textContent).toBe("Used");
 });
+
+test("when shops carry the size but need weekly confirmation, shows honest copy instead of No exact match", async () => {
+  const emptyWithUnconfirmed = [];
+  emptyWithUnconfirmed.unconfirmedMatchCount = 2;
+  fetchPublicOffers.mockResolvedValue(emptyWithUnconfirmed);
+
+  const c = await render({ need: "buy_4_tires", tireSize: "225/65R17", maxPriceCents: null });
+  const box = c.querySelector('[data-testid="results-unconfirmed-match"]');
+  expect(box).not.toBeNull();
+  expect(box.textContent).toContain("Local partner shops carry 225/65R17");
+  expect(box.textContent).toContain("confirming today");
+  expect(c.textContent).not.toContain("No exact match");
+});
+

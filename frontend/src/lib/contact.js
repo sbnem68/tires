@@ -73,7 +73,10 @@ export const isValidEmail = (value = "") => EMAIL_RE.test(String(value).trim());
 export const effectiveContactMethod = (contact = {}) => {
   const chosen = String(contact.method || "");
   if (CONTACT_METHODS.includes(chosen)) return chosen;
-  return String(contact.email || "").trim() ? "email" : "text";
+  const hasEmail = Boolean(String(contact.email || "").trim());
+  const hasPhone = Boolean(String(contact.phone || "").trim());
+  if (!hasEmail && hasPhone) return "text";
+  return "email";
 };
 
 /**

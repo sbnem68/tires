@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
-import { adminGetLead, adminLeadEmails, adminListLeads } from "@/lib/leadsApi";
+import { adminCloseLead, adminGetLead, adminLeadEmails, adminListLeads } from "@/lib/leadsApi";
 import { adminListInterest } from "@/lib/interestApi";
 import LeadAvailabilityPanel from "@/components/admin/LeadAvailabilityPanel";
 import LeadQuotePanel from "@/components/admin/LeadQuotePanel";
@@ -39,6 +39,9 @@ export default function AdminLeadsPage() {
   const [count, setCount] = useState(null);
   const [status, setStatus] = useState("");
   const [city, setCity] = useState("");
+  const [includeDemo, setIncludeDemo] = useState(null);
+  const [serverIncludeDemo, setServerIncludeDemo] = useState(null);
+  const [closeReason, setCloseReason] = useState("");
   const [detail, setDetail] = useState(null);
   const [leadEmails, setLeadEmails] = useState([]);
   const [panelVersion, setPanelVersion] = useState(0);
@@ -48,7 +51,7 @@ export default function AdminLeadsPage() {
 
   const openLeadId = params.get("lead") || "";
 
-  const load = useCallback(async (leadId = openLeadId, silent = false) => {
+  const load = useCallback(async (leadId = openLeadId, silent = false, demoOverride = includeDemo) => {
     if (!token) {
       if (!silent) setNotice("Enter the admin token to load leads.");
       return;
@@ -56,10 +59,17 @@ export default function AdminLeadsPage() {
     setBusy(true);
     if (!silent) setNotice("");
     try {
-      const data = await adminListLeads(token, { status, city, limit: 50 });
+      const query = {
+        status,
+        city,
+        limit: 50,
+        ...(typeof demoOverride === "boolean" ? { includeDemo: demoOverride } : {}),
+      };
+      const data = await adminListLeads(token, query);
       if (!data) return;
       setLeads(data.leads || []);
       setCount(typeof data.count === "number" ? data.count : (data.leads || []).length);
+      if (typeof data.include_demo === "boolean") setServerIncludeDemo(data.include_demo);
       if (leadId) {
         setDetail(await adminGetLead(token, leadId));
         if (typeof adminLeadEmails === "function") {
@@ -85,7 +95,7 @@ export default function AdminLeadsPage() {
     } finally {
       setBusy(false);
     }
-  }, [token, status, city, openLeadId]);
+  }, [token, status, city, openLeadId, includeDemo]);
 
   // Auto-load on mount when signed in (quietly if a test renders without pre-mocking a response),
   // and always open ?lead=<id> deep links immediately.
@@ -106,6 +116,22 @@ export default function AdminLeadsPage() {
     next.delete("lead");
     setParams(next);
     setDetail(null);
+  };
+
+  const dismissLead = async () => {
+    if (!detail || typeof adminCloseLead !== "function") return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await adminCloseLead(token, detail.id, closeReason.trim() || "Dismissed by operator");
+      setCloseReason("");
+      setNotice("Lead closed as lost.");
+      await load(detail.id, false);
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const input = "t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
@@ -152,6 +178,19 @@ export default function AdminLeadsPage() {
             onChange={(e) => setCity(e.target.value)}
             data-testid="admin-leads-city"
           />
+        </label>
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={includeDemo !== null ? includeDemo : Boolean(serverIncludeDemo)}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setIncludeDemo(next);
+              load(openLeadId, false, next);
+            }}
+            data-testid="admin-leads-include-demo"
+          />
+          Show demo
         </label>
         <button
           type="button"
@@ -247,6 +286,27 @@ export default function AdminLeadsPage() {
               Close
             </button>
           </div>
+          {detail.status !== "completed" && detail.status !== "lost" && typeof adminCloseLead === "function" && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-2.5 text-xs">
+              <input
+                type="text"
+                className="t4t-focus min-h-9 flex-1 rounded-md border bg-background px-2.5 text-xs"
+                placeholder="Reason to close (e.g. stale demo lead or mismatched size)"
+                value={closeReason}
+                onChange={(e) => setCloseReason(e.target.value)}
+                data-testid="admin-lead-dismiss-reason"
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={dismissLead}
+                className="t4t-focus min-h-9 rounded-md border border-destructive/40 px-3 font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                data-testid="admin-lead-dismiss"
+              >
+                Dismiss / close lead
+              </button>
+            </div>
+          )}
 
           <dl className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
             <Field label="Phone" value={detail.contact.phone_display} />

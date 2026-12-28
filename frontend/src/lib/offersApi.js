@@ -15,7 +15,11 @@ export const fetchPublicOffers = ({ city, need, size, condition, maxPriceCents, 
       ...(tireType && tireType !== "any" ? { tire_type: tireType } : {}),
       ...(shop ? { shop } : {}),
     },
-  }).then((r) => r.data.offers);
+  }).then((r) => {
+    const list = Array.isArray(r.data?.offers) ? r.data.offers : [];
+    list.unconfirmedMatchCount = Number(r.data?.unconfirmed_match_count || 0);
+    return list;
+  });
 
 export const fetchCityOffers = (citySlug, { packageType, condition, size, tireType, shop, limit } = {}) =>
   axios.get(`${API}/public/cities/${encodeURIComponent(citySlug)}/offers`, {

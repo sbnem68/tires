@@ -319,3 +319,32 @@ def test_admin_list_explains_why_not_public(client, session):
     active_offer(session, shop, status="draft")
     row = client.get("/api/admin/offers?status=draft", headers=AUTH).json()["offers"][0]
     assert row["city"] == "Hamilton" and "Offer status is draft." in row["why_not_public"]
+
+
+def test_public_offers_reports_unconfirmed_match_count_when_only_stale_offers_exist(client, session):
+    shop = make_shop(session)
+    shop.name = "Secret Stale Tire"
+    stale = active_offer(session, shop, package="set_of_4", price=54000)
+    old = datetime.now(timezone.utc) - timedelta(days=14)
+    stale.confirmed_at = old
+    stale.created_at = old
+    session.flush()
+
+    body = client.get("/api/public/offers", params={
+        "city": "hamilton", "need": "buy_4_tires", "size": "205/55R16",
+    }).json()
+    assert body["offers"] == []
+    assert body["unconfirmed_match_count"] == 1
+    # Never leaks shop identity or stale dollar price into public response.
+    assert "Secret Stale Tire" not in str(body)
+    assert "54000" not in str(body)
+
+    # Once confirmed fresh, offers appear and unconfirmed_match_count drops to 0.
+    stale.confirmed_at = datetime.now(timezone.utc)
+    session.flush()
+    fresh_body = client.get("/api/public/offers", params={
+        "city": "hamilton", "need": "buy_4_tires", "size": "205/55R16",
+    }).json()
+    assert len(fresh_body["offers"]) == 1
+    assert fresh_body["unconfirmed_match_count"] == 0
+

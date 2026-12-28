@@ -881,3 +881,35 @@ which surface of the shop journey each improvement belongs to, and which five le
 than patched - the free `source=shop_link` path first among them, because a shop can publish that link
 and never pay for a visit it generated. On `dcce3e1` the suite re-measured at 758 backend tests and 435
 frontend tests, matching what CI measured on both merges.
+
+The three-slice plan from the review then ran to completion, and the log now names each step. AG-0252
+carried PR #109: HTTPS transactional transport through Resend and Postmark so a host that blocks
+outbound SMTP still reaches an inbox, a delivery signal that requires a verified send rather than saved
+credentials, every driver and shop message recorded in `email_messages` with its lead, and a quote link
+the desk can copy when mail fails. CI found two real defects in it that no local check could: the quote
+path passed `city_name` into `driver_quote_text`'s `shop_name` slot and then named `shop_name` again,
+which broke every quote, and the emailed flag and the `/access` portal still treated `smtp` as the only
+transport that reaches anyone, which would have told Resend drivers we never wrote. Both were fixed on
+the branch and the merge went in as `f958744`.
+
+AG-0253 carried PR #110: the demo-shop `/access` request now writes a `skipped` row with its reason
+instead of vanishing while the page claims a link is coming, `is_demo.is_(False)` stayed unconditional
+so access routing never forks by environment, staging seeds shops at `onboarding_step = 5` with fresh
+weekly confirmations and an offer limit that matches what was seeded, and the shop page gained a
+zero-PII view of upcoming visits - Arrival Code, appointment, vehicle, tire set and price, never driver
+contact detail. AG-0254 records the merge itself and why PR #110 went into the PR 1 branch first: squash
+merging the parent would have stranded a stacked child, and rebasing the child would have needed the
+force-push `AGENTS.md` forbids. The cost, a single `main` commit for both slices, is written down rather
+than glossed.
+
+The deploy was followed to completion. `/api/health` reports migration `0026`, a connected database, and
+`delivers: false` with the mailbox configured - which is the point of the slice, because the badge used
+to claim delivery it could not prove. Turning it true is configuration, not code: a Resend or Postmark
+key with a verified From domain, then Send a test on `/admin/settings`.
+
+AG-0255 carries the third pull request, the last of the three: the driver-facing dead end where a size with no confirmed
+price read "No exact match" even though the desk could price it, a stale offer now nudging its shop and
+badging itself for a one-click confirm, a tire size saving in one click instead of two, a contact step
+that no longer defaults to texting without a phone, a `.com -> .ca` redirect that preserves the query
+string so a sign-in token or quote link survives the hop, and a desk that hides demo rows in production
+but not in staging. It applies onto `main` rather than stacking, because PR 1 and PR 2 are already there.

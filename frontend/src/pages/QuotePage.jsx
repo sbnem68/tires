@@ -60,6 +60,13 @@ function Inclusions({ items, testId }) {
   );
 }
 
+/** Append a trailing full stop only when the text does not already end in sentence punctuation (e.g. "p.m."). */
+function endSentence(text) {
+  const cleaned = String(text || "").trim();
+  if (!cleaned) return "";
+  return /[.!?]$/.test(cleaned) ? cleaned : `${cleaned}.`;
+}
+
 /**
  * Who confirmed the price and when. This is the line a listing site cannot print, and the reason a
  * driver trusts the number: a person at the shop said it, at a time we can name.
@@ -69,8 +76,8 @@ function CheckedLine({ checked, shopName }) {
   const by = checked.confirmed_by === "shop" ? "the shop" : "our desk";
   return (
     <p className="mt-4 rounded-xl bg-muted p-3 text-xs text-muted-foreground" data-testid="quote-checked">
-      {`Checked with ${shopName || "the shop"} (${by}) ${when(checked.confirmed_at)}.`}
-      {checked.window ? ` They can take it ${checked.window}.` : ""}
+      {endSentence(`Checked with ${shopName || "the shop"} (${by}) ${when(checked.confirmed_at)}`)}
+      {checked.window ? ` ${endSentence(`They can take it ${checked.window}`)}` : ""}
       {checked.note ? ` Their words: “${checked.note}”` : ""}
     </p>
   );
@@ -90,7 +97,7 @@ function EmailLine({ email, sending, note, problem, onResend }) {
         <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span>
           {email.emailed
-            ? `We emailed this quote to ${email.masked_to}${sent ? ` ${sent}` : ""}.`
+            ? endSentence(`We emailed this quote to ${email.masked_to}${sent ? ` ${sent}` : ""}`)
             : `We couldn’t email this quote to ${email.masked_to} yet, so this page is your copy.`}
         </span>
       </p>
@@ -373,8 +380,9 @@ export default function QuotePage() {
               <div className="mt-4 rounded-2xl border bg-card p-6">
                 <p className="text-sm text-muted-foreground" data-testid="quote-expiry">
                   <Clock className="mr-1 inline h-4 w-4" aria-hidden="true" />
-                  This price holds until {when(quote.expires_at)}
-                  {hoursLeft(quote.expires_in_seconds) ? ` — ${hoursLeft(quote.expires_in_seconds)}` : ""}.
+                  {endSentence(
+                    `This price holds until ${when(quote.expires_at)}${hoursLeft(quote.expires_in_seconds) ? ` — ${hoursLeft(quote.expires_in_seconds)}` : ""}`
+                  )}
                 </p>
                 <button
                   type="button"

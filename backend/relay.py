@@ -164,7 +164,8 @@ def _lead_brief(lead: Lead, city_name: Optional[str], pool: dict, ordered: list[
     }
 
 
-def _waiting(session: Session, city: Optional[City], now: datetime) -> tuple[list, list]:
+def _waiting(session: Session, city: Optional[City], now: datetime,
+             include_demo: bool = True) -> tuple[list, list]:
     """Leads nobody has been asked about, and leads where no agreed offer can answer."""
     q = (
         select(Lead)
@@ -175,6 +176,8 @@ def _waiting(session: Session, city: Optional[City], now: datetime) -> tuple[lis
     )
     if city is not None:
         q = q.where(Lead.requested_city_id == city.id)
+    if not include_demo:
+        q = q.where(Lead.is_demo.is_(False))
     leads = list(session.scalars(q).unique().all())
 
     turns = recent_turns(session, city.id, now) if city is not None else {}
@@ -195,7 +198,8 @@ def _waiting(session: Session, city: Optional[City], now: datetime) -> tuple[lis
     return workable, blocked
 
 
-def _recheck(session: Session, city: Optional[City], now: datetime) -> list[dict]:
+def _recheck(session: Session, city: Optional[City], now: datetime,
+             include_demo: bool = True) -> list[dict]:
     """Drivers who asked us to make a price true again, and nobody has answered them yet.
 
     The quote page offers this tap once a price is more than a day old: the driver is telling us they
@@ -215,6 +219,8 @@ def _recheck(session: Session, city: Optional[City], now: datetime) -> list[dict
     )
     if city is not None:
         q = q.where(Lead.requested_city_id == city.id)
+    if not include_demo:
+        q = q.where(Lead.is_demo.is_(False))
     leads = list(session.scalars(q).unique().all())
     if not leads:
         return []
@@ -263,7 +269,8 @@ def _recheck(session: Session, city: Optional[City], now: datetime) -> list[dict
     return out
 
 
-def _gone(session: Session, city: Optional[City], now: datetime) -> list[dict]:
+def _gone(session: Session, city: Optional[City], now: datetime,
+          include_demo: bool = True) -> list[dict]:
     """A shop said it cannot do this one, with what to offer instead.
 
     The shop's "gone" answer used to record the outcome and nothing else: the lead kept its assignment,
@@ -282,6 +289,8 @@ def _gone(session: Session, city: Optional[City], now: datetime) -> list[dict]:
     )
     if city is not None:
         q = q.where(Lead.requested_city_id == city.id)
+    if not include_demo:
+        q = q.where(Lead.is_demo.is_(False))
     leads = [lead for lead in session.scalars(q).unique().all()
              if (lead.shop_confirmation or {}).get("outcome") == "unavailable"]
     if not leads:
@@ -321,7 +330,7 @@ def _gone(session: Session, city: Optional[City], now: datetime) -> list[dict]:
 
 
 def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
-                   skip: set = frozenset()) -> list[dict]:
+                   skip: set = frozenset(), include_demo: bool = True) -> list[dict]:
     """Asked, not answered. The chase list - and the reason a driver waits instead of leaving."""
     q = (
         select(Lead)
@@ -333,6 +342,8 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
     )
     if city is not None:
         q = q.where(Lead.requested_city_id == city.id)
+    if not include_demo:
+        q = q.where(Lead.is_demo.is_(False))
     # A lead whose shop already answered "gone" is not waiting on anybody: it left this list the moment
     # the answer came in, which is what stops the desk chasing a shop that has said no.
     leads = [lead for lead in session.scalars(q).unique().all() if lead.id not in skip]
@@ -369,18 +380,23 @@ def _nudge(session: Session, city: Optional[City]) -> list[dict]:
     return report.get("shops_to_nudge", [])
 
 
-def queue(session: Session, city_slug: Optional[str] = None) -> dict:
+def queue(session: Session, city_slug: Optional[str] = None,
+          include_demo: Optional[bool] = None) -> dict:
     """The whole desk in one response. `city_slug` empty means every city."""
+    import settings
+
+    show_demo = (not settings.is_production()) if include_demo is None else bool(include_demo)
     now = _now()
     city = session.scalar(select(City).where(City.slug == city_slug.lower())) if city_slug else None
     if city_slug and city is None:
         raise routing.RoutingError("That city is not in the directory.", 404)
 
-    waiting, blocked = _waiting(session, city, now)
-    recheck = _recheck(session, city, now)
-    gone = _gone(session, city, now)
+    waiting, blocked = _waiting(session, city, now, include_demo=show_demo)
+    recheck = _recheck(session, city, now, include_demo=show_demo)
+    gone = _gone(session, city, now, include_demo=show_demo)
     awaiting = _awaiting_shop(session, city, now,
-                              skip={uuid.UUID(item["lead_id"]) for item in gone})
+                              skip={uuid.UUID(item["lead_id"]) for item in gone},
+                              include_demo=show_demo)
     nudge = _nudge(session, city)
 
     chases = [item for item in awaiting if item["chase"]]
@@ -443,6 +459,7 @@ def queue(session: Session, city_slug: Optional[str] = None) -> dict:
     return {
         "city": city.name if city is not None else "All cities",
         "city_slug": city.slug if city is not None else None,
+        "include_demo": show_demo,
         "checked_at": now.isoformat(),
         "counts": counts,
         "next_action": next_action,

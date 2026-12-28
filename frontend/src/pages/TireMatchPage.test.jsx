@@ -599,6 +599,8 @@ test("manual tire size can be corrected, normalized, saved and edited without ve
   await setValue("#wizard-tire-size", " 205 / 55 r16 ");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
   expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "205/55R16", tireType: "any", saved: true });
+  expect(container.querySelector('[data-testid="preferences-step"]')).not.toBeNull();
+  await click('[data-testid="wizard-back"]');
   await click('[data-testid="vehicle-saved"] button');
   await setValue("#wizard-tire-size", "225/65R17");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
@@ -700,7 +702,6 @@ const goToPreferencesStep = async () => {
   await goToVehicleStep();
   await setValue("#wizard-tire-size", "205/55R16");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
-  await click('[data-testid="continue-vehicle"]');
 };
 
 test("19. Saved tire size hands off to the preferences step, and all three answers are required", async () => {
@@ -814,7 +815,6 @@ const goToResults = async (entry = "/tire-match") => {
   await click('[data-testid="continue-need"]');
   await setValue("#wizard-tire-size", "205/55R16");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
-  await click('[data-testid="continue-vehicle"]');
   await click('[data-testid="priority-lowest_price"] input');
   await click('[data-testid="budget-600_800"] input');
   await click('[data-testid="urgency-this_week"] input');
@@ -1070,7 +1070,6 @@ test("21b. Ticking Include used tires omits the condition filter so both new and
   await click('[data-testid="condition-used"]');
   await setValue("#wizard-tire-size", "205/55R16");
   await click('[data-testid="vehicle-step"] button[type="submit"]');
-  await click('[data-testid="continue-vehicle"]');
   await click('[data-testid="priority-lowest_price"] input');
   await click('[data-testid="budget-600_800"] input');
   await click('[data-testid="urgency-today"] input');
@@ -1079,4 +1078,12 @@ test("21b. Ticking Include used tires omits the condition filter so both new and
   const params = get.mock.calls[0][1].params;
   expect(params).not.toHaveProperty("condition");
   get.mockRestore();
+});
+
+test("blank contact details default to email rather than text with no phone", () => {
+  const { effectiveContactMethod } = require("@/lib/contact");
+  expect(effectiveContactMethod({})).toBe("email");
+  expect(effectiveContactMethod({ phone: "9055550199" })).toBe("text");
+  expect(effectiveContactMethod({ email: "driver@example.com", phone: "9055550199" })).toBe("email");
+  expect(effectiveContactMethod({ method: "call", phone: "9055550199" })).toBe("call");
 });

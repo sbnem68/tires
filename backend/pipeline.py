@@ -83,12 +83,18 @@ def _card(lead: Lead, city_name: Optional[str], shop_name: Optional[str], now: d
     }
 
 
-def board(session: Session, city: Optional[City] = None, limit: int = 200) -> dict:
+def board(session: Session, city: Optional[City] = None, limit: int = 200,
+          include_demo: Optional[bool] = None) -> dict:
     """Every request, bucketed by the stage it stands in.
 
     `limit` bounds the read, newest requests first, so a long history cannot make the screen slow; the
     count on each column is the count of what was read, and `truncated` says so when the bound bit.
+    `include_demo` defaults to False in production and True in staging/development so staging desks
+    never empty while production stays free of demo noise.
     """
+    import settings
+
+    show_demo = (not settings.is_production()) if include_demo is None else bool(include_demo)
     limit = max(1, min(limit, MAX_LIMIT))
     query = (
         select(Lead)
@@ -98,6 +104,8 @@ def board(session: Session, city: Optional[City] = None, limit: int = 200) -> di
     )
     if city is not None:
         query = query.where(Lead.requested_city_id == city.id)
+    if not show_demo:
+        query = query.where(Lead.is_demo.is_(False))
     rows = session.scalars(query).unique().all()
 
     # One extra read for the shop names, because the board shows forty cards and forty lazy loads is a
@@ -134,6 +142,7 @@ def board(session: Session, city: Optional[City] = None, limit: int = 200) -> di
     return {
         "city": city.name if city is not None else "All cities",
         "city_slug": city.slug if city is not None else None,
+        "include_demo": show_demo,
         "checked_at": now.isoformat(),
         "total": len(rows),
         "truncated": len(rows) >= limit,

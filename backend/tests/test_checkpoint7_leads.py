@@ -367,7 +367,9 @@ RECORDING_ROUTES = {"/api/admin/leads/{lead_id}/assign", "/api/admin/leads/{lead
                     # that follows the driver accepting it.
                     "/api/admin/leads/{lead_id}/quote", "/api/admin/leads/{lead_id}/booking",
                     # Checkpoint 10: what happened after the booking - came, or did not come.
-                    "/api/admin/leads/{lead_id}/visit"}
+                    "/api/admin/leads/{lead_id}/visit",
+                    # Desk hygiene: dismiss stale or mismatched open leads with an audit reason.
+                    "/api/admin/leads/{lead_id}/close"}
 
 
 def test_admin_lead_routes_are_read_only_except_the_availability_conversation():

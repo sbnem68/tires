@@ -73,6 +73,18 @@ const offerCurrentAddress = (check) => {
   return currentAddress().replace(/\/+$/, "") !== String(check.url || "").replace(/\/+$/, "");
 };
 
+// When both the current page and the stored link URL are live public HTTPS domains (for example
+// tires4today.ca vs tires4today.com), admin sessions will not cross origins. Surface a clear switch
+// button without triggering on localhost dev/test runs.
+const hasOriginMismatch = (check) => {
+  if (!window?.location?.origin) return false;
+  if (window.location.protocol !== "https:") return false;
+  const host = (window.location.hostname || "").toLowerCase();
+  if (!host || host === "localhost" || host === "127.0.0.1") return false;
+  if (!check || check.failed || !check.reachable || !check.url) return false;
+  return currentAddress().replace(/\/+$/, "") !== String(check.url || "").replace(/\/+$/, "");
+};
+
 const linksSentence = (check, checking) => {
   if (!check) return checking ? "Checking where the email links point..." : "Where the email links point: not checked yet.";
   if (check.failed) return "Could not check that address just now. Nothing in the product changed because of this - try again.";
@@ -458,6 +470,15 @@ export default function AdminSettingsPage() {
                   >
                     Use {currentAddress()}
                   </button>
+                ) : hasOriginMismatch(linkCheck) ? (
+                  <button
+                    type="button"
+                    onClick={useCurrentAddress}
+                    data-testid="settings-links-switch-origin"
+                    className="t4t-focus min-h-11 rounded-lg border border-amber-400 bg-background px-3 font-medium text-amber-950"
+                  >
+                    Switch links to {currentAddress()}
+                  </button>
                 ) : null}
                 <button
                   type="button"
@@ -473,6 +494,11 @@ export default function AdminSettingsPage() {
             {offerCurrentAddress(linkCheck) ? (
               <p className="mt-1 text-xs" data-testid="settings-links-offer">
                 This page is open at {currentAddress()}, which works - use that address for every link.
+              </p>
+            ) : hasOriginMismatch(linkCheck) ? (
+              <p className="mt-1 text-xs text-amber-950" data-testid="settings-links-origin-mismatch">
+                You are signed in on {currentAddress()}, but emailed links point at {linkCheck.url}.
+                Admin sessions do not cross domains — switch links to this origin and press Save.
               </p>
             ) : null}
             {linkCheck?.checked_at ? (

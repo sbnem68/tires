@@ -478,6 +478,84 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
     return q
 
 
+def unconfirmed_offers_count(session: Session, city_slug: str, need: str, size: str,
+                             condition: Optional[str] = None,
+                             max_price_cents: Optional[int] = None,
+                             tire_type: Optional[str] = None) -> int:
+    """How many active, non-expired offers match this search except for the 7-day weekly tap.
+
+    Returns ONLY an integer count — never shop names or stale prices — so the driver screen can say
+    honestly that local partner shops carry the size and we are confirming today's all-in price,
+    instead of falsely dead-ending with "No exact match."
+    """
+    package = NEED_TO_PACKAGE.get(need)
+    size = normalize_size(size)
+    if package is None or not size:
+        return 0
+    now = func.now()
+    fresh_since = freshness_cutoff()
+    q = (
+        select(func.count(ShopOffer.id))
+        .join(Shop, Shop.id == ShopOffer.shop_id)
+        .join(City, City.id == Shop.city_id)
+        .where(
+            City.slug == city_slug.lower(),
+            Shop.status == "active",
+            Shop.install_capacity_per_day > 0,
+            ShopOffer.status == "active",
+            ShopOffer.package_type == package,
+            ShopOffer.tire_sizes.contains([size]),
+            ShopOffer.valid_from <= now,
+            ShopOffer.valid_until >= now,
+            ShopOffer.price_all_in_cents > 0,
+            ShopOffer.brand_tier.in_(BRAND_TIERS),
+            *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
+            func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) < fresh_since,
+        )
+    )
+    if condition in ("new", "used"):
+        q = q.where(ShopOffer.condition == condition)
+    if tire_type in ("winter", "all_season", "summer", "performance"):
+        q = q.where(ShopOffer.tire_type == tire_type)
+    if max_price_cents:
+        q = q.where(ShopOffer.price_all_in_cents <= max_price_cents)
+    if settings.is_production():
+        q = q.where(ShopOffer.is_demo.is_(False), Shop.is_demo.is_(False))
+    return int(session.scalar(q) or 0)
+
+
+def stale_matching_shops(session: Session, city_id, package: str, size: str,
+                         now: Optional[datetime] = None) -> list[Shop]:
+    """Active opted-in shops whose matching offer for (city, package, size) only needs its weekly tap."""
+    size = normalize_size(size)
+    if not package or not size:
+        return []
+    moment = now or datetime.now(timezone.utc)
+    fresh_since = freshness_cutoff(moment)
+    q = (
+        select(Shop)
+        .join(ShopOffer, ShopOffer.shop_id == Shop.id)
+        .where(
+            Shop.city_id == city_id,
+            Shop.status == "active",
+            Shop.install_capacity_per_day > 0,
+            Shop.nudge_opt_in.is_(True),
+            Shop.email.is_not(None),
+            ShopOffer.status == "active",
+            ShopOffer.package_type == package,
+            ShopOffer.tire_sizes.contains([size]),
+            ShopOffer.valid_from <= moment,
+            ShopOffer.valid_until >= moment,
+            ShopOffer.price_all_in_cents > 0,
+            func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) < fresh_since,
+        )
+        .distinct()
+    )
+    if settings.is_production():
+        q = q.where(ShopOffer.is_demo.is_(False), Shop.is_demo.is_(False))
+    return list(session.scalars(q).all())
+
+
 _FSA_RE = re.compile(r"^[A-Z]\d[A-Z]")
 
 
