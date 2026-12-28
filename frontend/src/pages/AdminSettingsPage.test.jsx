@@ -325,3 +325,42 @@ test("a save looks at the address again rather than keeping the old answer", asy
   expect(adminCheckPublicLinks).toHaveBeenLastCalledWith("secret", true);
   await act(async () => { root.unmount(); });
 });
+
+
+test("configured but unverified mailbox warns that a test send is still needed", async () => {
+  adminGetEmailSettings.mockResolvedValue({
+    ...LOADED,
+    transport: "resend",
+    configured: true,
+    delivers: false,
+    last_test_ok: null,
+  });
+  const { host, root } = await mount();
+  expect(host.querySelector('[data-testid="settings-status"]').textContent).toMatch(/not verified yet/i);
+  await act(async () => { root.unmount(); });
+});
+
+test("choosing an HTTPS API provider selects its transport and API key label", async () => {
+  adminGetEmailProviders.mockResolvedValue({
+    providers: [
+      {
+        key: "resend_api",
+        label: "Resend (HTTPS API — recommended)",
+        transport: "resend",
+        host: "api.resend.com",
+        port: 443,
+        tls: true,
+        user: "",
+        user_hint: "No username needed.",
+        note: "Sends over HTTPS port 443.",
+        docs: "https://example.test/resend",
+      },
+      ...PROVIDERS,
+    ],
+  });
+  const { host, root } = await mount();
+  await type(host.querySelector('[data-testid="settings-provider"]'), "resend_api");
+  expect(host.querySelector('[data-testid="settings-transport"]').value).toBe("resend");
+  expect(host.querySelector('[data-testid="settings-password-field"]').textContent).toMatch(/API key/i);
+  await act(async () => { root.unmount(); });
+});

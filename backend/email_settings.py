@@ -62,7 +62,15 @@ ENV_NAMES: dict[str, str] = {
 }
 
 TEXT_FIELDS = ("smtp_host", "smtp_user", "email_from", "email_reply_to", "desk_email", "public_app_url")
-TRANSPORTS = ("auto", "smtp", "console", "none")
+TRANSPORTS = ("auto", "smtp", "resend", "postmark", "console", "none")
+HTTPS_TRANSPORTS = ("resend", "postmark")
+REAL_TRANSPORTS = ("smtp", "resend", "postmark")
+MAILBOX_FIELDS = frozenset({
+    "transport", "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_use_tls", "email_from",
+})
+# In-process fallback verification flag when credentials come purely from env vars (no DB row).
+_env_verified_ok: Optional[bool] = None
+_env_verified_error: Optional[str] = None
 
 # --------------------------------------------------------------------------- providers
 #
@@ -77,8 +85,33 @@ TRANSPORTS = ("auto", "smtp", "console", "none")
 # and `user_hint` says what to put there.
 PROVIDERS: tuple[dict, ...] = (
     {
+        "key": "resend_api",
+        "label": "Resend (HTTPS API — recommended)",
+        "transport": "resend",
+        "host": "api.resend.com",
+        "port": 443,
+        "tls": True,
+        "user": "",
+        "user_hint": "No username needed for HTTPS API delivery.",
+        "note": "Sends over HTTPS port 443 (works even when SMTP ports are blocked). Paste your Resend API key in the API key / password box, and use a From address on your verified domain.",
+        "docs": "https://resend.com/docs/api-reference/emails/send-email",
+    },
+    {
+        "key": "postmark_api",
+        "label": "Postmark (HTTPS API)",
+        "transport": "postmark",
+        "host": "api.postmarkapp.com",
+        "port": 443,
+        "tls": True,
+        "user": "",
+        "user_hint": "No username needed for HTTPS API delivery.",
+        "note": "Sends over HTTPS port 443. Paste your Postmark Server Token in the API key / password box, and use a confirmed Sender Signature.",
+        "docs": "https://postmarkapp.com/developer/api/email-api",
+    },
+    {
         "key": "resend",
-        "label": "Resend",
+        "label": "Resend (SMTP)",
+        "transport": "smtp",
         "host": "smtp.resend.com",
         "port": 587,
         "tls": True,
@@ -279,22 +312,87 @@ def use_tls() -> bool:
     return os.environ.get("SMTP_USE_TLS", "true").strip().lower() != "false"
 
 
+def api_key(transport: Optional[str] = None) -> str:
+    """Secret token for an HTTPS transport (`resend` or `postmark`).
+
+    Reads the saved password column first so an owner can configure HTTPS delivery from `/admin/settings`
+    without a redeploy, then falls back to provider-specific environment variables (`RESEND_API_KEY` or
+    `POSTMARK_SERVER_TOKEN`) and finally `SMTP_PASSWORD`.
+    """
+    saved = _from_row("smtp_password")
+    if isinstance(saved, str) and saved.strip():
+        return saved.strip()
+    active = (transport or "").strip().lower()
+    if active == "resend":
+        env_key = os.environ.get("RESEND_API_KEY", "").strip()
+        if env_key:
+            return env_key
+    elif active == "postmark":
+        env_key = os.environ.get("POSTMARK_SERVER_TOKEN", "").strip()
+        if env_key:
+            return env_key
+    return os.environ.get("SMTP_PASSWORD", "").strip()
+
+
 def has_password() -> bool:
+    import notifications
+
+    active = notifications.transport_name()
+    if active in HTTPS_TRANSPORTS:
+        return bool(api_key(active))
     return bool(value("smtp_password"))
 
 
-def can_deliver() -> bool:
-    """Would a message sent right now leave the building? The one honest answer the page needs.
+def is_configured() -> bool:
+    """Whether a real outbound transport has its required endpoint and secret saved.
 
-    A host is not delivery. With `transport: auto` and a host saved, `transport_name()` already answers
-    `smtp`, so a host alone used to make this answer `True` while the connection had no password to
-    authenticate with - and the page, correctly, said "Saved, but nothing can leave yet". Two sentences
-    about the same mailbox contradicting each other is how a desk learns to distrust both. Both places
-    now require the same thing: a host and a password.
+    Configuration is necessary but not sufficient for delivery: a saved SMTP host whose port is blocked
+    by the host network still fails at connect time. See `can_deliver()`.
     """
     import notifications
 
-    return notifications.transport_name() == "smtp" and bool(value("smtp_host")) and has_password()
+    active = notifications.transport_name()
+    if active == "smtp":
+        return bool(value("smtp_host")) and bool(value("smtp_password"))
+    if active in HTTPS_TRANSPORTS:
+        return bool(api_key(active))
+    return False
+
+
+def can_deliver() -> bool:
+    """Has a real outbound send actually been verified on the current mailbox configuration?
+
+    Saving a host and password proves intent, not egress: a blocked SMTP port produces an `OSError` at
+    connect time while looking fully configured. So `delivers` / `Email live` is True only when a real
+    transport is configured AND the latest delivery check/send on this configuration succeeded.
+    """
+    if not is_configured():
+        return False
+    stored = _read()
+    if stored:
+        return stored.get("last_test_ok") is True
+    return _env_verified_ok is True
+
+
+def note_delivery_outcome(session: Optional[Session], *, ok: bool, error: Optional[str] = None,
+                          transport: Optional[str] = None) -> None:
+    """Record the live transport's latest real-send outcome so health/desk signals never go stale."""
+    global _env_verified_ok, _env_verified_error
+    if transport not in REAL_TRANSPORTS:
+        return
+    clean_error = None if ok else (error or "delivery failed")[:200]
+    _env_verified_ok = bool(ok)
+    _env_verified_error = clean_error
+    if session is None:
+        return
+    row = session.get(EmailSettings, 1)
+    if row is None:
+        return
+    row.last_tested_at = datetime.now(timezone.utc)
+    row.last_test_ok = bool(ok)
+    row.last_test_error = clean_error
+    session.flush()
+    refresh(session)
 
 
 def source_of(name: str) -> str:
@@ -346,7 +444,9 @@ def normalize(payload: dict, current: dict) -> dict:
     if "transport" in payload:
         transport = str(payload.get("transport") or "auto").strip().lower()
         if transport not in TRANSPORTS:
-            raise SettingsError("Choose one of: auto, smtp, console, none.", "transport")
+            raise SettingsError(
+                "Choose one of: auto, smtp, resend, postmark, console, none.", "transport"
+            )
         out["transport"] = transport
 
     for field in TEXT_FIELDS:
@@ -406,11 +506,23 @@ def normalize(payload: dict, current: dict) -> dict:
 
 def update(session: Session, payload: dict, actor: str = "owner") -> dict:
     """Save the form. The password is never echoed back, only whether one is on file."""
+    global _env_verified_ok, _env_verified_error
     row = session.get(EmailSettings, 1) or EmailSettings(id=1)
     current = _row_values(row)
     values = normalize(payload, current)
+    mailbox_changed = any(
+        field in MAILBOX_FIELDS and values[field] != current.get(field)
+        for field in values
+    )
     for field, val in values.items():
         setattr(row, field, val)
+    if mailbox_changed:
+        # New mailbox credentials or transport must be proved by a fresh send before "Email live" turns green.
+        row.last_tested_at = None
+        row.last_test_ok = None
+        row.last_test_error = None
+        _env_verified_ok = None
+        _env_verified_error = None
     if not row.id:
         row.id = 1
     row.updated_by = actor
@@ -440,7 +552,9 @@ def serialize(row: Optional[EmailSettings] = None) -> dict:
     return {
         "fields": fields,
         "transport": notifications.transport_name(),
+        "configured": is_configured(),
         "delivers": can_deliver(),
+        "verified": can_deliver(),
         "tls": use_tls(),
         "has_password": has_password(),
         "updated_by": stored.get("updated_by"),

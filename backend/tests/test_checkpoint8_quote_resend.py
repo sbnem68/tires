@@ -5,7 +5,8 @@ somewhere they do not look, and the only copy of their price is a link they cann
 shape the answer:
 
 1. Say only what actually happened. A quote emailed through the console transport has not reached
-   anyone, so the page must not claim it did. `emailed` is true only for a message that left by SMTP.
+   anyone, so the page must not claim it did. `emailed` is true only for a message that left by a
+   real transport - SMTP, Resend or Postmark - and never for a console log line.
 2. The resend is the same message to the same address, about the same quote. It collects nothing,
    promises nothing new, and is rate limited per quote so a forwarded link cannot hammer an inbox.
 """
@@ -214,11 +215,13 @@ def test_a_resend_sends_the_same_message_and_records_the_driver(client, session,
     quote = make_quote(session, lead, shop)
     sent = []
 
-    def fake_send(lead_arg, quote_arg, *_args, **_kwargs):
-        sent.append((lead_arg.email, quote_arg.public_token))
-        return smtp_delivery()
+    # The transport is the seam now that the message is composed inside _deliver_link and recorded
+    # by emails.send: this asserts what actually left, not which helper was called.
+    def fake_send(to_address, subject, body, **_kwargs):
+        sent.append((to_address, body))
+        return smtp_delivery(to=to_address, subject=subject)
 
-    monkeypatch.setattr(notifications, "send_driver_quote", fake_send)
+    monkeypatch.setattr(notifications, "_send", fake_send)
     response = resend(client, quote)
     assert response.status_code == 200, response.text
     body = response.json()
@@ -226,7 +229,10 @@ def test_a_resend_sends_the_same_message_and_records_the_driver(client, session,
     assert body["email"]["emailed"] is True
     assert body["email"]["masked_to"] == "d•••@example.com"
     # The same message, to the address already on the lead, about this quote.
-    assert sent == [("dana@example.com", quote.public_token)]
+    assert len(sent) == 1
+    address, text = sent[0]
+    assert address == "dana@example.com"
+    assert notifications.quote_link(quote) in text
 
     event = session.query(LeadEvent).filter_by(lead_id=lead.id, event_type="quote_resent").one()
     assert event.actor == "driver"
@@ -234,10 +240,25 @@ def test_a_resend_sends_the_same_message_and_records_the_driver(client, session,
     assert event.payload["delivered"] is True
 
 
+def test_a_resend_delivered_over_https_counts_as_emailed(client, session, monkeypatch):
+    """Resend and Postmark hand the message to a provider just as SMTP does.
+
+    The page says "we emailed you" only for a real send, so an HTTPS transport has to satisfy that
+    test. A hardcoded check for SMTP would have told every driver on Resend we never wrote to them.
+    """
+    lead, shop = make_confirmed_lead(session)
+    quote = make_quote(session, lead, shop)
+    monkeypatch.setattr(notifications, "_send", lambda *_a, **_k: smtp_delivery(transport="resend"))
+
+    body = resend(client, quote).json()
+    assert body["delivery"]["ok"] is True
+    assert body["email"]["emailed"] is True
+
+
 def test_a_failed_resend_is_reported_not_hidden(client, session, monkeypatch):
     lead, shop = make_confirmed_lead(session)
     quote = make_quote(session, lead, shop)
-    monkeypatch.setattr(notifications, "send_driver_quote", lambda *_a, **_k: {
+    monkeypatch.setattr(notifications, "_send", lambda *_a, **_k: {
         "to": "dana@example.com", "subject": "Your quote", "transport": "smtp",
         "ok": False, "error": "SMTPAuthenticationError"})
     body = resend(client, quote).json()
@@ -278,7 +299,7 @@ def test_an_unknown_token_is_a_clean_404(client):
 def test_a_forwarded_link_cannot_hammer_an_inbox(client, session, monkeypatch):
     lead, shop = make_confirmed_lead(session)
     quote = make_quote(session, lead, shop)
-    monkeypatch.setattr(notifications, "send_driver_quote",
+    monkeypatch.setattr(notifications, "_send",
                         lambda *_a, **_k: smtp_delivery())
     for _ in range(3):
         assert resend(client, quote).status_code == 200

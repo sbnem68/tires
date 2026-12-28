@@ -55,6 +55,13 @@ export const adminCreateQuote = (token, id, body = {}) =>
 export const adminSendQuoteLink = (token, quoteId) =>
   axios.post(`${API}/admin/quotes/${quoteId}/send`, {}, admin(token)).then((r) => r.data);
 
+export const adminMarkQuoteLinkCopied = (token, quoteId, body = {}) =>
+  axios.post(`${API}/admin/quotes/${quoteId}/copied`, body, admin(token)).then((r) => r.data);
+
+export const adminLeadEmails = (token, leadId, limit = 25) =>
+  axios.get(`${API}/admin/emails`, { ...admin(token), params: { lead_id: leadId, limit } })
+    .then((r) => r.data);
+
 export const adminAcceptQuote = (token, quoteId, body = {}) =>
   axios.post(`${API}/admin/quotes/${quoteId}/accept`, body, admin(token)).then((r) => r.data);
 

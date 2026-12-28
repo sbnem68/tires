@@ -27,6 +27,11 @@ import settings
 
 logger = logging.getLogger("tires4today.notifications")
 
+# Transports that actually hand a message to an external mail provider (not console or none).
+REAL_TRANSPORTS = ("smtp", "resend", "postmark")
+SMTP_TIMEOUT = 6
+HTTP_EMAIL_TIMEOUT = 8.0
+
 # Messages produced by the console transport. Tests read this; production never fills it.
 OUTBOX: list[dict] = []
 
@@ -47,8 +52,12 @@ def transport_name() -> str:
     import email_settings
 
     explicit = str(email_settings.value("transport") or "").strip().lower()
-    if explicit in ("smtp", "console", "none"):
+    if explicit in ("smtp", "resend", "postmark", "console", "none"):
         return explicit
+    if os.environ.get("RESEND_API_KEY", "").strip():
+        return "resend"
+    if os.environ.get("POSTMARK_SERVER_TOKEN", "").strip():
+        return "postmark"
     if email_settings.value("smtp_host"):
         return "smtp"
     return "console" if not settings.is_production() else "none"
@@ -445,6 +454,9 @@ def _send(to_address: str, subject: str, body: str,
         result["ok"] = True
         return result
 
+    if transport in ("resend", "postmark"):
+        return _send_https_api(transport, to_address, subject, body, headers=headers)
+
     message = EmailMessage()
     message["From"] = email_from()
     message["To"] = to_address
@@ -461,8 +473,13 @@ def _send(to_address: str, subject: str, body: str,
         host = str(email_settings.value("smtp_host") or "")
         port = email_settings.port()
         use_tls = email_settings.use_tls()
-        with smtplib.SMTP(host, port, timeout=15) as smtp:
-            if use_tls:
+        # Port 465 speaks implicit TLS from the first byte; plain smtplib.SMTP hangs until timeout.
+        if port == 465:
+            ctx = smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT)
+        else:
+            ctx = smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT)
+        with ctx as smtp:
+            if port != 465 and use_tls:
                 smtp.starttls()
             user = str(email_settings.value("smtp_user") or "")
             if user:
@@ -471,6 +488,85 @@ def _send(to_address: str, subject: str, body: str,
         result["ok"] = True
     except Exception as exc:  # delivery problems never break lead capture
         logger.error("notification failed transport=smtp error=%s", type(exc).__name__)
+        result["error"] = type(exc).__name__
+    return result
+
+
+def _send_https_api(transport: str, to_address: str, subject: str, body: str,
+                    headers: Optional[dict[str, str]] = None) -> dict:
+    """Deliver over HTTPS/443 via Resend or Postmark REST API.
+
+    Bypasses outbound SMTP port restrictions, connects in ~200-400ms, and preserves Reply-To plus
+    optional CASL headers (`List-Unsubscribe`, `List-Unsubscribe-Post`). Never raises.
+    """
+    import httpx
+    import email_settings
+
+    result = {"to": to_address, "subject": subject, "transport": transport, "ok": False, "error": None}
+    key = email_settings.api_key(transport)
+    if not key:
+        result["error"] = f"{transport} API key not configured"
+        return result
+
+    reply_to = email_reply_to()
+    try:
+        if transport == "resend":
+            payload: dict = {
+                "from": email_from(),
+                "to": [to_address],
+                "subject": subject,
+                "text": body,
+            }
+            if reply_to:
+                payload["reply_to"] = reply_to
+            if headers:
+                payload["headers"] = dict(headers)
+            response = httpx.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=HTTP_EMAIL_TIMEOUT,
+            )
+        else:  # postmark
+            payload = {
+                "From": email_from(),
+                "To": to_address,
+                "Subject": subject,
+                "TextBody": body,
+                "MessageStream": "outbound",
+            }
+            if reply_to:
+                payload["ReplyTo"] = reply_to
+            if headers:
+                payload["Headers"] = [{"Name": k, "Value": v} for k, v in headers.items()]
+            response = httpx.post(
+                "https://api.postmarkapp.com/email",
+                headers={
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                    "X-Postmark-Server-Token": key,
+                },
+                json=payload,
+                timeout=HTTP_EMAIL_TIMEOUT,
+            )
+
+        if 200 <= response.status_code < 300:
+            result["ok"] = True
+        else:
+            detail = ""
+            try:
+                data = response.json()
+                detail = str(data.get("message") or data.get("Message") or data.get("error") or "")
+            except Exception:
+                detail = (response.text or "")[:120]
+            err = f"{transport} HTTP {response.status_code}" + (f": {detail}" if detail else "")
+            logger.error("notification failed transport=%s status=%s", transport, response.status_code)
+            result["error"] = err[:200]
+    except Exception as exc:
+        logger.error("notification failed transport=%s error=%s", transport, type(exc).__name__)
         result["error"] = type(exc).__name__
     return result
 

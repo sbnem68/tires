@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 import offers as offer_rules
 import photos as photo_rules
 import routing
-from models import City, Lead, LeadEvent, Quote, Shop, ShopOffer
+from models import City, EmailMessage, Lead, LeadEvent, Quote, Shop, ShopOffer
 
 # The roadmap's expiry for a driver-facing quote. Three days is long enough for a driver to decide
 # and short enough that a shop's price is still the price it gave.
@@ -247,8 +247,12 @@ def _emailed(payload: dict) -> bool:
 
     The console transport writes to a log, so on staging nothing reaches the driver. A page that says
     "we emailed you" while mail is going to a log is the exact untruth this slice exists to remove.
+    SMTP, Resend and Postmark all hand the message to a provider, so all three count; a hardcoded
+    "smtp" here would call an HTTPS delivery a non-event and tell the driver we never wrote.
     """
-    return bool(payload.get("delivered")) and payload.get("transport") == "smtp"
+    import notifications
+
+    return bool(payload.get("delivered")) and payload.get("transport") in notifications.REAL_TRANSPORTS
 
 
 def email_state(session: Session, quote: Quote, lead: Optional[Lead]) -> dict:
@@ -402,6 +406,8 @@ def booking_blocked_reason(session: Session, lead: Lead) -> Optional[str]:
     """The confirmation gate first, then the quote gate. Never bypassed by the screen alone."""
     if lead.status == "booked":
         return "This lead is booked."
+    if lead.status == "completed":
+        return "This visit is completed."
     confirmation_block = routing.booking_blocked_reason(lead)
     if confirmation_block:
         return confirmation_block
@@ -489,24 +495,84 @@ def release_visit(session: Session, lead: Lead, quote: Quote, appointment: datet
                "released_at": _aware(lead.released_at).isoformat(),
            })
 
-    driver_result = {"ok": False, "error": "no shop"}
-    shop_result = {"ok": False, "error": "no shop"}
-    if shop is not None:
-        driver_result = notifications.send_driver_release(
-            lead, quote, shop.name, city_name, shop.address, shop.phone,
-            lead.arrival_reference or "", appointment,
-            quote.counter_contact_name or shop.counter_contact_name)
-        shop_result = notifications.send_shop_booking(
-            shop, lead, quote, city_name, lead.arrival_reference or "", appointment)
+    import emails as email_rules
 
-    # A failed email never reverses a booking: the desk still sees the release and can read the
-    # details down the phone. The outcome is recorded so it is not silently lost.
+    driver_result = {"ok": False, "status": "skipped", "error": "no shop"}
+    shop_result = {"ok": False, "status": "skipped", "error": "no shop"}
+    if shop is not None:
+        tz_name = city.timezone if city and city.timezone else "America/Toronto"
+        counter_name = quote.counter_contact_name or shop.counter_contact_name
+        driver_subject = (
+            f"Where to go — {shop.name}, {notifications._when(appointment, tz_name)}"
+            if appointment else f"Where to go — {shop.name}"
+        )
+        driver_body = notifications.driver_release_text(
+            lead, quote, shop.name, city_name, shop.address, shop.phone,
+            lead.arrival_reference or "", appointment, counter_name, tz_name,
+        )
+        shop_subject = (
+            f"Driver booked ({lead.arrival_reference}) — {notifications._when(appointment, tz_name)}"
+            if appointment else f"Driver booked ({lead.arrival_reference})"
+        )
+        shop_body = notifications.shop_booking_text(
+            lead, quote, city_name, lead.arrival_reference or "", appointment, tz_name,
+        )
+        # Flush booking + arrival code before touching the network, then send both messages
+        # concurrently so worst-case latency is one bounded timeout instead of two stacked ones.
+        session.flush()
+        driver_result, shop_result = email_rules.send_many_concurrent(
+            session,
+            [
+                {
+                    "kind": "driver_release",
+                    "to": lead.email or "",
+                    "shop": shop,
+                    "lead_id": lead.id,
+                    "subject": driver_subject,
+                    "body": driver_body,
+                },
+                {
+                    "kind": "shop_booking",
+                    "to": shop.email or "",
+                    "shop": shop,
+                    "lead_id": lead.id,
+                    "subject": shop_subject,
+                    "body": shop_body,
+                },
+            ],
+        )
+
+    # A failed email never reverses a booking: the desk still sees the release, the exact failure
+    # reason for each side, and can read the shop details + Arrival Code down the phone.
     _event(session, lead, "release_notified", actor=actor,
            notes=None if driver_result.get("ok") else "driver message not delivered",
            payload={"driver": driver_result, "shop": shop_result})
     return {"released_at": _aware(lead.released_at).isoformat(),
             "arrival_reference": lead.arrival_reference,
             "driver_message": driver_result, "shop_message": shop_result}
+
+
+def _latest_email_outcome(session: Session, lead_id, kind: str) -> Optional[dict]:
+    import notifications
+
+    row = session.scalars(
+        select(EmailMessage)
+        .where(EmailMessage.lead_id == lead_id, EmailMessage.kind == kind)
+        .order_by(EmailMessage.created_at.desc(), EmailMessage.id.desc())
+        .limit(1)
+    ).first()
+    if row is None:
+        return None
+    return {
+        "id": str(row.id),
+        "to": row.to_address,
+        "status": row.status,
+        "transport": row.transport,
+        "ok": row.status == "sent",
+        "delivered": row.transport in notifications.REAL_TRANSPORTS and row.status == "sent",
+        "error": row.error,
+        "at": (row.sent_at or row.created_at).isoformat() if (row.sent_at or row.created_at) else None,
+    }
 
 
 def state(session: Session, lead: Lead) -> dict:
@@ -521,6 +587,17 @@ def state(session: Session, lead: Lead) -> dict:
     current = current_quote(session, lead)
     blocked = booking_blocked_reason(session, lead)
     quote_reason = quote_blocked_reason(lead)
+    live_link = (
+        notifications.quote_link(current)
+        if current is not None and current.status in ("sent", "accepted")
+        else None
+    )
+    release_delivery = None
+    if lead.released_at is not None or lead.status in ("booked", "completed"):
+        driver_msg = _latest_email_outcome(session, lead.id, "driver_release")
+        shop_msg = _latest_email_outcome(session, lead.id, "shop_booking")
+        if driver_msg is not None or shop_msg is not None:
+            release_delivery = {"driver": driver_msg, "shop": shop_msg}
     return {
         "lead_id": str(lead.id),
         "lead_status": lead.status,
@@ -530,6 +607,11 @@ def state(session: Session, lead: Lead) -> dict:
         "can_quote": quote_reason is None,
         "current_quote": serialize(current) if current else None,
         "quotes": [serialize(q) for q in rows],
+        # Returned directly so the desk can copy or read out the live quote link even when email
+        # fails. Pre-release the link still hides the shop behind the partner area label.
+        "link": live_link,
+        "last_quote_delivery": _latest_email_outcome(session, lead.id, "driver_quote"),
+        "release_delivery": release_delivery,
         "booking_blocked": blocked,
         # Booking and release are one action. The desk shows the reference it just handed over, so
         # an operator reading the screen to a driver and a shop is reading the same code.
@@ -551,23 +633,69 @@ def state(session: Session, lead: Lead) -> dict:
 def _deliver_link(session: Session, quote: Quote, lead: Lead) -> dict:
     """Compose and send the driver's link. One place, so the first send and a resend say the same
     words about the same set; a resend that drifted from the original message would be its own bug."""
+    import emails as email_rules
     import notifications
     import offers as offer_rules
 
     shop = session.get(Shop, quote.shop_id)
     city = session.get(City, lead.requested_city_id)
     city_name = city.name if city else ""
+    tz_name = city.timezone if city and city.timezone else "America/Toronto"
     is_released = released(lead)
     display_shop = (
         shop.name if (shop and is_released)
         else offer_rules.partner_area_label(shop, city_name)
     )
     offer = session.get(ShopOffer, quote.offer_id) if quote.offer_id else None
-    return notifications.send_driver_quote(
-        lead, quote, display_shop, city_name,
-        city.timezone if city and city.timezone else "America/Toronto",
+    body = notifications.driver_quote_text(
+        lead, quote, display_shop, city_name, tz_name,
         inclusions=inclusions(offer), checked=checked(session, lead),
-        identity_hidden=not is_released)
+        identity_hidden=not is_released,
+    )
+    subject = f"Your Tires4Today quote — {quote.brand} {quote.tire_size} (${quote.price_all_in_cents / 100:,.2f} all in)"
+    return email_rules.send(
+        session,
+        "driver_quote",
+        to=lead.email or "",
+        shop=shop,
+        lead_id=lead.id,
+        subject=subject,
+        body=body,
+    )
+
+
+def record_link_copied(session: Session, quote: Quote, actor: str = "operator",
+                       note: Optional[str] = None) -> dict:
+    """Record that an operator copied a live quote link for manual relay to the driver.
+
+    The link carries acceptance authority and is meant for the driver's own channel only; logging the
+    copy makes manual fallback measurable without ever storing the raw public token in `lead_events`.
+    """
+    import notifications
+
+    lead = session.get(Lead, quote.lead_id)
+    if lead is None:
+        raise QuoteError("Lead not found.", 404)
+    expire_stale(session, lead)
+    if quote.status == "expired":
+        raise QuoteError("This quote has expired. Create a fresh one before sharing a link.", 409)
+    if quote.status == "superseded":
+        raise QuoteError("This quote was replaced. Share the current one instead.", 409)
+    clean_note = (str(note or "").strip()[:300] or None)
+    _event(
+        session,
+        lead,
+        "quote_link_copied",
+        actor=actor,
+        notes=clean_note,
+        payload={"quote_id": str(quote.id), "channel": "manual_copy"},
+    )
+    session.flush()
+    return {
+        "recorded": True,
+        "quote_id": str(quote.id),
+        "link": notifications.quote_link(quote),
+    }
 
 
 def send_link(session: Session, quote: Quote, actor: str = "operator") -> dict:
@@ -704,11 +832,56 @@ def request_recheck(session: Session, token: str) -> dict:
         "age_hours": state["age_hours"]})
     session.flush()
 
+    import emails as email_rules
     import notifications
 
-    delivery = notifications.send_operator_recheck(
-        lead, quote, shop.name if shop else "the shop", city.name if city else "",
-        city.timezone if city and city.timezone else "America/Toronto", state["age_hours"])
+    tz_name = city.timezone if city and city.timezone else "America/Toronto"
+    shop_name = shop.name if shop else "the shop"
+    city_name = city.name if city else ""
+    checked_at = lead.shop_confirmed_at
+    age_hours = state["age_hours"]
+    subject = f"Re-check asked — {lead.first_name or 'a driver'}, {quote.brand} {quote.tire_size}"
+    vehicle = notifications.vehicle_summary(lead)
+    lines = [
+        f"{lead.first_name or 'A driver'} opened their quote and asked us to check it again.",
+        "",
+        f"- Set: {quote.tire_count} x {quote.brand} {quote.tire_size}"
+        + (f" for their {vehicle}" if vehicle else ""),
+        f"- Price we quoted: ${quote.price_all_in_cents / 100:,.2f} all in",
+        f"- Shop: {shop_name}" + (f" ({city_name})" if city_name else ""),
+    ]
+    if checked_at is not None:
+        when_txt = notifications._when(checked_at, tz_name)
+        lines.append(f"- Last checked: {when_txt}" + (f", {age_hours} hours ago" if age_hours else ""))
+    lines += [
+        "",
+        "Call the shop, confirm the set and the price, then answer the availability question so the",
+        "driver gets a fresh quote with a new clock on it:",
+        notifications.dashboard_link(lead.id),
+        "",
+        "They asked from their quote page, which means they are still interested. This is the call worth",
+        "making first.",
+        "",
+        "— Tires4Today",
+    ]
+    body_txt = "\n".join(lines)
+    recipients = email_rules.admin_recipients(session)
+    if recipients:
+        results = [
+            email_rules.send(session, "admin_recheck", to=addr, shop=shop, lead_id=lead.id,
+                             subject=subject, body=body_txt)
+            for addr in recipients
+        ]
+        delivery = {
+            "to": ", ".join(r["to"] for r in results if r["to"]),
+            "subject": subject,
+            "transport": results[0]["transport"],
+            "ok": any(r["ok"] for r in results),
+            "error": None if any(r["ok"] for r in results) else results[0].get("error"),
+        }
+    else:
+        delivery = email_rules.send(session, "admin_recheck", shop=shop, lead_id=lead.id,
+                                    subject=subject, body=body_txt)
     return {"requested": True, "recheck": recheck_state(session, quote, lead),
             "delivery": {k: delivery.get(k) for k in ("to", "subject", "transport", "ok", "error")},
             "quote": public_state(session, quote)}

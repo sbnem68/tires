@@ -216,7 +216,7 @@ export default function AdminSettingsPage() {
       smtp_port: preset.port ?? current.smtp_port,
       smtp_use_tls: preset.tls !== false,
       smtp_user: preset.user || current.smtp_user,
-      transport: preset.key === "custom" ? current.transport : "smtp",
+      transport: preset.key === "custom" ? current.transport : (preset.transport || "smtp"),
     }));
   };
 
@@ -237,12 +237,15 @@ export default function AdminSettingsPage() {
       apply(next);
       // The address may have just been corrected, so look again rather than keep describing the old one.
       checkLinks(true);
+      const isReal = ["smtp", "resend", "postmark"].includes(next.transport);
       setSaved(
-        next.transport === "smtp" && next.delivers
-          ? "Saved. Email now leaves the server: the next message to a shop or a driver uses this mailbox."
-          : next.transport === "smtp"
-            ? "Saved, but nothing can leave yet: a host and a password are still missing."
-            : `Saved. Messages are recorded but not delivered while the transport is ${next.transport}.`
+        isReal && next.delivers
+          ? "Saved. Email is verified and leaving the server."
+          : isReal && next.configured
+            ? "Saved. Send a test email below to verify that messages actually leave this host."
+            : isReal
+              ? "Saved, but nothing can leave yet: required credentials are still missing."
+              : `Saved. Messages are recorded but not delivered while the transport is ${next.transport}.`
       );
     } catch (error) {
       setNotice(msg(error));
@@ -293,12 +296,16 @@ export default function AdminSettingsPage() {
       >
         <p className="text-sm font-semibold">
           {state?.delivers
-            ? "Email is leaving the server. A message sent now reaches an inbox."
-            : state?.transport === "console"
-              ? "Development transport: messages are written to the log and kept, not delivered."
-              : state?.transport === "none"
-                ? "No transport: messages are recorded and quietly skipped."
-                : "Mailbox incomplete: messages are recorded but nothing leaves the server yet."}
+            ? "Email is leaving the server. Verified by a real send."
+            : state?.configured && state?.last_test_ok === false
+              ? `Mailbox saved, but the last send failed (${state.last_test_error || "error"}). Email is not verified as delivering.`
+              : state?.configured
+                ? "Mailbox saved, not verified yet. Send a test email below to confirm mail leaves this host."
+                : state?.transport === "console"
+                  ? "Development transport: messages are written to the log and kept, not delivered."
+                  : state?.transport === "none"
+                    ? "No transport: messages are recorded and quietly skipped."
+                    : "Mailbox incomplete: messages are recorded but nothing leaves the server yet."}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           Transport: {state?.transport || "loading"} · Password on file:{" "}
@@ -346,10 +353,12 @@ export default function AdminSettingsPage() {
           )}
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field label="Transport" hint="Auto follows the deployment: SMTP if a host is set." source={source("transport")} testId="settings-transport-field">
+            <Field label="Transport" hint="HTTPS API (Resend/Postmark, port 443) works even where SMTP ports are blocked." source={source("transport")} testId="settings-transport-field">
               <select className={input} value={form.transport} onChange={set("transport")} data-testid="settings-transport">
                 <option value="auto">Auto (follow the deployment)</option>
-                <option value="smtp">SMTP (send real email)</option>
+                <option value="resend">Resend HTTPS API (recommended, port 443)</option>
+                <option value="postmark">Postmark HTTPS API (port 443)</option>
+                <option value="smtp">SMTP (ports 587 / 465)</option>
                 <option value="console">Console (record only, development)</option>
                 <option value="none">None (record and skip)</option>
               </select>
@@ -371,10 +380,12 @@ export default function AdminSettingsPage() {
             </Field>
 
             <Field
-              label="Password"
+              label={["resend", "postmark"].includes(form.transport) ? "API key / server token" : "Password"}
               hint={state?.has_password
-                ? "A password is on file. Leave this blank to keep it."
-                : "An app password from the provider, not the login password."}
+                ? "A secret is on file. Leave this blank to keep it."
+                : ["resend", "postmark"].includes(form.transport)
+                  ? "Paste your Resend API key or Postmark Server Token."
+                  : "An app password or API key from the provider, not a login password."}
               testId="settings-password-field"
             >
               <input className={input} type="password" value={form.smtp_password} onChange={set("smtp_password")}

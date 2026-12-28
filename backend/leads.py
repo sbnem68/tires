@@ -403,7 +403,16 @@ def create_lead(session: Session, payload: dict, now: Optional[datetime] = None)
 def notify(session: Session, lead: Lead, city_name: str) -> dict:
     """Send both messages and record the outcome. Never raises for a delivery problem."""
     need_label = NEED_LABELS.get(lead.need_type, lead.need_type)
-    driver = notifications.send_driver_confirmation(lead, city_name)
+    driver = None
+    if lead.email:
+        driver = emails.send(
+            session,
+            "driver_confirmation",
+            to=lead.email,
+            lead_id=lead.id,
+            subject="Your Tires4Today request has been received",
+            body=notifications.driver_confirmation_text(lead, city_name),
+        )
     operator = emails.admin_request(session, lead, city_name, need_label)
 
     for event_type, result in (("driver_confirmation", driver), ("operator_alert", operator)):

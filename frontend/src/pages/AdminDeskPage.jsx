@@ -349,7 +349,11 @@ export default function AdminDeskPage() {
               />
               {emailHealth.can_deliver
                 ? `Email live (${emailHealth.transport})`
-                : `Email not delivering (${emailHealth.transport}) — connect`}
+                : emailHealth.configured && emailHealth.last_test_ok === false
+                  ? `Email failing (${emailHealth.transport}) — fix`
+                  : emailHealth.configured
+                    ? `Email unverified (${emailHealth.transport}) — test`
+                    : `Email not delivering (${emailHealth.transport}) — connect`}
             </Link>
           )}
           <span className="rounded-full border bg-background px-2.5 py-0.5 text-muted-foreground">

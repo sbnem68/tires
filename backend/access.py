@@ -36,7 +36,7 @@ import adminauth
 import emails as email_rules
 import notifications
 import settings
-from models import AccessLink, AdminUser, Shop
+from models import AccessLink, AdminUser, EmailMessage, Shop
 
 # Twenty minutes: long enough to walk to the phone, short enough that a forwarded message is not a
 # standing key. There is no "remember this link" - asking again costs one tap.
@@ -56,7 +56,7 @@ ADMIN_SENTENCE = ("If that address belongs to a desk account, a link is on its w
 SHOP_SENTENCE = ("If that address belongs to a shop, its page link is on its way. The link does not "
                  "expire - it is the same page every week.")
 NO_TRANSPORT_SENTENCE = ("This deployment has no mail server configured yet, so nothing could be sent. "
-                         "Use the token you were given, or have the deployment's owner set SMTP.")
+                         "Use the token you were given, or have the deployment's owner configure mail delivery.")
 PREVIEW_SENTENCE = ("This deployment is a preview: mail is written to the server log rather than "
                     "delivered, so check the log for the link.")
 
@@ -111,9 +111,9 @@ def state(session: Session) -> dict:
         select(AdminUser).where(AdminUser.revoked_at.is_(None))
     ).all()
     return {
-        # Only SMTP reaches an inbox. Console writes to the log and `none` writes nowhere; both are shown
-        # as they are, with the transport name, so the screen can explain the difference.
-        "can_email": transport == "smtp",
+        # Only a real mail transport (HTTPS provider or SMTP) reaches an inbox. Console writes to the
+        # log and `none` writes nowhere; both are shown as they are so the screen stays honest.
+        "can_email": transport in notifications.REAL_TRANSPORTS,
         "transport": transport,
         "accounts": len(owners),
         # False until the first account exists: the bootstrap token is the only way in, and the portal
@@ -126,7 +126,7 @@ def _delivery_sentence(default: str) -> str:
     """The one place the portal is allowed to be specific, because the fact is about the deployment
     rather than about any person: a mailbox that cannot receive is worse than an honest shrug."""
     transport = notifications.transport_name()
-    if transport == "smtp":
+    if transport in notifications.REAL_TRANSPORTS:
         return default
     if transport == "console":
         return PREVIEW_SENTENCE
@@ -186,6 +186,11 @@ def request_shop(session: Session, email: Optional[str], base_url: str,
 
     No row is created: the link exists and always has. What the request does is prove the address can
     receive mail, which is the only thing a portal can add here.
+
+    `Shop.is_demo.is_(False)` is unconditional across every environment so security-adjacent access
+    routing never forks by `APP_ENV`. When a demo shop's address is submitted, the public response
+    stays identical (zero enumeration) while the email log records a `skipped` row so operators see
+    why nothing was sent instead of hitting a silent black hole.
     """
     moment = now or _now()
     address = normalise_email(email)
@@ -203,6 +208,39 @@ def request_shop(session: Session, email: Optional[str], base_url: str,
         .limit(MAX_SHOPS_PER_EMAIL)
     ).all()
     if not shops:
+        demo_shop = session.scalar(
+            select(Shop).where(Shop.email.is_not(None))
+            .where(func_lower(Shop.email) == address)
+            .where(Shop.is_demo.is_(True))
+            .where(Shop.status.in_(("active", "onboarding")))
+            .order_by(Shop.created_at)
+            .limit(1)
+        )
+        if demo_shop is not None:
+            skip_key = f"shop-link-demo-skip:{demo_shop.id}:{moment.strftime('%Y-%m-%dT%H:%M')}"
+            existing = session.scalar(
+                select(EmailMessage).where(
+                    EmailMessage.kind == "shop_link",
+                    EmailMessage.dedupe_key == skip_key,
+                )
+            )
+            if existing is None:
+                session.add(EmailMessage(
+                    kind="shop_link",
+                    audience="shop",
+                    shop_id=demo_shop.id,
+                    to_address=address,
+                    subject="Your Tires4Today page link",
+                    body=(f"Skipped /access shop link request for demo shop {demo_shop.name} "
+                          f"({demo_shop.slug}). Demo shops are unconditionally excluded from /access; "
+                          "use a non-demo test shop to test real shop link delivery."),
+                    transport=notifications.transport_name(),
+                    status="skipped",
+                    error="demo shop excluded from /access",
+                    dedupe_key=skip_key,
+                    created_at=moment,
+                ))
+                session.flush()
         return answer
 
     body = shop_links_text(shops, base_url)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
-import { adminGetLead, adminListLeads } from "@/lib/leadsApi";
+import { adminGetLead, adminLeadEmails, adminListLeads } from "@/lib/leadsApi";
 import { adminListInterest } from "@/lib/interestApi";
 import LeadAvailabilityPanel from "@/components/admin/LeadAvailabilityPanel";
 import LeadQuotePanel from "@/components/admin/LeadQuotePanel";
@@ -40,6 +40,8 @@ export default function AdminLeadsPage() {
   const [status, setStatus] = useState("");
   const [city, setCity] = useState("");
   const [detail, setDetail] = useState(null);
+  const [leadEmails, setLeadEmails] = useState([]);
+  const [panelVersion, setPanelVersion] = useState(0);
   const [demand, setDemand] = useState([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,8 +60,20 @@ export default function AdminLeadsPage() {
       if (!data) return;
       setLeads(data.leads || []);
       setCount(typeof data.count === "number" ? data.count : (data.leads || []).length);
-      if (leadId) setDetail(await adminGetLead(token, leadId));
-      else setDetail(null);
+      if (leadId) {
+        setDetail(await adminGetLead(token, leadId));
+        if (typeof adminLeadEmails === "function") {
+          try {
+            const wire = await adminLeadEmails(token, leadId, 25);
+            setLeadEmails(wire?.messages || []);
+          } catch {
+            setLeadEmails([]);
+          }
+        }
+      } else {
+        setDetail(null);
+        setLeadEmails([]);
+      }
       const interestData = await adminListInterest(token, { limit: 100 });
       setDemand(interestData?.demand_by_city || []);
     } catch (error) {
@@ -275,9 +289,58 @@ export default function AdminLeadsPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-            <LeadAvailabilityPanel token={token} leadId={detail.id} onChanged={() => load(detail.id)} />
-            <LeadQuotePanel token={token} leadId={detail.id} onChanged={() => load(detail.id)} />
+            <LeadAvailabilityPanel
+              key={`avail-${detail.id}-${panelVersion}`}
+              token={token}
+              leadId={detail.id}
+              onChanged={() => { setPanelVersion((v) => v + 1); load(detail.id); }}
+            />
+            <LeadQuotePanel
+              key={`quote-${detail.id}-${panelVersion}`}
+              token={token}
+              leadId={detail.id}
+              onChanged={() => { setPanelVersion((v) => v + 1); load(detail.id); }}
+            />
           </div>
+
+          <section className="mt-4 rounded-xl border bg-secondary/30 p-3.5" data-testid="admin-lead-emails">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-sm font-bold">Emails for this lead</h3>
+              <span className="text-xs text-muted-foreground">
+                Driver, shop &amp; desk trail · read-only
+              </span>
+            </div>
+            {leadEmails.length === 0 ? (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                No recorded emails for this lead yet.
+              </p>
+            ) : (
+              <div className="mt-2 space-y-1.5">
+                {leadEmails.map((m) => (
+                  <details key={m.id} className="rounded-lg border bg-card px-3 py-1.5 text-xs" data-testid="admin-lead-email-row">
+                    <summary className="cursor-pointer">
+                      <span className="font-semibold">{m.label}</span>
+                      {" · "}
+                      <span className="uppercase text-[10px] text-muted-foreground">{m.audience}</span>
+                      {" · "}
+                      <span className="text-muted-foreground">{m.to || "no address"}</span>
+                      {" · "}
+                      <span className={m.status === "sent" ? "font-semibold text-emerald-700" : m.status === "failed" ? "font-semibold text-destructive" : "font-semibold text-amber-700"}>
+                        {m.status}{m.status === "sent" && !m.delivered ? ` (${m.transport || "console"})` : ""}
+                      </span>
+                      {" · "}
+                      <span className="text-muted-foreground">{when(m.created_at)}</span>
+                    </summary>
+                    <p className="mt-1.5 font-medium">{m.subject}</p>
+                    {m.error && <p className="mt-1 text-destructive">Transport said: {m.error}</p>}
+                    <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-xs text-muted-foreground">
+                      {m.body}
+                    </pre>
+                  </details>
+                ))}
+              </div>
+            )}
+          </section>
 
           <details className="mt-4 rounded-lg border bg-secondary/50 p-3 text-xs">
             <summary className="cursor-pointer font-semibold text-muted-foreground">Attribution details</summary>

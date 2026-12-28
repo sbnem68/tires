@@ -453,7 +453,8 @@ def send_alert(session: Session, lead: Lead, actor: str = "operator") -> dict:
     subject = f"Can you still do this set? {lead.tire_size or NEED_LABELS.get(lead.need_type, '')}".strip()
     # Through the wire, not straight at the transport: the message is recorded against the shop, so
     # "we asked them on Tuesday" is answerable and a second desk run cannot double-ask.
-    result = email_rules.send(session, "shop_request", shop=shop, subject=subject, body=body)
+    result = email_rules.send(session, "shop_request", shop=shop, lead_id=lead.id,
+                              subject=subject, body=body)
 
     if result["ok"]:
         lead.shop_alert_sent_at = _now()

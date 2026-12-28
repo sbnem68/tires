@@ -2,8 +2,8 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import LeadQuotePanel from "@/components/admin/LeadQuotePanel";
 import {
-  adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminGetVisit, adminRecordVisit,
-  adminSendQuoteLink,
+  adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminGetVisit,
+  adminMarkQuoteLinkCopied, adminRecordVisit, adminSendQuoteLink,
 } from "@/lib/leadsApi";
 
 jest.mock("@/lib/leadsApi", () => ({
@@ -12,6 +12,7 @@ jest.mock("@/lib/leadsApi", () => ({
   adminAcceptQuote: jest.fn(),
   adminBookLead: jest.fn(),
   adminSendQuoteLink: jest.fn(),
+  adminMarkQuoteLinkCopied: jest.fn(),
   adminGetVisit: jest.fn(),
   adminRecordVisit: jest.fn(),
 }));
@@ -230,7 +231,7 @@ test("when email cannot be sent the link is still on screen to read out", async 
   expect(container.querySelector('[data-testid="admin-quote-delivery"]').textContent)
     .toContain("no email address on file");
   expect(container.querySelector('[data-testid="admin-quote-delivery"]').textContent)
-    .toContain("Read the link out");
+    .toMatch(/read the link out/i);
   expect(container.querySelector('[data-testid="admin-quote-link"]')).not.toBeNull();
 });
 
@@ -300,4 +301,60 @@ test("a released lead shows the reference the desk read to the driver", async ()
   const badge = container.querySelector('[data-testid="admin-quote-booked"]');
   expect(badge.textContent).toContain("Released");
   expect(badge.textContent).toContain("T4T-ABC234");
+});
+
+
+test("an accepted quote ready to book shows Ready to book, never Booking blocked: checking", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    current_quote: { ...QUOTE, status: "accepted", accepted_at: "2026-12-08T16:00:00+00:00" },
+    booking_blocked: null,
+    can_book: true,
+  }));
+  await render();
+  expect(container.querySelector('[data-testid="admin-quote-ready"]').textContent).toContain("Ready to book");
+  expect(container.querySelector('[data-testid="admin-quote-blocked"]')).toBeNull();
+  expect(text()).not.toContain("Booking blocked: checking");
+});
+
+test("copying the quote link logs manual fallback via adminMarkQuoteLinkCopied", async () => {
+  adminMarkQuoteLinkCopied.mockResolvedValue({ recorded: true, quote_id: "quote-1", link: "/q/token" });
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: jest.fn().mockResolvedValue(undefined) },
+  });
+  await render();
+  await click('[data-testid="admin-quote-copy-link"]');
+  expect(navigator.clipboard.writeText).toHaveBeenCalledWith("/q/token");
+  expect(adminMarkQuoteLinkCopied).toHaveBeenCalledWith("secret", "quote-1", expect.any(Object));
+  expect(container.querySelector('[data-testid="admin-quote-copied"]').textContent)
+    .toContain("driver's own channel");
+});
+
+test("a 409 already-booked error reloads the panel so stale state never contradicts the notice", async () => {
+  adminGetQuote
+    .mockResolvedValueOnce(state({
+      current_quote: { ...QUOTE, status: "accepted", accepted_at: "2026-12-08T16:00:00+00:00" },
+      booking_blocked: null,
+      can_book: true,
+    }))
+    .mockResolvedValueOnce(state({
+      lead_status: "booked",
+      current_quote: { ...QUOTE, status: "accepted" },
+      booking_blocked: "This lead is booked.",
+      can_book: false,
+      released_at: "2026-12-10T18:00:00+00:00",
+      arrival_reference: "T4T-ABC234",
+      release_delivery: {
+        driver: { ok: false, status: "failed", error: "OSError", to: "dana@example.com" },
+        shop: { ok: false, status: "failed", error: "OSError", to: "shop@example.com" },
+      },
+    }));
+  adminBookLead.mockRejectedValue({
+    response: { status: 409, data: { detail: "This lead is booked." } },
+  });
+  await render();
+  await click('[data-testid="admin-quote-book"]');
+  expect(container.querySelector('[data-testid="admin-quote-booked"]').textContent).toContain("T4T-ABC234");
+  expect(container.querySelector('[data-testid="admin-quote-book"]')).toBeNull();
+  expect(container.querySelector('[data-testid="admin-quote-release-delivery"]').textContent).toContain("NOT SENT");
 });

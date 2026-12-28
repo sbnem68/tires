@@ -263,3 +263,32 @@ def test_a_second_booking_cannot_change_the_reference(client, session):
     assert response.status_code == 409
     session.refresh(lead)
     assert lead.arrival_reference == first
+
+
+def test_booking_records_both_release_emails_in_email_messages_and_surfaces_failure(client, session, monkeypatch):
+    """Booking never pretends a failed release email was sent, and both sides land in email_messages."""
+    from models import EmailMessage
+
+    lead, shop, _ = booked_lead(client, session)
+    monkeypatch.setattr(
+        notifications, "_send",
+        lambda to, subject, body, headers=None: {
+            "to": to, "subject": subject, "transport": "smtp", "ok": False, "error": "OSError"
+        },
+    )
+    res = book(client, lead)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["lead_status"] == "booked"
+    assert body["arrival_reference"].startswith("T4T-")
+    assert body["release_delivery"]["driver"]["ok"] is False
+    assert body["release_delivery"]["driver"]["status"] == "failed"
+    assert body["release_delivery"]["driver"]["error"] == "OSError"
+    assert body["release_delivery"]["shop"]["ok"] is False
+    assert body["release_delivery"]["shop"]["status"] == "failed"
+
+    rows = session.query(EmailMessage).filter_by(lead_id=lead.id).all()
+    kinds = {r.kind: r for r in rows}
+    assert "driver_release" in kinds and kinds["driver_release"].audience == "driver"
+    assert "shop_booking" in kinds and kinds["shop_booking"].audience == "shop"
+    assert kinds["driver_release"].status == "failed"

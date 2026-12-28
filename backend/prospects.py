@@ -564,22 +564,18 @@ def send_pitch_email(session: Session, prospect: Prospect, days: int = 30) -> di
             "prospect": serialize(prospect, session.get(City, prospect.city_id)),
         }
 
-    outcome = notifications._send(to_addr, subject, body)
-    status = "sent" if outcome["ok"] else ("held" if outcome["transport"] == "none" else "failed")
-    msg = EmailMessage(
-        kind="prospect_pitch",
-        audience="shop",
-        shop_id=None,
-        to_address=to_addr,
+    import emails as email_rules
+
+    outcome = email_rules.send(
+        session,
+        "prospect_pitch",
+        to=to_addr,
         subject=subject,
         body=body,
-        status=status,
-        transport=outcome["transport"],
-        error=outcome.get("error"),
         dedupe_key=dedupe_key,
-        sent_at=now if outcome["ok"] else None,
+        now=now,
     )
-    session.add(msg)
+    status = outcome["status"]
     if prospect.contact_status == "not_contacted":
         prospect.contact_status = "contacted"
     prospect.last_contacted_at = now

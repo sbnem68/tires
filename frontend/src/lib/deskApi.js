@@ -52,8 +52,13 @@ export const adminMetrics = (token, days = 30, city = "") =>
 
 // The wire, read-only: what the product has written and whether a transport took it. Composing a digest
 // is the only write, and it is idempotent per day and per person, so a double-tap sends one message.
-export const adminEmails = (token, limit = 10) =>
-  axios.get(`${API}/admin/emails`, { ...admin(token), params: { limit } }).then((r) => r.data);
+export const adminEmails = (token, limit = 10, filters = {}) => {
+  const params = { limit };
+  if (filters?.audience) params.audience = filters.audience;
+  if (filters?.lead_id) params.lead_id = filters.lead_id;
+  if (filters?.status) params.status = filters.status;
+  return axios.get(`${API}/admin/emails`, { ...admin(token), params }).then((r) => r.data);
+};
 
 export const adminSendDigest = (token, dryRun = false) =>
   axios.post(`${API}/admin/emails/digest`, null, {

@@ -359,7 +359,7 @@ def test_a_failed_send_leaves_the_shop_due(client, session, monkeypatch):
     shop = make_shop(session, slug="run-fail")
     make_offer(session, shop)
 
-    def refuse(to_address, subject, body):
+    def refuse(to_address, subject, body, **_kwargs):
         return {"to": to_address, "subject": subject, "transport": "console", "ok": False,
                 "error": "mailbox unavailable"}
 

@@ -42,7 +42,7 @@ import offers as offer_rules
 import photos as photo_rules
 import receipt
 import shop_reply
-from models import FOUNDING_FREE_INSTALLS, City, Lead, Shop, ShopOffer
+from models import FOUNDING_FREE_INSTALLS, City, Lead, Quote, Shop, ShopOffer
 
 TOKEN_BYTES = 24  # 32 url-safe characters
 MAX_OFFERS_PER_RESPONSE = 60
@@ -422,6 +422,99 @@ def pending_requests_for_shop(session: Session, shop: Shop, limit: int = 20) -> 
     return items
 
 
+def upcoming_visits_for_shop(session: Session, shop: Shop, limit: int = 20,
+                             now: Optional[datetime] = None) -> list[dict]:
+    """Booked, released visits coming to this shop's bay, strictly PII-free.
+
+    Email used to be the only channel telling a shop a driver had booked; if mail failed or sat
+    unread, the bay had no on-page view of incoming visits. Every field here is allow-listed:
+    Arrival Code, appointment time, vehicle, tire set and confirmed all-in price — NEVER driver
+    name, phone, email, postal code, or quote token.
+    """
+    moment = now or datetime.now(timezone.utc)
+    cutoff = moment - timedelta(hours=12)
+    leads = session.scalars(
+        select(Lead)
+        .where(
+            Lead.assigned_shop_id == shop.id,
+            Lead.status == "booked",
+            Lead.released_at.is_not(None),
+        )
+        .order_by(Lead.released_at.desc())
+        .limit(limit * 2)
+    ).all()
+    if not leads:
+        return []
+
+    items = []
+    for lead in leads:
+        quote = session.scalar(
+            select(Quote)
+            .where(Quote.lead_id == lead.id, Quote.shop_id == shop.id, Quote.status == "accepted")
+            .order_by(Quote.accepted_at.desc().nullslast(), Quote.created_at.desc())
+            .limit(1)
+        )
+        if quote is None:
+            quote = session.scalar(
+                select(Quote)
+                .where(Quote.lead_id == lead.id, Quote.shop_id == shop.id,
+                       Quote.status.in_(("sent", "draft")))
+                .order_by(Quote.created_at.desc())
+                .limit(1)
+            )
+        appt = quote.appointment_at if quote is not None else None
+        if appt is not None and appt.tzinfo is None:
+            appt = appt.replace(tzinfo=timezone.utc)
+        if appt is not None and appt < cutoff:
+            continue
+        released = lead.released_at
+        if released is not None and released.tzinfo is None:
+            released = released.replace(tzinfo=timezone.utc)
+        pkg = quote.package_type if quote is not None else None
+        cents = quote.price_all_in_cents if quote is not None else None
+        items.append({
+            "lead_id": str(lead.id),
+            "lead_reference": str(lead.id)[:8].upper(),
+            "arrival_reference": lead.arrival_reference,
+            "appointment_at": appt.isoformat() if appt is not None else None,
+            "released_at": released.isoformat() if released is not None else None,
+            "vehicle": notifications.vehicle_summary(lead) or None,
+            "tire_size": (quote.tire_size if quote is not None else lead.tire_size) or "",
+            "brand": quote.brand if quote is not None else None,
+            "condition": quote.condition if quote is not None else None,
+            "package_type": pkg,
+            "package_label": offer_rules.PACKAGE_LABELS.get(pkg, pkg) if pkg else None,
+            "tire_count": quote.tire_count if quote is not None else None,
+            "price_all_in_cents": cents,
+            "price_display": (f"${cents / 100:,.0f}" if cents and cents % 100 == 0
+                              else (f"${cents / 100:,.2f}" if cents else None)),
+            "is_today": bool(appt is not None and appt.date() == moment.date()),
+            "_sort_appt": appt or datetime.max.replace(tzinfo=timezone.utc),
+        })
+
+    items.sort(key=lambda row: (row["_sort_appt"], row["released_at"] or ""))
+    for row in items:
+        row.pop("_sort_appt", None)
+    return items[:limit]
+
+
+def needs_setup(shop: Shop, offers_count: int) -> bool:
+    """Whether the shop still genuinely needs the 4-step setup banner.
+
+    An active shop that already has an address, daily install capacity, and at least one offer on
+    the board is set up — even if it was seeded or imported with `onboarding_step < 5` — so the
+    page must not contradict itself by saying "You haven't finished setting up."
+    """
+    if int(shop.onboarding_step or 0) >= ONBOARDING_LAST_STEP:
+        return False
+    if (shop.status == "active"
+            and bool((shop.address or "").strip())
+            and int(shop.install_capacity_per_day or 0) > 0
+            and offers_count > 0):
+        return False
+    return True
+
+
 DEFAULT_FEE_SET_CENTS = 3500
 DEFAULT_FEE_PAIR_CENTS = 2000
 
@@ -662,8 +755,9 @@ def shop_view(session: Session, shop: Shop) -> dict:
             "nudge_opt_in": bool(shop.nudge_opt_in),
             "went_live_at": shop.went_live_at.isoformat() if shop.went_live_at else None,
             # 5 means the first ten minutes are done. Below that the page carries one link to them,
-            # because a shop that has not finished setting up should not have to remember the URL.
+            # unless the shop is already active with address, capacity, and offers (`needs_setup=False`).
             "onboarding_step": shop.onboarding_step,
+            "needs_setup": needs_setup(shop, len(rows)),
         },
         # The details, on the page they are about. Until this existed a shop could read why nothing was
         # showing and still have to leave the page, walk back through the four-beat wizard, and find the
@@ -692,6 +786,7 @@ def shop_view(session: Session, shop: Shop) -> dict:
         # What the listing did for the shop recently. Two numbers, not a dashboard: this is the reason
         # to keep answering, and the shop should not have to wait for an email to see it.
         "week": receipt.week_numbers(session, shop),
+        "upcoming_visits": upcoming_visits_for_shop(session, shop, now=now),
         "pending_requests": pending_requests_for_shop(session, shop),
         "driver_link": driver_url(shop, city),
         "terms": _terms(shop),

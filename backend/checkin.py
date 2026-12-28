@@ -27,6 +27,7 @@ from xml.sax.saxutils import escape as xml_escape
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+import emails as email_rules
 import notifications
 from models import City, Lead, LeadEvent, Quote, Shop
 
@@ -192,7 +193,15 @@ def send_due_checkins(
         shop_name = shop.name if shop else "the partner shop"
         subject = f"Quick check-in: how was your tire install at {shop_name}?"
         body = checkin_email_text(lead, quote, shop_name, lead.checkin_token)
-        outcome = notifications._send(lead.email, subject, body)
+        outcome = email_rules.send(
+            session,
+            "driver_checkin",
+            to=lead.email or "",
+            shop=shop,
+            lead_id=lead.id,
+            subject=subject,
+            body=body,
+        )
         if outcome.get("ok"):
             lead.checkin_sent_at = moment
             session.add(
@@ -284,32 +293,45 @@ def record_checkin(
                 },
             )
         )
-        outcome = notifications._send(
-            notifications.operator_email(),
-            f"Install discrepancy flagged — {shop_name} ({lead.arrival_reference or str(lead.id)[:8].upper()})",
-            "\n".join([
-                msg,
-                *(["Driver note: " + clean_note] if clean_note else []),
-                "",
-                f"Review & reconcile on dashboard: {notifications.dashboard_link(lead.id)}",
-            ]),
-        )
+        alert_subject = f"Install discrepancy flagged — {shop_name} ({lead.arrival_reference or str(lead.id)[:8].upper()})"
+        alert_body = "\n".join([
+            msg,
+            *(["Driver note: " + clean_note] if clean_note else []),
+            "",
+            f"Review & reconcile on dashboard: {notifications.dashboard_link(lead.id)}",
+        ])
+        recipients = email_rules.admin_recipients(session)
+        if recipients:
+            results = [
+                email_rules.send(session, "admin_checkin_alert", to=addr, shop=shop, lead_id=lead.id,
+                                 subject=alert_subject, body=alert_body)
+                for addr in recipients
+            ]
+            outcome = {"ok": any(r["ok"] for r in results), "error": results[0].get("error")}
+        else:
+            outcome = email_rules.send(session, "admin_checkin_alert", shop=shop, lead_id=lead.id,
+                                       subject=alert_subject, body=alert_body)
         if not outcome.get("ok"):
             # The event above is the durable record, but a silent failure here would leave a
             # price-integrity flag nobody at the desk ever saw.
             logger.warning("install discrepancy alert not delivered for lead %s: %s",
                            lead.id, outcome.get("error"))
     elif choice == "price_changed":
-        notifications._send(
-            notifications.operator_email(),
-            f"Counter price-change reported — {shop_name} ({lead.arrival_reference or str(lead.id)[:8].upper()})",
-            "\n".join([
-                f"A driver reported that the counter price changed at {shop_name}.",
-                *(["Driver note: " + clean_note] if clean_note else []),
-                "",
-                f"Lead dashboard: {notifications.dashboard_link(lead.id)}",
-            ]),
-        )
+        alert_subject = f"Counter price-change reported — {shop_name} ({lead.arrival_reference or str(lead.id)[:8].upper()})"
+        alert_body = "\n".join([
+            f"A driver reported that the counter price changed at {shop_name}.",
+            *(["Driver note: " + clean_note] if clean_note else []),
+            "",
+            f"Lead dashboard: {notifications.dashboard_link(lead.id)}",
+        ])
+        recipients = email_rules.admin_recipients(session)
+        if recipients:
+            for addr in recipients:
+                email_rules.send(session, "admin_checkin_alert", to=addr, shop=shop, lead_id=lead.id,
+                                 subject=alert_subject, body=alert_body)
+        else:
+            email_rules.send(session, "admin_checkin_alert", shop=shop, lead_id=lead.id,
+                             subject=alert_subject, body=alert_body)
 
     session.flush()
     return {

@@ -71,6 +71,10 @@ def test_every_api_route_is_read_only():
                             # the lead already on file; it collects no new contact detail and its body
                             # names no promise beyond the shop's confirmation.
                             "/api/admin/quotes/{quote_id}/send",
+                            # PR 1 (AG-0252): the operator recording that they copied a quote link
+                            # by hand because mail failed. It writes one event and stores no token,
+                            # and it sends nothing, so it cannot promise anything on its own.
+                            "/api/admin/quotes/{quote_id}/copied",
                             "/api/admin/leads/{lead_id}/booking",
                             # Checkpoint 10: the visit outcome. It records that the driver came or did
                             # not, once, after a booking - and it is the only route that creates an
@@ -294,7 +298,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
         "/api/admin/leads/{lead_id}/quote",
         # Checkpoint 10: came or did not come, recorded once after the booking.
         "/api/admin/leads/{lead_id}/visit", "/api/admin/quotes/{quote_id}/accept",
-        "/api/admin/quotes/{quote_id}/send",
+        # PR 1 (AG-0252): the desk recording a hand-delivered quote link, one event, no token.
+        "/api/admin/quotes/{quote_id}/copied", "/api/admin/quotes/{quote_id}/send",
         # Every bare shop's link in one pass (AG-0163). It writes a token onto shops that have none
         # and can never replace one that exists; with confirm=false it writes nothing.
         "/api/admin/shops/intake-links",
@@ -307,6 +312,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
     recording = {"/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
                  "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/quote",
                  "/api/admin/quotes/{quote_id}/accept", "/api/admin/quotes/{quote_id}/send",
+                 # PR 1 (AG-0252): recording that a link was copied by hand, one event only.
+                 "/api/admin/quotes/{quote_id}/copied",
                  "/api/admin/leads/{lead_id}/booking",
                  # Checkpoint 10: came or did not come, recorded once after the booking.
                  "/api/admin/leads/{lead_id}/visit",

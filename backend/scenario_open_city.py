@@ -27,6 +27,7 @@ It writes no prospects, no leads, no quotes and no installs, and it never messag
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -35,6 +36,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+import offers as offer_rules
 import photos as photo_rules
 import settings
 from models import City, Shop, ShopOffer
@@ -156,7 +158,8 @@ def open_city(session: Session, city_slug: str) -> City:
 def _offer_values(shop_id, brand: str, tier: str, price: int, size: str,
                   package: str = "set_of_4", tire_count: int = 4,
                   condition: str = "new", tire_type: str = "all_season") -> dict:
-    today = date.today()
+    now = datetime.now(timezone.utc)
+    today = now.date()
     return {
         "shop_id": shop_id,
         "package_type": package,
@@ -177,6 +180,11 @@ def _offer_values(shop_id, brand: str, tier: str, price: int, size: str,
         "valid_from": datetime.combine(today, time.min, tzinfo=timezone.utc),
         "valid_until": datetime.combine(today + timedelta(days=120), time(23, 59, 59),
                                        tzinfo=timezone.utc),
+        # Refresh weekly freshness on every staging boot so demo offers never decay into
+        # "No exact match" after 7 days. Uses 'admin' (allowed by DB confirmed_via check).
+        "confirmed_at": now,
+        "price_week_start": offer_rules.week_start(now),
+        "confirmed_via": "admin",
         "is_demo": True,
     }
 
@@ -245,6 +253,7 @@ def add_demo_photos(session: Session, offer: ShopOffer, brand: str,
 
 def add_shops(session: Session, city: City, shops: list[dict], note: str) -> list[Shop]:
     """Create or refresh the shops and their offers. Matched on slug, so rerunning is safe."""
+    now = datetime.now(timezone.utc)
     made = []
     for spec in shops:
         slug = spec.get("slug") or _slugify(spec["name"], city.slug)
@@ -258,19 +267,23 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
             "phone": spec.get("phone"),
             "sells_used_tires": bool(spec.get("sells_used_tires")),
             "install_capacity_per_day": 4,
+            "onboarding_step": 5,
             "top_sizes": [DEFAULT_SIZE, SECOND_SIZE],
             "notes": note,
         }
         if shop is None:
-            shop = Shop(slug=slug, **values)
+            shop = Shop(slug=slug, went_live_at=now, **values)
             session.add(shop)
             session.flush()
         else:
             for key, value in values.items():
                 setattr(shop, key, value)
+            if shop.went_live_at is None:
+                shop.went_live_at = now
             session.flush()
 
         listed = set()
+        pkg_counts = {"pair": 0, "set_of_4": 0}
         for spec_offer in spec["offers"]:
             brand, tier = spec_offer["brand"], spec_offer["tier"]
             condition = spec_offer.get("condition", "new")
@@ -300,6 +313,8 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
                     # proves the least important half of an offer. They ride on the offer, not the shop.
                     add_demo_photos(session, offer, brand, spec_offer.get("photos"))
                     listed.add(offer.id)
+                    if package in pkg_counts:
+                        pkg_counts[package] += 1
         # A database that ran an earlier version still holds demo offers, with drawn pictures, that
         # a photographed set has since replaced. Take those off sale; never touch a non-demo row.
         for spec_offer in spec["offers"]:
@@ -312,6 +327,10 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
                 )
             ):
                 old.status = "inactive"
+        # Match offer_slot_limit to the seeded active count (always even >= 4 to satisfy
+        # ck_shops_offer_slots) so the shop page never contradicts itself with "10 of 4 prices used".
+        required_limit = max(4, 2 * max(pkg_counts["pair"], pkg_counts["set_of_4"]))
+        shop.offer_slot_limit = max(int(shop.offer_slot_limit or 4), required_limit)
         if not shop.email:
             shop.email = spec.get("email") or f"demo-{slug}@example.invalid"
         if not shop.intake_token:
@@ -320,6 +339,64 @@ def add_shops(session: Session, city: City, shops: list[dict], note: str) -> lis
         session.flush()
         made.append(shop)
     return made
+
+
+def ensure_test_shop(session: Session, city_slug: str, email: str,
+                     name: Optional[str] = None) -> Shop:
+    """Create or update a single non-demo staging test shop backed by a real test inbox.
+
+    Why this exists instead of relaxing `Shop.is_demo.is_(False)` inside `access.request_shop()`:
+    keeping auth logic identical between staging and production removes the risk of an env flag
+    exposing demo shops in production, while letting operators walk the exact production `/access`
+    code path in staging with one explicit test shop. Strictly refuses production.
+    """
+    if settings.is_production():
+        raise ScenarioError(
+            "Refusing to create a staging test shop in production. Set APP_ENV=staging."
+        )
+    cleaned_email = (email or "").strip().lower()
+    if not cleaned_email or "@" not in cleaned_email:
+        raise ScenarioError("A valid email address is required for --test-shop-email.")
+    city = open_city(session, city_slug)
+    slug = f"staging-test-shop-{city.slug}"
+    now = datetime.now(timezone.utc)
+    shop = session.scalars(select(Shop).where(Shop.slug == slug)).one_or_none()
+    display_name = (name or "").strip() or f"Staging Test Tire ({city.name})"
+    if shop is None:
+        shop = Shop(
+            city_id=city.id,
+            name=display_name,
+            slug=slug,
+            status="active",
+            is_demo=False,
+            email=cleaned_email,
+            address="150 Test Bay Lane",
+            phone="+19055550199",
+            install_capacity_per_day=4,
+            sells_used_tires=True,
+            onboarding_step=5,
+            offer_slot_limit=4,
+            approved_by=APPROVAL_LABEL,
+            approved_at=now,
+            went_live_at=now,
+            notes="Staging non-demo test shop for verifying the production /access mail flow.",
+        )
+        session.add(shop)
+    else:
+        shop.city_id = city.id
+        shop.name = display_name
+        shop.status = "active"
+        shop.is_demo = False
+        shop.email = cleaned_email
+        shop.onboarding_step = 5
+        if shop.went_live_at is None:
+            shop.went_live_at = now
+    session.flush()
+    if not shop.intake_token:
+        import intake as intake_rules
+        intake_rules.issue_token(session, shop)
+        session.flush()
+    return shop
 
 
 def run(session: Session, city_slug: str, count: int, csv_text: Optional[str],
@@ -423,6 +500,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--shops-file", help="Sam's master list CSV. Rows for the city are used.")
     parser.add_argument("--demo", action="store_true",
                         help="Use the built-in demo pair instead of the master list.")
+    parser.add_argument("--test-shop-email",
+                        default=os.environ.get("STAGING_TEST_SHOP_EMAIL", "").strip() or None,
+                        help="Optional staging-only non-demo test shop inbox for walking /access.")
     args = parser.parse_args(argv)
 
     if not args.all_cities and not args.city:
@@ -431,7 +511,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.all_cities and args.shops_file:
         print("--all-cities uses the built-in demo shops; omit --shops-file.", file=sys.stderr)
         return 2
-    if not args.all_cities and not args.demo and not args.shops_file:
+    if not args.all_cities and not args.demo and not args.shops_file and not args.test_shop_email:
         print("Pass --shops-file <csv> to use the master list, or --demo for the built-in pair.",
               file=sys.stderr)
         return 2
@@ -458,20 +538,31 @@ def main(argv: Optional[list[str]] = None) -> int:
                     for shop in item["shops"]:
                         print(f"    - {shop['name']} ({shop['slug']}) | hub: {shop['intake_url']} | link: {shop['driver_url']}")
                 return 0
-            result = run(session, args.city, args.count, csv_text)
+            result = None
+            if args.demo or args.shops_file:
+                result = run(session, args.city, args.count, csv_text)
+            test_shop = None
+            if args.test_shop_email:
+                test_shop = ensure_test_shop(session, args.city, args.test_shop_email)
             session.commit()
-            result["visible"] = counts(session, args.city)
+            if result is not None:
+                result["visible"] = counts(session, args.city)
     except ScenarioError as exc:
         print(str(exc), file=sys.stderr)
         return 1
 
-    print(f"Opened {result['city']} (launch_status={result['launch_status']}, "
-          f"indexable={result['indexable']}) with {len(result['shops'])} chooseable shops "
-          f"at {result['size']}:")
-    for shop in result["shops"]:
-        print(f"  - {shop['name']} ({shop['slug']}), is_demo={shop['is_demo']} | hub: {shop['intake_url']}")
-    print(f"Public query sees {result['visible']['shops']} shops and "
-          f"{result['visible']['active_offers']} active offers.")
+    if result is not None:
+        print(f"Opened {result['city']} (launch_status={result['launch_status']}, "
+              f"indexable={result['indexable']}) with {len(result['shops'])} chooseable shops "
+              f"at {result['size']}:")
+        for shop in result["shops"]:
+            print(f"  - {shop['name']} ({shop['slug']}), is_demo={shop['is_demo']} | hub: {shop['intake_url']}")
+        print(f"Public query sees {result['visible']['shops']} shops and "
+              f"{result['visible']['active_offers']} active offers.")
+    if test_shop is not None:
+        import intake as intake_rules
+        print(f"Staging test shop ready (is_demo=False): {test_shop.name} ({test_shop.slug}) "
+              f"-> {test_shop.email} | hub: {intake_rules.intake_url(test_shop)}")
     return 0
 
 
