@@ -42,6 +42,7 @@ export default function ContactStep({
   vehicleSummary = "",
   preferences,
   selectedOffer,
+  offerLocked = false,
   onField,
   onSubmit,
   onBack,
@@ -134,23 +135,25 @@ export default function ContactStep({
   return (
     <section data-testid="contact-step">
       <div className="mb-6">
-        <button
-          type="button"
-          onClick={onBack}
-          className="t4t-focus -ml-2 mb-4 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-          data-testid="wizard-back-from-contact"
-          disabled={submitting}
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to prices
-        </button>
+        {!offerLocked && onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="t4t-focus -ml-2 mb-4 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+            data-testid="wizard-back-from-contact"
+            disabled={submitting}
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to prices
+          </button>
+        )}
         <p className="t4t-eyebrow">Last step &middot; your request</p>
         <h1 className="mt-2 text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]" data-testid="step-heading">
           How should we reach you?
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]">
-          We come back with the all-in installed prices for {tireSize || "your size"} in {cityName}.
-          One message, no obligation, nothing to pay now.
+          We confirm this {tireSize || "tire"} match with our local partner in {cityName} and come back
+          with your verified all-in quote. One message, no obligation, nothing to pay now.
         </p>
         {/* Said on the last screen before they type, because this is where "ask" competes with
             phoning the shop. It promises our own reply time and nothing about stock. */}
@@ -179,12 +182,19 @@ export default function ContactStep({
             {preferences?.urgency && <li>Timing: {preferences.urgency.replace(/_/g, " ")}</li>}
           </ul>
           {selectedOffer ? (
-            <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-[hsl(var(--t4t-hairline))] pt-3" data-testid="request-summary-offer">
-              <span className="min-w-0 text-[13px]">
-                <span className="block font-semibold text-foreground">{selectedOffer.package_label} — {selectedOffer.brand} {selectedOffer.tire_size}</span>
-                <span className="block text-[hsl(var(--t4t-slate))]">at {selectedOffer.shop_name}</span>
-              </span>
-              <span className="t4t-price shrink-0 text-lg font-bold">{formatPrice(selectedOffer.price_all_in_cents)} <span className="text-xs font-medium text-[hsl(var(--t4t-slate))]">all-in</span></span>
+            <div className="mt-3 border-t border-[hsl(var(--t4t-hairline))] pt-3" data-testid="request-summary-offer">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 text-[13px]">
+                  <span className="block font-semibold text-foreground">{selectedOffer.package_label} — {selectedOffer.brand} {selectedOffer.tire_size}</span>
+                  <span className="block text-[hsl(var(--t4t-slate))]">{selectedOffer.shop_name}</span>
+                </span>
+                <span className="t4t-price shrink-0 text-lg font-bold">{formatPrice(selectedOffer.price_all_in_cents)} <span className="text-xs font-medium text-[hsl(var(--t4t-slate))]">all-in</span></span>
+              </div>
+              {selectedOffer.shop_identity_hidden && (
+                <p className="mt-2 text-[11px] leading-snug text-[hsl(var(--t4t-slate))]" data-testid="request-summary-blind-note">
+                  Shop name, street address &amp; phone are sent with your Arrival Code as soon as we book your visit.
+                </p>
+              )}
             </div>
           ) : (
             <p className="mt-2 text-[13px] text-[hsl(var(--t4t-slate))]" data-testid="request-summary-open">
@@ -198,9 +208,9 @@ export default function ContactStep({
         <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
         <ol className="mt-3 space-y-2.5">
           {[
-            "A person checks your request and rings the shop.",
-            "You get the all-in price, the shop and a time, in one message.",
-            "You accept if it suits you. Nothing is charged here — you pay the shop when your tires are fitted.",
+            "A person checks your request and confirms the tires with the local partner shop.",
+            "You get the verified all-in price and available times in one message.",
+            "You accept if it suits you — then we send the shop name, street address, phone, and Arrival Code. You pay at the shop.",
           ].map((line, index) => (
             <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
               <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--t4t-surface-2))] text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">
@@ -430,9 +440,9 @@ export default function ContactStep({
           <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
           <ol className="mt-3 space-y-2.5">
             {[
-              "A person checks your request and rings the shop.",
-              "You get the all-in price, the shop and a time, in one message.",
-              "You accept if it suits you. Nothing is charged here — you pay the shop when your tires are fitted.",
+              "A person checks your request and confirms the tires with the local partner shop.",
+              "You get the verified all-in price and available times in one message.",
+              "You accept if it suits you — then we send the shop name, street address, phone, and Arrival Code. You pay at the shop.",
             ].map((line, index) => (
               <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-card text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">

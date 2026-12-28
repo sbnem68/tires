@@ -63,9 +63,9 @@ export default function PublicShopPage() {
     [city],
   );
 
-  const indexable = Boolean(
-    city?.indexable && city?.launch_status === "live" && offers.length > 0 && !previewState,
-  );
+  // Unlisted private $0-fee flyer for the shop to share with its own followers — always noindex so
+  // marketplace searchers land on blind city+size pages and stay inside the Tires4Today relay.
+  const indexable = false;
   const firstPhoto = offers.find((o) => o.photos?.length > 0)?.photos?.[0]?.url || null;
 
   const jsonLd = useMemo(() => {

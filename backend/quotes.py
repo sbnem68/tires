@@ -552,15 +552,22 @@ def _deliver_link(session: Session, quote: Quote, lead: Lead) -> dict:
     """Compose and send the driver's link. One place, so the first send and a resend say the same
     words about the same set; a resend that drifted from the original message would be its own bug."""
     import notifications
+    import offers as offer_rules
 
     shop = session.get(Shop, quote.shop_id)
     city = session.get(City, lead.requested_city_id)
-    shop_name = shop.name if shop else "the shop"
+    city_name = city.name if city else ""
+    is_released = released(lead)
+    display_shop = (
+        shop.name if (shop and is_released)
+        else offer_rules.partner_area_label(shop, city_name)
+    )
     offer = session.get(ShopOffer, quote.offer_id) if quote.offer_id else None
     return notifications.send_driver_quote(
-        lead, quote, shop_name, city.name if city else "",
+        lead, quote, display_shop, city_name,
         city.timezone if city and city.timezone else "America/Toronto",
-        inclusions=inclusions(offer), checked=checked(session, lead))
+        inclusions=inclusions(offer), checked=checked(session, lead),
+        identity_hidden=not is_released)
 
 
 def send_link(session: Session, quote: Quote, actor: str = "operator") -> dict:
@@ -811,11 +818,14 @@ def public_state(session: Session, quote: Quote) -> dict:
     and it would take the one trust signal away at the moment the driver decides. What actually
     protects the shop is that nobody learns the street before the shop expects a visit.
     """
+    import offers as offer_rules
+
     lead = session.get(Lead, quote.lead_id)
     if lead is not None:
         expire_stale(session, lead)
     shop = session.get(Shop, quote.shop_id)
     city = session.get(City, lead.requested_city_id) if lead is not None else None
+    city_name = city.name if city else ""
     expires_at = _aware(quote.expires_at)
     seconds_left = int((expires_at - _now()).total_seconds()) if expires_at else None
     live = quote.status == "sent" and (seconds_left is None or seconds_left > 0)
@@ -847,11 +857,10 @@ def public_state(session: Session, quote: Quote) -> dict:
         "expires_at": expires_at.isoformat() if expires_at else None,
         "expires_in_seconds": seconds_left,
         "accepted_at": _aware(quote.accepted_at).isoformat() if quote.accepted_at else None,
-        # The gate. `released` is the desk's booking, never the page's guess. Before it, the shop
-        # object carries the name and nothing else, so the street, the postal code, the phone and
-        # the person at the counter are absent from the payload rather than merely hidden by the
-        # screen - and the arrival reference, which is what ties a visit to the referral, is absent
-        # too. After it, the same object carries everything the driver needs to arrive.
+        # The double-blind release gate. Before `released_at`, the shop object carries only the
+        # privacy-safe partner area label (`identity_hidden: True`) — never the business name,
+        # street address, postal code, phone, counter name, or arrival reference. Once the desk
+        # books and releases the visit, the full shop details unlock alongside the Arrival Code.
         "released": is_released,
         "released_at": _aware(lead.released_at).isoformat() if is_released else None,
         "arrival_reference": lead.arrival_reference if is_released else None,
@@ -860,7 +869,11 @@ def public_state(session: Session, quote: Quote) -> dict:
                 "name": shop.name, "address": shop.address, "postal_code": shop.postal_code,
                 "phone": shop.phone, "counter_contact_name": quote.counter_contact_name
                 or shop.counter_contact_name,
-            } if is_released else {"name": shop.name}
+                "identity_hidden": False,
+            } if is_released else {
+                "name": offer_rules.partner_area_label(shop, city_name),
+                "identity_hidden": True,
+            }
         ),
         # Where, roughly, before the release: the first three postal characters, never a guess.
         "area": area_of(shop),

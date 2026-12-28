@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, MapPin, ShieldCheck, Store } from "lucide-react";
+import { ArrowRight, Check, MapPin, ShieldCheck } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { useCarry } from "@/components/site/PageShell";
 import { formatPrice, sizeToSlug } from "@/lib/offers";
@@ -21,10 +21,10 @@ const CONDITION_FILTERS = [
 /**
  * Live verified rack wall for open cities (`/:citySlug` and `/:citySlug/tires/:sizeSlug`).
  *
- * Renders crawlable links to every partner shop's SEO showcase page (`/:citySlug/shops/:shopSlug`),
- * city+size SEO pages (`/:citySlug/tires/:sizeSlug`), and local service subareas while keeping
- * ROADMAP.md §1a intact: availability is confirmed with the shop after the driver asks, and
- * street addresses stay private until booked.
+ * Strictly double-blind until booking: displays real bay photos, exact tire sizes, and weekly-verified
+ * all-in installed prices alongside each partner's neighbourhood area (`Verified Partner · Hamilton (L8E)`).
+ * Shop business names, street addresses, and phone numbers are unlocked only with the Arrival Code
+ * once a visit is booked.
  */
 export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
   const carry = useCarry();
@@ -62,16 +62,6 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
 
   const allOffers = useMemo(() => data?.offers || [], [data]);
   const availableSizes = useMemo(() => data?.available_sizes || [], [data]);
-
-  const partnerShops = useMemo(() => {
-    const seen = new Map();
-    allOffers.forEach((o) => {
-      if (o.shop_slug && !seen.has(o.shop_slug)) {
-        seen.set(o.shop_slug, o.shop_name);
-      }
-    });
-    return Array.from(seen.entries()).map(([slug, name]) => ({ slug, name }));
-  }, [allOffers]);
 
   const subareas = useMemo(
     () => (city?.subareas || []).map((s) => s.name).filter(Boolean),
@@ -123,9 +113,9 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
                 : `This week\u2019s verified tires in ${city.name}`}
             </h2>
             <p className="mt-2 text-pretty text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
-              Real pairs and sets posted by local partner shops. Every price is installed all-in —
+              Real pairs and sets posted by vetted local partner shops. Every price is installed all-in —
               tires, mounting, balancing, disposal, and taxes. Availability is confirmed with the
-              shop after you ask; street address is shared only once booked.
+              partner after you ask; shop name, street address, and phone unlock with your Arrival Code once booked.
             </p>
           </div>
           <Link
@@ -243,18 +233,8 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
                       <h3 className="mt-2 text-lg font-bold tracking-tight text-foreground">
                         {offer.brand}
                       </h3>
-                      <p className="text-xs text-[hsl(var(--t4t-slate))]">
-                        {offer.shop_slug ? (
-                          <Link
-                            to={carry(`/${city.slug}/shops/${offer.shop_slug}`)}
-                            className="t4t-focus font-semibold text-foreground underline-offset-2 hover:text-[hsl(var(--t4t-cta))] hover:underline"
-                            data-testid={`city-wall-shop-link-${offer.id}`}
-                          >
-                            {offer.shop_name}
-                          </Link>
-                        ) : (
-                          offer.shop_name
-                        )}
+                      <p className="text-xs text-[hsl(var(--t4t-slate))]" data-testid={`city-wall-partner-${offer.id}`}>
+                        <span className="font-semibold text-foreground">{offer.shop_name}</span>
                         {offer.tire_type && offer.tire_type !== "unknown"
                           ? ` · ${offer.tire_type.replace(/_/g, " ")}`
                           : ""}
@@ -303,7 +283,7 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
                   </Link>
                   <p className="mt-2 flex items-center justify-center gap-1 text-[11px] text-[hsl(var(--t4t-slate))]">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                    Confirmed with the shop first · pay at install
+                    Shop name &amp; address unlocked on booking · pay at install
                   </p>
                 </div>
               </article>
@@ -311,45 +291,25 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
           </div>
         )}
 
-        {(partnerShops.length > 0 || subareas.length > 0) && (
+        {subareas.length > 0 && (
           <div
-            className="mt-8 flex flex-col gap-4 border-t border-[hsl(var(--t4t-hairline))] pt-6 sm:flex-row sm:items-start sm:justify-between"
+            className="mt-8 border-t border-[hsl(var(--t4t-hairline))] pt-6"
             data-testid="city-local-directory"
           >
-            {partnerShops.length > 0 && (
-              <div>
-                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <Store className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                  Partner shops in {city.name}
-                </h3>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {partnerShops.map((shop) => (
-                    <Link
-                      key={shop.slug}
-                      to={carry(`/${city.slug}/shops/${shop.slug}`)}
-                      className="t4t-focus inline-flex min-h-[40px] items-center rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-3 text-xs font-semibold text-foreground hover:border-[hsl(var(--t4t-cta))] hover:text-[hsl(var(--t4t-cta))]"
-                      data-testid={`city-shop-directory-${shop.slug}`}
-                    >
-                      {shop.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-            {subareas.length > 0 && (
-              <div className="max-w-md">
-                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <MapPin className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                  Areas served
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
-                  {subareas.join(" · ")}
-                </p>
-              </div>
-            )}
+            <div className="max-w-2xl">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <MapPin className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                Areas served in {city.name}
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+                {subareas.join(" · ")}
+              </p>
+            </div>
           </div>
         )}
       </div>
     </section>
   );
 }
+
+export default CityOfferWall;

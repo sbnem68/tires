@@ -183,7 +183,12 @@ def test_every_api_route_is_read_only():
                             # - Public RFC 8058 one-click unsubscribe keyed by a unique random token.
                             "/api/admin/prospects/{prospect_id}/send-pitch",
                             "/api/admin/audience/rack-drop-send",
-                            "/api/public/unsubscribe/{token}"}
+                            "/api/public/unsubscribe/{token}",
+                            # Patch 3: draft offer editing/withdrawal (shop-token gated, never self-publishes)
+                            # and 24-hour post-visit driver check-in (anti-circumvention & price integrity).
+                            "/api/shop/{token}/offers/{offer_id}",
+                            "/api/public/checkin/{token}",
+                            "/api/admin/checkins/run"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes
@@ -199,9 +204,11 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
     the token; both public routes reject an empty or invalid submission and create nothing."""
     writers = [r for r in api_routes() if set(r.methods) - READ_ONLY_METHODS]
     assert writers
-    public_writers = sorted(r.path for r in writers
-                            if not r.path.startswith(("/api/admin/", "/api/shop/")))
+    public_writers = sorted({r.path for r in writers
+                             if not r.path.startswith(("/api/admin/", "/api/shop/"))})
     assert public_writers == ["/api/access/admin", "/api/access/shop", "/api/access/verify",
+                              # 24h post-visit driver check-in (random token, idempotent).
+                              "/api/public/checkin/{token}",
                               "/api/public/interest", "/api/public/leads",
                               "/api/public/quotes/{token}/accept",
                               # The driver's fresh-check request (AG-0039): one stamp, one alert.
@@ -217,10 +224,12 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                               # RFC 8058 one-click CASL unsubscribe (random token, idempotent).
                               "/api/public/unsubscribe/{token}"]
     # Shop writers all carry a token in the path and refuse an unknown one without touching a row.
-    shop_writers = sorted(r.path for r in writers if r.path.startswith("/api/shop/"))
+    # De-duplicated because `/api/shop/{token}/offers/{offer_id}` carries both PATCH and DELETE.
+    shop_writers = sorted({r.path for r in writers if r.path.startswith("/api/shop/")})
     assert shop_writers == ["/api/shop/{token}/numbers",
                             "/api/shop/{token}/offers",
                             "/api/shop/{token}/offers/confirm-all",
+                            "/api/shop/{token}/offers/{offer_id}",
                             "/api/shop/{token}/offers/{offer_id}/confirm",
                             "/api/shop/{token}/offers/{offer_id}/pause",
                             "/api/shop/{token}/offers/{offer_id}/photos",
@@ -243,10 +252,11 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
             continue
         if path.startswith("/api/shop/"):
             # The shop token is checked before anything else, so an unknown one is a 404 and no write.
-            # 405 is a DELETE-only shop route refusing POST; 422 is body parsing before token lookup.
+            # 405 is a DELETE/PATCH-only shop route refusing POST; 422 is body parsing before token lookup.
             assert response.status_code in (404, 405, 422), response.text
             continue
-        if path in ("/api/public/quotes/0000000000000000000000000000000000000000/accept",
+        if path in ("/api/public/checkin/0000000000000000000000000000000000000000",
+                    "/api/public/quotes/0000000000000000000000000000000000000000/accept",
                     "/api/public/shop-reply/0000000000000000000000000000000000000000/answer",
                     "/api/public/unsubscribe/0000000000000000000000000000000000000000"):
             # 422 is the body being parsed before the token is read; no row is touched either way.

@@ -285,7 +285,9 @@ def test_results_sorted_by_price_with_limit_and_shop_first(client, session):
     prices = [x["price_all_in_cents"] for x in public(client)]
     assert prices == sorted(prices)
     first = public(client, shop=other.slug)[0]
-    assert first["shop_name"] == "Arrived From" and first["price_all_in_cents"] == 45000
+    # Even filtered to one shop, the card stays blind: a partner label, never the business name.
+    assert first["shop_name"].startswith("Verified Partner") and first["price_all_in_cents"] == 45000
+    assert first["shop_slug"] is None
     assert len(client.get("/api/public/offers", params={"city": "hamilton", "need": "buy_2_tires",
                                                          "size": "205/55R16", "limit": 2}).json()["offers"]) == 2
 

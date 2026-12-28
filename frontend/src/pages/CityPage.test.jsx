@@ -78,7 +78,7 @@ test("the Toronto page keeps the shared how-it-works section", async () => {
   expect(container.querySelector('[data-testid="city-offer-wall"]')).toBeNull();
 });
 
-test("a live city page renders the weekly verified rack wall with a 1-tap ask CTA and crawlable shop links", async () => {
+test("a live city page renders the blind weekly verified rack wall with a 1-tap ask CTA and no shop directory links", async () => {
   axios.get.mockImplementation((url) => {
     if (url.endsWith("/public/config")) {
       return Promise.resolve({ data: { preview_enabled: false, site_indexing_enabled: true, site_url: "https://tires4today.ca" } });
@@ -112,8 +112,10 @@ test("a live city page renders the weekly verified rack wall with a 1-tap ask CT
               tire_type: "all_season",
               condition: "used",
               price_all_in_cents: 44000,
-              shop_name: "Barton Tire",
-              shop_slug: "barton-tire",
+              shop_name: "Verified Partner · Hamilton (L8E)",
+              shop_slug: null,
+              partner_area: "Hamilton (L8E)",
+              shop_identity_hidden: true,
               includes: ["4 tires", "Mounting", "Balancing", "Disposal", "Taxes"],
               availability_note: '8/32" (~80% tread)',
               photos: [],
@@ -132,11 +134,11 @@ test("a live city page renders the weekly verified rack wall with a 1-tap ask CT
   expect(wall).not.toBeNull();
   expect(wall.textContent).toContain("225/65R17");
   expect(wall.textContent).toContain("$440");
-  expect(wall.textContent).toContain("Confirmed with the shop first");
+  expect(wall.textContent).toContain("Verified Partner · Hamilton (L8E)");
+  expect(wall.textContent).toContain("Shop name & address unlocked on booking");
   expect(wall.textContent).toContain("Westdale");
-  expect(container.querySelector('[data-testid="city-wall-shop-link-offer-ham-1"]').getAttribute("href")).toBe(
-    "/hamilton/shops/barton-tire",
-  );
+  expect(container.querySelector('[data-testid="city-wall-shop-link-offer-ham-1"]')).toBeNull();
+  expect(wall.innerHTML).not.toContain("/hamilton/shops/");
   expect(container.querySelector('[data-testid="city-wall-ask-offer-ham-1"]').getAttribute("href")).toContain(
     "/tire-match?city=hamilton&offer=offer-ham-1",
   );

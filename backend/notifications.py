@@ -233,24 +233,34 @@ def _when(moment, tz_name: str) -> str:
 
 def driver_quote_text(lead, quote, shop_name: str, city_name: str,
                       tz_name: str = "America/Toronto",
-                      inclusions: Optional[list] = None, checked: Optional[dict] = None) -> str:
+                      inclusions: Optional[list] = None, checked: Optional[dict] = None,
+                      identity_hidden: bool = True) -> str:
     """The approved wording for the quote. Only what the shop confirmed, and no promise beyond it.
 
     Per ROADMAP section 1a the page is the offer and the shop has confirmed it: the price holds for 72
     hours, nothing is paid, and accepting tells us to expect the driver. The copy never says locked,
     reserved or booked, because the shop still fits the tires when the driver arrives.
 
-    The shop is named, because the driver picked this offer from a card that already carried the name
-    and a quote that hides it is a worse product without being a safer one. The address and the phone
-    are what wait: they travel in the release message, sent when the desk books the visit, and the
-    copy below says so rather than leaving the driver to wonder where the shop is.
+    Under the double-blind relay, the shop's business name, street address, and phone all wait for
+    the booking release message (alongside the Arrival Code). Pre-release emails carry only the
+    neighborhood partner label (e.g. 'Verified Partner · Hamilton (L8E)').
     """
     price = f"${quote.price_all_in_cents / 100:,.2f}"
     vehicle = vehicle_summary(lead)
+    # `shop_name` is already the blind label ("Verified Partner · Hamilton (L8E)") when identity is
+    # hidden, so prefixing it again would read "A verified local partner (Verified Partner · …)".
+    confirm_subject = shop_name
+    release_line = (
+        "The shop's name, street address, and phone are sent with your Arrival Code as soon as we "
+        "book your visit. Reply to this message if you'd like a different time."
+        if identity_hidden
+        else "The shop's address and phone are sent as soon as we book your visit. Reply to this "
+             "message if you'd like a different time."
+    )
     lines = [
         f"Hi {lead.first_name or 'there'},",
         "",
-        f"{shop_name} has confirmed this set at this price"
+        f"{confirm_subject} has confirmed this set at this price"
         + (f" for your {vehicle}" if vehicle else "") + ":",
         "",
         f"- {quote.tire_count} tires, {quote.brand}, {quote.tire_size}, {quote.condition}",
@@ -280,8 +290,7 @@ def driver_quote_text(lead, quote, shop_name: str, city_name: str,
         f"The price holds until {_when(quote.expires_at, tz_name)}. Accepting tells us you're coming; it "
         "isn't a payment and it isn't a checkout. You pay the shop when you're there.",
         "",
-        "The shop's address and phone are sent as soon as we book your visit. Reply to this message "
-        "if you'd like a different time.",
+        release_line,
         "",
         "— Sam, Tires4Today",
     ]
@@ -290,14 +299,20 @@ def driver_quote_text(lead, quote, shop_name: str, city_name: str,
 
 def send_driver_quote(lead, quote, shop_name: str, city_name: str,
                       tz_name: str = "America/Toronto",
-                      inclusions: Optional[list] = None, checked: Optional[dict] = None) -> dict:
+                      inclusions: Optional[list] = None, checked: Optional[dict] = None,
+                      identity_hidden: bool = True) -> dict:
     """Emails the quote link. A lead with no email gets a clear refusal, not a silent no-op."""
     if not lead.email:
         return {"to": "", "subject": "", "transport": transport_name(), "ok": False,
                 "error": "no email address on file"}
     body = driver_quote_text(lead, quote, shop_name, city_name, tz_name,
-                             inclusions=inclusions, checked=checked)
-    subject = f"Your quote from {shop_name} — {quote.brand} {quote.tire_size}"
+                             inclusions=inclusions, checked=checked,
+                             identity_hidden=identity_hidden)
+    subject = (
+        f"Your confirmed tire quote — {quote.brand} {quote.tire_size}"
+        if identity_hidden
+        else f"Your quote from {shop_name} — {quote.brand} {quote.tire_size}"
+    )
     return _send(lead.email, subject, body)
 
 

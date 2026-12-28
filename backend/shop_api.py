@@ -96,6 +96,25 @@ def add_offer(token: str, body: dict = Body(...), session: Session = Depends(get
     return result
 
 
+@router.patch("/{token}/offers/{offer_id}")
+def update_draft_offer(token: str, offer_id: str, body: dict = Body(...),
+                       session: Session = Depends(get_session)):
+    """Edit a draft (or reopen a paused offer into draft) freely while waiting for desk publish."""
+    shop = _shop(token, session)
+    result = _wrap(intake.update_draft_offer, session, shop, offer_id, body)
+    session.commit()
+    return result
+
+
+@router.delete("/{token}/offers/{offer_id}")
+def withdraw_draft_offer(token: str, offer_id: str, session: Session = Depends(get_session)):
+    """Withdraw an unpublished draft offer immediately and free its rack slot."""
+    shop = _shop(token, session)
+    result = _wrap(intake.delete_draft_offer, session, shop, offer_id)
+    session.commit()
+    return result
+
+
 @router.get("/{token}/offers/{offer_id}/photos")
 def list_offer_photos(token: str, offer_id: str, session: Session = Depends(get_session)):
     """Photos attached to one of this shop's own offers."""

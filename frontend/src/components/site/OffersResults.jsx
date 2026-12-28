@@ -19,11 +19,12 @@ const BADGE_STRONG = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--
  * the title on every card, so five offers can be compared by scanning one edge of the deck instead of
  * reading five paragraphs.
  */
-function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
+function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", onRequest, index, four }) {
   const tireCount = tireCountFor(offer.package_type);
   const word = packageWord(offer.package_type);
   const freshness = freshnessLine(offer);
   const hasPhotos = (offer.photos || []).some((photo) => photo && photo.url);
+  const isBlind = Boolean(offer.shop_identity_hidden);
 
   return (
     <article
@@ -36,7 +37,7 @@ function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             {showLowestBadge && (
-              <span className={BADGE_STRONG} data-testid="offer-badge-lowest">Lowest price</span>
+              <span className={BADGE_STRONG} data-testid="offer-badge-lowest">{badgeLabel}</span>
             )}
             {tireCount && (
               <span className={BADGE} data-testid="offer-tire-count">{tireCountLabel(offer.package_type)}</span>
@@ -71,7 +72,7 @@ function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
         <div className="mt-4 border-t border-[hsl(var(--t4t-hairline))] pt-3">
           <OfferPhotos
             photos={offer.photos}
-            alt={`${offer.brand} ${offer.package_label} at ${offer.shop_name}`}
+            alt={`${offer.brand} ${offer.package_label} in ${offer.city_name}`}
           />
         </div>
       )}
@@ -97,7 +98,11 @@ function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[hsl(var(--t4t-hairline))] pt-3">
         <p className="text-[13px]" data-testid="offer-shop">
           <span className="font-semibold text-foreground">{offer.shop_name}</span>
-          <span className="text-[hsl(var(--t4t-slate))]" data-testid="offer-city"> &middot; gave us this price &middot; Installed in {offer.city_name}</span>
+          <span className="text-[hsl(var(--t4t-slate))]" data-testid="offer-city">
+            {isBlind
+              ? ` · Installed in ${offer.city_name} · Shop name & address unlocked on booking`
+              : ` · gave us this price · Installed in ${offer.city_name}`}
+          </span>
         </p>
         {freshness && (
           <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[hsl(var(--t4t-cta))]" data-testid="offer-freshness">
@@ -125,7 +130,7 @@ function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
           )}
         </div>
         {onRequest && (
-          <div className="sm:w-[190px] sm:shrink-0">
+          <div className="sm:w-[210px] sm:shrink-0">
             <button
               type="button"
               onClick={() => onRequest(offer)}
@@ -136,7 +141,9 @@ function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <p className="mt-1.5 text-center text-[11px] leading-snug text-[hsl(var(--t4t-slate))]" data-testid="offer-ask-note">
-              Checks this {word} with {offer.shop_name} first.
+              {isBlind
+                ? `We confirm this ${word} with the local partner first — shop name & address shared when booked.`
+                : `Checks this ${word} with ${offer.shop_name} first.`}
             </p>
           </div>
         )}
@@ -145,9 +152,9 @@ function OfferCard({ offer, showLowestBadge, onRequest, index, four }) {
   );
 }
 
-// Offer results (Checkpoint 6), plus the Checkpoint 7 hand-off into lead capture. Showing offers still
-// writes nothing: a request only leaves this screen when the driver sends their details on step 6.
-// Nothing here promises inventory, a booking or an appointment.
+// Offer results (Checkpoint 6), plus the Checkpoint 7 hand-off into lead capture.
+// Presents 1 Primary Best Match first ("don't re-open a closed sale") and tucks up to 2 secondary
+// alternatives behind an optional toggle so drivers can decide cleanly without choice overload.
 export default function OffersResults({
   city,
   need,
@@ -156,6 +163,7 @@ export default function OffersResults({
   condition,
   maxPriceCents,
   tireType,
+  priority = "",
   shop,
   onBack,
   onChangeSize,
@@ -165,6 +173,7 @@ export default function OffersResults({
   const [result, setResult] = useState({ status: "loading", offers: [] });
   const [showOverBudget, setShowOverBudget] = useState(false);
   const [showUsed, setShowUsed] = useState(false);
+  const [showMoreOffers, setShowMoreOffers] = useState(false);
   // Filled only when a pair search finds nothing and the same shops offer sets of four instead.
   const [biggerPackage, setBiggerPackage] = useState(null);
   // The same shops' four-tire prices, fetched only when a pair search has results, so a pair card can
@@ -185,6 +194,7 @@ export default function OffersResults({
     setResult({ status: "loading", offers: [] });
     setBiggerPackage(null);
     setFourSets([]);
+    setShowMoreOffers(false);
     (async () => {
       try {
         const offers = await fetchPublicOffers({ ...base, maxPriceCents: cap });
@@ -235,16 +245,28 @@ export default function OffersResults({
     return () => { cancelled = true; };
   }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_, showOverBudget, showUsed, biggerNeed]);
 
-  // The list claims "lowest all-in price first", so enforce it rather than trusting input order.
-  const offers = [...(result.offers || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
+  // Honor driver priority (`known_brand` promotes well-known brands first; otherwise lowest all-in price).
+  const offers = [...(result.offers || [])].sort((a, b) => {
+    if (priority === "known_brand") {
+      const aKnown = a.brand_tier === "well_known" ? 0 : 1;
+      const bKnown = b.brand_tier === "well_known" ? 0 : 1;
+      if (aKnown !== bKnown) return aKnown - bKnown;
+    }
+    return a.price_all_in_cents - b.price_all_in_cents;
+  });
+  const primaryOffer = offers[0] || null;
+  // Cap secondary alternatives to 2 so drivers never get dragged back into endless comparison shopping.
+  const secondaryOffers = offers.slice(1, 3);
   const overBudget = [...(result.overBudget || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const usedAvailable = [...(result.usedAvailable || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
-  const cheapest = offers[0]?.price_all_in_cents;
-  const tireCount = package_ ? tireCountFor(package_) : null;
+  const cheapest = offers.length > 0 ? Math.min(...offers.map((o) => o.price_all_in_cents)) : undefined;
+  const primaryBadge = priority === "known_brand" && primaryOffer?.brand_tier === "well_known"
+    ? "Best brand match"
+    : "Best match";
 
   return (
     <section aria-labelledby="wizard-results-heading" data-testid="wizard-results" className="pb-24 sm:pb-0">
-      <p className="t4t-eyebrow">Your matches</p>
+      <p className="t4t-eyebrow">Your best match</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <h2 id="wizard-results-heading" className="text-[1.7rem] font-bold leading-tight tracking-[-0.025em] sm:text-[2rem]">
           {package_
@@ -355,15 +377,15 @@ export default function OffersResults({
         </div>
       )}
 
-      {package_ && result.status === "done" && offers.length > 0 && (
+      {package_ && result.status === "done" && primaryOffer && (
         <div className="mt-5 grid gap-4" data-testid="results-list">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-medium text-foreground" data-testid="results-count">
-              {offers.length === 1
-                ? "1 available offer in your city"
-                : `${offers.length} available offers`}
+              {secondaryOffers.length === 0
+                ? "Top verified match in your city"
+                : `Your top match ready to confirm`}
               <span className="font-normal text-[hsl(var(--t4t-slate))]">
-                {offers.length === 1 ? "." : ", lowest all-in price first."}
+                {secondaryOffers.length > 0 ? ` (+ ${secondaryOffers.length} backup ${secondaryOffers.length === 1 ? "option" : "options"} available).` : "."}
               </span>
               {showOverBudget && <span className="font-normal text-[hsl(var(--t4t-slate))]"> Your budget cap is lifted.</span>}
             </p>
@@ -374,21 +396,49 @@ export default function OffersResults({
             )}
           </div>
           <p className="-mt-1 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="results-availability">
-            These are posted offers, not locked stock. We confirm availability with the shop when you
-            ask - a person checks the tires in - and reply with a yes, or with the closest alternatives.
-            Every price here is one the shop stood behind this week.
+            These are posted offers, not locked stock. We confirm availability with the partner shop when you
+            ask — shop name, street address, and phone unlock with your Arrival Code once booked.
           </p>
 
-          {offers.map((offer, index) => (
-            <OfferCard
-              key={offer.id}
-              offer={offer}
-              index={index}
-              showLowestBadge={index === 0 && offers.length > 1}
-              onRequest={onRequestOffer}
-              four={fourForLine(offer, fourSets)}
-            />
-          ))}
+          <OfferCard
+            key={primaryOffer.id}
+            offer={primaryOffer}
+            index={0}
+            showLowestBadge={true}
+            badgeLabel={primaryBadge}
+            onRequest={onRequestOffer}
+            four={fourForLine(primaryOffer, fourSets)}
+          />
+
+          {secondaryOffers.length > 0 && (
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowMoreOffers((cur) => !cur)}
+                className="t4t-btn-secondary t4t-focus w-full text-sm sm:w-auto"
+                data-testid="results-compare-more"
+                aria-expanded={showMoreOffers}
+              >
+                {showMoreOffers
+                  ? "Hide other local options"
+                  : `Compare ${secondaryOffers.length} other local ${secondaryOffers.length === 1 ? "option" : "options"}`}
+              </button>
+              {showMoreOffers && (
+                <div className="mt-3 grid gap-4" data-testid="results-secondary-list">
+                  {secondaryOffers.map((offer, idx) => (
+                    <OfferCard
+                      key={offer.id}
+                      offer={offer}
+                      index={idx + 1}
+                      showLowestBadge={false}
+                      onRequest={onRequestOffer}
+                      four={fourForLine(offer, fourSets)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {onRequestOffer && (
             <div className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3" data-testid="results-ask-note">
@@ -406,7 +456,7 @@ export default function OffersResults({
               className="t4t-btn-secondary t4t-focus w-full sm:w-auto"
               data-testid="results-request-options"
             >
-              Ask about these options instead
+              Ask us to check all local options instead
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
@@ -435,18 +485,18 @@ export default function OffersResults({
         )}
       </div>
 
-      {/* On a phone the deck can run long; the cheapest number and the action follow the thumb. */}
-      {onRequestOffer && offers.length > 0 && (
+      {/* On a phone the primary match action follows the thumb directly into Step 6. */}
+      {onRequestOffer && primaryOffer && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[hsl(var(--t4t-hairline))] bg-card/95 px-4 py-3 backdrop-blur sm:hidden" data-testid="results-sticky-bar">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[hsl(var(--t4t-slate))]">
-                {offers.length} offers · from
+                Best match · all-in
               </p>
-              <p className="t4t-price text-xl font-bold leading-none">{formatPrice(cheapest)}</p>
+              <p className="t4t-price text-xl font-bold leading-none">{formatPrice(primaryOffer.price_all_in_cents)}</p>
             </div>
-            <button type="button" onClick={() => onRequestOffer(null)} className="t4t-btn-primary t4t-focus flex-1 max-w-[220px]">
-              Ask about these
+            <button type="button" onClick={() => onRequestOffer(primaryOffer)} className="t4t-btn-primary t4t-focus flex-1 max-w-[220px]">
+              Ask about this
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>

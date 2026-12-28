@@ -225,18 +225,23 @@ def public_city_shop(
     rows = [] if q is None else [
         r for r in session.scalars(q).unique().all() if r.shop_id == shop.id
     ]
-    serialized = [offers.serialize_city_offer(o) for o in rows]
+    serialized = [offers.serialize_city_offer(o, blind=False) for o in rows]
     sizes = sorted({o["tire_size"] for o in serialized if o.get("tire_size")})
-    return {
-        "city": serialize_city(city),
-        "shop": {
-            "name": shop.name,
-            "slug": shop.slug,
-            "sells_used_tires": bool(shop.sells_used_tires),
+    # An unlisted, share-only flyer: the shop's own page names the shop, so it must never be
+    # indexed and must never be treated as a marketplace landing page.
+    return JSONResponse(
+        content={
+            "city": serialize_city(city),
+            "shop": {
+                "name": shop.name,
+                "slug": shop.slug,
+                "sells_used_tires": bool(shop.sells_used_tires),
+            },
+            "offers": serialized,
+            "available_sizes": sizes,
         },
-        "offers": serialized,
-        "available_sizes": sizes,
-    }
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
 
 
 def _public_guard(request: Request, scope: str) -> None:
@@ -520,4 +525,108 @@ def unsubscribe_execute(token: str, ui: int = Query(0), session: Session = Depen
         "unsubscribed": True,
         "message": "You have been unsubscribed from Tires4Today promotional and Rack Drop emails.",
     }
+
+
+@router.get("/checkin/{token}", include_in_schema=False)
+def checkin_confirm_page(token: str, session: Session = Depends(get_session)):
+    """Scanner-safe read-only 24h post-visit check-in page with 1-tap POST buttons."""
+    from html import escape
+    from fastapi.responses import HTMLResponse
+    import checkin as checkin_rules
+
+    try:
+        lead = checkin_rules.by_token(session, token)
+    except checkin_rules.CheckinError:
+        return HTMLResponse(
+            "<!doctype html><html><body style='font-family:system-ui;max-width:480px;margin:48px auto;padding:0 16px'>"
+            "<h1>Check-in link not recognized</h1><p>This check-in link is invalid or expired.</p></body></html>",
+            status_code=404,
+            headers={"X-Robots-Tag": "noindex, nofollow"},
+        )
+    safe_token = escape((token or "").strip())
+    shop = session.get(Shop, lead.assigned_shop_id) if lead.assigned_shop_id else None
+    shop_label = escape(shop.name) if shop else "the partner shop"
+    if lead.checkin_responded_at and lead.checkin_response:
+        label = escape(checkin_rules.CHECKIN_LABELS.get(lead.checkin_response, lead.checkin_response))
+        body = (
+            "<h1>Thanks — we recorded your check-in</h1>"
+            f"<p>Recorded answer for your visit at <strong>{shop_label}</strong>: {label}.</p>"
+        )
+    else:
+        btn_style = (
+            "display:block;width:100%;margin-top:10px;padding:13px 16px;border-radius:10px;"
+            "font-size:15px;font-weight:600;cursor:pointer;text-align:left"
+        )
+        body = (
+            f"<h1>How was your visit at {shop_label}?</h1>"
+            "<p>One tap helps us confirm the shop honoured your all-in quote and keeps our network honest.</p>"
+            f"<form method='post' action='/api/public/checkin/{safe_token}'>"
+            f"<button type='submit' name='response' value='installed_as_quoted' "
+            f"style='{btn_style};background:#0c60c0;color:#fff;border:0'>"
+            "Yes — installed at the quoted all-in price</button>"
+            f"<button type='submit' name='response' value='price_changed' "
+            f"style='{btn_style};background:#fff;color:#0f172a;border:1px solid #cbd5e1'>"
+            "Installed, but the price changed at the counter</button>"
+            f"<button type='submit' name='response' value='rescheduled' "
+            f"style='{btn_style};background:#fff;color:#0f172a;border:1px solid #cbd5e1'>"
+            "Rescheduled for another day</button>"
+            f"<button type='submit' name='response' value='did_not_go' "
+            f"style='{btn_style};background:#fff;color:#475569;border:1px solid #cbd5e1'>"
+            "I didn't end up going</button>"
+            "</form>"
+        )
+    return HTMLResponse(
+        f"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='robots' content='noindex'>"
+        f"<title>Visit check-in — Tires4Today</title></head>"
+        f"<body style='font-family:system-ui;max-width:480px;margin:48px auto;padding:0 16px;line-height:1.5'>"
+        f"{body}</body></html>",
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
+
+
+@router.post("/checkin/{token}")
+async def checkin_execute(token: str, request: Request, session: Session = Depends(get_session)):
+    """Record a driver's 24h post-visit check-in answer (JSON or HTML form POST, idempotent)."""
+    from html import escape
+    from urllib.parse import parse_qs
+    from fastapi.responses import HTMLResponse
+    import checkin as checkin_rules
+
+    content_type = (request.headers.get("content-type") or "").lower()
+    is_form = "application/x-www-form-urlencoded" in content_type or "multipart/form-data" in content_type
+    response_val = ""
+    note_val = None
+    if is_form:
+        raw_body = (await request.body()).decode("utf-8", errors="ignore")
+        parsed = parse_qs(raw_body, keep_blank_values=True)
+        response_val = (parsed.get("response") or [""])[0]
+        note_val = (parsed.get("note") or [None])[0]
+    else:
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=422, detail="Expected a JSON body with 'response'.")
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=422, detail="Expected a JSON object.")
+        response_val = body.get("response") or ""
+        note_val = body.get("note")
+
+    try:
+        result = checkin_rules.record_checkin(session, token, response_val, note=note_val)
+    except checkin_rules.CheckinError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+
+    if is_form:
+        label = escape(result["label"])
+        return HTMLResponse(
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='robots' content='noindex'>"
+            "<title>Thanks — Tires4Today</title></head>"
+            "<body style='font-family:system-ui;max-width:480px;margin:48px auto;padding:0 16px;line-height:1.5'>"
+            f"<h1>Thanks for checking in!</h1><p>We recorded: <strong>{label}</strong>.</p>"
+            "<p>— Sam, Tires4Today</p></body></html>",
+            headers={"X-Robots-Tag": "noindex, nofollow"},
+        )
+    return result
+
 

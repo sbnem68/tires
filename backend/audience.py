@@ -698,12 +698,12 @@ def send_rack_drop(
             pkg = offer_rules.PACKAGE_LABELS.get(o.package_type, o.package_type)
             price = f"${o.price_all_in_cents / 100:,.0f}"
             lines.append(f"- {pkg} {o.tire_sizes[0]} {o.brand} ({cond}) — {price} all-in installed")
-        link = f"{base}/{city.slug}/shops/{shop.slug}?source=rack_drop"
+        link = f"{base}/tire-match?city={city.slug}&offer={matched_offers[0].id}&source=rack_drop"
         unsub = unsubscribe_url(sub.unsubscribe_token)
         lines += [
             "",
-            f"See photos and request a quick shop check: {link}",
-            "Availability is confirmed with the shop after you ask. Pay at install — nothing paid online.",
+            f"Lock in a quick shop check on this match: {link}",
+            "Shop name & street address are sent with your Arrival Code once booked. Pay at install — nothing paid online.",
             "",
             "---",
             footer,

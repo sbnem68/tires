@@ -478,8 +478,35 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
     return q
 
 
-def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
+_FSA_RE = re.compile(r"^[A-Z]\d[A-Z]")
+
+
+def partner_area(shop: Optional[Shop], city_name: str = "") -> str:
+    """Privacy-safe neighborhood label before booking: e.g. 'Hamilton (L8E)' or 'Hamilton'.
+
+    Uses only the first 3 characters of the shop's Canadian postal code (FSA) alongside the city
+    name — never the shop's business name, street address, full postal code, or phone number.
+    """
+    city = (city_name or (shop.city.name if shop is not None and getattr(shop, "city", None) else "") or "").strip()
+    raw_postal = (getattr(shop, "postal_code", None) or "") if shop is not None else ""
+    cleaned = re.sub(r"[^A-Za-z0-9]", "", str(raw_postal)).upper()
+    fsa = cleaned[:3] if len(cleaned) >= 3 and _FSA_RE.match(cleaned[:3]) else ""
+    if city and fsa:
+        return f"{city} ({fsa})"
+    if city:
+        return city
+    return fsa or "Local area"
+
+
+def partner_area_label(shop: Optional[Shop], city_name: str = "") -> str:
+    """Driver-facing blind partner label before booking release."""
+    return f"Verified Partner · {partner_area(shop, city_name)}"
+
+
+def serialize_public_offer(offer: ShopOffer, size: str, blind: bool = True) -> dict:
     n = offer.tire_count
+    city_name = offer.shop.city.name
+    area = partner_area(offer.shop, city_name)
     return {
         "id": str(offer.id),
         "package_type": offer.package_type,
@@ -492,9 +519,14 @@ def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
         "price_all_in_cents": offer.price_all_in_cents,
         "currency": offer.currency,
         "includes": [f"{n} tires", "Mounting", "Balancing", "Disposal", "Taxes"],
-        "shop_name": offer.shop.name,
-        "shop_slug": offer.shop.slug,
-        "city_name": offer.shop.city.name,
+        # Double-blind relay gate: public marketplace cards hide the shop's name & slug until the
+        # visit is booked and released with an Arrival Code. Private shop-link flyers & internal
+        # lead snapshots pass blind=False.
+        "shop_name": partner_area_label(offer.shop, city_name) if blind else offer.shop.name,
+        "shop_slug": None if blind else offer.shop.slug,
+        "partner_area": area,
+        "shop_identity_hidden": bool(blind),
+        "city_name": city_name,
         "availability_note": offer.availability_note,
         "valid_until": offer.valid_until.date().isoformat(),
         "confirmed_at": (confirmed_stamp(offer).isoformat() if confirmed_stamp(offer) else None),
@@ -560,10 +592,10 @@ def city_offers_query(city_slug: str, package_type: Optional[str] = None,
     return q
 
 
-def serialize_city_offer(offer: ShopOffer) -> dict:
+def serialize_city_offer(offer: ShopOffer, blind: bool = True) -> dict:
     """Serialize one offer for the city-wide inventory wall, using its primary listed size."""
     primary_size = offer.tire_sizes[0] if offer.tire_sizes else ""
-    return serialize_public_offer(offer, primary_size)
+    return serialize_public_offer(offer, primary_size, blind=blind)
 
 
 def why_not_public(session: Session, offer: ShopOffer) -> list[str]:

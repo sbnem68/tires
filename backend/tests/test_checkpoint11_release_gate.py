@@ -140,16 +140,18 @@ def book(client, lead, when=None):
 
 # ------------------------------------------------------------------- before the release: no shop
 
-def test_the_quote_page_names_the_shop_but_not_the_street_before_the_booking(client, session):
-    """Identity is not location (AG-0120). The driver picked this offer from a card that carried the
-    shop's name, so the page gives the name back; the street, the postal code, the phone and the
-    person at the counter wait for the booking, and so does the arrival reference."""
+def test_the_quote_page_hides_the_shop_until_the_booking_while_showing_the_area(client, session):
+    """Double-blind before the booking. The driver picked this offer from a blind card, so the page
+    keeps the partner anonymous — the area label is all it gets. The name, street, postal code,
+    phone, counter person and arrival reference all wait for the desk's release."""
     lead, shop, _ = booked_lead(client, session)
     token = client.get(f"/api/admin/leads/{lead.id}/quote", headers=AUTH).json()
     public_token = token["current_quote"]["public_token"]
     body = client.get(f"/api/public/quotes/{public_token}").json()
     assert body["released"] is False
-    assert body["shop"] == {"name": shop.name}
+    assert body["shop"]["identity_hidden"] is True
+    assert body["shop"]["name"].startswith("Verified Partner")
+    assert shop.name not in str(body)
     assert body["arrival_reference"] is None
     for withheld in (shop.address, shop.phone, shop.postal_code if hasattr(shop, "postal_code") else "Moe"):
         assert withheld not in str(body), withheld
@@ -158,13 +160,14 @@ def test_the_quote_page_names_the_shop_but_not_the_street_before_the_booking(cli
     assert body["area"] == "K1V"
 
 
-def test_the_quote_email_names_the_shop_and_withholds_the_street(client, session, outbox):
+def test_the_quote_email_keeps_the_shop_blind_and_withholds_the_street(client, session, outbox):
     lead, shop, quote_id = booked_lead(client, session, accept=False)
     response = client.post(f"/api/admin/quotes/{quote_id}/send", headers=AUTH)
     assert response.status_code == 200, response.text
     message = outbox[-1]
     assert message["to"] == "dana@example.com"
-    assert shop.name in message["body"]
+    assert "Verified Partner" in message["body"]
+    assert shop.name not in message["body"]
     assert shop.address not in message["body"]
     assert "we book your visit" in message["body"]
 

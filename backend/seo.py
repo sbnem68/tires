@@ -135,8 +135,9 @@ def sitemap_xml(session: Session = Depends(get_session)):
         add_url(f"{base}/{city.slug}", "0.9")
         city_rows = _live_city_offers(session, city.slug)
         for row in city_rows:
-            if row.shop and row.shop.slug:
-                add_url(f"{base}/{city.slug}/shops/{row.shop.slug}", "0.8")
+            # Individual shop pages (`/{city}/shops/{shop_slug}`) are unlisted $0-fee flyers for
+            # shops to share with their own followers — never listed in the public sitemap, so
+            # marketplace traffic cannot walk from Google straight past the Tires4Today relay.
             for sz in row.tire_sizes or []:
                 slug = size_to_slug(sz)
                 if slug:
@@ -217,7 +218,9 @@ def _city_json_ld(city: City, base: str, path: str, serialized_offers: list[dict
                     "name": f"{o['package_label']} {o['tire_size']} {o['brand']} ({o['condition']})",
                     "priceCurrency": "CAD",
                     "price": f"{(o['price_all_in_cents'] or 0) / 100:.2f}",
-                    "seller": {"@type": "AutoRepair", "name": o["shop_name"]},
+                    # No seller on a blind listing: advertising "Verified Partner" as the seller
+                    # is meaningless to a crawler, and naming the shop here would hand the
+                    # marketplace the identity the relay exists to protect.
                 }
                 for idx, o in enumerate(serialized_offers[:12])
             ],
@@ -282,7 +285,9 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
     can_index_city = bool(indexing_on and city.seo_indexable)
     areas = ", ".join(s.name for s in (city.subareas or [])[:6] if getattr(s, "name", None))
 
-    # 1. Public Shop Showcase: /{city}/shops/{shop_slug}
+    # 1. Private Shop Flyer (`/{city}/shops/{shop_slug}`): always noindex so marketplace searchers
+    #    land on blind city+size pages instead of bypassing the relay. Still emits clean OG tags for
+    #    direct social shares when the shop shares its own $0-fee link.
     if len(parts) == 3 and parts[1].lower() == "shops":
         shop_slug = parts[2].lower()
         shop = session.scalars(
@@ -291,7 +296,7 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
         if shop is None or (settings.is_production() and shop.is_demo):
             return default
         rows = _live_city_offers(session, city.slug, shop_slug=shop.slug)
-        serialized = [offer_rules.serialize_city_offer(r) for r in rows]
+        serialized = [offer_rules.serialize_city_offer(r, blind=False) for r in rows]
         sizes = sorted({o["tire_size"] for o in serialized if o.get("tire_size")})
         canonical_path = f"/{city.slug}/shops/{shop.slug}"
         first_photo = next((o["photos"][0]["url"] for o in serialized if o.get("photos")), None)
@@ -315,7 +320,7 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
         return {
             "title": f"{shop.name} — Tires Installed in {city.name}, {city.province_code} | Tires4Today",
             "description": desc,
-            "indexable": bool(can_index_city and serialized),
+            "indexable": False,
             "canonical": f"{base}{canonical_path}",
             "og_type": "website",
             "og_image": og_image,
@@ -323,14 +328,14 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
             "noscript_html": noscript,
         }
 
-    # 2. City + Size Page: /{city}/tires/{size_slug}
+    # 2. City + Size Page: /{city}/tires/{size_slug} (strictly blind — never exposes shop names)
     if len(parts) == 3 and parts[1].lower() == "tires":
         active_size = slug_to_size(parts[2])
         if not active_size:
             return default
         rows = _live_city_offers(session, city.slug)
         matching = [
-            offer_rules.serialize_city_offer(r)
+            offer_rules.serialize_city_offer(r, blind=True)
             for r in rows
             if active_size in (r.tire_sizes or [])
         ]
@@ -357,28 +362,22 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
             "noscript_html": noscript,
         }
 
-    # 3. City Hub Page: /{city}
+    # 3. City Hub Page: /{city} (strictly blind — links to city+size pages, never to a shop)
     if len(parts) == 1:
         rows = _live_city_offers(session, city.slug)
-        serialized = [offer_rules.serialize_city_offer(r) for r in rows]
+        serialized = [offer_rules.serialize_city_offer(r, blind=True) for r in rows]
         canonical_path = f"/{city.slug}"
         first_photo = next((o["photos"][0]["url"] for o in serialized if o.get("photos")), None)
         og_image = f"{base}{first_photo}" if first_photo else None
         area_phrase = f" Serving {areas}." if areas else ""
         desc = (
             f"All-season, winter, and used tires installed in {city.name}, {city.province_code}. "
-            f"Real all-in prices from local partner shops including mounting, balancing, disposal, and taxes."
+            f"Real all-in prices from verified local partner shops including mounting, balancing, disposal, and taxes."
             f"{area_phrase}"
         )[:300]
-        shop_links = sorted({(o.get("shop_slug"), o.get("shop_name")) for o in serialized if o.get("shop_slug")})
-        links_html = "".join(
-            f'<li><a href="/{escape(city.slug)}/shops/{escape(slug)}">{escape(name)}</a></li>'
-            for slug, name in shop_links
-        )
         noscript = (
             f"<section><h1>Tires Installed in {escape(city.name)}, {escape(city.province_code)}</h1>"
-            f"<p>{escape(desc)}</p>"
-            f"{'<ul>' + links_html + '</ul>' if links_html else ''}</section>"
+            f"<p>{escape(desc)}</p></section>"
         )
         return {
             "title": f"Tires Installed in {city.name}, {city.province_code} | Tires4Today",
