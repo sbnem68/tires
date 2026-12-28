@@ -247,8 +247,12 @@ def _emailed(payload: dict) -> bool:
 
     The console transport writes to a log, so on staging nothing reaches the driver. A page that says
     "we emailed you" while mail is going to a log is the exact untruth this slice exists to remove.
+    SMTP, Resend and Postmark all hand the message to a provider, so all three count; a hardcoded
+    "smtp" here would call an HTTPS delivery a non-event and tell the driver we never wrote.
     """
-    return bool(payload.get("delivered")) and payload.get("transport") == "smtp"
+    import notifications
+
+    return bool(payload.get("delivered")) and payload.get("transport") in notifications.REAL_TRANSPORTS
 
 
 def email_state(session: Session, quote: Quote, lead: Optional[Lead]) -> dict:

@@ -111,9 +111,10 @@ def state(session: Session) -> dict:
         select(AdminUser).where(AdminUser.revoked_at.is_(None))
     ).all()
     return {
-        # Only SMTP reaches an inbox. Console writes to the log and `none` writes nowhere; both are shown
-        # as they are, with the transport name, so the screen can explain the difference.
-        "can_email": transport == "smtp",
+        # SMTP, Resend and Postmark all reach an inbox. Console writes to the log and `none` writes
+        # nowhere; both are shown as they are, with the transport name, so the screen can explain the
+        # difference. Checking for "smtp" alone would tell a desk on Resend that no link can be sent.
+        "can_email": transport in notifications.REAL_TRANSPORTS,
         "transport": transport,
         "accounts": len(owners),
         # False until the first account exists: the bootstrap token is the only way in, and the portal
@@ -126,7 +127,7 @@ def _delivery_sentence(default: str) -> str:
     """The one place the portal is allowed to be specific, because the fact is about the deployment
     rather than about any person: a mailbox that cannot receive is worse than an honest shrug."""
     transport = notifications.transport_name()
-    if transport == "smtp":
+    if transport in notifications.REAL_TRANSPORTS:
         return default
     if transport == "console":
         return PREVIEW_SENTENCE
