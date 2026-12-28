@@ -298,9 +298,8 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
         "/api/admin/leads/{lead_id}/quote",
         # Checkpoint 10: came or did not come, recorded once after the booking.
         "/api/admin/leads/{lead_id}/visit", "/api/admin/quotes/{quote_id}/accept",
-        "/api/admin/quotes/{quote_id}/send",
         # PR 1 (AG-0252): the desk recording a hand-delivered quote link, one event, no token.
-        "/api/admin/quotes/{quote_id}/copied",
+        "/api/admin/quotes/{quote_id}/copied", "/api/admin/quotes/{quote_id}/send",
         # Every bare shop's link in one pass (AG-0163). It writes a token onto shops that have none
         # and can never replace one that exists; with confirm=false it writes nothing.
         "/api/admin/shops/intake-links",
