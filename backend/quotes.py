@@ -644,9 +644,9 @@ def _deliver_link(session: Session, quote: Quote, lead: Lead) -> dict:
     )
     offer = session.get(ShopOffer, quote.offer_id) if quote.offer_id else None
     body = notifications.driver_quote_text(
-        lead, quote, city_name, tz_name,
+        lead, quote, display_shop, city_name, tz_name,
         inclusions=inclusions(offer), checked=checked(session, lead),
-        shop_name=display_shop, identity_hidden=not is_released,
+        identity_hidden=not is_released,
     )
     subject = f"Your Tires4Today quote — {quote.brand} {quote.tire_size} (${quote.price_all_in_cents / 100:,.2f} all in)"
     return email_rules.send(

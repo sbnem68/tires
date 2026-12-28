@@ -476,7 +476,9 @@ def test_driver_email_without_address_never_falls_back_to_shop_email(session, mo
     """Only `audience == 'shop'` may fall back to `shop.email`; driver messages must skip instead."""
     monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
     shop = make_shop(session, email="shop@example.com")
-    lead = make_lead(session, email=None)
+    lead = make_lead(session)
+    lead.email = None
+    session.flush()
 
     res = emails.send(
         session, "driver_quote", to="", shop=shop, lead_id=lead.id,
