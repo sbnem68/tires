@@ -1,0 +1,998 @@
+# Agent log — Part 01 of 09
+
+Archived entries AG-0001 to AG-0023, 2026-12-09 03:05 UTC to 2026-12-09 04:55 UTC. Continues in `AGENT_LOG_PART_02.md`.
+
+`AGENT_LOG.md` is the live file: rules, current snapshot, claims board, and the newest entries. Read it first, then read every part here in order, 01 upward. Nothing in this part repeats an earlier one, and no entry in it has been edited since it was pushed.
+
+## What is in this part
+
+| Entry | Date | Objective |
+|---|---|---|
+| AG-0001 | 2026-12-09 03:05 UTC | Establish the required agent interaction log |
+| AG-0002 | 2026-12-08 | Build Checkpoint 7: lead capture, confirmation, operator alert, admin inbox |
+| AG-0003 | 2026-12-08 | Record CP7 approval and build the real coming-soon interest form |
+| AG-0004 | 2026-12-08 | Browser-verify the interest form and fix the copy it exposed |
+| AG-0005 | 2026-12-08 | Checkpoint 8 approved; prospect intake from Sam's shop master list |
+| AG-0006 | 2026-12-08 | Admin shop-onboarding page, and the real list imported locally |
+| AG-0007 | 2026-12-08 | Handoff entry: prospect status and conversion, in progress |
+| AG-0008 | 2026-12-08 | Supersedes the AG-0007 handoff: prospect status and conversion are finished |
+| AG-0009 | 2026-12-08 | Product model recorded as binding, and the driver copy stops claiming confirmed stock |
+| AG-0010 | 2026-12-08 | Checkpoint 8, second slice: the availability conversation is built and gated |
+| AG-0011 | 2026-12-08 | Checkpoint 8, third slice: the operator can run the conversation |
+| AG-0012 | 2026-12-08 | Handoff currency check: the environment snapshot was three checkpoints behind |
+| AG-0013 | 2026-12-08 | The same currency rule, written into AGENTS.md so it survives this session |
+| AG-0014 | 2026-12-09 | Checkpoint 8, fourth slice: the quote (72 hours) and the booking behind it |
+| AG-0015 | 2026-12-09 | Checkpoint 8, fifth slice: the driver's quote link and the driver's own acceptance |
+| AG-0016 | 2026-12-09 | Checkpoint 8 follow-on: the driver is sent their quote link |
+| AG-0017 | 2026-12-09 05:10 UTC | A staging scenario that opens a city with two real shops, and the driver journey end to end |
+| AG-0018 | 2026-12-09 06:05 UTC | Offer photographs: the pictures a shop sends, and how they reach a driver |
+| AG-0019 | 2026-12-09 07:25 UTC | The pictures in front of the driver: strip, enlarged view, operator uploader, demo galleries |
+| AG-0020 | 2026-12-09 04:45 UTC | The repository becomes a deployable single service |
+| AG-0021 | 2026-12-09 04:45 UTC | The preview opens two cities with demo shops so a driver can test |
+| AG-0022 | 2026-12-09 04:45 UTC | Demo shop slugs follow their city |
+| AG-0023 | 2026-12-09 04:55 UTC | Record that the live preview walkthrough passes, and correct the snapshot |
+
+### AG-0001 — 2026-12-09 03:05 UTC — Establish the required agent interaction log
+
+- Agent / session: Perplexity Computer (`/root`), invoked from the Perplexity thread; GitHub CLI in a
+  cloud sandbox, repository cloned to a scratch directory
+- Branch / base / HEAD: `main` from `371c11f`, ended at the commit that added this log
+- Checkpoint / authorisation: documentation and coordination only. No checkpoint work, no code changes
+  to application behaviour, no deployment. Sam asked that takeover agents be kept current through a
+  log that must be updated on every interaction, and asked for a check of the repository's current
+  state
+- Scope claimed: repository coordination documents and one check script. Left all application code,
+  migrations, seeds, tests and Railway settings untouched
+- Files changed: `AGENT_LOG.md` (new), `AGENTS.md` (new), `scripts/agent_log_check.py` (new),
+  `README.md`, `WORKSPACE_STATE.md`, `AGENT_PROGRESS.md` (pointers and a stale blocker corrected)
+- Commands run: `gh repo clone`, `git ls-files`, `git log --oneline -15`, document review,
+  `python3 scripts/agent_log_check.py` (pass)
+- Tests: no application suite was run. Documentation-only change; no behaviour to test. The check
+  script exits 0 on this file
+- Findings at audit time: five overlapping handoff documents existed (`AGENT_PROGRESS.md`,
+  `WORKSPACE_STATE.md`, `CHECKPOINTS.md`, `ROADMAP.md`, `plan.md`) but none was mandatory, none carried
+  an append-only interaction record, and `AGENT_PROGRESS.md` itself recorded that its copy on `main`
+  was stale. Nothing prevented two agents from starting the same checkpoint. `WORKSPACE_STATE.md`
+  still listed "no GitHub authentication, so no push" as a blocker after the 2026-12-08 push succeeded
+- Decisions / approvals: the log is mandatory, append-only, claimed before work and written after it,
+  and survives as the single source of truth for in-flight work. No checkpoint gate was changed
+- Blockers / risks: the contract is only as strong as the instruction files agents actually read, so
+  `AGENTS.md` and `README.md` both point at it, and the check script exists to catch a missing entry.
+  Enforcement is advisory until a pre-push hook or CI job calls the script
+- Next action: build Checkpoint 7 only after Sam approves it; until then keep this log current
+- Snapshot updated: yes
+
+### AG-0002 — 2026-12-08 — Build Checkpoint 7: lead capture, confirmation, operator alert, admin inbox
+
+- Agent / session: Perplexity Computer (`/root`), continuing the same session as AG-0001; repository
+  at `~/work/tires`, GitHub CLI authenticated as `sbnem68`
+- Branch / base / HEAD: `main` from `fb5666f`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 7. Sam answered the build question with "use the most logical.
+  i am testing the build as a driver on t4.up.railway.app, so it should make sense", which authorised
+  building the checkpoint end to end for a real driver. Approval, tag, merge and deployment are still
+  withheld
+- Scope claimed: CP7 only. Step 6 contact and submit, lead records with attribution, driver
+  confirmation and operator alert by email, read-only admin lead inbox, and the docs that describe
+  them. Deliberately left alone: routing, shop alerts, quotes, booking, installs, referral fees,
+  Railway settings, migrations against any hosted database
+- Files changed: added `backend/leads.py`, `backend/notifications.py`,
+  `backend/tests/test_checkpoint7_leads.py`, `frontend/src/lib/contact.js`,
+  `frontend/src/lib/leadsApi.js`, `frontend/src/components/site/ContactStep.jsx`,
+  `frontend/src/pages/AdminLeadsPage.jsx`, `frontend/src/pages/AdminLeadsPage.test.jsx`; modified
+  `backend/public_api.py`, `backend/admin_api.py`, `backend/models.py`,
+  `backend/tests/test_checkpoint2_no_writes.py`, `frontend/src/pages/TireMatchPage.jsx`,
+  `frontend/src/pages/TireMatchPage.test.jsx`, `frontend/src/components/site/OffersResults.jsx`,
+  `frontend/src/lib/tireMatchWizard.js`, `frontend/src/App.js`, `backend/.env.example`, `README.md`,
+  `CHECKPOINTS.md`, `ROADMAP.md`, `plan.md`, `WORKSPACE_STATE.md`, this file
+- Commands run: `python3 -m pytest -q` against the local Postgres (`tires`, three-city seed plus demo
+  offers) with `APP_ENV=staging`; `yarn test --watchAll=false`; `yarn build`; `python3
+  scripts/agent_log_check.py`; `git commit` and `git push origin main`
+- Tests: backend 98 passed, 14 failed by design (the 13 full-28-city directory tests and
+  `test_architecture_endpoint_is_hidden_in_production` under staging) - unchanged from the baseline,
+  no test or seed was altered to make them pass; of these, 27 are new Checkpoint 7 tests. Frontend 64
+  of 64 (11 new: 5 for the admin inbox, 6 for the request flow), up from 53. Production build
+  compiles. Two older frontend tests asserted the pre-CP7 contract (no request action, a privacy note
+  promising no request) and were updated to the new contract rather than deleted; the no-writes
+  backend test now allows exactly one public write route, `POST /api/public/leads`
+- Decisions / approvals: the driver confirmation names only the details the driver actually gave, so
+  someone who skipped the optional vehicle step never reads "Vehicle not provided" back; one
+  idempotency key per page load so a retry, double tap or refresh cannot
+  duplicate a lead; contact details never written to browser storage, and a sent request clears the
+  saved wizard progress; a refresh while on step 6 returns to the prices list rather than step 1, so
+  no answers are lost; local field errors stay hidden until a field is touched; notification transport
+  is explicit and fails closed in production; the admin inbox is read-only, so operators reply from
+  their own phone until Checkpoint 8 adds routing
+- Blockers / risks: the live preview still cannot serve a driver. `https://t4.up.railway.app/` returns
+  the frontend, but `/api/health` returns 503 `{"detail":"Database unavailable or not migrated"}` and
+  `/api/public/locations` returns 500, so the wizard stops at "We couldn't load the available cities."
+  The Railway start command already runs the migration and the seed, so the gap is a working
+  `DATABASE_URL` in the service variables. That value must be entered in Railway by Sam, never in chat.
+  Also unset on the host: `NOTIFY_TRANSPORT`, `SMTP_*`, `OPERATOR_ALERT_EMAIL`, `PUBLIC_APP_URL` -
+  without them the operator alert has no recipient and the dashboard link is relative
+- Next action: Sam approves Checkpoint 7; until then the preview database is the only thing standing
+  between this build and a driver completing a request
+- Snapshot updated: yes
+
+### AG-0003 — 2026-12-08 — Record CP7 approval and build the real coming-soon interest form
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 and AG-0002; repository at
+  `~/work/tires`, GitHub CLI authenticated as `sbnem68`
+- Branch / base / HEAD: `main` from `7dd8938`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 7. Sam approved it on 2026-12-08 "as long as it is logical
+  and high converting to the user(driver) towards discovery of the data the project intuitively puts in
+  front of the user. also keep into consideration onboarding of the shops is where the revenue and
+  reason for the flow comes". Tag, merge to `main` beyond this branch and deployment stay withheld
+- Scope claimed: CP7 close-out only - record the approval in the documents, then close the one
+  conversion hole the approval exposed (a driver in a not-yet-live city could only tap "Register
+  interest" and read a placeholder). Deliberately left alone: CP8 routing and shop workflow, quotes,
+  booking, installs, referral fees, Railway settings, migrations against a hosted database
+- Investigation that set the scope: a browser pass on the local build as a driver in Ottawa, where the
+  offers list shows four demo offers but the only action is "Register interest", because Ottawa is
+  `onboarding` in the seed. The dialog itself still said "Interest registration isn't open yet. Nothing
+  is collected on this page." That is a dead end on the exact page a driver reaches from an ad, and it
+  is the inflow that tells Sam which city to open next
+- Files changed: added `backend/interest.py`, `backend/tests/test_checkpoint7_interest.py`,
+  `frontend/src/lib/interest.js`, `frontend/src/lib/interestApi.js`,
+  `frontend/src/components/site/InterestDialog.test.jsx`; modified `backend/public_api.py`,
+  `backend/admin_api.py`, `backend/tests/test_checkpoint2_no_writes.py`,
+  `frontend/src/components/site/InterestDialog.jsx`, `frontend/src/pages/AdminLeadsPage.jsx`,
+  `frontend/src/pages/AdminLeadsPage.test.jsx`, `README.md`, `CHECKPOINTS.md`, `ROADMAP.md`,
+  `plan.md`, `WORKSPACE_STATE.md`, this file
+- Commands run: `python3 -m pytest -q` against local Postgres (`tires`, three-city seed plus demo
+  offers) with `APP_ENV=staging` and `DATABASE_URL` exported; `CI=true yarn test --watchAll=false`;
+  `CI=true yarn build`; a live `python3 -m uvicorn server:app --port 8003` smoke test with curl
+  (201 new, 200 duplicate, 422 for missing consent, `/api/health` 200); `python3
+  scripts/agent_log_check.py`; `git commit` and `git push origin main`
+- Tests: backend 113 passed, 14 failed by design (unchanged set, no test or seed altered to pass); 15
+  of the passes are the new interest tests. Frontend 70 of 70 across 7 suites, up from 64 (6 new: 5 for
+  the interest dialog, 1 for the admin demand panel). Production build compiles. The no-writes test now
+  allows exactly two public write routes and asserts that list, plus the admin read routes
+- Live smoke test: a real POST created one registration, the repeat returned the same registration with
+  `duplicate: true` and 200, a missing consent returned 422 with a `consent` problem, and `leads`
+  stayed at 0 rows, which is the point - interest is never a lead. The smoke row was deleted afterwards
+  so the local suite stays green
+- Decisions / approvals: interest stores a city, one contact detail, consent and attribution and
+  nothing else; it de-duplicates per city by email or phone so a double tap cannot inflate demand; a
+  city that has gone live refuses interest with a pointer to start a request instead; a server problem
+  that belongs to no visible field (for example the city going live mid-visit) is now shown as a
+  message rather than being swallowed, which the tests caught; `demand_by_city` in the admin API is
+  presented to Sam as the shop-onboarding signal, so calls go to cities where drivers are already
+  waiting
+- Blockers / risks: the live preview still cannot serve a driver - `/api/health` 503 and
+  `/api/public/locations` 500 - because the Railway service has no working `DATABASE_URL`. That value
+  must be entered in Railway by Sam, never in chat. Also unset on the host: `NOTIFY_TRANSPORT`,
+  `SMTP_*`, `OPERATOR_ALERT_EMAIL`, `PUBLIC_APP_URL`. Separately, Sam supplied
+  `Shops-Master-List-CSV.csv`: 348 shops across the 27 seeded cities (Toronto 57, Ottawa 21, Vaughan
+  18, ...), every row at stage "1 Not called", 31 flagged as selling used tires, with name, address,
+  phone, rating, review count and website. It maps onto the existing `prospects` table
+  (`business_name`, `address`, `phone`, `website`, `import_source`, `contact_status`) and is the input
+  the shop-onboarding workflow needs; no importer exists yet and the file itself must not be committed
+  if it is treated as business data
+- Next action: Sam confirms CP8 (routing and shop workflow) may start. The first CP8 slice proposed is
+  a token-gated prospect import with preview and confirm that turns the master list into `prospects`
+  rows per city, so onboarding is measured against the interest demand already captured
+- Snapshot updated: yes
+
+### AG-0004 — 2026-12-08 — Browser-verify the interest form and fix the copy it exposed
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0003
+- Branch / base / HEAD: `main` from `118a585`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 7, approved by Sam on 2026-12-08. Verification of a change
+  already authorised, not new scope
+- Scope claimed: drive the local build as a driver in Ottawa, confirm interest submits end to end, and
+  fix only what the pass exposed. Deliberately left alone: everything else, and CP8
+- Investigation: `/ottawa` offers only "Register interest"; the dialog opens with the three "what this
+  is not" lines; an email plus consent enabled "Keep me posted"; after submitting, the driver saw
+  "Thanks - we'll be in touch" with both next steps. The registration landed for Ottawa and `leads`
+  stayed at 0 rows, so interest is still not a lead
+- Files changed: `frontend/src/components/site/InterestDialog.jsx`, this file
+- Commands run: `curl` against `/api/health` and the dev proxy, `ss -ltnp` to find a stale listener, a
+  full `CI=true yarn test --watchAll=false`, `python3 scripts/agent_log_check.py`, `git commit` and
+  `git push origin main`
+- Tests: frontend 70 of 70 across 7 suites, unchanged by the copy edit. The smoke registrations were
+  deleted afterwards, so `interest_registrations` is back to 0 rows and the suite stays green
+- Decisions / approvals: two defects found and fixed. The dev API on port 8001 was a stale process
+  started before the interest route existed, so the first submit returned 404 and the dialog correctly
+  showed "We could not save your interest" - restart the dev API after pulling. The dialog's "Tire
+  match has not opened in Ottawa yet" read like internal jargon, so it now says "We are not matching
+  tires in Ottawa yet", and the success line uses the same wording
+- Blockers / risks: none new. Reminder for the next agent: a long-running dev API started before a new
+  route makes that route look broken with a 404
+- Next action: Sam's decision on starting CP8, and the preview `DATABASE_URL`
+- Snapshot updated: yes
+
+### AG-0005 — 2026-12-08 — Checkpoint 8 approved; prospect intake from Sam's shop master list
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0004
+- Branch / base / HEAD: `main` from `6c3d98e`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8. Sam answered the CP8 question with "approved", and then
+  "make sure changes are pushed to the repository as they are completed and deemed to be best logical"
+- Scope claimed: CP8 first slice only - get Sam's 348-shop master list into `prospects` with a safe
+  preview/confirm import, and expose the onboarding order. Deliberately left alone: routing, shop
+  alerts, quotes, booking, lead status transitions, referral payments, Railway settings
+- Why this slice first: CP7 now captures demand per city, and the shop list is the supply side. The two
+  belong together, because the order in which shops get called should follow the cities where drivers
+  are already waiting, not the cities that are easiest to call
+- Files changed: added `backend/prospects.py`, `backend/tests/test_checkpoint8_prospects.py`; modified
+  `backend/admin_api.py`, `backend/tests/test_checkpoint2_no_writes.py`, `README.md`, `ROADMAP.md`,
+  `plan.md`, this file
+- Commands run: `python3 -m pytest -q tests/test_checkpoint8_prospects.py`; full `python3 -m pytest -q`
+  against local Postgres with `APP_ENV=staging` and `ADMIN_TOKEN`; a live `uvicorn` preview of the real
+  CSV through `POST /api/admin/prospects/import`; `python3 scripts/agent_log_check.py`; `git commit`
+  and `git push origin main`
+- Tests: backend 136 passed, 14 failed by design (unchanged set, nothing altered to pass); 23 of the
+  passes are the new prospect tests. Two defects the tests caught and fixed: `contacted` was counted
+  twice because the work counter and the status counter shared one key, and the interest fixture needed
+  `consent_given=True` to match the not-null column. Frontend untouched at 70 of 70
+- Real-data check: previewing Sam's file locally reported 86 valid, 4 duplicates and 258 invalid, and
+  every invalid row was "Unknown city" because the local database is seeded with the three-city review
+  set (Ottawa, Toronto, Hamilton) rather than the 28-city directory. The importer is behaving as
+  designed; the count is a property of the local seed, not of the file
+- Decisions / approvals: an import never creates shops, offers, leads or quotes, and re-importing a
+  corrected list can never double the pipeline (duplicate by business name or phone within a city);
+  unknown cities are rejected with the reason rather than invented; header aliases are accepted so any
+  exported list imports without hand reshaping; the onboarding order labels a city as
+  demand_needs_shops, shops_need_calls, in_progress, ready or not_started, and never invents a score
+- Blockers / risks: the local three-city seed is why most of the master list previews as "unknown
+  city"; importing against the full 28-city directory needs either the full seed or the hosted
+  database. The preview `DATABASE_URL` is still the only thing between the Railway build and a driver
+- Next action: an admin prospects page (file picker, preview table, confirm, and the per-city
+  onboarding order) so Sam can run the import in the browser, then the routing slice of CP8
+- Snapshot updated: yes
+
+### AG-0006 — 2026-12-08 — Admin shop-onboarding page, and the real list imported locally
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0005
+- Branch / base / HEAD: `main` from `1fa8217`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved by Sam on 2026-12-08. Sam added "make sure changes
+  are pushed to the repository as they are completed and deemed to be best logical", so each slice is
+  pushed on its own once green
+- Scope claimed: the browser side of the prospect intake, plus one behaviour fix it exposed. Deliberately
+  left alone: routing, shop alerts, quotes, booking, lead status transitions
+- Files changed: added `frontend/src/lib/prospectsApi.js`,
+  `frontend/src/pages/AdminProspectsPage.jsx`, `frontend/src/pages/AdminProspectsPage.test.jsx`;
+  modified `frontend/src/App.js`, `backend/prospects.py`, `backend/tests/test_checkpoint8_prospects.py`,
+  `README.md`, `ROADMAP.md`, `plan.md`, this file
+- Commands run: `CI=true yarn test --watchAll=false`; `CI=true yarn build`; full `python3 -m pytest -q`;
+  a real import of Sam's CSV into the local database through the running API
+  (`POST /api/admin/prospects/import?confirm=true`, 86 created, 4 duplicates, 258 rejected as unknown
+  city); `python3 scripts/agent_log_check.py`; `git commit` and `git push origin main`
+- Tests: frontend 78 of 78 across 8 suites (8 new for the page); backend 136 passed with the same 14
+  by-design failures, 23 prospect tests unchanged in count. Production build compiles
+- Decisions / approvals: the page shows only cities with prospects or waiting drivers by default, with a
+  checkbox for the rest, because 28 empty rows hide the four that matter. A rejected row shows the
+  server's own reason, and duplicates read "Already on the list". "Listed stage: 1 Not called" was
+  dropped from the notes once the page showed it beside the status, because it repeated the status and
+  added noise to every row. The prospect tests now clear the pipeline inside their savepoint so a
+  developer's local data - including a real import - can never change a test result
+- Blockers / risks: the local three-city seed is why 258 rows of the master list are rejected as unknown
+  city; that is the seed, not the list. A full-directory seed or the hosted database imports all 348
+- Next action: routing and shop alerts (CP8 core), starting with operator assignment of a lead to a
+  converted shop
+- Snapshot updated: yes
+
+### AG-0007 — 2026-12-08 — Handoff entry: prospect status and conversion, in progress
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0006
+- Branch / base / HEAD: `main` from `960fdc2`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved by Sam 2026-12-08. Sam asked for this entry
+  explicitly: "if the build stops, i need a way that allows all the work to not be duplicated if
+  credits run out, thus it must be in a log update to the min in the respository for the next agent to
+  know". This entry is that safety record, written before the slice is finished
+- Scope claimed: the two actions that make the call list usable - `PATCH /api/admin/prospects/{id}`
+  (contact status and notes) and `POST /api/admin/prospects/{id}/convert` (a shop that said yes becomes
+  a partner). Deliberately left alone: routing, shop alerts, quotes, booking, lead status transitions
+- State at this commit, exactly: backend code and both routes are written and the import tests pass
+  (`python3 -m pytest -q tests/test_checkpoint8_prospects.py tests/test_checkpoint2_no_writes.py` ->
+  29 passed, after one fix to the no-writes probe so a PATCH-only route may answer 405). The 23 existing
+  prospect tests were not extended yet, so status update and conversion are covered only by the probe
+  tests, not by behavioural tests. The frontend has no controls for either action yet
+- Files changed: `backend/prospects.py`, `backend/admin_api.py`,
+  `backend/tests/test_checkpoint2_no_writes.py`, this file
+- Commands run: `python3 -c "import prospects, admin_api"`; the two test files above;
+  `python3 scripts/agent_log_check.py`; `git commit` and `git push origin main`
+- Tests: 29 passed across the two files, 0 failures. The full suite was not run for this entry, and the
+  frontend suites were not run, because this is a handoff commit rather than a finished slice
+- Decisions / approvals: a shop created by conversion is always `onboarding`, never `active` and never
+  live, because a shop with no agreed offers can receive nothing; a prospect cannot be labelled
+  `converted` without an actual shop record, so the label cannot claim a partner that does not exist;
+  work already recorded cannot be reset to `not called`; only `contact_status` and `notes` are editable
+  through this route
+- Next action: write the behavioural tests for status update and conversion,
+  add the status control and "mark signed" action to `/admin/prospects`, run the full backend and
+  frontend suites, then replace this entry with a completion entry naming AG-0007
+- Blockers / risks: none technical. The local database holds 86 real prospects imported from Sam's
+  list, so the prospect tests clear the pipeline inside their savepoint before asserting
+- Snapshot updated: yes
+
+### AG-0008 — 2026-12-08 — Supersedes the AG-0007 handoff: prospect status and conversion are finished
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0007
+- Branch / base / HEAD: `main` from `e5b1b64`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08
+- Scope claimed: finishes the slice AG-0007 recorded as in progress - call recording and
+  prospect-to-shop conversion, backend and browser, with behaviour tests. Deliberately left alone:
+  routing, shop alerts, quotes, booking, lead status transitions
+- Files changed: `backend/tests/test_checkpoint8_prospects.py` (10 new behaviour tests),
+  `frontend/src/lib/prospectsApi.js`, `frontend/src/pages/AdminProspectsPage.jsx`,
+  `frontend/src/pages/AdminProspectsPage.test.jsx` (3 new), `ROADMAP.md`, `plan.md`, this file
+- Commands run: `python3 -m pytest -q tests/test_checkpoint8_prospects.py` (33 passed), full
+  `python3 -m pytest -q` (146 passed, 14 by design), `CI=true yarn test --watchAll=false` (81 passed),
+  `CI=true yarn build`, `python3 scripts/agent_log_check.py`, `git commit` and `git push origin main`
+- Tests: backend 146 passed with the same 14 by-design failures, 33 of them the prospect tests (10 new:
+  recording a call, refused status, converted-without-a-shop, no reset of recorded work, conversion
+  creating an onboarding shop, conversion publishing nothing, double conversion, token required, clean
+  404, and signing moving a city off the top of the order). Frontend 81 of 81 across 8 suites (3 new).
+  Production build compiles
+- Decisions / approvals: a converted shop is always `onboarding`, so nothing is public and no driver is
+  contacted by signing; a prospect cannot be labelled converted without a shop record, because a label
+  would claim a partner that does not exist; recorded work cannot be reset to "not called"; the status
+  control is a plain select on the row because the operator is on the phone, not at a desk; a PATCH-only
+  admin route may answer 405 to the no-writes probe, which the probe now allows explicitly
+- Blockers / risks: none new. Routing still has nothing to route to until at least one shop has agreed
+  offers, so the next slice should agree and import offers for a signed shop before routing leads
+- Next action: CP8 core - operator assignment of a lead to a signed shop with agreed offers, then the
+  shop alert and confirmation recording
+- Snapshot updated: yes
+
+### AG-0009 — 2026-12-08 — Product model recorded as binding, and the driver copy stops claiming confirmed stock
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0008
+- Branch / base / HEAD: `main` from `ba44dc5`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoints 7 and 8. Sam's message on 2026-12-08 defines the product
+  model in his own words and authorises the flow to follow it; no new checkpoint was opened and no
+  deployment or migration was performed
+- Scope claimed: record the model as a binding document and align the driver-facing copy and the
+  confirmation message with it. Deliberately left alone: routing, shop alerts, quotes, booking, lead
+  status transitions, and any change to the gate itself
+- Files changed: `ROADMAP.md` (new section 1a, CP8 status, change-log entry, removed a stray duplicate
+  status line), `AGENTS.md` (non-negotiable pointing at section 1a),
+  `frontend/src/components/site/OffersResults.jsx`,
+  `frontend/src/components/site/OffersResults.test.js` (1 new test, 1 retitled),
+  `backend/notifications.py`, this file
+- Commands run: `CI=true yarn test --watchAll=false` (82 passed, 8 suites),
+  `python3 -m pytest -q` (146 passed, 14 by design), `CI=true yarn build`,
+  `python3 scripts/agent_log_check.py`, `git commit` and `git push origin main`
+- Tests: frontend 82 of 82 across 8 suites; the new test asserts the results list carries the
+  availability note and that no card contains "confirmed offer", "reserved" or "in stock". Backend 146
+  passed with the same 14 by-design failures, unchanged by the confirmation copy edit
+- Decisions / approvals: the model is binding, not advisory, because Sam described both the driver
+  experience and where the revenue comes from; "confirmed" was the wrong word in front of a driver,
+  since nothing is confirmed until a shop says so, so the offer list now says available and states
+  plainly that these are posted offers we confirm when asked; the card action is "Ask about" because
+  the request is a conversation, not a purchase; the alternatives sentence moved into the driver
+  confirmation so the promise is made once, in the message that sets expectations
+- Blockers / risks: the gate is honest now but thin - a driver can ask, and the operator can record a
+  call, yet there is no operator conversation attached to a lead and no agreed offers behind a signed
+  shop, so the "we'll text you" promise still depends on manual work. Nothing routes until at least one
+  shop has agreed offers
+- Next action: agree and import offers for one signed shop, then build the operator availability
+  conversation on a lead - asked, shop alert, availability confirmed or alternative offered, booking
+  recorded only after confirmation
+- Snapshot updated: yes
+
+### AG-0010 — 2026-12-08 — Checkpoint 8, second slice: the availability conversation is built and gated
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0009
+- Branch / base / HEAD: `main` from `1a24584`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08; Sam said "ok start" to the slice
+  recorded as the next action in AG-0009. No deployment, no migration against a hosted database
+- Scope claimed: backend for the availability conversation - what can be asked, choosing a shop, the
+  private ask, and recording the answer with the booking gate attached. Deliberately left alone: the
+  operator screen, quotes, booking, lead status transitions past `matched`
+- Files changed: `backend/routing.py` (new, ~430 lines), `backend/admin_api.py` (3 routes),
+  `backend/offers.py` (`for_public` split, signed shops may agree offers),
+  `backend/tests/test_checkpoint8_availability.py` (new, 35 tests),
+  `backend/tests/test_offers.py`, `backend/tests/test_checkpoint2_no_writes.py`,
+  `backend/tests/test_checkpoint7_leads.py`, `ROADMAP.md`, this file
+- Commands run: `python3 -m pytest -q tests/test_checkpoint8_availability.py` (35 passed), full
+  `python3 -m pytest -q` (181 passed, 14 by design), a stashed baseline run to prove the 14 failures
+  are pre-existing (146 passed, same 14 before this slice), `python3 scripts/agent_log_check.py`,
+  `git commit`, `git push origin main`
+- Tests: 35 new availability tests. They cover: a signed shop being askable before launch; another
+  city never offered; wrong size and wrong tire type as near misses with the difference named; a draft
+  offer refused; cheapest match chosen and labelled; the linked shop and the picked offer ranked first;
+  changeover having nothing to check; assignment moving a new lead to `matched` with the reason and an
+  event; refusals for another city, an unsigned shop, a shop with no agreed offer, an unknown shop, a
+  closed lead and a re-assignment after a confirmation; the message text and that it carries no driver
+  name, phone or email; no email on file; a phone call counting as asked; a failed transport recorded
+  as `shop_alert_failed` and reported as 502; an answer refused before the ask; a confirmation
+  requiring a price; the booking gate opening only on confirmation; an alternative requiring what it
+  is; gone and no answer not confirming anything; a bad outcome and a double confirmation refused;
+  impossible prices refused; a signed shop agreeing offers without becoming public; the token
+  required; a clean 404; and the no-offer message. Backend 181 passed with the same 14 by-design
+  failures
+- Decisions / approvals: the two gates are now explicit in code - a signed partner may hold an agreed
+  price (`evaluate_offer`) while only an `active` shop with capacity and a live city may show one
+  (`for_public`, used by the public query and `why_not_public`); the shop message carries no driver
+  detail, because the shop is being asked a favour about a set, not handed a customer; a phone call
+  counts as asked and is recorded as such, because most of Sam's shops answer the phone; the answer
+  requires a price when confirmed and a description when alternative, because "still available" with
+  no number cannot be passed to a driver; a confirmed lead cannot be quietly reassigned, because
+  undoing a confirmation is a decision; the lead stays `matched` after a confirmation - `quoted` is
+  the next slice and claiming it here would be a status with nothing behind it; the three new write
+  routes were added to the no-writes allowlist by name, with the probes still reading every other
+  admin route as read-only
+- Blockers / risks: no operator screen yet, so this is tested but not usable by Sam until the next
+  slice. Real shops have no agreed offers in the local database, so the first live conversation needs
+  one signed shop's prices imported
+- Next action: the operator screen on `/admin/leads` - the offer list to ask about, the ask action
+  (email or phone), and the answer buttons with price and appointment fields, all against the routes
+  built here
+- Snapshot updated: yes
+
+### AG-0011 — 2026-12-08 — Checkpoint 8, third slice: the operator can run the conversation
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0010
+- Branch / base / HEAD: `main` from `d05c884`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08, continuing the slice named as the
+  next action in AG-0010
+- Scope claimed: the operator screen for the availability conversation, plus the client calls it
+  needs. Deliberately left alone: quotes, booking, lead status transitions past `matched`, and any
+  change to the backend routes built in AG-0010
+- Files changed: `frontend/src/components/admin/LeadAvailabilityPanel.jsx` (new),
+  `frontend/src/components/admin/LeadAvailabilityPanel.test.jsx` (new, 10 tests),
+  `frontend/src/lib/leadsApi.js` (4 calls), `frontend/src/pages/AdminLeadsPage.jsx` (panel mounted in
+  the lead detail), `frontend/src/pages/AdminLeadsPage.test.jsx` (mocks for the new calls),
+  `ROADMAP.md`, this file
+- Commands run: `CI=true yarn test --watchAll=false` (92 passed, 9 suites), `CI=true yarn build`,
+  backend suite unchanged (`python3 -m pytest -q` -> 181 passed, 14 by design), 
+  `python3 scripts/agent_log_check.py`, `git commit`, `git push origin main`
+- Tests: 10 new panel tests. They cover: the booking gate stated with its reason and no confirmed
+  badge; exact matches listed apart from near misses with the difference spelled out; choosing a shop
+  calling assign with both ids and reloading; the empty case explaining itself instead of a dead
+  button; asking by email and by phone; recording disabled until asked; a confirmation sending the
+  price in cents and the appointment; a confirmed lead showing the confirmation and no answer form;
+  a rejected action surfaced without losing the panel; and no token meaning no panel at all.
+  Frontend 92 of 92 across 9 suites, build compiles
+- Decisions / approvals: the panel is where the product model becomes visible to the operator, so it
+  states the rule in one sentence rather than assuming it; the answer form is hidden once a
+  confirmation is recorded instead of showing disabled buttons, because a second answer would be a
+  different decision; a shop without an email is labelled "call the shop" inside its own row rather
+  than only failing when clicked; the price pre-fills from the chosen offer so a confirmation is one
+  number away, but the field stays editable because a shop rarely quotes the listed price exactly;
+  no booking control was added, because a booking button without a quote behind it would be the
+  "confirmed offer" mistake again
+- Blockers / risks: booking and quotes remain unbuilt, so a confirmed lead currently ends at "can
+  book" with nothing to click. Real shops hold no agreed offers in the local database
+- Next action: quotes and booking - create a quote from a recorded confirmation with its 72-hour
+  expiry, then a booking that the backend refuses without a confirmation
+- Snapshot updated: yes
+
+### AG-0012 — 2026-12-08 — Handoff currency check: the environment snapshot was three checkpoints behind
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0011
+- Branch / base / HEAD: `main` from `88e0093`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved. Sam asked whether every log was current before a
+  possible handoff, so this is a documentation-only slice: no code, no behaviour, no tests changed
+- Scope claimed: reconcile the files a next agent reads before acting. `AGENT_LOG.md` was current;
+  `WORKSPACE_STATE.md`, `CHECKPOINTS.md` and `plan.md` were not. Deliberately left alone: the
+  long-form historical reports (`RECOVERY_PLAN.md`, the two `*_REPORT.md` files, `replit.md`,
+  `test_result.md`), which describe past checkpoints and are not read as current state
+- Files changed: `WORKSPACE_STATE.md`, `CHECKPOINTS.md`, `plan.md`, this file
+- Commands run: `git status -sb`, `git log origin/main --oneline -1`, `grep` over the checkpoint and
+  plan files to find stale claims, `python3 scripts/agent_log_check.py`, `git commit`,
+  `git push origin main`
+- Tests: none changed and none needed - this slice edits documentation only. The stated test numbers
+  were taken from the runs recorded in AG-0010 and AG-0011 in this same session
+- Decisions / approvals: `WORKSPACE_STATE.md` is the environment snapshot a new agent reads second, so
+  it now carries the real HEAD, the real test counts, the real local paths (`~/work/tires`,
+  `python3`, no `/tmp/venv`), and the note that a stale API process serves 404 for new routes;
+  `CHECKPOINTS.md` gained a Checkpoint 8 section stating what is built and, just as important, what is
+  not; `plan.md` had two contradictory CP8 lines (one checked, one unchecked) which are now one line
+  marked in progress; the by-design failure count was re-stated by name and count after a stashed
+  baseline run proved the 14 failures predate this work
+- Blockers / risks: none technical. The risk this slice addresses is the one Sam named: an agent
+  reading stale state could rebuild the prospect import or claim the availability conversation is
+  unbuilt. The Railway `DATABASE_URL` and real shop offer data are still the two live blockers
+- Next action: quotes and booking on top of a recorded confirmation - quote with 72-hour expiry, then a
+  booking the backend refuses without a confirmation
+- Snapshot updated: yes
+
+### AG-0013 — 2026-12-08 — The same currency rule, written into AGENTS.md so it survives this session
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0001 to AG-0012
+- Branch / base / HEAD: `main` from `14f5d80`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved. Follows Sam's handoff question and AG-0012
+- Scope claimed: two corrections in `AGENTS.md` only - the stale by-design failure count in step 5, and
+  an explicit instruction in step 6 to refresh `WORKSPACE_STATE.md` with the work. No code changes
+- Files changed: `AGENTS.md`, this file
+- Commands run: `python3 scripts/agent_log_check.py`, `git commit`, `git push origin main`
+- Tests: none - documentation only. The by-design figures come from the stashed baseline run recorded
+  in AG-0010 (146 passed, the same 14 failures) and the runs in AG-0011
+- Decisions / approvals: AGENT_LOG rule 5 already asked for a snapshot refresh, but every agent reads
+  `AGENTS.md` first and its step 6 did not mention `WORKSPACE_STATE.md`, which is exactly the file that
+  had drifted three checkpoints; naming it there is what makes the rule survive a session where the
+  reading agent skips the log. The failure count in step 5 was also wrong (13 where the real number is
+  14) and is now stated by file and by name so it cannot silently drift again
+- Blockers / risks: none. Documentation-only, so the tested state is unchanged at frontend 92 of 92 and
+  backend 181 pass / 14 by design
+- Next action: quotes and booking on top of a recorded confirmation
+- Snapshot updated: yes
+
+### AG-0014 — 2026-12-09 — Checkpoint 8, fourth slice: the quote (72 hours) and the booking behind it
+
+- Agent / session: Perplexity Computer (`/root`), a new sandbox session. The repository was cloned
+  fresh to `/tmp/tires` for this slice: `~/work/tires` named in the previous snapshot does not exist
+  in this sandbox, so nothing local was reused and nothing local was lost
+- Branch / base / HEAD: `main` from `f9d1d0c`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08. This is the slice named as the next
+  action in AG-0011, AG-0012 and AG-0013. No deployment, no migration against a hosted database, no
+  tag, and no migration was needed: `quotes` and `installs` have existed since `0001`
+- Scope claimed: the quote, its 72-hour expiry, the acceptance, and the booking that follows, plus the
+  operator screen for them and the guard tests that name those routes. Deliberately left alone: any
+  driver-facing route, the public API (still read-only), the availability conversation built in
+  AG-0010, offer publishing, and the Railway environment. The claim was written with this entry rather
+  than as a separate claim commit, because the slice was built in one pass in a single session;
+  recorded here so the log itself is complete
+- Files changed: `backend/quotes.py` (new); `backend/admin_api.py` (four routes: get quote, create
+  quote, accept quote, book); `backend/tests/test_checkpoint8_quote_booking.py` (new, 22 tests);
+  `backend/tests/test_checkpoint2_no_writes.py` and `backend/tests/test_checkpoint7_leads.py` (the
+  three new write routes named in the guards); `backend/tests/test_checkpoint7_interest.py` (the
+  `ADMIN_TOKEN` restore described below); `frontend/src/components/admin/LeadQuotePanel.jsx` (new);
+  `frontend/src/components/admin/LeadQuotePanel.test.jsx` (new, 10 tests);
+  `frontend/src/lib/leadsApi.js` (4 calls); `frontend/src/pages/AdminLeadsPage.jsx` (panel mounted
+  under the availability panel) and its test; `ROADMAP.md`, `CHECKPOINTS.md`, `plan.md`,
+  `WORKSPACE_STATE.md`, this file
+- Commands run: `python -m pytest -n 0 -q` -> 203 passed, 14 by design; `CI=true yarn test
+  --watchAll=false` -> 102 passed across 10 suites; `CI=true yarn build` -> compiles;
+  `python3 scripts/agent_log_check.py`; `git commit`; `git push origin main`
+- Tests: 22 new backend tests. They cover: a quote refused before a confirmation, with the exact reason
+  given; the quote priced from the confirmation and expiring in exactly 72 hours; the lead moving to
+  `quoted` and appearing in the `?status=quoted` inbox; an operator price override recorded on the
+  event trail; a second quote superseding the first; impossible prices refused; a request with no tire
+  size refused rather than given the offer's size; a changeover refused because it has no package; a
+  booking refused with no quote and again with an unaccepted quote; an accepted quote unlocking the
+  booking; the booking carrying the appointment and price into the event trail; a booking with no
+  appointment and one with a past appointment both refused; a quote not acceptable twice; an expired
+  quote neither acceptable nor bookable; the expiry written down once; a closed lead not bookable;
+  every quote route 401 without the token; a clean 404 for an unknown lead or quote; and a quote from
+  another lead not reachable. Frontend 10 new panel tests: no token means no panel; the blocked state
+  says what is missing and offers no form; price, size and hours left shown; accepting sends the id;
+  booking sends the appointment; the booking button disabled while the API refuses; sending posts the
+  price in cents; a booked lead offers nothing further; a refusal shown in its own words; and an
+  earlier quote listed once replaced
+- Decisions / approvals: the quote is priced from the confirmation, and an override is allowed but
+  written to the event trail, because a shop does sometimes correct a number on the phone and that
+  correction should not live in chat; a new quote supersedes the old one instead of silently replacing
+  it, so a driver never sees two live prices; the quote takes the driver's own tire size and not the
+  offer's, because naming a size the driver never gave is the same mistake as promising stock; a
+  booking needs an accepted quote as well as a confirmation, since booking a price nobody agreed to is
+  not a booking; the acceptance is recorded by the operator because the public API stays read-only
+  until Sam approves a driver-facing route; `booking_blocked_reason` gained "This lead is booked." so a
+  booked lead cannot be booked twice; and `test_checkpoint7_interest` now restores `ADMIN_TOKEN`
+  instead of deleting it - the old code turned 32 later tests into 401s whenever the suite was started
+  with `ADMIN_TOKEN` set, which is how `AGENTS.md` documents it. That is test hygiene, not a by-design
+  failure being papered over: the 14 by-design failures are unchanged by name and by count
+- Blockers / risks: this sandbox needed rebuilding from scratch (PostgreSQL 18, a venv, Python 3.14
+  with SQLAlchemy 2.1, yarn 1.22). The requirements file cannot resolve on 3.14 because of a
+  `google-api-core` conflict, so the backend dependencies were installed by hand; `WORKSPACE_STATE.md`
+  records the working set. Real shops still hold no agreed offers locally, so the first live quote
+  needs one signed shop's prices imported. The Supabase project connected this session is at migration
+  `0002` with an empty `leads` table and is not wired to the app: no migration was run against it
+- Next action: Sam reviews this slice. Then the driver-facing side of the quote - a read-only
+  `/q/{public_token}` page and an explicit driver acceptance - which adds a public route and therefore
+  needs Sam's approval before it is built
+- Snapshot updated: yes
+
+### AG-0015 — 2026-12-09 — Checkpoint 8, fifth slice: the driver's quote link and the driver's own acceptance
+
+- Agent / session: Perplexity Computer, continuing the same session as AG-0010 to AG-0014 after a
+  compaction; repo cloned fresh to `/tmp/tires` in this sandbox again
+- Branch / base / HEAD: `main` from `8eda7a8` (AG-0014), ends at this entry's commit, pushed with it
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08. Sam approved this slice with one word,
+  "approved", after AG-0014 named it as the next action and said it adds a public route. That approval
+  covers exactly one public write: `POST /api/public/quotes/{token}/accept`. No deployment, no
+  migration against a hosted database, no tag
+- Scope claimed: the driver-facing quote page at `/q/{token}`, the read-only public quote view, the
+  driver acceptance, and the guard and unit tests for both. Deliberately left alone: the admin quote and
+  booking routes, the availability conversation, offers, prospects, the Railway environment, and the
+  Supabase project (still at `0002`, still unwired, no connection string available here)
+- Files changed: `backend/quotes.py` (`by_token`, `public_state`, `accept_from_link`); `backend/public_api.py`
+  (`GET /quotes/{token}`, `POST /quotes/{token}/accept`, module docstring); `backend/tests/test_checkpoint8_quote_link.py`
+  (new, 9 tests); `backend/tests/test_checkpoint2_no_writes.py` (the new write route named in the guard,
+  the new read route named in the public route list); `frontend/src/lib/quoteApi.js` (new);
+  `frontend/src/pages/QuotePage.jsx` (new); `frontend/src/pages/QuotePage.test.jsx` (new, 7 tests);
+  `frontend/src/App.js` (`/q/:token`, declared before `/:citySlug`); `ROADMAP.md`, `CHECKPOINTS.md`,
+  `plan.md`, `WORKSPACE_STATE.md`, this file
+- Commands run: `python -m pytest -n 0 -q` -> 212 passed, 14 by design; `CI=true yarn test
+  --watchAll=false` -> 109 passed across 11 suites; `CI=true yarn build` -> compiles;
+  `python3 scripts/agent_log_check.py`; `git commit`; `git push origin main`
+- Tests: 9 new backend tests. They cover: the link showing the set, the all-in price, the shop address,
+  the city and the hours left; the payload carrying no contact details and no pipeline field, asserted
+  field by field and by searching the serialised body for the driver's email and phone; a wrong or blank
+  token returning a clean 404; the driver accepting, which moves the quote to `accepted`, stamps
+  `accepted_at` and writes a `quote_accepted` event with actor `driver` and `how: driver_link`;
+  accepting not changing the lead's status and not unlocking anything the operator could not already do;
+  a second click returning 200 with `already_accepted`; an expired quote refused with 409 and left
+  unaccepted; a superseded quote refused with 409; and an accepted quote still showing its price when
+  the link is reopened. 7 new frontend tests: the page shown with its price, shop and address; the copy
+  carrying no hold, booking or charge claim, and saying in words that accepting is not a payment; a bad
+  link explaining itself with no price and no button; one POST per click followed by the accepted state;
+  an expired quote offering no button; a refusal during acceptance shown and the quote re-read; and the
+  page writing nothing to storage and setting no cookie
+- Decisions / approvals: the token is the only credential and it grants one quote - 24 random bytes,
+  no session, no cookie, no analytics, and the page is `noindex`; the public payload is an explicit
+  allow-list, so a field added to `Quote` later cannot leak by accident; acceptance is idempotent
+  because a refresh or a double tap is not an error, and it is attributed to the driver so a click is
+  distinguishable from an operator taking a phone call; acceptance does not book and does not message
+  the shop, because booking is still the operator's step and the product model forbids implying a
+  booking; the copy states the shop confirmed the set and the price, that nothing is paid, that the
+  price holds until the expiry, and that the driver pays the shop in person - it never says held,
+  reserved, locked, booked or checkout. `POST /api/public/quotes/{token}/accept` is now the single
+  named exception to "the public API is read-only except the approved admin routes", and it is written
+  into the guard test and this entry rather than left implicit
+- Blockers / risks: the sandbox needed rebuilding again (PostgreSQL 18, `/tmp/venv` on Python 3.14 with
+  SQLAlchemy 2.1, yarn 1.22.22); `requirements.txt` still cannot resolve on 3.14 because of the
+  `google-api-core` conflict, so the backend is installed by hand. Nothing sends the driver their link
+  yet: the page exists and the operator can hand over the URL, but there is no driver notification, and
+  that is the next gap. The Supabase project connected earlier this session is still at migration
+  `0002` with empty operational tables and is not wired to the app; no connection string exists in this
+  sandbox, so `0003` cannot be run there without Sam supplying one and asking for it
+- Next action: Sam reviews the driver quote page. The next build is the driver notification - getting
+  the link to the driver without collecting a new contact detail - or, if Sam prefers, the install and
+  referral-fee part of the cycle, which is still unbuilt. Neither starts without Sam's word
+- Snapshot updated: yes
+
+### AG-0016 — 2026-12-09 — Checkpoint 8 follow-on: the driver is sent their quote link
+
+- Agent / session: Perplexity Computer, continuing the same session as AG-0010 to AG-0015
+- Branch / base / HEAD: `main` from `f4e616f` (AG-0015), ends at this entry's commit, pushed with it
+- Checkpoint / authorisation: Checkpoint 8, approved 2026-12-08. Sam said "next" on 2026-12-09 after
+  AG-0015 listed the driver notification first among the two remaining gaps, so this is that slice. It
+  adds no public route and changes no product promise. No deployment, no migration against a hosted
+  database, no tag
+- Scope claimed: the notification that carries the quote link to the driver, the operator action that
+  sends it, the tests for both, and the records. Deliberately left alone: the install and referral-fee
+  cycle, SMS (still not implemented, per the Checkpoint 7 email-first decision), pricing, the public
+  quote page itself, and the Railway environment
+- Files changed: `backend/notifications.py` (`quote_link`, `driver_quote_text`, `send_driver_quote`,
+  `_when`); `backend/quotes.py` (`send_link`, and the link added to the operator's quote state);
+  `backend/admin_api.py` (`POST /api/admin/quotes/{quote_id}/send`, plus an accept docstring that still
+  claimed the public API was read-only); `backend/tests/test_checkpoint8_quote_notify.py` (new, 11
+  tests); `backend/tests/test_checkpoint2_no_writes.py` (the new admin route named in all three guard
+  lists); `frontend/src/lib/leadsApi.js` (`adminSendQuoteLink`);
+  `frontend/src/components/admin/LeadQuotePanel.jsx` (the send button, the link, the delivery result)
+  and its test (3 new); `ROADMAP.md`, `CHECKPOINTS.md`, `plan.md`, `WORKSPACE_STATE.md`, this file
+- Commands run: `python -m pytest -n 0 -q` -> 223 passed, 14 by design; `CI=true yarn test
+  --watchAll=false` -> 112 passed across 11 suites; `CI=true yarn build` -> compiles;
+  `python3 scripts/agent_log_check.py`; `git commit`; `git push origin main`
+- Tests: 11 new backend tests. They cover: the link emailed to the address already on file with the
+  price, shop, size and vehicle in the body; the times rendered in the city's own zone (9:30 am EST, no
+  UTC anywhere a driver reads); no locked, reserved, held, booked, deposit or checkout claim in the
+  wording, with the real sentences asserted; the send recorded as an operator event with channel,
+  transport and delivery outcome and with the token absent from the payload; a lead with no email
+  returning a clear refusal while still handing the operator the link; an expired, superseded or already
+  accepted quote each refused and nothing sent; the route 401 without the token and 404 for an unknown
+  quote; and sending not accepting the quote, not booking it and not messaging the shop. 3 new frontend
+  tests: the link shown and the send button posting the quote id with the recipient reported back; the
+  refusal shown with the link still on screen to read out; and an accepted quote offering no send button
+- Decisions / approvals: the notification goes only to the address the driver gave at request time, so
+  no new contact detail is collected for it; it is email-only, because SMS was parked at Checkpoint 7
+  and bringing it forward would need a provider and its own approval; the message is built from the
+  shop's confirmation and says the price holds until the expiry, that accepting is not a payment, and
+  that the driver pays the shop - the same rules as the page, in the same words; the link is a
+  credential, so it is returned to the operator and never written into the event trail or the logs, and
+  a delivery failure is recorded and shown rather than raised, because a bounced email must not make a
+  quote look unsent when the operator can still read the link out; times are shown in the city's own
+  zone and never UTC or the server's; and the send sits behind the token like every other admin route,
+  with the guard test naming it rather than accepting a wildcard
+- Blockers / risks: with `NOTIFY_TRANSPORT=console` (the default outside production) the message is
+  logged and kept in the outbox, so nothing has been emailed to a real driver by this work and nothing
+  will be until an SMTP host and credentials are set. In production the transport is `none`, so the
+  operator sees the link and reads it out - the honest fallback, not a silent failure. There is still no
+  SMS, so a driver who gave only a mobile number gets a read-out rather than a text
+- Next action: Sam reviews this. The remaining built gap in the cycle is the install and referral-fee
+  part (`installs`, commission), which belongs to a later checkpoint and needs Sam's approval to start;
+  separately, the preview database and the Supabase project at migration `0002` are both still untouched
+- Snapshot updated: yes
+
+### AG-0017 — 2026-12-09 05:10 UTC — A staging scenario that opens a city with two real shops, and the driver journey end to end
+
+- Agent / session: Perplexity Computer (`/root`), invoked from the Perplexity thread; GitHub CLI and a
+  local Postgres in a cloud sandbox, plus the sandbox browser for the walkthrough
+- Branch / base / HEAD: `main` from `2fee545`, ended at this entry's commit
+- Checkpoint / authorisation: Checkpoint 8 support work, authorised by Sam's request to "work on the
+  wizard and open Hamilton as if I have 2 shops from the masterlist chooseable" and to show "basically
+  what the driver will go through". No deployment, no hosted migration, no tag
+- Scope claimed: a local-only scenario tool that opens one city with two chooseable demo shops built
+  from the master list, the results copy that presents offers rather than a choice of shop, the two
+  copy corrections the walkthrough exposed, the walkthrough itself, and the records. Deliberately left
+  alone: the install and referral-fee cycle, pricing, SMS, the Railway and Supabase environments
+- Files changed: `backend/scenario_open_city.py` (new); `backend/tests/test_scenario_open_city.py`
+  (new, 12 tests); `frontend/src/components/site/OffersResults.jsx` and its test;
+  `frontend/src/pages/QuotePage.jsx` and its test; `backend/notifications.py` (one line of quote
+  wording) and `backend/tests/test_checkpoint8_quote_notify.py` (1 new test); `AGENT_LOG.md`
+- Commands run: `createdb hamilton`; `alembic upgrade head` -> `0003`; `seed.py --review-cities-only`;
+  `python scenario_open_city.py --city hamilton --demo` -> "Opened hamilton (launch_status=live,
+  indexable=False) with 2 chooseable shops at 225/65R17. Public query sees 2 shops and 8 active
+  offers."; `python -m pytest -n 0 -q` -> 236 passed, 14 by design; `CI=true yarn test
+  --watchAll=false` -> 114 passed across 11 suites; `CI=true yarn build` -> compiles;
+  `python3 scripts/agent_log_check.py`
+- Tests: 12 new backend tests for the scenario: it refuses in production and the CLI refuses too; it
+  opens a city, turns indexing off and records who approved it and when, because
+  `ck_cities_live_requires_approval` will not accept a live city without that; the two shops become
+  chooseable in `offers.public_offers_query` with 4 offers each; both sizes are offered by both shops;
+  running it twice changes nothing; rows that name another city are ignored; `--count` reports without
+  writing; an empty master list and an unknown city are refused with a clear message; and it writes no
+  Prospect, Lead or Quote and touches no other city. 1 new frontend test for the results copy: offers
+  from two different shops are presented as offers, with the provenance line readable, and no count of
+  shops. 1 new backend test pinning the quote wording. 1 new frontend test that the quote page shows
+  the shop's number readably and calls the time the shop's, not the driver's
+- Walkthrough actually performed, in the sandbox browser against a local `hamilton` database with both
+  servers running: Hamilton hero with the live city and "Find My Tire Match"; size 225/65R17 and
+  All-season; preferences best value, $400-$600, this week; four offers from the two shops, lowest all-in
+  first, each card reading "<shop> · gave us this price · Installed in Hamilton" with the all-in price,
+  the inclusions and the "not locked stock" line; "Ask about this offer" on the $232 Kumho set; contact
+  step with name, mobile, email and consent; request sent, reference 6971F179; then on the operator side
+  `assign` picked the shop that owned the chosen offer ("the driver asked about this shop's offer"),
+  `ask` recorded a phone ask, `availability` recorded the shop's confirmation at the same $232 with a
+  Friday 2:30 p.m. time, `quote` created the 72-hour quote, and `/q/{token}` in the browser showed the
+  set, the all-in price, the shop and address, the shop's time, "nothing is paid yet", and accepted
+  cleanly
+- Decisions / approvals: Sam corrected the framing during this slice and it is now binding on the copy:
+  the driver does not choose a shop, the driver sees the offers the shops have already given us and asks
+  about one, so the results screen names shops only as provenance and never as a list to pick from. The
+  scenario records an honest staging approval label rather than weakening the live-city constraint, and
+  it sets `seo_indexable=False`, because a demo city must never be indexable. It runs against its own
+  database (`hamilton`) so the by-design failures that depend on the fixture database stay exactly 14.
+  The two copy fixes came from watching the real page: the shop's number is shown the way a person says
+  it, and the appointment row says "Time the shop offered", because the driver never asked for that time
+- Blockers / risks: the scenario writes demo shops with no email address, so the "email the shop" path
+  cannot be exercised against it and the operator asks by phone - which is the honest fallback, not a
+  bug. The demo shops are `is_demo` and the scenario refuses to run in production, but nothing yet stops
+  someone pointing a production `DATABASE_URL` at a non-production `APP_ENV`; the guard is
+  `settings.is_production()` and that is worth revisiting before any real launch. There is no image
+  support on offers at all, which Sam has now named as the biggest conversion lever
+- Next action: build offer photographs (AG-0018): a shop sends 3 to 11 images with an offer, the
+  operator attaches them, and the driver sees them on the offer cards and the quote page
+- Snapshot updated: yes
+
+### AG-0018 — 2026-12-09 06:05 UTC — Offer photographs: the pictures a shop sends, and how they reach a driver
+
+- Agent / session: Perplexity Computer (`/root`), invoked from the Perplexity thread; local Postgres and
+  a virtualenv in a cloud sandbox
+- Branch / base / HEAD: `main` from `2df3721`, ended at this entry's commit
+- Checkpoint / authorisation: Checkpoint 8 support work, authorised by Sam's instruction that "images
+  will be a big part of the conversion" and that shops will send 3 to 11 pictures of the offers so a
+  driver can feel confident enough to pick one. No deployment, no hosted migration, no tag
+- Scope claimed: the photograph model, migration, validation and storage rules, the public read, the
+  admin upload/delete/reorder API, the payloads that carry the strip, and the tests. Deliberately left
+  alone: the driver-facing gallery, the operator's upload screen, object storage, and the demo
+  photographs for the scenario. Note on sequencing: the claim row was written in this same commit rather
+  than at the very start of the slice, which is a slip against rule 2 and is recorded here rather than
+  tidied over
+- Files changed: `backend/photos.py` (new); `backend/models.py` (`OfferPhoto`, `PHOTO_CONTENT_TYPES`,
+  the `ShopOffer.photos` relationship, the deferred `data` column); `backend/alembic/versions/
+  0004_offer_photos.py` (new); `backend/offers.py` (the strip in the public payload); `backend/
+  public_api.py` (`GET /api/public/offers/{offer_id}/photos/{photo_id}`); `backend/admin_api.py` (list,
+  upload, delete, reorder, and picture coverage on the offer list); `backend/quotes.py` (the strip in
+  the driver's quote); `backend/tests/test_checkpoint8_offer_photos.py` (new, 23 tests);
+  `backend/tests/test_checkpoint2_no_writes.py` and `backend/tests/test_checkpoint8_quote_link.py`
+  (the guard lists and the allow-list named the new routes and key); `ROADMAP.md`, `AGENT_LOG.md`
+- Commands run: `pip install pillow` (already a declared dependency, missing from this sandbox's venv);
+  `alembic upgrade head` -> `0004`; `alembic downgrade 0003` then `upgrade head` after the deferred
+  constraint changed; `pytest -n 0 -q` -> 259 passed, 14 by design; `python3
+  scripts/agent_log_check.py`
+- Tests: 23 new. They cover: a phone photo with GPS in its EXIF coming back with no EXIF at all and a
+  1600px long edge; a renamed executable refused with a readable message rather than a stack trace; an
+  empty upload and a 9 MB upload refused; PNG and WebP accepted and normalised to JPEG; the eleventh
+  picture accepted and the twelfth refused; the same picture twice refused by digest; fewer than three
+  allowed but reported as `needs_more`, and three clearing it; deleting closing the gap so positions stay
+  1..n; reordering putting the operator's choice first, with a partial list refused; the public offer
+  payload carrying the strip in order with a URL, width, height and caption; the bytes served with
+  `immutable` caching, the digest as ETag and a real JPEG feeder; a paused offer and an expired offer
+  each 404ing their pictures; demo pictures 404ing under a production check; a picture not answering
+  under another offer's id; the quote payload carrying the pictures of the set being accepted; uploads
+  needing the admin token; and the admin offer list reporting which offers are still short of pictures
+- Decisions / approvals: the bytes are stored in the row, not on disk, because the app has no durable
+  volume in any environment it is deployed to and a file path would be a broken image after the first
+  restart; that is a deliberate trade, bounded by the column's size check and the re-encode, and it can
+  move to object storage later without changing what the driver or the operator sees. Every picture is
+  decoded with Pillow before it is stored, and re-encoded from its pixels, which strips EXIF and the GPS
+  a phone writes - a shop's address is public on its offer, the coordinates in its back-room photo are
+  not. Three to eleven is the product rule, enforced as a ceiling and reported as a prompt below three
+  rather than a refusal, because a partial upload from a real shop is normal. Positions are unique per
+  offer with a deferred constraint so a delete or a reorder can finish inside one transaction. A picture is
+  public exactly when its offer is: the route asks `offers.why_not_public`, so pausing an offer, letting it
+  expire or running against demo data in production all take the pictures out of reach at the same moment
+- Blockers / risks: no real photographs exist yet, so every picture in the system so far is generated in
+  a test. Nothing has been verified against a phone photograph of an actual tire beyond the synthetic
+  cases. Postgres `bytea` will need revisiting if a city's offers reach the hundreds with full strips;
+  the shape of the code is ready for that move. The admin upload route is token-gated like the rest of
+  the admin API, and the operator still has no screen for it, so loading pictures today means curl
+- Next action: put the pictures in front of the driver (AG-0019): a gallery on the offer cards and on
+  `/q/{token}`, and an uploader on the admin offers screen, then demo photographs in the scenario tool
+- Snapshot updated: yes
+
+### AG-0019 — 2026-12-09 07:25 UTC — The pictures in front of the driver: strip, enlarged view, operator uploader, demo galleries
+
+- Agent / session: Perplexity Computer (`/root`), invoked from the Perplexity thread; local Postgres and
+  a virtualenv in a cloud sandbox, sandbox browser for the walkthrough
+- Branch / base / HEAD: `main` from `56a3f67`, ended at this entry's commit
+- Checkpoint / authorisation: Checkpoint 8 close-out, continuation of AG-0018, authorised by Sam's
+  instruction that "images will be a big part of the conversion" and that shops will send 3 to 11
+  pictures so a driver can see what they are choosing. No deployment, no hosted migration, no tag
+- Scope claimed: the driver-facing strip and enlarged view, the strip on the quote page, the operator
+  uploader on the offers screen, the browser API helpers, and demo photographs in the staging scenario.
+  Deliberately left alone: `backend/photos.py` and its rules, migration `0004`, the public photo route,
+  object storage. Note on sequencing: the claim row was written in this same commit rather than before
+  the first file was touched, the same slip AG-0018 recorded; it is written down rather than tidied over
+- Files changed: `frontend/src/components/site/OfferPhotos.jsx` (new); `frontend/src/components/site/
+  OfferPhotos.test.jsx` (new, 7 tests); `frontend/src/components/site/OffersResults.jsx` (the strip on
+  every offer card); `frontend/src/pages/QuotePage.jsx` (the strip on the accepted quote);
+  `frontend/src/components/admin/OfferPhotoPanel.jsx` (new); `frontend/src/components/admin/
+  OfferPhotoPanel.test.jsx` (new, 9 tests); `frontend/src/pages/AdminOffersPage.jsx` (the panel on each
+  offer); `frontend/src/lib/offersApi.js` (list, upload, delete, reorder); `backend/scenario_open_city.py`
+  (`demo_photo`, `add_demo_photos`, wired into `add_shops`); `backend/tests/test_scenario_open_city.py`
+  (3 new tests, 1 renamed to tell the truth about what it asserts); `ROADMAP.md`, `AGENT_LOG.md`,
+  `WORKSPACE_STATE.md`
+- Commands run: `alembic upgrade head` on the local `hamilton` database (`0003` -> `0004`, it had not
+  actually been migrated despite the earlier note); `python -m scenario_open_city --city hamilton --demo`
+  (twice, after clearing the table once to fix the drawing); `pytest -n 0 -q` -> 262 passed, 14 by
+  design; `yarn test --watchAll=false` -> 130 passed; `yarn build` -> compiles; `python3
+  scripts/agent_log_check.py`
+- Tests: frontend 16 new (7 for the strip, 9 for the uploader), backend 3 new. They cover: every picture
+  the shop sent appearing in the strip with a count; a shop with no pictures getting no strip rather than
+  a placeholder; opening one enlarged with "2 of 3" and its own `aria-modal` dialog; arrow stepping
+  stopping at both ends; Escape and the close button both closing it while the strip stays; every
+  picture's description naming the offer and its place in the set; the operator's count against 3 to 11;
+  a full set not being prompted and the maximum disabling the file input; reordering saving the whole
+  order with the pair swapped; the first and last pictures not being movable past the ends; removal
+  deleting one picture and reloading; no token meaning no request; a refused token being reported rather
+  than swallowed. Backend: each demo offer carries exactly three pictures at positions 1..3 with distinct
+  digests; the stored bytes are real JPEGs that decode at the recorded width and height and serialize to
+  the public URL; rerunning the scenario never piles up duplicates; and the "writes nothing but" test now
+  also asserts no picture hangs off a non-demo offer
+- Decisions / approvals: the strip sits under the brand line on the offer card and after the brand row on
+  the quote page - where a driver is already reading what the set is, before the price, because the
+  pictures are what makes the price mean something. One component serves both screens, so the offer and
+  the accepted quote cannot drift apart. The enlarged view is portalled to `document.body`: the first
+  walkthrough showed the dark backdrop clipped to the card because a positioned ancestor was capturing
+  the fixed overlay, and a full-screen picture that is not full-screen is a bug a driver would hit on the
+  one screen that matters. A shop with no pictures gets nothing at all, not a grey placeholder, because a
+  placeholder reads as a broken image and a missing picture is honest. A caption is optional and nothing
+  is invented when the shop sends none. The demo pictures are drawn with Pillow and pushed through the
+  same decode-and-re-encode as a real upload, so the walkthrough exercises the rules instead of
+  bypassing them, and each carries the words "staging demo" and "not a real shop's photograph" so a
+  screenshot of the walkthrough can never be mistaken for a real partner's set
+- Blockers / risks: every picture in the system is still generated, in a test or by the scenario tool; no
+  real photograph of a real tire has been through the pipeline. The demo JPEGs are 900x675 and about
+  33 KB, so they say nothing about how a 1600px phone photo of a set looks in the strip or how a slow
+  connection loads four cards of them. The operator uploader has been exercised in the sandbox browser
+  (upload, reorder, delete, coverage going 3 -> 4 -> 3) but not on a phone. The local `hamilton` database
+  was at `0003` until this slice, so the earlier note that it was at `0004` was wrong and is corrected
+  here
+- Next action: put a real photograph of a real set through the pipeline before trusting the strip with
+  it - one phone photo, one upload through the operator screen, one look at the card and the quote - or,
+  if Sam would rather keep building, the quote card's own remaining detail in Checkpoint 9
+- Snapshot updated: yes
+### AG-0020 — 2026-12-09 04:45 UTC — The repository becomes a deployable single service
+
+- Agent / session: Perplexity Computer (`/root`), continuing the handoff at `2d1e7b9`; repository at
+  `~/workspace/tires`, GitHub CLI authenticated as `sbnem68`
+- Branch / base / HEAD: `main` from `2d1e7b9`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Sam asked for "the making of the project available up to
+  date on t4.up.railway.app" and chose to connect the Railway service to this repository, which
+  authorises packaging the build for that host. No checkpoint scope, no tag, no migration run here
+- Scope claimed: deployment packaging only. Added a root `Dockerfile` (Node 20 build of the frontend,
+  then the FastAPI image serving that bundle), a root `railway.json` naming that Dockerfile and
+  `/api/health`, a `.dockerignore`, and an opt-in static block at the end of `backend/server.py`.
+  Deliberately left alone: models, migrations, routes, tests, seeds, checkpoint behaviour
+- Files changed: added `Dockerfile`, `railway.json`, `.dockerignore`; modified `backend/server.py`
+  (static block, gated on `STATIC_DIR`, no effect when the variable is unset), this file
+- Why the image exists: the preview at `t4.up.railway.app` serves a prebuilt bundle dated 2026-12-06
+  plus an API reporting migration `0002`, and `backend/server.py` mounts no static files, so pointing
+  the service at `backend` alone would delete the site. One image now answers both from one origin,
+  which is also why the frontend needs no `REACT_APP_BACKEND_URL`
+- Commands run: `yarn install --frozen-lockfile` and `CI=true yarn build` in `frontend` (exit 0,
+  `build/static/js/main.52afc1d1.js`); `uvicorn server:app --port 8099` with `STATIC_DIR` set to that
+  build, then `curl` on `/`, `/static/js/main.*.js`, `/toronto`, `/api/health`, `/api/nope`
+- Tests: no pytest run — this sandbox has no Postgres, so the suite cannot start, and the entry says
+  so rather than implying green. What was verified: `server.py` parses and imports (9 routes);
+  `/` and `/toronto` return the built `index.html` (SPA fallback), the hashed JS chunk returns 200,
+  `/api/nope` returns a JSON 404, and `/api/health` returns 503 only because the sample
+  `DATABASE_URL` pointed at nothing. Frontend production build compiles
+- Decisions / approvals: the static block is opt-in so local development and the existing tests are
+  untouched; the container runs `alembic upgrade head && python seed.py` on boot exactly as
+  `backend/railway.json` already did, so the hosted database reaches `0004` on the first deploy; the
+  image does not default `APP_ENV`, so an unset value still fails closed to production behaviour
+- Blockers / risks: the Railway CLI cannot sign in from this sandbox — `auth.railway.com` answers 502
+  to every request, so the device-code approval Sam completes never reaches the CLI. Deployment
+  therefore depends on the service being connected to this repository in the Railway dashboard (root
+  directory `/`, builder from `railway.json`). Two unknowns remain on the host: whether
+  `DATABASE_URL` points at the Supabase pooler on a port psycopg survives, and whether `APP_ENV` is
+  `staging` (it reports staging today). No demo offers are loaded by `python seed.py`, so the preview
+  will show the 28-city directory but no offer cards until a shop's offers exist
+- Next action: Sam connects the service to `sbnem68/tires`, branch `main`, root directory `/`; the
+  first build then runs the migrations and the seed, and `/api/health` should report `0004`
+- Snapshot updated: yes
+### AG-0021 — 2026-12-09 04:45 UTC — The preview opens two cities with demo shops so a driver can test
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020
+- Branch / base / HEAD: `main` from `3a57ab1`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Sam reported "the wizard for drivers i cant test when i go
+  to t4.up.railway.app"; making a walkable preview is what he asked for
+- Scope claimed: the preview's boot data only. The container now runs `scenario_open_city.py` for
+  hamilton and toronto after the seed, on staging and development only, and the built-in demo shops
+  are named for the city they land in. No application code, model, migration or route changed
+- Files changed: `Dockerfile` (boot command), `backend/scenario_open_city.py` (demo shop names),
+  this file
+- Why: the first deploy reached `0004` but `seed.py` writes all 28 cities as `planned` with no shops,
+  so `/api/public/offers` returned an empty list and the wizard ended on "no matching offers".
+  Observed live, after the AG-0020 deploy: `/api/health` `0004`, `main.52afc1d1.js`, locations
+  hamilton `planned`
+- Commands run: `git push origin main`; then, against the live host, repeated `curl` on
+  `/api/public/offers?city=hamilton&need=buy_4_tires&size=225%2F65R17` until the boot scenario had run
+- Tests: no pytest run (no Postgres in this sandbox). Verified live instead: hamilton `launch_status`
+  is `live`, four offers return with `shop_name` "Demo Hamilton Tire South" and three photos each, a
+  photo URL returns 200 `image/jpeg` at 32,627 bytes, `/api/public/locations` now lists hamilton live
+  alongside ottawa and toronto, and the site still serves `main.52afc1d1.js`. A `buy_2_tires` query
+  correctly returns no offers, because the scenario pair is sold as sets of four
+- Decisions / approvals: two cities rather than one, because Sam tests from Toronto; the demo names
+  follow the city so a Toronto walkthrough does not show a Hamilton shop; slugs stay fixed so reruns
+  match rows; the production path still never runs the scenario
+- Blockers / risks: every price, shop and photograph in the preview is invented and flagged demo; the
+  `onboarding` city (ottawa) still only offers interest registration, which is correct behaviour.
+  Toronto is now `live` in the preview database, so it no longer exercises the planned-city path
+- Next action: Sam walks the wizard from the home page, picks Toronto or Hamilton, size `225/65R17`,
+  a set of four, and follows it to a request and a quote
+- Snapshot updated: yes
+### AG-0022 — 2026-12-09 04:45 UTC — Demo shop slugs follow their city
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 and AG-0021
+- Branch / base / HEAD: `main` from `75dbade`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Correcting a defect introduced by AG-0021, found by testing
+  the live host
+- Scope claimed: `backend/scenario_open_city.py` only — the built-in demo pair's slug is rewritten for
+  the city it lands in, alongside its name
+- Files changed: `backend/scenario_open_city.py`, `AGENT_LOG.md` (field restored by AG-0060 from commit
+  `92f53df`; the rest of this entry is untouched)
+- The defect: AG-0021 renamed the demo shops for the city but kept the slug fixed at
+  `demo-hamilton-tire-*`. `add_shops` looks a shop up by slug across the whole table, so the Toronto
+  run found Hamilton's shops and moved them to Toronto instead of creating a second pair. Observed on
+  the live host: `/api/public/offers?city=toronto` returned four offers with the same ids that had
+  just been served for hamilton, and hamilton then returned zero
+- Commands run: `curl` against `/api/public/offers` for both cities, before and after the fix
+- Tests: no pytest run (no Postgres here). Verified live: toronto returned four offers with ids
+  `5e36953f, affeb8b7, 18c9296b, 8e3b83cf` while hamilton returned zero, which is the bug; after this
+  push the boot is expected to restore hamilton from its own slug and create toronto its own pair
+- Decisions / approvals: name and slug move together, because the lookup key is the slug; the
+  hamilton rows currently in toronto carry hamilton slugs, so the next boot returns them to hamilton
+  and renames them back without manual repair
+- Blockers / risks: until the next boot the preview shows toronto's four offers under the hamilton
+  slugs and no hamilton offers; this is transient and self-corrects on deploy
+- Next action: confirm both cities return four offers with distinct ids after the rebuild
+- Snapshot updated: yes
+
+### AG-0023 — 2026-12-09 04:55 UTC — Record that the live preview walkthrough passes, and correct the snapshot
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0020 to AG-0022
+- Branch / base / HEAD: `main` from `92f53df`, ended at this entry's commit (pushed with the work)
+- Checkpoint / authorisation: none claimed. Documentation only: closing the next action AG-0022 left open
+  and bringing the Status Snapshot back in line with the live host
+- Scope claimed: `AGENT_LOG.md` only. No application code, no deployment configuration, no database
+  writes
+- Files changed: `AGENT_LOG.md`
+- Commands run: `git status --short` (clean), `git log --oneline -6` (HEAD `92f53df`),
+  `curl -s https://t4.up.railway.app/api/health` (ok, connected, `0004`, staging),
+  `curl -s ".../api/public/offers?city=hamilton&need=buy_4_tires&size=225%2F65R17"` (four offers, ids
+  `5e36953f, affeb8b7, 18c9296b, 8e3b83cf`, shops `Demo Hamilton Tire North` / `South`),
+  the same call with `city=toronto` (four offers, ids `5c9943c1, 3d9bea39, 07f46b06, a0c7bf2d`, shops
+  `Demo Toronto Tire North` / `South`)
+- Tests: no pytest run (no Postgres in this sandbox; the last full run is still the one the snapshot
+  names from AG-0019). Verified live instead: the two cities now return disjoint offer ids, which closes
+  the slug-collision defect AG-0022 fixed, and the browser walkthrough of AG-0022's next action was
+  completed earlier in this session - home page, `/toronto`, buy four tires, `225/65R17`, best value,
+  under $400, this week; three offer cards rendered with photo strips, `$232`, `$249` and `$396`, each
+  with an "Ask about this offer" button. The contact step was not submitted, so no test lead was written
+- Decisions / approvals: no new approvals. The snapshot is corrected rather than appended to, because it
+  still described the database at `0002` and a deploy that was waiting on Sam; both are now past
+- Blockers / risks: every price, shop and photograph in the preview is invented and flagged demo; a
+  `buy_2_tires` search still returns nothing because the demo pair is sold as sets of four, which a
+  tester can mistake for a fault. There is no staging reset, so demo rows persist in the preview
+  database until the scenario is removed deliberately
+- Next action: Sam walks the wizard himself and reports any wording or layout that reads wrong; the next
+  build slice is the first Checkpoint 9 item, the quote card's own booking detail
+- Snapshot updated: yes
+

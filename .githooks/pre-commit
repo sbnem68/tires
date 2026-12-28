@@ -3,7 +3,8 @@
 #
 # Blocks a commit when:
 #   1. AGENT_LOG.md breaks its own contract (python3 scripts/agent_log_check.py), or
-#   2. build code, tests, migrations or seeds are staged without a matching AGENT_LOG.md entry.
+#   2. build code, tests, migrations or seeds are staged without a matching AGENT_LOG.md entry
+     (or an agent_log/ part, when the entry rolled an archived part forward).
 #
 # Documentation-only commits that do not touch build paths are always allowed.
 # Escape hatch for an intentional exception: SKIP_AGENT_LOG=1 git commit ...
@@ -24,8 +25,8 @@ fi
 
 build_touched=$(printf '%s\n' "${staged}" | grep -E '^(backend/|frontend/src/|frontend/package\.json|tests/|scripts/|\.githooks/)' | grep -v 'scripts/agent_log_check.py' || true)
 
-if [ -n "${build_touched}" ] && ! printf '%s\n' "${staged}" | grep -q '^AGENT_LOG\.md$'; then
-  echo "Commit blocked: build files staged without an AGENT_LOG.md entry."
+if [ -n "${build_touched}" ] && ! printf '%s\n' "${staged}" | grep -qE '^(AGENT_LOG\.md|agent_log/)'; then
+  echo "Commit blocked: build files staged without an AGENT_LOG.md entry (or an agent_log/ part)."
   echo "Staged build paths:"
   printf '%s\n' "${build_touched}" | sed 's/^/  /'
   echo ""
