@@ -116,7 +116,7 @@ def coverage(session: Session, offer: models.ShopOffer) -> dict:
 
 
 def add(session: Session, offer: models.ShopOffer, raw: bytes,
-        caption: Optional[str] = None) -> dict:
+        caption: Optional[str] = None, shop_token: Optional[str] = None) -> dict:
     """Attach one picture to an offer. Refuses a twelfth, and refuses the same picture twice."""
     existing = photos_of(session, offer.id)
     if len(existing) >= MAX_PHOTOS:
@@ -131,7 +131,7 @@ def add(session: Session, offer: models.ShopOffer, raw: bytes,
     )
     session.add(photo)
     session.flush()
-    return {"photo": serialize(photo), "coverage": coverage(session, offer)}
+    return {"photo": serialize(photo, shop_token=shop_token), "coverage": coverage(session, offer)}
 
 
 def remove(session: Session, offer: models.ShopOffer, photo_id: UUID) -> dict:
@@ -178,22 +178,32 @@ def public_url(photo: models.OfferPhoto) -> str:
     return f"/api/public/offers/{photo.offer_id}/photos/{photo.id}"
 
 
-def serialize(photo: models.OfferPhoto) -> dict:
-    """What the driver's browser needs to draw one picture, and nothing about the shop's pipeline."""
+def shop_url(token: str, photo: models.OfferPhoto) -> str:
+    return f"/api/shop/{token}/offers/{photo.offer_id}/photos/{photo.id}"
+
+
+def serialize(photo: models.OfferPhoto, shop_token: Optional[str] = None) -> dict:
+    """What the browser needs to draw one picture.
+
+    Public driver views emit `/api/public/offers/...` (strictly gated on live freshness). Shop views
+    pass `shop_token` so a shop can always see its own uploaded photos on draft, unconfirmed, or
+    paused offers without hitting a 404.
+    """
     return {
         "id": str(photo.id),
-        "url": public_url(photo),
+        "url": shop_url(shop_token, photo) if shop_token else public_url(photo),
         "width": photo.width,
         "height": photo.height,
         "caption": photo.caption,
     }
 
 
-def serialize_many(photos: Iterable[models.OfferPhoto]) -> list[dict]:
-    return [serialize(p) for p in photos]
+def serialize_many(photos: Iterable[models.OfferPhoto], shop_token: Optional[str] = None) -> list[dict]:
+    return [serialize(p, shop_token=shop_token) for p in photos]
 
 
-def photo_strip(session: Session, offer_id: UUID, limit: int = MAX_PHOTOS) -> list[dict]:
+def photo_strip(session: Session, offer_id: UUID, limit: int = MAX_PHOTOS,
+                shop_token: Optional[str] = None) -> list[dict]:
     """The ordered strip for one offer, without loading the bytes."""
     rows = session.scalars(
         select(models.OfferPhoto)
@@ -201,7 +211,7 @@ def photo_strip(session: Session, offer_id: UUID, limit: int = MAX_PHOTOS) -> li
         .order_by(models.OfferPhoto.position)
         .limit(limit)
     ).all()
-    return serialize_many(rows)
+    return serialize_many(rows, shop_token=shop_token)
 
 
 def count_for_offers(session: Session, offer_ids: list[UUID]) -> dict[str, int]:

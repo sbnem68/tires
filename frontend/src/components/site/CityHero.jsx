@@ -32,7 +32,7 @@ const ASKS = [
 ];
 
 /** Live city: the approved hero copy. Only rendered when the city state is live. */
-export const LiveHero = ({ city }) => {
+export const LiveHero = ({ city, activeSize = "" }) => {
   const enter = useEnter();
   const carry = useCarry();
   const { openSelector } = useSite();
@@ -41,16 +41,19 @@ export const LiveHero = ({ city }) => {
     <HeroFrame testId="hero-live" state="live">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
         <motion.div className="lg:col-span-7" {...enter}>
-          <p className="t4t-eyebrow" data-testid="hero-eyebrow">{city.name}, Ontario &middot; all-season, winter &amp; used tires</p>
+          <p className="t4t-eyebrow" data-testid="hero-eyebrow">
+            {city.name}, {city.province_code || "ON"} &middot; {activeSize ? `${activeSize} installed` : "all-season, winter & used tires"}
+          </p>
           <h1 className="mt-4 text-balance text-[2.1rem] font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.4rem]" data-testid="hero-title">
-            Tires Installed in {city.name}
+            {activeSize ? `${activeSize} Tires Installed in ${city.name}` : `Tires Installed in ${city.name}`}
           </h1>
           <p className="mt-4 font-heading text-lg font-semibold text-[hsl(var(--t4t-cta))] sm:text-xl" data-testid="hero-subhead">
             Real all-in prices, confirmed by the shop that fits them.
           </p>
           <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg" data-testid="hero-body">
-            Tell us your vehicle and tire needs. We check with partner shops in {city.name} and come
-            back with one installed price you can accept in a tap.
+            {activeSize
+              ? `Compare verified ${activeSize} pairs and sets from partner shops in ${city.name}, or ask for another option at one clear all-in installed price.`
+              : `Tell us your vehicle and tire needs. We check with partner shops in ${city.name} and come back with one installed price you can accept in a tap.`}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link to={carry("/tire-match")} className="t4t-btn-primary t4t-focus group w-full sm:w-auto" data-testid="primary-cta-hero">

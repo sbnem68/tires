@@ -1000,6 +1000,11 @@ def _shop_row(session: Session, shop: Shop, now: datetime,
         "sells_used_tires": bool(shop.sells_used_tires),
         "nudge_opt_in": bool(shop.nudge_opt_in),
         "install_capacity_per_day": shop.install_capacity_per_day,
+        "offer_slot_limit": int(shop.offer_slot_limit or 4),
+        "referral_fee_set_cents": int(shop.referral_fee_set_cents if shop.referral_fee_set_cents is not None else 3500),
+        "referral_fee_pair_cents": int(shop.referral_fee_pair_cents if shop.referral_fee_pair_cents is not None else 2000),
+        # Whether this shop is inside the founding offer, so the panel can see who pays nothing yet.
+        "founding_partner": bool(shop.founding_partner),
         "active_offers": len(active), "confirmed_this_week": len(fresh),
         "stale_offers": len(active) - len(fresh),
         # What a driver can see, versus what the shop has told us. The gap is the thing to close.
@@ -1061,7 +1066,7 @@ def get_shop(shop_id: UUID, session: Session = Depends(get_session)):
 
 @router.patch("/shops/{shop_id}")
 async def update_shop(shop_id: UUID, request: Request, session: Session = Depends(get_session)):
-    """Update a signed shop's launch controls (capacity, status) and contact details.
+    """Update a signed shop's launch controls (capacity, status), referral fees, and contact details.
 
     Capacity is the gate the public results apply; a shop with none is invisible however many prices it
     has published. Status is the launch switch. Neither publishes an offer: publishing still goes
@@ -1122,12 +1127,136 @@ async def update_shop(shop_id: UUID, request: Request, session: Session = Depend
         shop.sells_used_tires = bool(body.get("sells_used_tires"))
         changed.append("sells_used_tires")
 
+    if "founding_partner" in body:
+        shop.founding_partner = bool(body.get("founding_partner"))
+        changed.append("founding_partner")
+
+    for fee_field, label in (
+        ("referral_fee_set_cents", "Set referral fee"),
+        ("referral_fee_pair_cents", "Pair referral fee"),
+    ):
+        if fee_field in body:
+            try:
+                fee = int(body.get(fee_field))
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail=f"{label} must be whole cents.")
+            if fee < 0 or fee > 50000:
+                raise HTTPException(status_code=422, detail=f"{label} must be between 0 and 50000 cents.")
+            setattr(shop, fee_field, fee)
+            changed.append(fee_field)
+
     if not changed:
-        raise HTTPException(status_code=422,
-                            detail="Send install_capacity_per_day, status, email, phone, address, contact_name or sells_used_tires.")
+        raise HTTPException(
+            status_code=422,
+            detail="Send install_capacity_per_day, status, email, phone, address, contact_name, "
+                   "sells_used_tires, founding_partner, referral_fee_set_cents or "
+                   "referral_fee_pair_cents.",
+        )
     session.commit()
     session.refresh(shop)
     return {"shop": _shop_row(session, shop, datetime.now(timezone.utc)), "changed": changed}
+
+
+@router.get("/cities/{slug}/channel-kit")
+def city_channel_kit(slug: str, session: Session = Depends(get_session)):
+    """Read-only weekly distribution kit built strictly from live, fresh offers in a city.
+
+    Generates compliant single-account Kijiji Automotive Services copy, a Facebook local group/page
+    weekly rack post, exact-size Google Search keyword seeds, and per-shop $0-fee share links.
+    """
+    city = session.scalar(select(City).where(City.slug == slug.lower()))
+    if city is None:
+        raise HTTPException(status_code=404, detail="City not found")
+    q = offers.city_offers_query(city.slug, limit=offers.MAX_CITY_OFFERS)
+    rows = [] if q is None else session.scalars(q).unique().all()
+    serialized = [offers.serialize_city_offer(o) for o in rows]
+    now = datetime.now(timezone.utc)
+    yyyymm = now.strftime("%Y%m")
+    base = (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
+    kijiji_url = f"{base}/{city.slug}?source=kijiji&campaign=t4t-{city.slug}-kijiji-{yyyymm}"
+    facebook_url = f"{base}/{city.slug}?source=facebook&campaign=t4t-{city.slug}-fb-{yyyymm}"
+    google_url = f"{base}/{city.slug}?source=google&campaign=t4t-{city.slug}-gads-{yyyymm}"
+
+    def _fmt(cents: int) -> str:
+        dollars, rem = divmod(int(cents or 0), 100)
+        return f"${dollars:,}" if rem == 0 else f"${dollars:,}.{rem:02d}"
+
+    offer_lines = []
+    sizes = []
+    by_shop: dict[str, dict] = {}
+    for o in serialized:
+        size = o.get("tire_size") or ""
+        if size and size not in sizes:
+            sizes.append(size)
+        cond = "Used" if o["condition"] == "used" else "New"
+        line = f"• {o['package_label']} {size} {o['brand']} ({cond}) — {_fmt(o['price_all_in_cents'])} installed all-in"
+        if o.get("availability_note"):
+            line += f" ({o['availability_note']})"
+        offer_lines.append(line)
+        shop_key = o.get("shop_slug") or o["shop_name"]
+        bucket = by_shop.setdefault(shop_key, {
+            "shop_name": o["shop_name"],
+            "shop_slug": o.get("shop_slug"),
+            "driver_link": f"{base}/{city.slug}/shops/{o.get('shop_slug')}?source=shop_link" if o.get("shop_slug") else "",
+            "lines": [],
+        })
+        bucket["lines"].append(line)
+
+    lowest = min((o["price_all_in_cents"] for o in serialized), default=0)
+    kijiji_title = (
+        f"{city.name} Tires Installed All-In from {_fmt(lowest)} — Weekly Verified Shop Racks"
+        if serialized else f"{city.name} Tires Installed All-In — Local Partner Shops"
+    )
+    kijiji_body = "\n".join([
+        f"Real tires sitting on local {city.name} auto shop racks this week — confirmed by the shop, "
+        "priced all-in (tires + mounting + balancing + disposal + tax).",
+        "",
+        *(offer_lines[:12] or ["No live verified offers in this city yet."]),
+        "",
+        f"See real tread/sidewall photos & ask about a set: {kijiji_url}",
+        "Availability is confirmed directly with the shop before you drive over. No online prepayment.",
+    ])
+    facebook_post = "\n".join([
+        f"{city.name} drivers — this week's verified rack deals at local independent tire shops (all-in installed, tax included):",
+        "",
+        *(offer_lines[:8] or ["No live verified offers in this city yet."]),
+        "",
+        f"Browse photos & request a shop check: {facebook_url}",
+    ])
+    google_keywords = []
+    for sz in sizes[:15]:
+        google_keywords.extend([
+            f"{sz} tires {city.name}",
+            f"{sz} installed {city.name}",
+            f"used {sz} tires {city.name}",
+        ])
+
+    return {
+        "city": {"slug": city.slug, "name": city.name, "launch_status": city.launch_status},
+        "generated_at": now.isoformat(),
+        "live_offer_count": len(serialized),
+        "live_sizes": sizes,
+        "channels": {
+            "kijiji": {"title": kijiji_title, "body": kijiji_body, "url": kijiji_url},
+            "facebook": {"post": facebook_post, "url": facebook_url},
+            "google": {"landing_url": google_url, "keywords": google_keywords},
+        },
+        "shop_kits": [
+            {
+                "shop_name": b["shop_name"],
+                "shop_slug": b["shop_slug"],
+                "driver_link": b["driver_link"],
+                "post": "\n".join([
+                    f"{b['shop_name']} — this week's featured tires installed all-in ({city.name}):",
+                    "",
+                    *b["lines"],
+                    "",
+                    f"Photos & quick request: {b['driver_link']}",
+                ]),
+            }
+            for b in by_shop.values()
+        ],
+    }
 
 
 @router.get("/offers/freshness")

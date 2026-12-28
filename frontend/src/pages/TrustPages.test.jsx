@@ -60,7 +60,9 @@ test("terms page renders both driver and partner shop sections with exact fee te
   await renderAt("/terms");
   expect(container.querySelector('[data-testid="terms-drivers"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="terms-shops"]')).not.toBeNull();
-  expect(container.textContent).toContain("$45 per set of four");
+  expect(container.textContent).toContain("$35 per set of four");
+  expect(container.textContent).toContain("$20 per pair");
+  expect(container.textContent).toContain("first 2 completed installs");
   expect(container.textContent).toContain("$0 listing fee");
 });
 

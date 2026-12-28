@@ -6,7 +6,8 @@ Checkpoint 1: public read-only location API (see public_api.py).
 import logging
 import os
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy import func, inspect, select, text
 from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.cors import CORSMiddleware
@@ -14,6 +15,7 @@ from starlette.middleware.cors import CORSMiddleware
 import email_settings
 import notifications
 import public_address
+import seo
 import settings
 from db import engine, get_session
 from models import Base, City, Install, Lead, MarketGroup, Prospect, ProvinceConfig, Quote, Shop, ShopOffer
@@ -122,6 +124,7 @@ app.include_router(access_router)
 app.include_router(public_router)
 app.include_router(shop_router)
 app.include_router(admin_router)
+app.include_router(seo.router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -238,8 +241,8 @@ def mount_site(target, root: str) -> None:
     index_file = os.path.join(root_abs, "index.html")
 
     @target.get("/{full_path:path}", include_in_schema=False)
-    def serve_site(full_path: str):
-        """Serve a built file when it exists, otherwise let the React router take over."""
+    def serve_site(request: Request, full_path: str):
+        """Serve a built file when it exists, otherwise render route-aware SEO head & hand off to React."""
         if full_path.startswith(("api/", "static/")):
             raise HTTPException(status_code=404, detail="Not found")
         if full_path:
@@ -250,11 +253,21 @@ def mount_site(target, root: str) -> None:
                     media_type=media_type_for(candidate),
                     headers={"Cache-Control": _HTML_CACHE, **_NO_SNIFF},
                 )
-        return FileResponse(
-            index_file,
-            media_type="text/html; charset=utf-8",
-            headers={"Cache-Control": _HTML_CACHE, **_NO_SNIFF},
-        )
+        try:
+            with open(index_file, "r", encoding="utf-8") as fp:
+                raw_html = fp.read()
+            with Session(engine) as session:
+                hydrated = seo.render_html_for_path(session, request.url.path, raw_html)
+            return HTMLResponse(
+                content=hydrated,
+                headers={"Cache-Control": _HTML_CACHE, **_NO_SNIFF},
+            )
+        except Exception:
+            return FileResponse(
+                index_file,
+                media_type="text/html; charset=utf-8",
+                headers={"Cache-Control": _HTML_CACHE, **_NO_SNIFF},
+            )
 
 
 _static_root = os.environ.get("STATIC_DIR", "").strip()

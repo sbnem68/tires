@@ -1,8 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, Camera, CheckCircle2, Copy, Loader2, Lock, Plus, RefreshCw, Smartphone, X } from "lucide-react";
+import {
+  ArrowRight,
+  Camera,
+  CheckCircle2,
+  Copy,
+  ImagePlus,
+  Loader2,
+  Lock,
+  Plus,
+  RefreshCw,
+  Share2,
+  Smartphone,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import { formatPrice } from "@/lib/offers";
+import {
+  appendQuickNote,
+  buildFourSlotBoard,
+  buildShopSharePost,
+  COMMON_RACK_SIZES,
+  estimateShopKeep,
+  formatTireSizeInput,
+  inferBrandTier,
+  POPULAR_BRANDS,
+  QUICK_NOTE_CHIPS,
+} from "@/lib/shopListing";
 import {
   addOffer,
   answerShopRequest,
@@ -18,27 +43,30 @@ import {
 } from "@/lib/shopApi";
 
 /**
- * The shop's own page, opened from the private link we email them (Checkpoint 9).
+ * The shop's own counter tool, opened from the private link we email them.
  *
- * One request answers everything, because the person using it is standing behind a counter on a
- * phone. The only action that matters is the weekly one: "still this price?" A shop can also change
- * a price, attach phone photos from the bay, mark a set sold and reload the next one, or add a size.
- *
- * Nothing here is a booking, an order or a payment: the shop is telling us what it sells, and we
- * show it to drivers only after the operator has published it.
- *
- * This page is the base, not a copy of an email. A shop should be able to open it cold, on any day,
- * and find everything: the prices that need a tap, the ones showing, local driver feelers in its city,
- * the details we hold, and the week's numbers.
+ * Built to feel as fast and familiar as posting on Kijiji or Facebook Marketplace — centered around
+ * 4 featured rack slots (2 pairs + 2 sets of 4), photo-first listing, auto-shop quick chips, and
+ * one-tap weekly confirmation. No login, no booking/checkout promises, and working shop-token photo
+ * thumbnails even on draft or unconfirmed offers.
  */
 
 const STATE_STYLES = {
-  live: "border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]",
-  expiring: "border-amber-400/60 bg-amber-50",
-  unconfirmed: "border-amber-400/60 bg-amber-50",
-  draft: "border-dashed bg-muted",
-  paused: "bg-muted/60",
-  expired: "bg-muted/60",
+  live: "border-[hsl(var(--t4t-cta))]/35 bg-card",
+  expiring: "border-amber-400/70 bg-amber-50/60",
+  unconfirmed: "border-amber-400/70 bg-amber-50/60",
+  draft: "border-dashed border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))]",
+  paused: "border-[hsl(var(--t4t-hairline))] bg-muted/50",
+  expired: "border-[hsl(var(--t4t-hairline))] bg-muted/50",
+};
+
+const STATE_BADGES = {
+  live: { text: "Live", cls: "bg-[hsl(var(--t4t-wash-1))] text-[hsl(var(--t4t-cta))]" },
+  expiring: { text: "Tap to keep live", cls: "bg-amber-100 text-amber-900" },
+  unconfirmed: { text: "Needs weekly tap", cls: "bg-amber-100 text-amber-900" },
+  draft: { text: "Quick check", cls: "bg-secondary text-foreground" },
+  paused: { text: "Paused", cls: "bg-muted text-muted-foreground" },
+  expired: { text: "Expired", cls: "bg-muted text-muted-foreground" },
 };
 
 const PACKAGE_OPTIONS = [
@@ -58,8 +86,6 @@ const TIRE_TYPE_OPTIONS = [
   { value: "performance", label: "Performance" },
   { value: "unknown", label: "Not sure" },
 ];
-
-const COMMON_RACK_SIZES = ["205/55R16", "215/55R17", "225/65R17", "235/60R18"];
 
 function useLocalPhotoPreviews(files) {
   const [previews, setPreviews] = useState([]);
@@ -124,7 +150,7 @@ function PendingRequestCard({ item, busy, onAnswer }) {
               key={w.key}
               type="button"
               onClick={() => setWindowKey((cur) => (cur === w.key ? "" : w.key))}
-              className={`t4t-focus min-h-[34px] rounded-lg border px-2.5 text-xs font-medium ${
+              className={`t4t-focus min-h-[36px] rounded-lg border px-2.5 text-xs font-medium ${
                 windowKey === w.key
                   ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] text-[hsl(var(--t4t-cta))]"
                   : "bg-card text-foreground"
@@ -200,6 +226,147 @@ function PendingRequestCard({ item, busy, onAnswer }) {
   );
 }
 
+/**
+ * 4-Slot Visual Rack Board (2 Pairs + 2 Sets of 4).
+ * Lets counter staff see all 4 featured offers at a glance and tap any empty slot to post in ~30 sec.
+ */
+function FourSlotRackBoard({ offers, capacity, onSelectEmptySlot, onFocusOffer }) {
+  const { pairSlots, setSlots } = useMemo(
+    () => buildFourSlotBoard(offers, capacity),
+    [offers, capacity],
+  );
+  const perCap = capacity?.per_package_cap || 2;
+  const totalSlots = capacity?.limit || 4;
+  const usedSlots = capacity?.used ?? offers.filter((o) => ["live", "expiring", "unconfirmed", "draft"].includes(o.state)).length;
+
+  const renderSlot = (slot) => {
+    const item = slot.offer;
+    if (!item) {
+      const pkgLeft = capacity?.packages?.[slot.packageType]?.left;
+      const canPostSlot = !capacity?.full && (pkgLeft === undefined || pkgLeft > 0);
+      if (!canPostSlot) {
+        return (
+          <div
+            key={slot.key}
+            className="flex min-h-[112px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[hsl(var(--t4t-hairline))] bg-card/60 p-3.5 text-center text-xs text-muted-foreground"
+            data-testid={`shop-rack-locked-${slot.key}`}
+          >
+            <span className="font-semibold text-foreground">{slot.slotLabel}</span>
+            <span>Listing cap reached — pause a sold set to swap in a new one</span>
+          </div>
+        );
+      }
+      return (
+        <button
+          key={slot.key}
+          type="button"
+          onClick={() => onSelectEmptySlot(slot.packageType)}
+          className="t4t-focus flex min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]/50 p-3.5 text-center transition-colors hover:border-[hsl(var(--t4t-cta))] hover:bg-[hsl(var(--t4t-wash-1))]"
+          data-testid={`shop-rack-empty-${slot.key}`}
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[hsl(var(--t4t-cta))] text-white">
+            <Plus className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="text-sm font-semibold text-foreground">Post {slot.slotLabel}</span>
+          <span className="text-[11px] text-muted-foreground">Snap photos + all-in price</span>
+        </button>
+      );
+    }
+
+    const cover = item.photos?.[0];
+    const badge = STATE_BADGES[item.state] || STATE_BADGES.live;
+    return (
+      <button
+        key={slot.key}
+        type="button"
+        onClick={() => onFocusOffer(item.id)}
+        className="t4t-focus flex min-h-[112px] items-center gap-3 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-3 text-left transition-colors hover:border-[hsl(var(--t4t-cta))]/60"
+        data-testid={`shop-rack-filled-${slot.key}`}
+      >
+        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border bg-[hsl(var(--t4t-surface-2))]">
+          {cover ? (
+            <img
+              src={cover.url}
+              alt={`${item.brand} ${item.tire_size}`}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center text-muted-foreground">
+              <Camera className="h-5 w-5" aria-hidden="true" />
+              <span className="mt-0.5 text-[10px] font-medium">No photo</span>
+            </div>
+          )}
+          {item.photos?.length > 1 && (
+            <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+              {item.photos.length}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
+              {badge.text}
+            </span>
+            {item.condition === "used" && (
+              <span className="rounded-full bg-[hsl(var(--t4t-surface-2))] px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                Used
+              </span>
+            )}
+          </div>
+          <p className="t4t-price mt-1 truncate text-sm font-bold text-foreground">
+            {item.tire_size || "Size"} · {item.brand}
+          </p>
+          <p className="t4t-price mt-0.5 text-base font-bold text-[hsl(var(--t4t-cta))]">
+            {formatPrice(item.price_all_in_cents)}{" "}
+            <span className="text-[11px] font-normal text-muted-foreground">all in</span>
+          </p>
+        </div>
+      </button>
+    );
+  };
+
+  return (
+    <section
+      className="mt-5 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4"
+      aria-labelledby="shop-rack-board-heading"
+      data-testid="shop-rack-board"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 id="shop-rack-board-heading" className="font-heading text-base font-bold text-foreground">
+            Your {totalSlots} featured rack slots
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {perCap} pairs + {perCap} sets of 4 — post once like Kijiji or Marketplace, tap once a week.
+          </p>
+        </div>
+        <span className="t4t-price rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-2.5 py-0.5 text-xs font-semibold text-foreground">
+          {Math.min(usedSlots, totalSlots)} / {totalSlots} filled
+        </span>
+      </div>
+
+      <div className="mt-3 space-y-3">
+        <div>
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            Sets of 4 ({setSlots.filter((s) => s.offer).length}/{setSlots.length})
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {setSlots.slice(0, Math.max(perCap, 2)).map(renderSlot)}
+          </div>
+        </div>
+        <div>
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            Pairs — 2 tires ({pairSlots.filter((s) => s.offer).length}/{pairSlots.length})
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {pairSlots.slice(0, Math.max(perCap, 2)).map(renderSlot)}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, onDeletePhoto }) {
   const [price, setPrice] = useState("");
   const [showPrice, setShowPrice] = useState(false);
@@ -211,30 +378,49 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
     offer.state === "unconfirmed" ||
     offer.state === "expired";
   const photos = offer.photos || [];
+  const badge = STATE_BADGES[offer.state] || STATE_BADGES.live;
 
   return (
     <article
-      className={`rounded-2xl border p-4 ${STATE_STYLES[offer.state] || "bg-card"}`}
+      id={`offer-${offer.id}`}
+      className={`rounded-2xl border p-4 shadow-[var(--t4t-shadow-card)] ${STATE_STYLES[offer.state] || "bg-card"}`}
       data-testid={`shop-offer-${offer.id}`}
       data-state={offer.state}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-base font-semibold leading-snug" data-testid={`shop-offer-title-${offer.id}`}>
-            <span>{offer.package_label} · {offer.tire_size || "size on request"}</span>
-            {offer.condition === "used" && (
-              <span
-                className="rounded-full border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[hsl(var(--t4t-slate))]"
-                data-testid={`shop-offer-used-${offer.id}`}
-              >
-                Used
+        <div className="flex min-w-0 items-start gap-3">
+          {photos.length > 0 && (
+            <img
+              src={photos[0].url}
+              alt={`${offer.brand} ${offer.tire_size}`}
+              className="h-16 w-16 shrink-0 rounded-xl border object-cover"
+            />
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}>
+                {badge.text}
               </span>
+              {offer.condition === "used" && (
+                <span
+                  className="rounded-full border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[hsl(var(--t4t-slate))]"
+                  data-testid={`shop-offer-used-${offer.id}`}
+                >
+                  Used
+                </span>
+              )}
+            </div>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-base font-semibold leading-snug" data-testid={`shop-offer-title-${offer.id}`}>
+              <span>{offer.package_label} · {offer.tire_size || "size on request"}</span>
+            </p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {offer.brand} · {offer.condition === "used" ? "used" : "new"} ·{" "}
+              {offer.tire_type === "unknown" ? "type not set" : offer.tire_type.replace(/_/g, " ")}
+            </p>
+            {offer.availability_note && (
+              <p className="mt-1 text-xs text-foreground">{offer.availability_note}</p>
             )}
-          </p>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {offer.brand} · {offer.condition === "used" ? "used" : "new"} ·{" "}
-            {offer.tire_type === "unknown" ? "type not set" : offer.tire_type.replace(/_/g, " ")}
-          </p>
+          </div>
         </div>
         <p className="shrink-0 text-right text-lg font-bold tabular-nums leading-tight" data-testid={`shop-offer-price-${offer.id}`}>
           {formatPrice(offer.price_all_in_cents)}
@@ -242,19 +428,24 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
         </p>
       </div>
 
-      <p className="mt-2 text-xs font-medium" data-testid={`shop-offer-state-${offer.id}`}>
+      <p className="mt-2 text-xs font-medium text-muted-foreground" data-testid={`shop-offer-state-${offer.id}`}>
         {offer.state_label}
       </p>
 
       {photos.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2.5" data-testid={`shop-offer-photos-${offer.id}`}>
-          {photos.map((photo) => (
+          {photos.map((photo, idx) => (
             <div key={photo.id} className="relative">
               <img
                 src={photo.url}
                 alt={`${offer.brand} ${offer.tire_size}`}
                 className="h-16 w-16 rounded-xl border object-cover"
               />
+              {idx === 0 && (
+                <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-[9px] font-semibold text-white">
+                  Cover
+                </span>
+              )}
               {onDeletePhoto && (
                 <button
                   type="button"
@@ -399,18 +590,6 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
   );
 }
 
-/**
- * The four lines we hold about the shop, editable where they matter.
- *
- * Two of them decide whether a driver can see anything at all: with no address the listing cannot
- * go live, and with no installs-a-day figure every price is hidden. Before this, the page said so
- * and the fix lived one screen away, behind a banner, in a wizard with four beats. A shop standing
- * behind a counter does not walk four beats to correct one number.
- *
- * Closed when nothing is missing, so the weekly page stays about prices. Open, and saying which
- * line is the reason, when something is - that is the one case where a shop needs a form more than
- * it needs a list.
- */
 const DETAIL_FIELDS = [
   { key: "email", label: "The email for the one message a week", type: "email", placeholder: "shop@example.com" },
   { key: "address", label: "Address a driver is sent to", type: "text", placeholder: "123 Main St W" },
@@ -427,9 +606,6 @@ function missingLine(profile) {
   if (!profile.has_address) {
     return "The address a driver is sent to is blank, and that is the line keeping your listing off the site. One line fixes it.";
   }
-  // A phone number is worth having and is not a gate: requests reach the shop through us. A blank one
-  // stays editable under "Check or change" and is never the reason the form opens - the same rule the
-  // nudges follow, that a screen does not ask about a non-problem.
   if (!profile.has_email) return "There is no email on file, so the one message a week has nowhere to go.";
   return "";
 }
@@ -445,8 +621,6 @@ const fieldsFrom = (profile) => (profile ? {
 
 function DetailsCard({ token, profile, onSaved }) {
   const line = missingLine(profile);
-  // Open from the first render when a line is the reason nothing shows: that is the visit where the
-  // shop needs the form, not the list.
   const [open, setOpen] = useState(Boolean(line));
   const [form, setForm] = useState(() => fieldsFrom(profile));
   const [busy, setBusy] = useState(false);
@@ -468,8 +642,6 @@ function DetailsCard({ token, profile, onSaved }) {
     setBusy(true);
     setProblem("");
     try {
-      // Only what differs is sent: the rest keeps what we already had, so a shop correcting one
-      // line never rewrites the others with a stale copy of the page.
       const edits = {};
       DETAIL_FIELDS.forEach(({ key }) => {
         const before = key === "capacity" ? profile?.capacity ?? "" : profile?.[key] || "";
@@ -487,8 +659,6 @@ function DetailsCard({ token, profile, onSaved }) {
         return;
       }
       const result = await saveProfile(token, edits);
-      // The page reloads to show the new state, which unmounts this card - so the confirmation is
-      // handed to the page's own notice rather than kept here where it would be thrown away.
       onSaved(result?.visibility?.showing === false && result.visibility.reason
         ? `Saved. ${result.visibility.reason}`
         : "Saved. This is what we hold about your shop.");
@@ -572,12 +742,17 @@ function DetailsCard({ token, profile, onSaved }) {
           </div>
         </form>
       )}
-
     </section>
   );
 }
 
-function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
+/**
+ * Marketplace-style Photo-First Offer Composer.
+ * Designed for a busy counter phone: photos at the top (like Kijiji / FB Marketplace),
+ * 1-tap Pair/Set & Used/New & Season pills, auto-formatted tire sizes, quick brand & tread chips,
+ * auto brand-tier inference, and instant "what you keep" counter math.
+ */
+function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     package_type: "set_of_4",
@@ -589,6 +764,7 @@ function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
     price_all_in: "",
     availability_note: "",
   });
+  const [tierManual, setTierManual] = useState(false);
   const [photos, setPhotos] = useState([]);
   const photoPreviews = useLocalPhotoPreviews(photos);
   const [busy, setBusy] = useState(false);
@@ -608,7 +784,15 @@ function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
     }));
   }, [prefill]);
 
-  const set = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  const set = (field, value) => {
+    setForm((current) => {
+      const next = { ...current, [field]: value };
+      if (field === "brand" && !tierManual) {
+        next.brand_tier = inferBrandTier(value);
+      }
+      return next;
+    });
+  };
 
   const addSelectedPhotos = (fileList) => {
     const incoming = Array.from(fileList || []);
@@ -620,13 +804,26 @@ function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
     setPhotos((current) => current.filter((_, i) => i !== index));
   };
 
+  const keepMath = useMemo(
+    () => estimateShopKeep(form.price_all_in, form.package_type, terms),
+    [form.price_all_in, form.package_type, terms],
+  );
+
+  const noteChips = QUICK_NOTE_CHIPS[form.condition === "used" ? "used" : "new"] || QUICK_NOTE_CHIPS.new;
+
   const submit = async (event) => {
     event.preventDefault();
     setBusy(true);
     setProblem("");
     setAdded("");
     try {
-      const result = await addOffer(token, form);
+      const formattedSize = formatTireSizeInput(form.tire_size);
+      const payload = {
+        ...form,
+        tire_size: formattedSize,
+        brand_tier: tierManual ? form.brand_tier : inferBrandTier(form.brand),
+      };
+      const result = await addOffer(token, payload);
       let uploaded = 0;
       const offerId = result?.offer?.id;
       if (offerId && photos.length > 0) {
@@ -648,6 +845,7 @@ function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
         );
       }
       setAdded(parts.join(" "));
+      setTierManual(false);
       setForm((current) => ({ ...current, tire_size: "", brand: "", price_all_in: "", availability_note: "" }));
       onAdded?.();
     } catch (error) {
@@ -658,7 +856,6 @@ function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
   };
 
   if (capacity?.full) {
-    // No form and no dead button: the shop is at its listing, and the next step is a reply, not a page.
     return (
       <p className="rounded-2xl border border-dashed bg-muted/40 p-4 text-sm" data-testid="shop-add-full">
         {capacity.upsell}
@@ -671,16 +868,18 @@ function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="t4t-focus flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[hsl(var(--t4t-cta))]/50 bg-[hsl(var(--t4t-wash-1))]/60 px-4 py-3 text-left sm:w-auto sm:justify-start"
+        className="t4t-focus flex min-h-[58px] w-full items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-[hsl(var(--t4t-cta))]/50 bg-[hsl(var(--t4t-wash-1))]/60 px-4 py-3 text-left sm:w-auto sm:justify-start"
         data-testid="shop-add-open"
       >
-        <span className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--t4t-cta))] text-white">
+        <span className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--t4t-cta))] text-white">
             <Plus className="h-5 w-5" aria-hidden="true" />
           </span>
           <span>
-            <span className="block text-sm font-semibold text-foreground">Add a size you stock</span>
-            <span className="block text-xs text-muted-foreground">Snap a rack photo + all-in price in ~30 sec</span>
+            <span className="block text-sm font-semibold text-foreground">Post a pair or set from your rack</span>
+            <span className="block text-xs text-muted-foreground">
+              Snap photos + all-in price in ~30 sec — like Kijiji or Marketplace, without re-posting daily
+            </span>
           </span>
         </span>
       </button>
@@ -688,31 +887,204 @@ function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border bg-card p-4 sm:p-5" data-testid="shop-add-form">
-      <h2 className="font-heading text-lg font-semibold">
-        {prefill?.mode === "reload" ? "Reload this slot with the next pair or set" : "Add a size you stock"}
-      </h2>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        All-in means tires, mounting, balancing, disposal and taxes — the one price a driver sees.
-        Post once and it presents fresh daily until it sells.
-      </p>
+    <form
+      onSubmit={submit}
+      className="rounded-2xl border border-[hsl(var(--t4t-cta))]/35 bg-card p-4 shadow-[var(--t4t-shadow-card)] sm:p-5"
+      data-testid="shop-add-form"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-lg font-bold">
+            {prefill?.mode === "reload" ? "Reload this rack slot" : "Post a pair or set"}
+          </h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            Snap photos, tap the basics, drop one all-in installed price (tires + mount + balance + disposal + tax).
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          aria-label="Close listing form"
+          className="t4t-focus flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
 
-      <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
+      {/* 1. PHOTO-FIRST DROPZONE (Kijiji / Facebook Marketplace familiarity) */}
+      <div className="mt-4 rounded-2xl border-2 border-dashed border-[hsl(var(--t4t-cta))]/45 bg-[hsl(var(--t4t-wash-1))]/60 p-3.5">
+        <label
+          htmlFor="add-photos"
+          className="t4t-focus flex min-h-[60px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3 text-center"
+        >
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+            <ImagePlus className="h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+            {photos.length > 0 ? `Add more rack photos (${photos.length}/11)` : "Tap to snap or pick tire photos"}
+          </span>
+          <span className="text-[11px] text-muted-foreground">
+            3–6 photos sell fastest: tread depth, sidewall size, and full set · GPS stripped automatically
+          </span>
+        </label>
+        <input
+          id="add-photos"
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={(event) => {
+            addSelectedPhotos(event.target.files);
+            event.target.value = "";
+          }}
+          className="sr-only"
+          data-testid="shop-add-photos"
+        />
+        {photos.length > 0 && (
+          <div className="mt-2.5">
+            <p className="text-xs font-semibold text-[hsl(var(--t4t-cta))]">
+              {photos.length} {photos.length === 1 ? "photo" : "photos"} ready — photo #1 is your cover.
+            </p>
+            {photoPreviews.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {photoPreviews.map((item, idx) => (
+                  <div key={`${item.name}-${idx}`} className="relative">
+                    <img
+                      src={item.url}
+                      alt={item.name}
+                      className="h-16 w-16 rounded-xl border object-cover"
+                    />
+                    {idx === 0 && (
+                      <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 py-0.5 text-[9px] font-semibold text-white">
+                        Cover
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Remove selected photo"
+                      onClick={() => removeSelectedPhoto(idx)}
+                      className="t4t-focus absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-foreground shadow-sm"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 2. FAST MARKETPLACE PILLS: PAIR/SET + NEW/USED */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor="add-package" className="mb-1 block text-xs font-semibold">Package</label>
-          <select id="add-package" value={form.package_type} onChange={(event) => set("package_type", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
+          <span className="mb-1.5 block text-xs font-semibold">What are you listing?</span>
+          <div className="grid grid-cols-2 gap-2">
             {PACKAGE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => set("package_type", option.value)}
+                className={`t4t-focus min-h-[44px] rounded-xl border px-3 text-sm font-semibold transition-colors ${
+                  form.package_type === option.value
+                    ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-cta))] text-white"
+                    : "border-[hsl(var(--t4t-hairline))] bg-background text-foreground"
+                }`}
+                data-testid={`shop-add-pkg-pill-${option.value}`}
+              >
+                {option.label}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
+
         <div>
-          <label htmlFor="add-size" className="mb-1 block text-xs font-semibold">Tire size</label>
-          <input id="add-size" autoCapitalize="characters" value={form.tire_size} onChange={(event) => set("tire_size", event.target.value)} placeholder="205/55R16" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-size" />
+          <label htmlFor="add-condition" className="mb-1.5 block text-xs font-semibold">New or used</label>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { value: "new", label: "New" },
+              { value: "used", label: "Used" },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => set("condition", option.value)}
+                className={`t4t-focus min-h-[44px] rounded-xl border px-3 text-sm font-semibold transition-colors ${
+                  form.condition === option.value
+                    ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-cta))] text-white"
+                    : "border-[hsl(var(--t4t-hairline))] bg-background text-foreground"
+                }`}
+                data-testid={`shop-add-cond-pill-${option.value}`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <select
+            id="add-condition"
+            data-testid="shop-add-condition"
+            value={form.condition}
+            onChange={(event) => set("condition", event.target.value)}
+            className="sr-only"
+            aria-label="New or used"
+          >
+            <option value="new">New (default)</option>
+            <option value="used">Used</option>
+          </select>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground" data-testid="shop-add-condition-help">
+            Mark Used to list extra used sets you stock — drivers who include used tires in search will see them.
+          </p>
         </div>
+      </div>
+
+      {/* 3. SEASON / TIRE TYPE PILLS */}
+      <div className="mt-3.5">
+        <span className="mb-1.5 block text-xs font-semibold">Season / tire type</span>
+        <div className="flex flex-wrap gap-1.5">
+          {TIRE_TYPE_OPTIONS.filter((o) => o.value !== "unknown").map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => set("tire_type", option.value)}
+              className={`t4t-focus min-h-[40px] rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
+                form.tire_type === option.value
+                  ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] text-[hsl(var(--t4t-cta))]"
+                  : "border-[hsl(var(--t4t-hairline))] bg-background text-foreground"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 4. SIZE, BRAND, PRICE */}
+      <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-muted-foreground">Common sizes:</span>
+          <label htmlFor="add-size" className="mb-1 block text-xs font-semibold">
+            Tire size <span className="font-normal text-muted-foreground">(type 2055516 or tap below)</span>
+          </label>
+          <input
+            id="add-size"
+            autoCapitalize="characters"
+            value={form.tire_size}
+            onChange={(event) => set("tire_size", event.target.value)}
+            onBlur={() => {
+              if (form.tire_size.trim()) set("tire_size", formatTireSizeInput(form.tire_size));
+            }}
+            placeholder="205/55R16"
+            className="t4t-focus t4t-price min-h-12 w-full rounded-xl border bg-background px-3.5 text-base font-semibold"
+            data-testid="shop-add-size"
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {(localDemand?.sizes || []).slice(0, 3).map((item) => (
+              <button
+                key={`dem-${item.tire_size}`}
+                type="button"
+                onClick={() => set("tire_size", item.tire_size)}
+                className="t4t-focus t4t-price inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))] px-2.5 text-xs font-semibold text-[hsl(var(--t4t-cta))]"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {item.tire_size} ({item.asked})
+              </button>
+            ))}
             {COMMON_RACK_SIZES.map((sz) => (
               <button
                 key={sz}
@@ -729,110 +1101,115 @@ function AddOfferForm({ token, canAdd, capacity, prefill, onAdded }) {
             ))}
           </div>
         </div>
-        <div>
+
+        <div className="sm:col-span-2">
           <label htmlFor="add-brand" className="mb-1 block text-xs font-semibold">Brand</label>
-          <input id="add-brand" value={form.brand} onChange={(event) => set("brand", event.target.value)} placeholder="Michelin" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-brand" />
+          <input
+            id="add-brand"
+            value={form.brand}
+            onChange={(event) => set("brand", event.target.value)}
+            placeholder="Michelin, Bridgestone, Toyo…"
+            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3.5 text-base"
+            data-testid="shop-add-brand"
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {POPULAR_BRANDS.slice(0, 8).map((brand) => (
+              <button
+                key={brand}
+                type="button"
+                onClick={() => set("brand", brand)}
+                className={`t4t-focus inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-xs font-medium ${
+                  form.brand.trim().toLowerCase() === brand.toLowerCase()
+                    ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] font-semibold text-[hsl(var(--t4t-cta))]"
+                    : "border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] text-foreground"
+                }`}
+              >
+                {brand}
+              </button>
+            ))}
+          </div>
         </div>
+
         <div>
-          <label htmlFor="add-price" className="mb-1 block text-xs font-semibold">All-in price</label>
-          <input id="add-price" inputMode="decimal" value={form.price_all_in} onChange={(event) => set("price_all_in", event.target.value)} placeholder="$680.00" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" data-testid="shop-add-price" />
+          <label htmlFor="add-price" className="mb-1 block text-xs font-semibold">
+            All-in installed price ($)
+          </label>
+          <input
+            id="add-price"
+            inputMode="decimal"
+            value={form.price_all_in}
+            onChange={(event) => set("price_all_in", event.target.value)}
+            placeholder={form.package_type === "pair" ? "240" : "480"}
+            className="t4t-focus t4t-price min-h-12 w-full rounded-xl border bg-background px-3.5 text-lg font-bold"
+            data-testid="shop-add-price"
+          />
+          {keepMath && (
+            <p
+              className="mt-1.5 rounded-lg bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1.5 text-xs font-medium text-foreground"
+              data-testid="shop-add-keep-math"
+            >
+              Driver pays you <strong>{formatPrice(keepMath.grossCents)}</strong> at install · Fee{" "}
+              <strong>{formatPrice(keepMath.feeCents)}</strong> only if installed &rarr;{" "}
+              <strong className="text-[hsl(var(--t4t-cta))]">You keep {formatPrice(keepMath.keepCents)}</strong>
+            </p>
+          )}
         </div>
+
         <div>
-          <label htmlFor="add-tier" className="mb-1 block text-xs font-semibold">Brand type</label>
-          <select id="add-tier" value={form.brand_tier} onChange={(event) => set("brand_tier", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
+          <label htmlFor="add-note" className="mb-1 block text-xs font-semibold">
+            Tread / rim note <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <input
+            id="add-note"
+            value={form.availability_note}
+            onChange={(event) => set("availability_note", event.target.value)}
+            placeholder={form.condition === "used" ? 'e.g. 8/32" tread, matched set' : "e.g. In stock, same-day mount"}
+            className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3.5 text-sm"
+          />
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {noteChips.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => set("availability_note", appendQuickNote(form.availability_note, chip))}
+                className="t4t-focus rounded-md border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-2 py-1 text-[11px] font-medium text-foreground hover:border-[hsl(var(--t4t-cta))]"
+              >
+                + {chip}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <details className="mt-3 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3 py-2 text-xs">
+        <summary className="cursor-pointer font-medium text-muted-foreground">
+          Brand tier (auto-set to {form.brand_tier === "well_known" ? "Well-known" : "Lesser-known"})
+        </summary>
+        <div className="mt-2">
+          <select
+            id="add-tier"
+            value={form.brand_tier}
+            onChange={(event) => {
+              setTierManual(true);
+              set("brand_tier", event.target.value);
+            }}
+            className="t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm"
+          >
             {TIER_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>
         </div>
-        <div>
-          <label htmlFor="add-type" className="mb-1 block text-xs font-semibold">Tire type</label>
-          <select id="add-type" value={form.tire_type} onChange={(event) => set("tire_type", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
-            {TIRE_TYPE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="add-condition" className="mb-1 block text-xs font-semibold">New or used</label>
-          <select id="add-condition" data-testid="shop-add-condition" value={form.condition} onChange={(event) => set("condition", event.target.value)} className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base">
-            <option value="new">New (default)</option>
-            <option value="used">Used</option>
-          </select>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground" data-testid="shop-add-condition-help">
-            Mark Used to list extra used sets you stock — drivers who include used tires in search will see them.
-          </p>
-        </div>
-        <div>
-          <label htmlFor="add-note" className="mb-1 block text-xs font-semibold">Note for drivers (optional)</label>
-          <input id="add-note" value={form.availability_note} onChange={(event) => set("availability_note", event.target.value)} placeholder="e.g. 9/32 tread, ready for mount" className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base" />
-        </div>
-        <div className="sm:col-span-2">
-          <div className="rounded-xl border border-dashed border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]/60 p-3">
-            <label
-              htmlFor="add-photos"
-              className="t4t-focus flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-2.5 text-sm font-semibold text-foreground"
-            >
-              <Camera className="h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-              <span>
-                {photos.length > 0 ? `Add more bay photos (${photos.length}/11)` : "Snap or pick tire photos (optional)"}
-              </span>
-            </label>
-            <input
-              id="add-photos"
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={(event) => {
-                addSelectedPhotos(event.target.files);
-                event.target.value = "";
-              }}
-              className="sr-only"
-              data-testid="shop-add-photos"
-            />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Auto-resized and EXIF/GPS metadata stripped before drivers see them.
-            </p>
-            {photos.length > 0 && (
-              <div className="mt-2">
-                <p className="text-xs font-medium text-[hsl(var(--t4t-cta))]">
-                  {photos.length} {photos.length === 1 ? "photo" : "photos"} ready to upload.
-                </p>
-                {photoPreviews.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {photoPreviews.map((item, idx) => (
-                      <div key={`${item.name}-${idx}`} className="relative">
-                        <img
-                          src={item.url}
-                          alt={item.name}
-                          className="h-16 w-16 rounded-lg border object-cover"
-                        />
-                        <button
-                          type="button"
-                          aria-label="Remove selected photo"
-                          onClick={() => removeSelectedPhoto(idx)}
-                          className="t4t-focus absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-foreground shadow-sm"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      </details>
 
       {problem && (
         <p className="mt-3 text-sm font-medium text-red-600" role="alert" data-testid="shop-add-problem">{problem}</p>
       )}
-      {added && <p className="mt-3 text-sm font-medium" data-testid="shop-add-added">{added}</p>}
+      {added && <p className="mt-3 text-sm font-medium text-[hsl(var(--t4t-cta))]" data-testid="shop-add-added">{added}</p>}
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <button type="submit" disabled={busy} className="t4t-btn-primary t4t-focus min-h-12 px-5 text-sm font-semibold disabled:opacity-60" data-testid="shop-add-submit">
-          {busy ? "Sending…" : "Send to us"}
+          {busy ? "Posting…" : "Post this offer"}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="t4t-focus min-h-12 rounded-xl border bg-card px-4 text-sm font-medium">
           Close
@@ -998,14 +1375,24 @@ export default function ShopPage() {
   const offers = view?.offers || [];
   const pendingRequests = view?.pending_requests || [];
   const needing = offers.filter((offer) => offer.needs_confirmation);
-  const live = offers.filter((offer) => !offer.needs_confirmation && (offer.state === "live"));
+  const live = offers.filter((offer) => !offer.needs_confirmation && offer.state === "live");
   const rest = offers.filter((offer) => !needing.includes(offer) && !live.includes(offer));
+  const hasBlockingMissingDetail = Boolean(missingLine(view?.profile));
 
-  const openAddForm = () => {
-    setAddPrefill({ key: Date.now(), mode: "add" });
+  const openAddForm = (packageType) => {
+    setAddPrefill({
+      key: Date.now(),
+      mode: "add",
+      ...(packageType ? { package_type: packageType } : {}),
+    });
     setTimeout(() => {
       addSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
     }, 60);
+  };
+
+  const focusOfferCard = (offerId) => {
+    if (typeof document === "undefined") return;
+    document.getElementById(`offer-${offerId}`)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   };
 
   const copyPortalLink = () => {
@@ -1015,6 +1402,19 @@ export default function ShopPage() {
       navigator.clipboard.writeText(url).catch(() => {});
     }
     setNotice("Copied your private counter link — bookmark or text it to whoever handles tires.");
+  };
+
+  const copySharePost = () => {
+    const text = buildShopSharePost({
+      shopName: shop?.name,
+      city: shop?.city,
+      offers,
+      driverLink: view?.driver_link || "",
+    });
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    setNotice("Copied a ready-to-paste Facebook / Kijiji / Google post with your $0-fee customer link.");
   };
 
   return (
@@ -1028,12 +1428,12 @@ export default function ShopPage() {
           {!loading && view && !capacity?.full && (
             <button
               type="button"
-              onClick={openAddForm}
+              onClick={() => openAddForm()}
               className="t4t-focus inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))] px-3 text-xs font-semibold text-[hsl(var(--t4t-cta))] sm:text-sm"
               data-testid="shop-header-add"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add set
+              Post offer
             </button>
           )}
         </div>
@@ -1051,28 +1451,22 @@ export default function ShopPage() {
 
         {!loading && view && (
           <>
-            <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl" data-testid="shop-heading">
-              {shop.name}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground" data-testid="shop-city">
-              {shop.city} · prices stay live for {summary.window_days} days after each tap
-            </p>
-
-            <div
-              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3.5 py-2.5 text-xs"
-              data-testid="shop-counter-handoff"
-            >
-              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <Smartphone className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                No login needed — bookmark on the shop phone or counter tablet.
-              </span>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl" data-testid="shop-heading">
+                  {shop.name}
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground" data-testid="shop-city">
+                  {shop.city} · prices stay live for {summary.window_days} days after each tap
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={copyPortalLink}
-                className="t4t-focus inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs font-semibold text-foreground"
+                className="t4t-focus inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border bg-card px-3 text-xs font-semibold text-foreground"
                 data-testid="shop-copy-portal-link"
               >
-                <Copy className="h-3.5 w-3.5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                <Smartphone className="h-3.5 w-3.5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                 Copy link for counter
               </button>
             </div>
@@ -1091,6 +1485,12 @@ export default function ShopPage() {
               </Link>
             )}
 
+            {notice && (
+              <p className="mt-4 rounded-xl border border-[hsl(var(--t4t-cta))]/35 bg-[hsl(var(--t4t-wash-1))] p-3 text-sm font-medium" role="status" data-testid="shop-notice">
+                {notice}
+              </p>
+            )}
+
             <section className="mt-4 rounded-2xl border bg-card p-4" data-testid="shop-summary">
               <p className="text-sm">
                 <strong data-testid="shop-summary-live">
@@ -1106,12 +1506,8 @@ export default function ShopPage() {
                   </>
                 )}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Prices stay up for {summary.window_days} days from the last confirmation. Confirming is
-                one tap, and it is the only thing that keeps a price on the site.
-              </p>
               {week && (
-                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-week">
+                <p className="mt-1.5 text-xs text-muted-foreground" data-testid="shop-week">
                   Last {week.days} days: we sent you {week.asked}{" "}
                   {week.asked === 1 ? "request" : "requests"}, you answered {week.answered}
                   {week.open > 0 ? `, ${week.open} still waiting` : ""}.
@@ -1127,28 +1523,32 @@ export default function ShopPage() {
                 </div>
               )}
               {view.visibility && view.visibility.showing && summary.live > 0 && (
-                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-visibility">
+                <p className="mt-1.5 text-xs text-muted-foreground" data-testid="shop-visibility">
                   {view.visibility.went_live_at
                     ? "Your prices are showing to drivers. This listing went live on the day you confirmed your first price."
                     : "Your prices are showing to drivers."}
                 </p>
               )}
-              {/* A shop with nothing confirmed this week is structurally visible and showing nothing, and
-                  the line above used to claim otherwise directly over a list of prices marked "Hidden until
-                  you confirm this price for this week". The two facts are separate, so they are said
-                  separately. */}
               {view.visibility && view.visibility.showing && summary.live === 0 && (
-                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-visibility">
+                <p className="mt-1.5 text-xs text-muted-foreground" data-testid="shop-visibility">
                   {summary.needs_confirmation > 0
                     ? "Nothing is showing to drivers right now, because no price has been confirmed this week. One tap below brings them back."
                     : "Nothing is showing to drivers right now."}
                 </p>
               )}
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border p-3">
+              {capacity && (
+                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-capacity">
+                  Your listing: {capacity.used} of {capacity.limit} prices used
+                  {" — "}
+                  {capacity.packages.pair.used} of {capacity.packages.pair.cap} pairs,{" "}
+                  {capacity.packages.set_of_4.used} of {capacity.packages.set_of_4.cap} sets of 4.
+                </p>
+              )}
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border bg-[hsl(var(--t4t-surface-2))] px-3 py-2.5">
                 <div>
-                  <p className="text-sm font-medium">Remind me when a price needs a tap</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    At most once a week, and only when something is actually about to stop showing.
+                  <p className="text-xs font-semibold">Remind me when a price needs a tap</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    At most once a week, only when something is about to lapse.
                   </p>
                 </div>
                 <button
@@ -1159,125 +1559,20 @@ export default function ShopPage() {
                   disabled={busyId === "quiet"}
                   onClick={toggleReminders}
                   data-testid="shop-reminders"
-                  className="t4t-focus min-h-[44px] min-w-[64px] shrink-0 rounded-full border px-3 text-sm font-semibold disabled:opacity-60"
+                  className="t4t-focus min-h-[40px] min-w-[60px] shrink-0 rounded-full border bg-card px-3 text-xs font-semibold disabled:opacity-60"
                 >
                   {(shop.nudge_opt_in ?? true) ? "On" : "Off"}
                 </button>
               </div>
-              {capacity && (
-                <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-capacity">
-                  Your listing: {capacity.used} of {capacity.limit} prices used
-                  {" — "}
-                  {capacity.packages.pair.used} of {capacity.packages.pair.cap} pairs,{" "}
-                  {capacity.packages.set_of_4.used} of {capacity.packages.set_of_4.cap} sets of 4.
-                </p>
-              )}
             </section>
 
-            {view.driver_link ? (
-              <section
-                className="mt-4 rounded-2xl border bg-[hsl(var(--t4t-wash-1))] p-4"
-                data-testid="shop-driver-link-card"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-foreground">
-                      Your free customer link ($0 fee)
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      Share this on your website, Google profile, or texts. Drivers who come through your
-                      own link see your prices first and are never billed a referral fee.
-                    </p>
-                    <p
-                      className="mt-2 break-all rounded-lg border bg-background px-3 py-2 font-mono text-xs text-foreground"
-                      data-testid="shop-driver-link-url"
-                    >
-                      {view.driver_link}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (navigator?.clipboard?.writeText) {
-                        navigator.clipboard.writeText(view.driver_link).catch(() => {});
-                      }
-                      setNotice("Copied your free customer link.");
-                    }}
-                    className="t4t-focus inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border bg-card px-4 text-sm font-semibold"
-                    data-testid="shop-driver-link-copy"
-                  >
-                    Copy link
-                  </button>
-                </div>
-                {view.terms && (
-                  <p className="mt-2 text-xs text-muted-foreground" data-testid="shop-terms-line">
-                    Tires4Today referrals: {formatPrice(view.terms.fee_set_cents)} per set of four ·{" "}
-                    {formatPrice(view.terms.fee_pair_cents)} per pair — $0 listing fee, $0 monthly fee,
-                    only owed when a driver actually turns up.
-                  </p>
-                )}
-              </section>
-            ) : view.shop?.city_public === false ? (
-              <section
-                className="mt-4 rounded-2xl border border-dashed bg-card p-4 text-xs leading-relaxed text-muted-foreground"
-                data-testid="shop-driver-link-pending"
-              >
-                <p className="font-semibold text-foreground">Your free customer link unlocks at city launch</p>
-                <p className="mt-1">
-                  {shop.city} isn’t public to drivers yet. You can add rack photos and confirm prices
-                  now so you’re ready the moment local drivers open.
-                </p>
-              </section>
-            ) : null}
-
-            {notice && (
-              <p className="mt-3 rounded-xl border bg-card p-3 text-sm font-medium" role="status" data-testid="shop-notice">
-                {notice}
-              </p>
-            )}
-
-            {/* The details sit with the prices, not on a screen of their own: the two lines that
-                decide whether anything shows are the same two lines a shop comes here to act on,
-                and the fix should not be a walk away. */}
-            <DetailsCard
-              token={token}
-              profile={view.profile}
-              onSaved={(message) => { setNotice(message); load(); }}
-            />
-
-            {view.local_demand?.sizes?.length > 0 && (
-              <section
-                className="mt-6 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-wash-1))] p-4"
-                aria-labelledby="shop-demand-heading"
-                data-testid="shop-local-demand"
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-cta))]">
-                  Local driver feelers · last {view.local_demand.days} days
-                </p>
-                <h2 id="shop-demand-heading" className="mt-1 font-heading text-base font-semibold">
-                  Sizes {view.local_demand.city || shop.city} drivers asked for with no local price up yet
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Real requests from drivers in your area. Tap any size sitting on your rack to load it into
-                  the form below — once posted, it presents fresh each day without re-uploading.
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {view.local_demand.sizes.map((item) => (
-                    <button
-                      key={item.tire_size}
-                      type="button"
-                      onClick={() => prefillDemandSize(item.tire_size)}
-                      className="t4t-focus inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-3 py-1.5 text-xs font-semibold hover:border-[hsl(var(--t4t-cta))]"
-                      data-testid={`shop-demand-size-${item.tire_size.replace("/", "-")}`}
-                    >
-                      <span className="t4t-price">{item.tire_size}</span>
-                      <span className="text-muted-foreground">
-                        · {item.asked} {item.asked === 1 ? "driver" : "drivers"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
+            {/* Show DetailsCard up top only if a blocking detail is missing; otherwise below offers */}
+            {hasBlockingMissingDetail && (
+              <DetailsCard
+                token={token}
+                profile={view.profile}
+                onSaved={(message) => { setNotice(message); load(); }}
+              />
             )}
 
             {pendingRequests.length > 0 && (
@@ -1300,6 +1595,26 @@ export default function ShopPage() {
                 </div>
               </section>
             )}
+
+            {/* 4-SLOT RACK BOARD */}
+            <FourSlotRackBoard
+              offers={offers}
+              capacity={capacity}
+              onSelectEmptySlot={(packageType) => openAddForm(packageType)}
+              onFocusOffer={focusOfferCard}
+            />
+
+            {/* PHOTO-FIRST MARKETPLACE COMPOSER */}
+            <section className="mt-5" ref={addSectionRef}>
+              <AddOfferForm
+                token={token}
+                capacity={capacity}
+                terms={view.terms}
+                localDemand={view.local_demand}
+                prefill={addPrefill}
+                onAdded={load}
+              />
+            </section>
 
             {needing.length > 0 && (
               <section className="mt-6" aria-labelledby="shop-needing">
@@ -1376,15 +1691,118 @@ export default function ShopPage() {
               </section>
             )}
 
-            <section className="mt-6" ref={addSectionRef}>
-              <AddOfferForm
+            {view.local_demand?.sizes?.length > 0 && (
+              <section
+                className="mt-6 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-wash-1))] p-4"
+                aria-labelledby="shop-demand-heading"
+                data-testid="shop-local-demand"
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-cta))]">
+                  Local driver feelers · last {view.local_demand.days} days
+                </p>
+                <h2 id="shop-demand-heading" className="mt-1 font-heading text-base font-semibold">
+                  Sizes {view.local_demand.city || shop.city} drivers asked for with no local price up yet
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Real requests from drivers in your area. Tap any size sitting on your rack to load it into
+                  the listing form.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {view.local_demand.sizes.map((item) => (
+                    <button
+                      key={item.tire_size}
+                      type="button"
+                      onClick={() => prefillDemandSize(item.tire_size)}
+                      className="t4t-focus inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-3 py-1.5 text-xs font-semibold hover:border-[hsl(var(--t4t-cta))]"
+                      data-testid={`shop-demand-size-${item.tire_size.replace("/", "-")}`}
+                    >
+                      <span className="t4t-price">{item.tire_size}</span>
+                      <span className="text-muted-foreground">
+                        · {item.asked} {item.asked === 1 ? "driver" : "drivers"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {view.driver_link ? (
+              <section
+                className="mt-6 rounded-2xl border bg-[hsl(var(--t4t-wash-1))] p-4"
+                data-testid="shop-driver-link-card"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">
+                      Your public shop page &amp; $0-fee link
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      Share on Google Business Profile, your website, Facebook, or Kijiji. Your 4 featured
+                      deals and photos are indexed locally for drivers — and customers who come through
+                      your own link are always $0 referral fee.
+                    </p>
+                    <p
+                      className="mt-2 break-all rounded-lg border bg-background px-3 py-2 font-mono text-xs text-foreground"
+                      data-testid="shop-driver-link-url"
+                    >
+                      {view.driver_link}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (navigator?.clipboard?.writeText) {
+                        navigator.clipboard.writeText(view.driver_link).catch(() => {});
+                      }
+                      setNotice("Copied your free customer link.");
+                    }}
+                    className="t4t-focus inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border bg-card px-4 text-sm font-semibold"
+                    data-testid="shop-driver-link-copy"
+                  >
+                    <Copy className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                    Copy link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copySharePost}
+                    className="t4t-focus inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[hsl(var(--t4t-cta))]/40 bg-card px-4 text-sm font-semibold text-[hsl(var(--t4t-cta))]"
+                    data-testid="shop-share-post-copy"
+                  >
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                    Copy Facebook / Kijiji post
+                  </button>
+                </div>
+                {view.terms && (
+                  <p className="mt-3 text-xs text-muted-foreground" data-testid="shop-terms-line">
+                    Tires4Today referrals: {formatPrice(view.terms.fee_set_cents)} per set of four ·{" "}
+                    {formatPrice(view.terms.fee_pair_cents)} per pair — $0 listing fee, $0 monthly fee,
+                    first {view.terms.founding_free_installs ?? 2} completed installs free for founding
+                    partners, only owed when a driver actually turns up.
+                  </p>
+                )}
+              </section>
+            ) : view.shop?.city_public === false ? (
+              <section
+                className="mt-6 rounded-2xl border border-dashed bg-card p-4 text-xs leading-relaxed text-muted-foreground"
+                data-testid="shop-driver-link-pending"
+              >
+                <p className="font-semibold text-foreground">Your free customer link unlocks at city launch</p>
+                <p className="mt-1">
+                  {shop.city} isn’t public to drivers yet. You can add rack photos and confirm prices
+                  now so you’re ready the moment local drivers open.
+                </p>
+              </section>
+            ) : null}
+
+            {!hasBlockingMissingDetail && (
+              <DetailsCard
                 token={token}
-                canAdd={view.can_add || []}
-                capacity={capacity}
-                prefill={addPrefill}
-                onAdded={load}
+                profile={view.profile}
+                onSaved={(message) => { setNotice(message); load(); }}
               />
-            </section>
+            )}
 
             <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
               <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1428,7 +1846,7 @@ export default function ShopPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={openAddForm}
+                  onClick={() => openAddForm()}
                   className="t4t-btn-primary t4t-focus min-h-12 flex-1 text-sm font-semibold"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />

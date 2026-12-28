@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, Camera, CheckCircle2, Copy, Loader2, RefreshCw, Smartphone, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Copy, ImagePlus, Loader2, RefreshCw, Smartphone, X } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import { formatPrice } from "@/lib/offers";
+import {
+  appendQuickNote,
+  COMMON_RACK_SIZES,
+  estimateShopKeep,
+  formatTireSizeInput,
+  inferBrandTier,
+  POPULAR_BRANDS,
+  QUICK_NOTE_CHIPS,
+} from "@/lib/shopListing";
 import {
   addOffer,
   confirmAllOffers,
@@ -57,7 +66,6 @@ const TIRE_TYPE_OPTIONS = [
 
 const AVG_SET_PRESETS = ["480", "600", "750", "900"];
 const WANTED_SETS_PRESETS = ["3", "5", "10", "15"];
-const COMMON_RACK_SIZES = ["205/55R16", "215/55R17", "225/65R17", "235/60R18"];
 
 const FIELD_CLASS = "t4t-focus mt-1 min-h-12 w-full rounded-xl border bg-background px-3.5 text-base";
 
@@ -101,9 +109,24 @@ export default function ShopStartPage() {
     tire_type: "all_season",
     condition: "new",
     price_all_in: "",
+    availability_note: "",
   });
+  const [tierManual, setTierManual] = useState(false);
   const [selectedPhotos, setSelectedPhotos] = useState([]);
   const photoPreviews = useLocalPhotoPreviews(selectedPhotos);
+  const keepMath = useMemo(
+    () => estimateShopKeep(form.price_all_in, form.package_type, view?.terms),
+    [form.price_all_in, form.package_type, view?.terms],
+  );
+  const setOfferField = (field, value) => {
+    setForm((current) => {
+      const next = { ...current, [field]: value };
+      if (field === "brand" && !tierManual) {
+        next.brand_tier = inferBrandTier(value);
+      }
+      return next;
+    });
+  };
 
   const load = useCallback(() => {
     let live = true;
@@ -225,6 +248,8 @@ export default function ShopStartPage() {
     try {
       const result = await addOffer(token, {
         ...form,
+        tire_size: formatTireSizeInput(form.tire_size),
+        brand_tier: tierManual ? form.brand_tier : inferBrandTier(form.brand),
         condition: form.condition || "new",
         price_all_in: form.price_all_in.trim(),
       });
@@ -600,122 +625,29 @@ export default function ShopStartPage() {
                   and a visit is booked.
                 </p>
 
-                <form className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5" onSubmit={submitOffer} data-testid="shop-start-offer-form">
-                  <div className="grid gap-3.5 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">
-                      Pair or set
-                      <select
-                        className={FIELD_CLASS}
-                        value={form.package_type}
-                        onChange={(event) => setForm({ ...form, package_type: event.target.value })}
-                        data-testid="shop-start-package"
-                      >
-                        {PACKAGE_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-sm font-medium">
-                      Size
-                      <input
-                        className={FIELD_CLASS}
-                        autoCapitalize="characters"
-                        value={form.tire_size}
-                        onChange={(event) => setForm({ ...form, tire_size: event.target.value })}
-                        placeholder="205/55R16"
-                        data-testid="shop-start-size"
-                      />
-                    </label>
-                    <div className="sm:col-span-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-medium text-muted-foreground">Common sizes:</span>
-                        {COMMON_RACK_SIZES.map((sz) => (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() => setForm((current) => ({ ...current, tire_size: sz }))}
-                            className={`t4t-focus t4t-price inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-xs font-semibold ${
-                              form.tire_size.trim().toUpperCase() === sz
-                                ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] text-[hsl(var(--t4t-cta))]"
-                                : "border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] text-foreground"
-                            }`}
-                          >
-                            {sz}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <label className="block text-sm font-medium">
-                      Brand
-                      <input
-                        className={FIELD_CLASS}
-                        value={form.brand}
-                        onChange={(event) => setForm({ ...form, brand: event.target.value })}
-                        placeholder="Michelin"
-                        data-testid="shop-start-brand"
-                      />
-                    </label>
-                    <label className="block text-sm font-medium">
-                      All-in price for that {form.package_type === "pair" ? "pair" : "set"}
-                      <input
-                        className={FIELD_CLASS}
-                        inputMode="decimal"
-                        value={form.price_all_in}
-                        onChange={(event) => setForm({ ...form, price_all_in: event.target.value })}
-                        placeholder={form.package_type === "pair" ? "320" : "640"}
-                        data-testid="shop-start-price"
-                      />
-                    </label>
-                    <label className="block text-sm font-medium">
-                      Brand tier
-                      <select
-                        className={FIELD_CLASS}
-                        value={form.brand_tier}
-                        onChange={(event) => setForm({ ...form, brand_tier: event.target.value })}
-                        data-testid="shop-start-tier"
-                      >
-                        {TIER_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-sm font-medium">
-                      Tire type
-                      <select
-                        className={FIELD_CLASS}
-                        value={form.tire_type}
-                        onChange={(event) => setForm({ ...form, tire_type: event.target.value })}
-                        data-testid="shop-start-type"
-                      >
-                        {TIRE_TYPE_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-sm font-medium sm:col-span-2">
-                      New or used
-                      <select
-                        className={FIELD_CLASS}
-                        value={form.condition}
-                        onChange={(event) => setForm({ ...form, condition: event.target.value })}
-                        data-testid="shop-start-condition"
-                      >
-                        <option value="new">New (default)</option>
-                        <option value="used">Used</option>
-                      </select>
-                      <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                        Mark Used if listing a used set — drivers who include used tires in search will see it.
+                <form className="space-y-4 rounded-2xl border border-[hsl(var(--t4t-cta))]/35 bg-card p-4 shadow-[var(--t4t-shadow-card)] sm:p-5" onSubmit={submitOffer} data-testid="shop-start-offer-form">
+                  {view.capacity && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3 py-2 text-xs" data-testid="shop-start-slot-progress">
+                      <span className="font-semibold text-foreground">
+                        4 featured rack slots (2 pairs + 2 sets of 4)
                       </span>
-                    </label>
-                  </div>
+                      <span className="t4t-price font-semibold text-[hsl(var(--t4t-cta))]">
+                        {view.capacity.used} / {view.capacity.limit} filled
+                      </span>
+                    </div>
+                  )}
 
-                  <div className="rounded-xl border border-dashed border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]/60 p-3.5">
-                    <label className="t4t-focus flex min-h-[56px] cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3 text-sm font-semibold text-foreground">
-                      <Camera className="h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                      <span>
+                  {/* 1. PHOTO-FIRST DROPZONE (Kijiji / Facebook Marketplace style) */}
+                  <div className="rounded-2xl border-2 border-dashed border-[hsl(var(--t4t-cta))]/45 bg-[hsl(var(--t4t-wash-1))]/60 p-3.5">
+                    <label className="t4t-focus flex min-h-[60px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3 text-center">
+                      <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                        <ImagePlus className="h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                         {selectedPhotos.length > 0
                           ? `Add more bay photos (${selectedPhotos.length}/11)`
-                          : "Snap or pick tire photos from your phone"}
+                          : "Tap to snap or pick tire photos from your phone"}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        3–6 photos (tread + sidewall size) help drivers say yes fast · GPS stripped automatically
                       </span>
                       <input
                         type="file"
@@ -729,9 +661,6 @@ export default function ShopStartPage() {
                         data-testid="shop-start-photos"
                       />
                     </label>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Optional — tread and sidewall shots help drivers say yes fast. Photos are auto-resized and GPS/location metadata is stripped.
-                    </p>
                     {selectedPhotos.length > 0 && (
                       <div className="mt-2.5">
                         <p className="text-xs font-semibold text-[hsl(var(--t4t-cta))]" data-testid="shop-start-photos-count">
@@ -746,6 +675,11 @@ export default function ShopStartPage() {
                                   alt={item.name}
                                   className="h-16 w-16 rounded-lg border object-cover"
                                 />
+                                {idx === 0 && (
+                                  <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 py-0.5 text-[9px] font-semibold text-white">
+                                    Cover
+                                  </span>
+                                )}
                                 <button
                                   type="button"
                                   aria-label="Remove selected photo"
@@ -761,6 +695,172 @@ export default function ShopStartPage() {
                       </div>
                     )}
                   </div>
+
+                  <div className="grid gap-3.5 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">
+                      Pair or set
+                      <select
+                        className={FIELD_CLASS}
+                        value={form.package_type}
+                        onChange={(event) => setOfferField("package_type", event.target.value)}
+                        data-testid="shop-start-package"
+                      >
+                        {PACKAGE_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-sm font-medium">
+                      New or used
+                      <select
+                        className={FIELD_CLASS}
+                        value={form.condition}
+                        onChange={(event) => setOfferField("condition", event.target.value)}
+                        data-testid="shop-start-condition"
+                      >
+                        <option value="new">New (default)</option>
+                        <option value="used">Used</option>
+                      </select>
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                        Mark Used if listing a used set — drivers who include used tires in search will see it.
+                      </span>
+                    </label>
+                    <div className="sm:col-span-2">
+                      <label className="block text-sm font-medium">
+                        Size <span className="text-xs font-normal text-muted-foreground">(type 2055516 or tap below)</span>
+                        <input
+                          className={`${FIELD_CLASS} t4t-price font-semibold`}
+                          autoCapitalize="characters"
+                          value={form.tire_size}
+                          onChange={(event) => setOfferField("tire_size", event.target.value)}
+                          onBlur={() => {
+                            if (form.tire_size.trim()) setOfferField("tire_size", formatTireSizeInput(form.tire_size));
+                          }}
+                          placeholder="205/55R16"
+                          data-testid="shop-start-size"
+                        />
+                      </label>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium text-muted-foreground">Common sizes:</span>
+                        {COMMON_RACK_SIZES.map((sz) => (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => setOfferField("tire_size", sz)}
+                            className={`t4t-focus t4t-price inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-xs font-semibold ${
+                              form.tire_size.trim().toUpperCase() === sz
+                                ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] text-[hsl(var(--t4t-cta))]"
+                                : "border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] text-foreground"
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-sm font-medium">
+                        Brand
+                        <input
+                          className={FIELD_CLASS}
+                          value={form.brand}
+                          onChange={(event) => setOfferField("brand", event.target.value)}
+                          placeholder="Michelin"
+                          data-testid="shop-start-brand"
+                        />
+                      </label>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {POPULAR_BRANDS.slice(0, 8).map((brand) => (
+                          <button
+                            key={brand}
+                            type="button"
+                            onClick={() => setOfferField("brand", brand)}
+                            className={`t4t-focus inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-xs font-medium ${
+                              form.brand.trim().toLowerCase() === brand.toLowerCase()
+                                ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] font-semibold text-[hsl(var(--t4t-cta))]"
+                                : "border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] text-foreground"
+                            }`}
+                          >
+                            {brand}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium">
+                        All-in price for that {form.package_type === "pair" ? "pair" : "set"}
+                        <input
+                          className={`${FIELD_CLASS} t4t-price font-bold`}
+                          inputMode="decimal"
+                          value={form.price_all_in}
+                          onChange={(event) => setOfferField("price_all_in", event.target.value)}
+                          placeholder={form.package_type === "pair" ? "240" : "480"}
+                          data-testid="shop-start-price"
+                        />
+                      </label>
+                      {keepMath && (
+                        <p className="mt-1.5 rounded-lg bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1.5 text-xs font-medium text-foreground">
+                          You keep <strong className="text-[hsl(var(--t4t-cta))]">{formatPrice(keepMath.keepCents)}</strong> after{" "}
+                          {formatPrice(keepMath.feeCents)} flat fee (first 2 installs $0).
+                        </p>
+                      )}
+                    </div>
+                    <label className="block text-sm font-medium">
+                      Tire type
+                      <select
+                        className={FIELD_CLASS}
+                        value={form.tire_type}
+                        onChange={(event) => setOfferField("tire_type", event.target.value)}
+                        data-testid="shop-start-type"
+                      >
+                        {TIRE_TYPE_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="sm:col-span-2">
+                      <label className="block text-sm font-medium">
+                        Tread / rim note <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+                        <input
+                          className={FIELD_CLASS}
+                          value={form.availability_note}
+                          onChange={(event) => setOfferField("availability_note", event.target.value)}
+                          placeholder={form.condition === "used" ? 'e.g. 8/32" tread, matched set' : "e.g. In stock, same-day mount"}
+                        />
+                      </label>
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {(QUICK_NOTE_CHIPS[form.condition === "used" ? "used" : "new"] || QUICK_NOTE_CHIPS.new).map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => setOfferField("availability_note", appendQuickNote(form.availability_note, chip))}
+                            className="t4t-focus rounded-md border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-2 py-1 text-[11px] font-medium text-foreground hover:border-[hsl(var(--t4t-cta))]"
+                          >
+                            + {chip}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <details className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3 py-2 text-xs">
+                    <summary className="cursor-pointer font-medium text-muted-foreground">
+                      Brand tier (auto-set to {form.brand_tier === "well_known" ? "Well-known" : "Lesser-known"})
+                    </summary>
+                    <select
+                      className={FIELD_CLASS}
+                      value={form.brand_tier}
+                      onChange={(event) => {
+                        setTierManual(true);
+                        setOfferField("brand_tier", event.target.value);
+                      }}
+                      data-testid="shop-start-tier"
+                    >
+                      {TIER_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </details>
 
                   <button type="submit" className="t4t-btn-primary t4t-focus min-h-12 w-full sm:w-auto" disabled={busy} data-testid="shop-start-offer-submit">
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
@@ -902,9 +1002,14 @@ export default function ShopStartPage() {
                     $0 listing fee · $0 monthly fee · $0 if nobody comes.
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Flat fee only when a driver we bring you actually turns up and gets tires put on:{" "}
-                    <strong>{formatPrice(view.terms?.fee_set_cents ?? 4500)}</strong> per set of four or{" "}
-                    <strong>{formatPrice(view.terms?.fee_pair_cents ?? 2250)}</strong> per pair.
+                    Founding partner shops get their{" "}
+                    <strong className="text-foreground">
+                      first {view.terms?.founding_free_installs ?? 2} completed installs at $0 fee
+                    </strong>{" "}
+                    so you see real bay revenue first. After that, flat fee only when a driver we bring you
+                    actually turns up and gets tires put on:{" "}
+                    <strong>{formatPrice(view.terms?.fee_set_cents ?? 3500)}</strong> per set of four or{" "}
+                    <strong>{formatPrice(view.terms?.fee_pair_cents ?? 2000)}</strong> per pair.
                   </p>
                   {view.driver_link ? (
                     <div className="mt-3 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card p-3" data-testid="shop-start-driver-link">

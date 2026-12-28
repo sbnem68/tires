@@ -95,3 +95,27 @@ test("one request answers every page, not one per page", async () => {
   expect(canonical()).toBe("https://tires4today.ca/two");
   await act(async () => { a.unmount(); b.unmount(); });
 });
+
+test("emits Open Graph image and Schema.org JSON-LD and removes JSON-LD on unmount", async () => {
+  const root = await render(
+    {
+      title: "Steel City Tires",
+      description: "Verified all-in offers",
+      indexable: true,
+      path: "/hamilton/shops/steel-city",
+      ogImage: "/api/public/offers/1/photos/2",
+      jsonLd: { "@context": "https://schema.org", "@type": "AutoRepair", name: "Steel City Tires" },
+    },
+    { site_url: "https://tires4today.ca", preview_enabled: false },
+  );
+
+  expect(document.head.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe(
+    "https://tires4today.ca/api/public/offers/1/photos/2",
+  );
+  const ld = document.head.querySelector('script[type="application/ld+json"][data-t4t-seo="true"]');
+  expect(ld).not.toBeNull();
+  expect(ld.textContent).toContain("Steel City Tires");
+
+  await act(async () => { root.unmount(); });
+  expect(document.head.querySelector('script[type="application/ld+json"][data-t4t-seo="true"]')).toBeNull();
+});

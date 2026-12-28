@@ -225,7 +225,7 @@ def test_active_offer_must_be_all_in_and_city_comes_from_shop(session):
     shop = Shop(city_id=ottawa.id, name="Schema Test Shop", slug="schema-test-shop", is_demo=True)
     session.add(shop)
     session.flush()
-    assert shop.referral_fee_set_cents == 4500 and shop.referral_fee_pair_cents == 2250
+    assert shop.referral_fee_set_cents == 3500 and shop.referral_fee_pair_cents == 2000
     with pytest.raises(IntegrityError):
         with session.begin_nested():
             session.add(ShopOffer(shop_id=shop.id, package_type="set_of_4", tire_count=4, brand="X",

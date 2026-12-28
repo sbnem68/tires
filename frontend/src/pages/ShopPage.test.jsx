@@ -531,3 +531,30 @@ test("planned city shops see a clear launch notice instead of a broken customer 
   expect(container.querySelector('[data-testid="shop-driver-link-card"]')).toBeNull();
   expect(container.querySelector('[data-testid="shop-driver-link-pending"]')).not.toBeNull();
 });
+
+test("4-slot rack board lets a shop tap an empty pair slot, see live keep-math, and copy a share post", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      driver_link: "https://tires4today.ca/tire-match?city=ottawa&shop=bytown&source=shop_link",
+      terms: { fee_set_cents: 3500, fee_pair_cents: 2000, founding_free_installs: 2, listing_fee_cents: 0, monthly_fee_cents: 0, own_link_fee_cents: 0 },
+    }),
+  });
+  await render();
+
+  expect(container.querySelector('[data-testid="shop-rack-board"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-rack-empty-pair-1"]')).not.toBeNull();
+
+  await click("shop-rack-empty-pair-1");
+  expect(container.querySelector('[data-testid="shop-add-form"]')).not.toBeNull();
+
+  const priceInput = container.querySelector('[data-testid="shop-add-price"]');
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(priceInput, "240");
+    priceInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(container.querySelector('[data-testid="shop-add-keep-math"]').textContent).toContain("You keep $220");
+
+  await click("shop-share-post-copy");
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("ready-to-paste");
+});

@@ -23,6 +23,7 @@ import ForShopsPage from "@/pages/ForShopsPage";
 import HomePage from "@/pages/HomePage";
 import NotFoundPage from "@/pages/NotFoundPage";
 import PrivacyPage from "@/pages/PrivacyPage";
+import PublicShopPage from "@/pages/PublicShopPage";
 import QuotePage from "@/pages/QuotePage";
 import ShopPage from "@/pages/ShopPage";
 import ShopQuietPage from "@/pages/ShopQuietPage";
@@ -71,6 +72,9 @@ function App() {
           <Route path="/shop/:token/start" element={<ShopStartPage />} />
           {/* The shop's reply to an ask, opened from the email. Same credential model, same place. */}
           <Route path="/r/:token" element={<ShopReplyPage />} />
+          {/* Indexable public shop showcase and city+size SEO landing pages */}
+          <Route path="/:citySlug/shops/:shopSlug" element={<PublicShopPage />} />
+          <Route path="/:citySlug/tires/:sizeSlug" element={<CityPage />} />
           <Route path="/:citySlug" element={<CityPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

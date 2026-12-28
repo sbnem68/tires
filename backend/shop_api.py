@@ -6,7 +6,7 @@ routes (/api/admin). A shop link therefore leaks exactly one shop's own prices, 
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
 
 import intake
@@ -103,6 +103,27 @@ def list_offer_photos(token: str, offer_id: str, session: Session = Depends(get_
     result = _wrap(intake.list_offer_photos, session, shop, offer_id)
     session.commit()
     return result
+
+
+@router.get("/{token}/offers/{offer_id}/photos/{photo_id}")
+def get_offer_photo(token: str, offer_id: str, photo_id: UUID,
+                    session: Session = Depends(get_session)):
+    """Serve one photograph belonging to this shop's own offer, even while draft, unconfirmed, or paused.
+
+    Read-only and strictly isolated by shop token so thumbnails on `/shop/{token}` never break when an
+    offer waits for weekly confirmation or review.
+    """
+    shop = _shop(token, session)
+    photo = _wrap(intake.get_offer_photo, session, shop, offer_id, photo_id)
+    return Response(
+        content=photo.data,
+        media_type=photo.content_type,
+        headers={
+            "Cache-Control": "private, max-age=86400",
+            "ETag": f'"{photo.sha256}"',
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
 
 
 @router.post("/{token}/offers/{offer_id}/photos", status_code=201)

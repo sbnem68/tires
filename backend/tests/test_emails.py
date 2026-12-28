@@ -430,7 +430,8 @@ def test_rotating_a_welcome_link_always_sends_the_replacement_and_states_the_fla
     welcome_rows = [r for r in rows(session) if r.kind == "shop_welcome"]
     assert len(welcome_rows) == 2
     assert shop.intake_token in welcome_rows[-1].body
-    assert "$45" in welcome_rows[-1].body and "$22.50" in welcome_rows[-1].body
+    assert "$35" in welcome_rows[-1].body and "$20" in welcome_rows[-1].body
+    assert "first 2 completed installs" in welcome_rows[-1].body
 
 
 def test_a_held_message_does_not_permanently_block_a_later_send(session, monkeypatch):

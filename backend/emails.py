@@ -235,7 +235,7 @@ def send(session: Session, kind: str, *, subject: str, body: str, to: Optional[s
 
 
 def _money_plain(cents: int) -> str:
-    """4500 -> '$45', 2250 -> '$22.50'."""
+    """3500 -> '$35', 2000 -> '$20', 2250 -> '$22.50'."""
     dollars, rem = divmod(int(cents or 0), 100)
     return f"${dollars:,}" if rem == 0 else f"${dollars:,}.{rem:02d}"
 
@@ -264,8 +264,10 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
     start_link = intake_rules.intake_url_for_token(token, "/start")
     person = (shop.counter_contact_name or "").strip()
     greeting = f"Hi {person}," if person else "Hi,"
-    fee_set = _money_plain(getattr(shop, "referral_fee_set_cents", 4500) or 4500)
-    fee_pair = _money_plain(getattr(shop, "referral_fee_pair_cents", 2250) or 2250)
+    raw_set = getattr(shop, "referral_fee_set_cents", None)
+    raw_pair = getattr(shop, "referral_fee_pair_cents", None)
+    fee_set = _money_plain(3500 if raw_set is None else raw_set)
+    fee_pair = _money_plain(2000 if raw_pair is None else raw_pair)
     lines = [
         greeting,
         "",
@@ -278,19 +280,20 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
         "It takes about five minutes, on your phone, and you can stop and come back to it - the page "
         "remembers where you were.",
         "",
-        "How it moves pairs and sets sitting on your racks:",
+        "How it moves the 4 featured deals on your racks (2 pairs + 2 sets of 4):",
         "- Check the four details we wrote down at the counter - email, phone, address, how many sets a "
         "day you can take. Change anything we got wrong.",
-        "- Put up one all-in price (new or used) and attach phone photos straight from the bay. Once your "
+        "- Snap phone photos straight from the rack and post one all-in price (new or used). Once your "
         "address and daily capacity are set, it shows to local drivers right away.",
         "- You do not re-upload or delete it every day: while that pair or set is on your rack, it "
         "presents fresh to local drivers every day until it sells. One tap a week confirms it is still "
         "right, and when it sells, one tap reloads the next set.",
         "",
-        f"There is no listing fee and no monthly charge. Our flat fee is {fee_set} per set of four "
-        f"({fee_pair} per pair), and it is only charged when a driver we bring you actually turns up and "
-        "gets tires put on - so if nobody comes, you owe nothing. Drivers who come through your own shop "
-        "link on your page are always $0 fee.",
+        f"There is no listing fee and no monthly charge. Founding partner shops get their first 2 "
+        f"completed installs at $0 fee so you see real bay revenue first. After that, our flat fee is "
+        f"{fee_set} per set of four ({fee_pair} per pair), and it is only charged when a driver we bring "
+        "you actually turns up and gets tires put on - so if nobody comes, you owe nothing. Drivers who "
+        "come through your own shop link on your page are always $0 fee.",
         "",
         "Reply to this message if anything is unclear. A person reads it.",
         "",
@@ -315,13 +318,14 @@ def shop_application_received(session: Session, application, demand: Optional[di
         "",
         "What happens next:",
         "- A person on our desk reviews your details and sends back your private shop link (no password).",
-        "- From that link on your phone, you drop in a pair or set (size, all-in price, and phone photos) "
-        "and it presents fresh every day to local drivers until it sells — no re-uploading or deleting.",
+        "- From that link on your phone, you post up to 4 rack offers (2 pairs + 2 sets of 4) with phone "
+        "photos and an all-in price, and they stay fresh every day for local drivers until they sell.",
         "- When a driver asks, we check with you first. When a set installs, one tap reloads the next one.",
         "",
-        "Plain deal: $0 listing fee, $0 monthly fee, and a flat referral fee ($45 per set of four / "
-        "$22.50 per pair) only when a driver we bring you actually turns up and gets tires put on. Your "
-        "own shop link for your own customers is always $0 fee.",
+        "Plain deal: $0 listing fee, $0 monthly fee, first 2 completed installs free for founding partner "
+        "shops, and then a flat referral fee ($35 per set of four / $20 per pair) only when a driver we "
+        "bring you actually turns up and gets tires put on. Your own shop link for your own customers is "
+        "always $0 fee.",
     ]
     if demand and demand.get("sizes"):
         top_sizes = ", ".join(f"{s['tire_size']} ({s['asked']})" for s in demand["sizes"][:4])

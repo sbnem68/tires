@@ -92,7 +92,9 @@ test("for-shops page explains the standing daily loop and submits an unlisted ge
   expect(container.querySelector('[data-testid="for-shops-page"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="for-shops-delegate-card"]')).not.toBeNull();
   expect(container.textContent).toContain("$0 listing fee");
-  expect(container.textContent).toContain("$45");
+  expect(container.textContent).toContain("$35");
+  expect(container.textContent).toContain("$20");
+  expect(container.textContent).toContain("first 2 completed installs");
 
   await act(async () => {
     setInput('[data-testid="shop-apply-business"]', "Chinook Tire & Wheel");

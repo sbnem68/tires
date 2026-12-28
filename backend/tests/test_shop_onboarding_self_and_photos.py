@@ -409,3 +409,169 @@ def test_expired_active_offer_is_retired_cleanly_on_reload(client, session):
         },
     )
     assert reloaded.status_code == 201, reloaded.text
+
+
+def test_shop_photo_route_serves_unconfirmed_and_draft_photos_with_cross_shop_isolation(client, session):
+    shop_a = make_shop(session, city_slug="hamilton", name="Barton Bay Tires")
+    shop_b = make_shop(session, city_slug="hamilton", name="Other Bay Tires")
+    token_a = intake.issue_token(session, shop_a)
+    token_b = intake.issue_token(session, shop_b)
+
+    # An unconfirmed (stale) offer returns 404 on the public photo route, but must still render on /shop/{token}.
+    stale_offer = make_offer(session, shop_a, size="205/55R16")
+    stale_offer.confirmed_at = datetime.now(timezone.utc) - timedelta(days=10)
+    session.flush()
+
+    uploaded = client.post(
+        f"/api/shop/{token_a}/offers/{stale_offer.id}/photos",
+        files={"file": ("rack.jpg", photo_bytes((40, 120, 60)), "image/jpeg")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    photo = uploaded.json()["photo"]
+    assert photo["url"] == f"/api/shop/{token_a}/offers/{stale_offer.id}/photos/{photo['id']}"
+
+    # Public route stays strictly gated (404 while unconfirmed).
+    assert client.get(f"/api/public/offers/{stale_offer.id}/photos/{photo['id']}").status_code == 404
+
+    # Shop's own token route returns 200 image/jpeg bytes.
+    own = client.get(photo["url"])
+    assert own.status_code == 200
+    assert own.headers["content-type"].startswith("image/jpeg")
+    assert len(own.content) > 100
+
+    # Cross-shop token gets 404.
+    stranger = client.get(f"/api/shop/{token_b}/offers/{stale_offer.id}/photos/{photo['id']}")
+    assert stranger.status_code == 404
+
+
+def test_brand_tier_auto_inferred_and_bay_fill_terms_and_admin_fee_override(client, session):
+    shop = make_shop(session, city_slug="hamilton", name="Fair Split Auto")
+    token = intake.issue_token(session, shop)
+
+    # Default terms are $35/set, $20/pair, 2 free founding installs.
+    home = client.get(f"/api/shop/{token}").json()
+    assert home["terms"]["fee_set_cents"] == 3500
+    assert home["terms"]["fee_pair_cents"] == 2000
+    assert home["terms"]["founding_free_installs"] == 2
+
+    # Posting without brand_tier infers well_known for Michelin and semi_known for lesser-known brands.
+    first = client.post(
+        f"/api/shop/{token}/offers",
+        json={
+            "package_type": "set_of_4",
+            "tire_size": "2055516",
+            "brand": "Michelin",
+            "tire_type": "all_season",
+            "condition": "used",
+            "price_all_in": "440",
+        },
+    )
+    assert first.status_code == 201, first.text
+    assert first.json()["offer"]["tire_size"] == "205/55R16"
+    assert first.json()["offer"]["brand_tier"] == "well_known"
+
+    second = client.post(
+        f"/api/shop/{token}/offers",
+        json={
+            "package_type": "pair",
+            "tire_size": "225/65R17",
+            "brand": "Ironman",
+            "tire_type": "winter",
+            "condition": "used",
+            "price_all_in": "210",
+        },
+    )
+    assert second.status_code == 201, second.text
+    assert second.json()["offer"]["brand_tier"] == "semi_known"
+
+    # Admin can set $0 founding trial fee cleanly without _terms falling back to defaults.
+    patched = client.patch(
+        f"/api/admin/shops/{shop.id}",
+        headers=ADMIN,
+        json={"referral_fee_set_cents": 0, "referral_fee_pair_cents": 0},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["shop"]["referral_fee_set_cents"] == 0
+    assert patched.json()["shop"]["referral_fee_pair_cents"] == 0
+
+    after = client.get(f"/api/shop/{token}").json()
+    assert after["terms"]["fee_set_cents"] == 0
+    assert after["terms"]["fee_pair_cents"] == 0
+
+
+def test_public_city_offers_wall_and_admin_channel_kit(client, session):
+    hamilton = session.query(City).filter_by(slug="hamilton").one()
+    hamilton.public_listing_enabled = True
+    hamilton.launch_status = "live"
+    shop = make_shop(session, city_slug="hamilton", name="Steel City Tires")
+    offer = make_offer(session, shop, size="225/65R17")
+    offer.condition = "used"
+    offer.price_all_in_cents = 42000
+    offer.availability_note = '8/32" tread'
+    session.flush()
+
+    wall = client.get("/api/public/cities/hamilton/offers?condition=used")
+    assert wall.status_code == 200, wall.text
+    body = wall.json()
+    assert any(o["id"] == str(offer.id) for o in body["offers"])
+    assert "225/65R17" in body["available_sizes"]
+    assert body["counts"]["used"] >= 1
+
+    kit = client.get("/api/admin/cities/hamilton/channel-kit", headers=ADMIN)
+    assert kit.status_code == 200, kit.text
+    kit_body = kit.json()
+    assert kit_body["live_offer_count"] >= 1
+    assert "225/65R17" in kit_body["channels"]["kijiji"]["body"]
+    assert "source=kijiji" in kit_body["channels"]["kijiji"]["url"]
+    assert "source=facebook" in kit_body["channels"]["facebook"]["url"]
+    assert any("225/65R17" in kw for kw in kit_body["channels"]["google"]["keywords"])
+    assert any(sk["shop_name"] == "Steel City Tires" for sk in kit_body["shop_kits"])
+
+
+def test_public_shop_showcase_and_dynamic_seo_routes_respect_privacy_and_indexing_gates(client, session, monkeypatch):
+    import seo
+
+    hamilton = session.query(City).filter_by(slug="hamilton").one()
+    hamilton.public_listing_enabled = True
+    hamilton.launch_status = "live"
+    hamilton.seo_indexable = True
+    shop = make_shop(session, city_slug="hamilton", name="Escarpment Wheel & Tire")
+    offer = make_offer(session, shop, size="205/55R16")
+    offer.price_all_in_cents = 46000
+    session.flush()
+
+    # Public shop showcase returns live offers & never leaks street address, phone, email, or token.
+    res = client.get(f"/api/public/cities/hamilton/shops/{shop.slug}")
+    assert res.status_code == 200, res.text
+    payload = res.json()
+    assert payload["shop"]["name"] == "Escarpment Wheel & Tire"
+    assert payload["offers"][0]["tire_size"] == "205/55R16"
+    raw_text = res.text
+    assert shop.address not in raw_text
+    assert shop.phone not in raw_text
+    assert shop.email not in raw_text
+
+    # Indexing disabled by default -> robots blocks and sitemap stays empty with noindex.
+    monkeypatch.setenv("SITE_INDEXING_ENABLED", "false")
+    assert "Disallow: /" in client.get("/robots.txt").text
+    assert "<loc>" not in client.get("/sitemap.xml").text
+
+    # Indexing enabled -> robots allows public pages, disallows /shop/ & /admin/, and sitemap lists shop + size pages.
+    monkeypatch.setenv("SITE_INDEXING_ENABLED", "true")
+    robots = client.get("/robots.txt").text
+    assert "Disallow: /shop/" in robots and "Sitemap: https://tires4today.test/sitemap.xml" in robots
+    sitemap = client.get("/sitemap.xml").text
+    assert f"https://tires4today.test/hamilton/shops/{shop.slug}" in sitemap
+    assert "https://tires4today.test/hamilton/tires/205-55r16" in sitemap
+
+    # Server-side head hydration strips default noindex and injects shop title, canonical, and JSON-LD.
+    base_html = '<html><head><title>Tires4Today</title><meta name="robots" content="noindex, nofollow" /></head><body><div id="root"></div></body></html>'
+    hydrated = seo.render_html_for_path(session, f"/hamilton/shops/{shop.slug}", base_html)
+    assert "Escarpment Wheel &amp; Tire" in hydrated
+    assert 'content="index, follow"' in hydrated
+    assert f'href="https://tires4today.test/hamilton/shops/{shop.slug}"' in hydrated
+    assert "AutoRepair" in hydrated
+    assert shop.address not in hydrated
+    assert shop.phone not in hydrated
+
+

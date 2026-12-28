@@ -71,3 +71,23 @@ export const fourForLine = (pairOffer, setOffers = []) => {
     saving_cents: saving > 0 ? saving : 0,
   };
 };
+
+/** "205/55R16" -> "205-55r16" for clean, indexable city + size URLs. */
+export const sizeToSlug = (size = "") =>
+  String(size || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** "205-55r16" -> "205/55R16", or "" when malformed. */
+export const slugToSize = (slug = "") => {
+  const raw = String(slug || "").trim().toUpperCase();
+  if (!raw) return "";
+  const match = raw.match(/^(P|LT|ST|T)?-?(\d{3})-(\d{2})([A-Z]{0,2})(\d{2})$/);
+  if (!match) return "";
+  const [, prefix, w, aspect, letter, rim] = match;
+  const width = Number(w);
+  const aspectNum = Number(aspect);
+  const rimNum = Number(rim);
+  if (width < 125 || width > 355 || aspectNum < 20 || aspectNum > 90 || rimNum < 12 || rimNum > 26) {
+    return "";
+  }
+  return `${prefix || ""}${w}/${aspect}${letter || "R"}${rim}`;
+};

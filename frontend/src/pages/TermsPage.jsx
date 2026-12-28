@@ -85,9 +85,10 @@ export default function TermsPage() {
                 <Check className="mt-1 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                 <span>
                   <strong className="text-foreground">Flat referral fee only on completed installs.</strong>{" "}
-                  Our standard fee is $45 per set of four tires ($22.50 per pair), payable only when a
-                  driver we bring you actually turns up and gets tires put on. Drivers who come through
-                  your shop&rsquo;s own customer link are always $0 fee.
+                  Founding partner shops receive their first 2 completed installs at $0 fee. Our standard
+                  fee after that is $35 per set of four tires ($20 per pair), payable only when a driver
+                  we bring you actually turns up and gets tires put on. Drivers who come through your
+                  shop&rsquo;s own customer link are always $0 fee.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">

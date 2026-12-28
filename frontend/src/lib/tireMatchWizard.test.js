@@ -78,3 +78,30 @@ test("conditionFilter defaults to new tires and includes used when the driver op
 test("the priority list has no quality used option, and a saved one is dropped", () => {
   expect(PRIORITY_OPTIONS.map((o) => o.value)).toEqual(["lowest_price", "known_brand", "fastest_appointment", "best_value"]);
 });
+
+test("hydrate-offer jumps directly to step 6 with the chosen city offer pre-filled", () => {
+  const offer = {
+    id: "offer-ham-1",
+    package_type: "pair",
+    package_label: "Pair",
+    brand: "Michelin",
+    tire_size: "205/55R16",
+    tire_type: "winter",
+    condition: "used",
+    price_all_in_cents: 22000,
+    shop_name: "Barton Tire",
+  };
+  const next = wizardReducer(INITIAL_WIZARD_STATE, {
+    type: "hydrate-offer",
+    citySlug: "hamilton",
+    offer,
+  });
+  expect(next.step).toBe(6);
+  expect(next.citySlug).toBe("hamilton");
+  expect(next.need).toBe("buy_2");
+  expect(next.vehicle.tireSize).toBe("205/55R16");
+  expect(next.vehicle.tireType).toBe("winter");
+  expect(next.vehicle.conditions).toEqual(["used"]);
+  expect(next.vehicle.saved).toBe(true);
+  expect(next.selectedOffer).toEqual(offer);
+});

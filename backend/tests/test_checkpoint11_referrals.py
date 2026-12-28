@@ -247,3 +247,60 @@ def test_status_and_city_filters_narrow_the_list_and_the_totals(client, session)
     assert pending["count"] == 0
     assert paid["count"] == 1 and paid["summary"]["paid_cents"] == 4500
     assert elsewhere["count"] == 0 and elsewhere["summary"]["installs"] == 0
+
+
+# --------------------------------------------------------------------------- the founding offer
+def test_a_founding_partner_pays_nothing_for_its_first_two_completed_installs(client, session):
+    shop = make_shop(session, slug="founding-two-free")
+    shop.founding_partner = True
+    make_offer(session, shop)
+
+    fees = []
+    for _ in range(3):
+        lead = make_lead(session)
+        make_quote(session, lead, shop)
+        record_came(client, lead)
+        fees.append(install_for(session, lead).referral_fee_cents)
+
+    assert fees == [0, 0, 4500]
+
+
+def test_a_shop_outside_the_founding_offer_pays_from_its_first_install(client, session):
+    shop, lead = came(session, slug="not-founding")
+    record_came(client, lead)
+
+    assert install_for(session, lead).referral_fee_cents == 4500
+
+
+def test_a_demo_install_never_uses_up_the_free_installs(client, session):
+    shop = make_shop(session, slug="founding-demo")
+    shop.founding_partner = True
+    make_offer(session, shop)
+
+    demo = make_lead(session, is_demo=True)
+    make_quote(session, demo, shop)
+    record_came(client, demo)
+
+    fees = []
+    for _ in range(3):
+        lead = make_lead(session)
+        make_quote(session, lead, shop)
+        record_came(client, lead)
+        fees.append(install_for(session, lead).referral_fee_cents)
+
+    assert fees == [0, 0, 4500]
+
+
+def test_the_free_installs_are_counted_per_shop(client, session):
+    founding = make_shop(session, slug="founding-one")
+    founding.founding_partner = True
+    make_offer(session, founding)
+    lead = make_lead(session)
+    make_quote(session, lead, founding)
+    record_came(client, lead)
+
+    other, other_lead = came(session, slug="founding-other")
+    record_came(client, other_lead)
+
+    assert install_for(session, lead).referral_fee_cents == 0
+    assert install_for(session, other_lead).referral_fee_cents == 4500
