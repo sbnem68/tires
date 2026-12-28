@@ -204,13 +204,17 @@ DEMO_SHOP = {
     "city_slug": "ottawa",
     "status": "active",
     "is_demo": True,
+    "address": "2480 St-Laurent Blvd",
+    "postal_code": "K1G 3N4",
     "sells_used_tires": True,
     "install_capacity_per_day": 6,
+    "offer_slot_limit": 4,
+    "onboarding_step": 5,
     "top_sizes": ["205/55R16", "215/60R16", "225/65R17"],
     "notes": "Demo partner for staging and Checkpoint 5/6 tests. Never a real production partner.",
 }
 
-# (brand, brand_tier, package, tire_size, tire_type, price_cents, availability)
+# (brand, brand_tier, package, tire_size, tire_type, price_cents, availability[, condition])
 DEMO_OFFERS = [
     ("Toyo", "semi_known", "pair", "205/55R16", "all_season", 26000, "Same-day or next-day appointment"),
     ("Bridgestone", "well_known", "pair", "205/55R16", "all_season", 34000, "Same-day or next-day appointment"),
@@ -227,8 +231,12 @@ TORONTO_DEMO_SHOP = {
     "city_slug": "toronto",
     "status": "active",
     "is_demo": True,
+    "address": "410 Spadina Ave",
+    "postal_code": "M5V 2T6",
     "sells_used_tires": True,
     "install_capacity_per_day": 6,
+    "offer_slot_limit": 4,
+    "onboarding_step": 5,
     "top_sizes": ["205/55R16"],
     "notes": "Demo partner for the Checkpoint 12 multi-city test. Never a real production partner.",
 }
@@ -238,6 +246,85 @@ TORONTO_DEMO_OFFERS = [
     ("Michelin", "well_known", "pair", "205/55R16", "all_season", 36000, "Same-day or next-day appointment"),
     ("Laufenn", "semi_known", "set_of_4", "205/55R16", "all_season", 42000, "Same-day or next-day appointment"),
     ("Continental", "well_known", "set_of_4", "205/55R16", "all_season", 62000, "Same-day or next-day appointment"),
+]
+
+# Additional Ottawa demo locations (staging-only, opted in via `--with-multi-shop-demo`) so operators
+# can verify 2, 3, or 4 competing same-city locations with overlapping sizes, varied prices, areas,
+# and new/used choices without altering the baseline `seed_demo_offers` contract.
+OTTAWA_MULTI_SHOP_DEMOS = [
+    (
+        {
+            "slug": "rideau-tire-auto",
+            "name": "Rideau Tire & Auto",
+            "city_slug": "ottawa",
+            "subarea_slug": "centretown",
+            "status": "active",
+            "is_demo": True,
+            "address": "195 Bank St",
+            "postal_code": "K2P 1L5",
+            "sells_used_tires": True,
+            "install_capacity_per_day": 5,
+            "offer_slot_limit": 8,
+            "onboarding_step": 5,
+            "top_sizes": ["205/55R16", "225/65R17"],
+            "notes": "Demo location #2 in Ottawa (Centretown) for multi-shop comparison testing.",
+        },
+        [
+            ("Laufenn", "semi_known", "set_of_4", "205/55R16", "all_season", 41500, "Next-day morning bay", "new"),
+            ("Michelin", "well_known", "set_of_4", "205/55R16", "all_season", 61000, "Same-day afternoon bay", "new"),
+            ("Goodyear", "well_known", "set_of_4", "205/55R16", "all_season", 29500, "8/32 tread inspected set", "used"),
+            ("Hankook", "well_known", "pair", "205/55R16", "all_season", 32500, "Same-day or next-day appointment", "new"),
+            ("Falken", "well_known", "set_of_4", "225/65R17", "all_season", 59000, "Next-day appointment", "new"),
+        ],
+    ),
+    (
+        {
+            "slug": "kanata-tires-plus",
+            "name": "Kanata Tires Plus",
+            "city_slug": "ottawa",
+            "subarea_slug": "kanata",
+            "status": "active",
+            "is_demo": True,
+            "address": "550 Terry Fox Dr",
+            "postal_code": "K2K 2M9",
+            "sells_used_tires": True,
+            "install_capacity_per_day": 6,
+            "offer_slot_limit": 6,
+            "onboarding_step": 5,
+            "top_sizes": ["205/55R16", "225/65R17"],
+            "notes": "Demo location #3 in Ottawa (Kanata) for multi-shop comparison testing.",
+        },
+        [
+            ("Sailun", "semi_known", "set_of_4", "205/55R16", "all_season", 37500, "Tomorrow morning bay", "new"),
+            ("Continental", "well_known", "set_of_4", "205/55R16", "winter", 59500, "Tomorrow afternoon bay", "new"),
+            ("Nexen", "well_known", "pair", "205/55R16", "all_season", 24800, "Same-day or next-day appointment", "new"),
+            ("Yokohama", "well_known", "set_of_4", "225/65R17", "all_season", 63500, "Tomorrow morning bay", "new"),
+        ],
+    ),
+    (
+        {
+            "slug": "orleans-bay-tire",
+            "name": "Orleans Bay Tire",
+            "city_slug": "ottawa",
+            "subarea_slug": "orleans",
+            "status": "active",
+            "is_demo": True,
+            "address": "2100 St-Joseph Blvd",
+            "postal_code": "K1E 2Y1",
+            "sells_used_tires": True,
+            "install_capacity_per_day": 4,
+            "offer_slot_limit": 6,
+            "onboarding_step": 5,
+            "top_sizes": ["205/55R16", "225/65R17"],
+            "notes": "Demo location #4 in Ottawa (Orleans) for multi-shop comparison testing.",
+        },
+        [
+            ("General", "well_known", "set_of_4", "205/55R16", "all_season", 49500, "Same-day afternoon bay", "new"),
+            ("Bridgestone", "well_known", "set_of_4", "205/55R16", "all_season", 31500, "7/32 matched set", "used"),
+            ("Cooper", "well_known", "pair", "205/55R16", "all_season", 27500, "Next-day appointment", "new"),
+            ("Toyo", "well_known", "set_of_4", "225/65R17", "all_season", 56000, "Same-day or next-day appointment", "new"),
+        ],
+    ),
 ]
 
 
@@ -253,28 +340,71 @@ def _seed_demo_shop(session: Session, spec: dict, offers: list) -> dict:
         raise RuntimeError("Refusing to seed demo partner data outside staging or development.")
 
     import intake
+    import offers as offer_rules
     from models import Shop, ShopOffer
 
     city = session.scalars(select(City).where(City.slug == spec["city_slug"])).one_or_none()
     if city is None:
         raise RuntimeError("The demo shop's city is not seeded; run the location seed first.")
 
-    stmt = insert(Shop).values(city_id=city.id, **{k: v for k, v in spec.items() if k != "city_slug"})
+    subarea_id = None
+    subarea_slug = spec.get("subarea_slug")
+    if subarea_slug:
+        subarea = session.scalars(
+            select(LocationSubarea).where(
+                LocationSubarea.city_id == city.id,
+                LocationSubarea.slug == subarea_slug,
+            )
+        ).one_or_none()
+        if subarea is not None:
+            subarea_id = subarea.id
+
+    shop_fields = {k: v for k, v in spec.items() if k not in ("city_slug", "subarea_slug")}
+    if subarea_id is not None:
+        shop_fields["subarea_id"] = subarea_id
+    if "offer_slot_limit" not in shop_fields:
+        # `slot_capacity` gives each package type `limit // 2` slots, so a shop holding four sets of
+        # four needs a limit of 8 even though it lists five prices. Counting priced lines instead
+        # would leave the shop page telling a driver "4 of 3 sets", the contradiction AG-0253 fixed.
+        pairs = sum(1 for item in offers if item[2] == "pair")
+        sets = sum(1 for item in offers if item[2] == "set_of_4")
+        shop_fields["offer_slot_limit"] = max(4, 2 * max(pairs, sets))
+
+    stmt = insert(Shop).values(city_id=city.id, **shop_fields)
+    update_cols = {
+        "name": spec["name"],
+        "status": spec["status"],
+        "is_demo": True,
+        "sells_used_tires": spec["sells_used_tires"],
+        "install_capacity_per_day": spec["install_capacity_per_day"],
+        "top_sizes": spec["top_sizes"],
+        "notes": spec["notes"],
+        "offer_slot_limit": shop_fields["offer_slot_limit"],
+        "onboarding_step": shop_fields.get("onboarding_step", 5),
+        "updated_at": func.now(),
+    }
+    if shop_fields.get("address"):
+        update_cols["address"] = shop_fields["address"]
+    if shop_fields.get("postal_code"):
+        update_cols["postal_code"] = shop_fields["postal_code"]
+    if subarea_id is not None:
+        update_cols["subarea_id"] = subarea_id
+
     shop_id = session.execute(stmt.on_conflict_do_update(
         index_elements=["slug"],
-        set_={"name": spec["name"], "status": spec["status"], "is_demo": True,
-              "sells_used_tires": spec["sells_used_tires"],
-              "install_capacity_per_day": spec["install_capacity_per_day"],
-              "top_sizes": spec["top_sizes"], "notes": spec["notes"],
-              "updated_at": func.now()},
+        set_=update_cols,
     ).returning(Shop.id)).scalar_one()
 
-    for brand, tier, package, size, tire_type, price, note in offers:
+    now = datetime.now(timezone.utc)
+    for item in offers:
+        brand, tier, package, size, tire_type, price, note = item[:7]
+        condition = item[7] if len(item) > 7 else "new"
         offer = session.scalars(
             select(ShopOffer).where(
                 ShopOffer.shop_id == shop_id,
                 ShopOffer.package_type == package,
                 ShopOffer.brand == brand,
+                ShopOffer.condition == condition,
                 ShopOffer.tire_sizes.contains([size]),
             )
         ).one_or_none()
@@ -284,7 +414,7 @@ def _seed_demo_shop(session: Session, spec: dict, offers: list) -> dict:
             "brand": brand,
             "brand_tier": tier,
             "tire_type": tire_type,
-            "condition": "new",
+            "condition": condition,
             "tire_sizes": [size],
             "price_all_in_cents": price,
             "status": "active",
@@ -295,8 +425,14 @@ def _seed_demo_shop(session: Session, spec: dict, offers: list) -> dict:
             "includes_taxes": True,
             "availability_note": note,
             # Demo offers are valid for a bounded window; the public query never shows an expired offer.
-            "valid_from": datetime.combine(datetime.now(timezone.utc).date(), time.min, tzinfo=timezone.utc),
-            "valid_until": datetime.combine(datetime.now(timezone.utc).date() + timedelta(days=120), time(23, 59, 59), tzinfo=timezone.utc),
+            "valid_from": datetime.combine(now.date(), time.min, tzinfo=timezone.utc),
+            "valid_until": datetime.combine(now.date() + timedelta(days=120), time(23, 59, 59), tzinfo=timezone.utc),
+            "confirmed_at": now,
+            "price_week_start": offer_rules.week_start(now),
+            # `ck_shop_offers_confirmed_via` (migration 0005) admits import, intake, admin and
+            # migration only, so a seeded price is recorded as the operator confirmation it stands in
+            # for. "seed" would violate the check and fail the insert outright.
+            "confirmed_via": "admin",
             "is_demo": True,
         }
         if offer is None:
@@ -327,6 +463,19 @@ def seed_demo_offers(session: Session) -> dict:
         _seed_demo_shop(session, DEMO_SHOP, DEMO_OFFERS),
         _seed_demo_shop(session, TORONTO_DEMO_SHOP, TORONTO_DEMO_OFFERS),
     ]
+    return {"shops": shops}
+
+
+def seed_multi_shop_demo(session: Session) -> dict:
+    """Seed 3 additional Ottawa demo locations alongside ABC Auto (4 total locations in Ottawa).
+
+    Staging-only and idempotent: refuses production, never touches real partners, and creates
+    overlapping sizes (`205/55R16`, `225/65R17`) across distinct neighbourhoods and price bands so
+    multi-shop comparison, blind area labeling, and multi-offer email flows can be verified end to end.
+    """
+    shops = [_seed_demo_shop(session, DEMO_SHOP, DEMO_OFFERS)]
+    for spec, shop_offers in OTTAWA_MULTI_SHOP_DEMOS:
+        shops.append(_seed_demo_shop(session, spec, shop_offers))
     return {"shops": shops}
 
 
@@ -408,6 +557,11 @@ def main() -> None:
         action="store_true",
         help="Also seed ABC Auto and four clearly flagged demo offers (staging/development only).",
     )
+    parser.add_argument(
+        "--with-multi-shop-demo",
+        action="store_true",
+        help="Also seed 3 additional Ottawa demo locations alongside ABC Auto (4 total) for multi-shop testing.",
+    )
     args = parser.parse_args()
 
     from db import SessionLocal
@@ -418,6 +572,7 @@ def main() -> None:
         else:
             totals = seed_locations(s)
         demo = seed_demo_offers(s) if args.with_demo_offers else None
+        multi_demo = seed_multi_shop_demo(s) if args.with_multi_shop_demo else None
         test_shop = seed_test_shop(s) if args.with_test_shop else None
         s.commit()
     if args.review_cities_only:
@@ -426,6 +581,8 @@ def main() -> None:
         print("Seed complete:", totals)
     if demo:
         print("Demo partner seeded:", demo)
+    if multi_demo:
+        print("Multi-shop Ottawa demo locations seeded:", multi_demo)
     if test_shop:
         print("Walkthrough shop seeded:", test_shop)
         print("Its link is on Admin -> Shops; it stays blank on email until the shop fills it in there.")

@@ -456,7 +456,10 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
             # The shop has stood behind this price inside the current window.
             func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) >= fresh_since,
         )
-        .options(joinedload(ShopOffer.shop).joinedload(Shop.city))
+        .options(
+            joinedload(ShopOffer.shop).joinedload(Shop.city),
+            joinedload(ShopOffer.shop).joinedload(Shop.subarea),
+        )
         # Exact size only (filter above). Order: the shop the driver arrived from, then lowest all-in price.
         .order_by(
             case((Shop.slug == (shop_slug or "").lower(), 0), else_=1),
@@ -560,25 +563,86 @@ _FSA_RE = re.compile(r"^[A-Z]\d[A-Z]")
 
 
 def partner_area(shop: Optional[Shop], city_name: str = "") -> str:
-    """Privacy-safe neighborhood label before booking: e.g. 'Hamilton (L8E)' or 'Hamilton'.
+    """Privacy-safe neighborhood label before booking: e.g. 'Ottawa · Kanata (K2K)' or 'Hamilton (L8E)'.
 
-    Uses only the first 3 characters of the shop's Canadian postal code (FSA) alongside the city
-    name — never the shop's business name, street address, full postal code, or phone number.
+    Uses only the city name, optional LocationSubarea name, and the first 3 characters of the shop's
+    Canadian postal code (FSA) — never the shop's business name, street address, full postal code,
+    or phone number.
     """
     city = (city_name or (shop.city.name if shop is not None and getattr(shop, "city", None) else "") or "").strip()
+    subarea_obj = getattr(shop, "subarea", None) if shop is not None else None
+    subarea = (getattr(subarea_obj, "name", None) or "").strip()
     raw_postal = (getattr(shop, "postal_code", None) or "") if shop is not None else ""
     cleaned = re.sub(r"[^A-Za-z0-9]", "", str(raw_postal)).upper()
     fsa = cleaned[:3] if len(cleaned) >= 3 and _FSA_RE.match(cleaned[:3]) else ""
-    if city and fsa:
-        return f"{city} ({fsa})"
-    if city:
-        return city
+    place = f"{city} · {subarea}" if (city and subarea and subarea.lower() != city.lower()) else (city or subarea)
+    if place and fsa:
+        return f"{place} ({fsa})"
+    if place:
+        return place
     return fsa or "Local area"
 
 
-def partner_area_label(shop: Optional[Shop], city_name: str = "") -> str:
+def blind_partner_label(area: str, slot_letter: str = "") -> str:
+    """The one place the driver-facing blind label is spelled.
+
+    `slot_letter` exists only for two partners whose areas collide; it is a neutral A/B, assigned in
+    price order, so it separates them without ranking them or naming either shop.
+    """
+    prefix = f"Verified Partner {slot_letter}" if slot_letter else "Verified Partner"
+    return f"{prefix} · {area}"
+
+
+def partner_area_label(shop: Optional[Shop], city_name: str = "", slot_letter: str = "") -> str:
     """Driver-facing blind partner label before booking release."""
-    return f"Verified Partner · {partner_area(shop, city_name)}"
+    return blind_partner_label(partner_area(shop, city_name), slot_letter)
+
+
+def differentiate_public_offers(serialized: list[dict], raw_offers: list[ShopOffer]) -> list[dict]:
+    """Ensure two distinct shops sharing the same blind area label stay visibly distinct to drivers.
+
+    Closes the same-FSA collision recorded in `docs/SHOP_VALUE_MAP.md` §4 without ever revealing a
+    shop's name, street address, or full postal code. When every distinct shop already has a unique
+    blind label, nothing is changed. When 2+ distinct shops share one label (e.g. same FSA or no
+    postal code), each distinct shop receives a stable neutral slot letter (`Verified Partner A · ...`,
+    `Verified Partner B · ...`) in deterministic price/order sequence.
+    """
+    if len(serialized) <= 1 or len(serialized) != len(raw_offers):
+        return serialized
+    # Group distinct shop_ids by their initial blind label.
+    label_to_shops: dict[str, list] = {}
+    for card, raw in zip(serialized, raw_offers):
+        if not card.get("shop_identity_hidden"):
+            continue
+        label = card.get("shop_name") or ""
+        bucket = label_to_shops.setdefault(label, [])
+        if raw.shop_id not in bucket:
+            bucket.append(raw.shop_id)
+
+    colliding_slots: dict[tuple[str, object], str] = {}
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    for label, shop_ids in label_to_shops.items():
+        if len(shop_ids) < 2:
+            continue
+        for idx, shop_id in enumerate(shop_ids):
+            letter = letters[idx] if idx < len(letters) else str(idx + 1)
+            colliding_slots[(label, shop_id)] = letter
+
+    if not colliding_slots:
+        return serialized
+
+    out = []
+    for card, raw in zip(serialized, raw_offers):
+        label = card.get("shop_name") or ""
+        letter = colliding_slots.get((label, raw.shop_id))
+        if letter and card.get("shop_identity_hidden"):
+            updated = dict(card)
+            area = card.get("partner_area") or partner_area(raw.shop, card.get("city_name") or "")
+            updated["shop_name"] = blind_partner_label(area, letter)
+            out.append(updated)
+        else:
+            out.append(card)
+    return out
 
 
 def serialize_public_offer(offer: ShopOffer, size: str, blind: bool = True) -> dict:
@@ -646,7 +710,11 @@ def city_offers_query(city_slug: str, package_type: Optional[str] = None,
             *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
             func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) >= fresh_since,
         )
-        .options(joinedload(ShopOffer.shop).joinedload(Shop.city), joinedload(ShopOffer.photos))
+        .options(
+            joinedload(ShopOffer.shop).joinedload(Shop.city),
+            joinedload(ShopOffer.shop).joinedload(Shop.subarea),
+            joinedload(ShopOffer.photos),
+        )
         .order_by(
             case((Shop.slug == (shop_slug or "").lower(), 0), else_=1),
             ShopOffer.price_all_in_cents,

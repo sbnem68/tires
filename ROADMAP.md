@@ -899,10 +899,11 @@ Do not silently expand scope. Do not mark a change approved without Sam's confir
   `dcce3e1` with migration `0025_post_visit_checkin`. Both deploys run `alembic upgrade head`, so the
   hosted schema moved with the merges. Backend 758 passed with 14 deselected and frontend 435 across 45
   suites on `dcce3e1`, measured after both landed. The shop economics, the relay's deliberate
-  `blind=False` exceptions and the five leaks left as commercial decisions for Sam are written up in
+  `blind=False` exceptions and the leaks left as commercial decisions for Sam are written up in
   `docs/SHOP_VALUE_MAP.md`, which `AGENTS.md` now points at
 - Status: merged on `main`; the open decisions in `docs/SHOP_VALUE_MAP.md` section 4 are Sam's, not a
-  later agent's to patch
+  later agent's to patch. AG-0261 closed one of them (two shops sharing an FSA label) because it
+  needed a code fix rather than a pricing call, leaving four
 
 ### 2026-12-09 — The warmest signal gets a row, and "gone" gets an answer (AG-0089)
 
