@@ -29,6 +29,7 @@ import {
 import { createIdempotencyKey, effectiveContactMethod, normalizePhone } from "@/lib/contact";
 import { getAttribution } from "@/lib/attribution";
 import { problemsFrom, submitLead } from "@/lib/leadsApi";
+import { fetchCityOffers } from "@/lib/offersApi";
 
 const FieldLabel = ({ htmlFor, children, optional = false }) => (
   <label htmlFor={htmlFor} className="mb-2 block text-sm font-semibold">
@@ -230,7 +231,7 @@ const ChoiceCard = ({ checked, label, name, onChange, value, testId }) => (
 
 export default function TireMatchPage() {
   const { cities, loading, error, reload, findCity, selectedCitySlug, selectCity, stateOf } = useSite();
-  const { search } = useLocation();
+  const { search, state: routeState } = useLocation();
   const carry = useCarry();
   const initializedRef = useRef(false);
   const [initialized, setInitialized] = useState(false);
@@ -245,13 +246,27 @@ export default function TireMatchPage() {
     if (loading || error || initializedRef.current) return;
     const resolved = resolveInitialCity({ state, cities, search });
     const initialCity = resolved.citySlug;
-    dispatch({ type: "hydrate-city", value: initialCity, returnToLocation: resolved.returnToLocation });
+    const preselected = routeState?.preselectedOffer;
+    const offerParam = new URLSearchParams(search).get("offer")?.trim();
+    if (preselected && initialCity) {
+      dispatch({ type: "hydrate-offer", citySlug: initialCity, offer: preselected });
+    } else {
+      dispatch({ type: "hydrate-city", value: initialCity, returnToLocation: resolved.returnToLocation });
+      if (offerParam && initialCity) {
+        fetchCityOffers(initialCity)
+          .then((res) => {
+            const match = (res?.offers || []).find((item) => item.id === offerParam);
+            if (match) dispatch({ type: "hydrate-offer", citySlug: initialCity, offer: match });
+          })
+          .catch(() => {});
+      }
+    }
     // Selected city only. The original attribution record (landing city included) is not touched.
     if (resolved.source === "url") markUrlCityApplied(initialCity);
     if (initialCity && initialCity !== selectedCitySlug) selectCity(initialCity);
     initializedRef.current = true;
     setInitialized(true);
-  }, [cities, error, loading, search, selectCity, selectedCitySlug, state]);
+  }, [cities, error, loading, routeState, search, selectCity, selectedCitySlug, state]);
 
   useEffect(() => {
     if (!initialized) return;

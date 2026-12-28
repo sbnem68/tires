@@ -26,6 +26,26 @@ PACKAGE_LABELS = {"pair": "Pair", "set_of_4": "Set of 4"}
 PACKAGE_PLAIN = {"pair": "a pair (2 tires)", "set_of_4": "a set of four (4 tires)"}
 PACKAGE_TIRE_COUNT = {"pair": 2, "set_of_4": 4}
 BRAND_TIERS = ("semi_known", "well_known")
+# Major tire brands commonly stocked in Canadian shops so counter staff never have to classify
+# "well-known" vs "lesser-known" manually when posting an offer.
+WELL_KNOWN_BRANDS = frozenset({
+    "michelin", "bridgestone", "goodyear", "continental", "pirelli", "bfgoodrich", "bf goodrich",
+    "toyo", "hankook", "firestone", "yokohama", "dunlop", "cooper", "falken", "kumho", "nokian",
+    "general", "general tire", "uniroyal", "kelly", "nexen", "nitto", "hercules", "sumitomo",
+})
+
+
+def infer_brand_tier(brand: str, explicit: str = "") -> str:
+    """Return an explicit valid tier, or infer one cleanly from the brand name."""
+    cleaned = (explicit or "").strip().lower().replace("-", "_")
+    if cleaned in BRAND_TIERS:
+        return cleaned
+    normalized = re.sub(r"\s+", " ", (brand or "").strip().lower())
+    if not normalized:
+        return ""
+    if normalized in WELL_KNOWN_BRANDS or any(normalized.startswith(f"{b} ") for b in WELL_KNOWN_BRANDS):
+        return "well_known"
+    return "semi_known"
 # A shop that has signed may agree prices before it launches. Agreeing an offer and being visible to
 # drivers are two different gates: `for_public` below is the second one.
 PARTNER_STATUSES = ("onboarding", "active")
@@ -464,12 +484,14 @@ def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
         "package_label": PACKAGE_LABELS[offer.package_type],
         "brand": offer.brand,
         "brand_tier": offer.brand_tier,
+        "tire_type": offer.tire_type,
         "condition": offer.condition,
         "tire_size": normalize_size(size),
         "price_all_in_cents": offer.price_all_in_cents,
         "currency": offer.currency,
         "includes": [f"{n} tires", "Mounting", "Balancing", "Disposal", "Taxes"],
         "shop_name": offer.shop.name,
+        "shop_slug": offer.shop.slug,
         "city_name": offer.shop.city.name,
         "availability_note": offer.availability_note,
         "valid_until": offer.valid_until.date().isoformat(),
@@ -478,6 +500,68 @@ def serialize_public_offer(offer: ShopOffer, size: str) -> dict:
         # The shop's own pictures of the set. This is what a driver is actually choosing between.
         "photos": photo_rules.serialize_many(offer.photos or []),
     }
+
+
+MAX_CITY_OFFERS = 40
+
+
+def city_offers_query(city_slug: str, package_type: Optional[str] = None,
+                      condition: Optional[str] = None, size: Optional[str] = None,
+                      tire_type: Optional[str] = None, shop_slug: Optional[str] = None,
+                      limit: int = MAX_CITY_OFFERS):
+    """All live, fresh, all-in offers across a live city for the public city inventory wall.
+
+    Applies the exact same shop, freshness, validity, all-in, and production non-demo gates as
+    `public_offers_query`, without requiring the driver to know their exact size up front.
+    """
+    now = func.now()
+    fresh_since = freshness_cutoff()
+    q = (
+        select(ShopOffer)
+        .join(Shop, Shop.id == ShopOffer.shop_id)
+        .join(City, City.id == Shop.city_id)
+        .where(
+            City.slug == city_slug.lower(),
+            City.public_listing_enabled.is_(True),
+            City.launch_status == "live",
+            Shop.status == "active",
+            Shop.install_capacity_per_day > 0,
+            ShopOffer.status == "active",
+            ShopOffer.valid_from <= now,
+            ShopOffer.valid_until >= now,
+            ShopOffer.price_all_in_cents > 0,
+            ShopOffer.brand_tier.in_(BRAND_TIERS),
+            *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
+            func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) >= fresh_since,
+        )
+        .options(joinedload(ShopOffer.shop).joinedload(Shop.city), joinedload(ShopOffer.photos))
+        .order_by(
+            case((Shop.slug == (shop_slug or "").lower(), 0), else_=1),
+            ShopOffer.price_all_in_cents,
+            ShopOffer.id,
+        )
+        .limit(max(1, min(limit, MAX_CITY_OFFERS)))
+    )
+    if package_type in PACKAGE_TIRE_COUNT:
+        q = q.where(ShopOffer.package_type == package_type)
+    if condition in ("new", "used"):
+        q = q.where(ShopOffer.condition == condition)
+    if size:
+        normalized = normalize_size(size)
+        if not normalized:
+            return None
+        q = q.where(ShopOffer.tire_sizes.contains([normalized]))
+    if tire_type in ("winter", "all_season", "summer", "performance"):
+        q = q.where(ShopOffer.tire_type == tire_type)
+    if settings.is_production():
+        q = q.where(ShopOffer.is_demo.is_(False), Shop.is_demo.is_(False))
+    return q
+
+
+def serialize_city_offer(offer: ShopOffer) -> dict:
+    """Serialize one offer for the city-wide inventory wall, using its primary listed size."""
+    primary_size = offer.tire_sizes[0] if offer.tire_sizes else ""
+    return serialize_public_offer(offer, primary_size)
 
 
 def why_not_public(session: Session, offer: ShopOffer) -> list[str]:

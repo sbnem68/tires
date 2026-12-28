@@ -36,7 +36,7 @@ import quotes as quote_rules
 import shop_apply
 import shop_reply
 import throttle
-from models import City, OfferPhoto, ShopOffer
+from models import City, OfferPhoto, Shop, ShopOffer
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -148,6 +148,95 @@ def public_offers(
     if q is None:
         return {"offers": []}
     return {"offers": [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]}
+
+
+@router.get("/cities/{slug}/offers")
+def public_city_offers(
+    slug: str,
+    package: Optional[str] = Query(None, pattern="^(pair|set_of_4)$"),
+    condition: Optional[str] = Query(None, pattern="^(new|used)$"),
+    size: Optional[str] = Query(None, max_length=40),
+    tire_type: Optional[str] = Query(None, pattern="^(winter|all_season|summer|performance)$"),
+    shop: Optional[str] = Query(None, max_length=160),
+    limit: int = Query(offers.MAX_CITY_OFFERS, ge=1, le=offers.MAX_CITY_OFFERS),
+    session: Session = Depends(get_session),
+):
+    """Live, weekly-confirmed rack inventory for a city's public inventory wall. Strictly read-only."""
+    city = session.scalars(listed_cities_query().where(City.slug == slug.lower())).one_or_none()
+    if city is None:
+        raise HTTPException(status_code=404, detail="Location not found")
+    if city.launch_status != "live":
+        return {
+            "city": serialize_city(city),
+            "offers": [],
+            "available_sizes": [],
+            "counts": {"total": 0, "pair": 0, "set_of_4": 0, "new": 0, "used": 0},
+        }
+    q = offers.city_offers_query(
+        city.slug,
+        package_type=package,
+        condition=condition,
+        size=size,
+        tire_type=tire_type,
+        shop_slug=shop,
+        limit=limit,
+    )
+    rows = [] if q is None else session.scalars(q).unique().all()
+    serialized = [offers.serialize_city_offer(o) for o in rows]
+    sizes = sorted({o["tire_size"] for o in serialized if o.get("tire_size")})
+    return {
+        "city": serialize_city(city),
+        "offers": serialized,
+        "available_sizes": sizes,
+        "counts": {
+            "total": len(serialized),
+            "pair": sum(1 for o in serialized if o["package_type"] == "pair"),
+            "set_of_4": sum(1 for o in serialized if o["package_type"] == "set_of_4"),
+            "new": sum(1 for o in serialized if o["condition"] == "new"),
+            "used": sum(1 for o in serialized if o["condition"] == "used"),
+        },
+    }
+
+
+@router.get("/cities/{slug}/shops/{shop_slug}")
+def public_city_shop(
+    slug: str,
+    shop_slug: str,
+    session: Session = Depends(get_session),
+):
+    """Public SEO showcase for one active partner shop in a live city.
+
+    Strictly privacy-safe: returns shop name, slug, city/subareas, and live verified all-in offers
+    with photos. Never exposes street address, phone, email, or private intake tokens before booking.
+    """
+    city = session.scalars(listed_cities_query().where(City.slug == slug.lower())).one_or_none()
+    if city is None or city.launch_status != "live":
+        raise HTTPException(status_code=404, detail="Shop not found")
+    shop = session.scalars(
+        select(Shop).where(
+            Shop.city_id == city.id,
+            Shop.slug == shop_slug.lower(),
+            Shop.status == "active",
+        )
+    ).one_or_none()
+    if shop is None or (settings.is_production() and shop.is_demo):
+        raise HTTPException(status_code=404, detail="Shop not found")
+    q = offers.city_offers_query(city.slug, shop_slug=shop.slug, limit=offers.MAX_CITY_OFFERS)
+    rows = [] if q is None else [
+        r for r in session.scalars(q).unique().all() if r.shop_id == shop.id
+    ]
+    serialized = [offers.serialize_city_offer(o) for o in rows]
+    sizes = sorted({o["tire_size"] for o in serialized if o.get("tire_size")})
+    return {
+        "city": serialize_city(city),
+        "shop": {
+            "name": shop.name,
+            "slug": shop.slug,
+            "sells_used_tires": bool(shop.sells_used_tires),
+        },
+        "offers": serialized,
+        "available_sizes": sizes,
+    }
 
 
 def _public_guard(request: Request, scope: str) -> None:

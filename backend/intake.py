@@ -42,7 +42,7 @@ import offers as offer_rules
 import photos as photo_rules
 import receipt
 import shop_reply
-from models import City, Lead, Shop, ShopOffer
+from models import FOUNDING_FREE_INSTALLS, City, Lead, Shop, ShopOffer
 
 TOKEN_BYTES = 24  # 32 url-safe characters
 MAX_OFFERS_PER_RESPONSE = 60
@@ -166,9 +166,13 @@ STATE_COPY = {
 }
 
 
-def serialize_offer(offer: ShopOffer, session: Optional[Session] = None) -> dict:
+def serialize_offer(offer: ShopOffer, session: Optional[Session] = None,
+                    shop_token: Optional[str] = None) -> dict:
     state = offer_state(offer)
-    photos = photo_rules.photo_strip(session, offer.id) if session is not None else []
+    photos = (
+        photo_rules.photo_strip(session, offer.id, shop_token=shop_token)
+        if session is not None else []
+    )
     return {
         "id": str(offer.id),
         "package_type": offer.package_type,
@@ -304,7 +308,8 @@ def intake_url(shop: Shop, anchor: str = "") -> str:
 
 
 def driver_url(shop: Shop, city: Optional[City]) -> str:
-    """The shop's own free driver link: opens Tire Match in its city with its offers first and $0 fee.
+    """The shop's own public showcase & $0-fee link: shows its 4 featured rack offers first and
+    carries `source=shop_link` into any Tire Match request so the shop never pays a referral fee.
 
     Only issued when the city's public funnel is actually open (`public_listing_enabled=True`) so an
     onboarded shop in an unlaunched/planned market is never handed a link that rejects its customers.
@@ -312,7 +317,7 @@ def driver_url(shop: Shop, city: Optional[City]) -> str:
     if not shop.slug or city is None or not city.slug or not city.public_listing_enabled:
         return ""
     base = notifications.public_app_url()
-    path = f"/tire-match?city={city.slug}&shop={shop.slug}&source=shop_link"
+    path = f"/{city.slug}/shops/{shop.slug}?source=shop_link"
     return f"{base}{path}" if base else path
 
 
@@ -346,11 +351,18 @@ def pending_requests_for_shop(session: Session, shop: Shop, limit: int = 20) -> 
     return items
 
 
+DEFAULT_FEE_SET_CENTS = 3500
+DEFAULT_FEE_PAIR_CENTS = 2000
+
+
 def _terms(shop: Shop) -> dict:
     """The commercial deal, always returned from the shop's own row so no screen invents a figure."""
+    raw_set = getattr(shop, "referral_fee_set_cents", None)
+    raw_pair = getattr(shop, "referral_fee_pair_cents", None)
     return {
-        "fee_set_cents": int(getattr(shop, "referral_fee_set_cents", 4500) or 4500),
-        "fee_pair_cents": int(getattr(shop, "referral_fee_pair_cents", 2250) or 2250),
+        "fee_set_cents": int(DEFAULT_FEE_SET_CENTS if raw_set is None else raw_set),
+        "fee_pair_cents": int(DEFAULT_FEE_PAIR_CENTS if raw_pair is None else raw_pair),
+        "founding_free_installs": FOUNDING_FREE_INSTALLS,
         "listing_fee_cents": 0,
         "monthly_fee_cents": 0,
         "own_link_fee_cents": 0,
@@ -523,6 +535,7 @@ def start_view(session: Session, shop: Shop) -> dict:
     preview = None
     if shown is not None and shown.tire_sizes:
         preview = offer_rules.serialize_public_offer(shown, shown.tire_sizes[0])
+        preview["photos"] = photo_rules.photo_strip(session, shown.id, shop_token=shop.intake_token)
         preview["is_preview"] = True
     return {
         "shop": {
@@ -556,7 +569,10 @@ def start_view(session: Session, shop: Shop) -> dict:
 def shop_view(session: Session, shop: Shop) -> dict:
     """Everything the shop's page needs in one response, so the phone makes one request, not five."""
     now = datetime.now(timezone.utc)
-    rows = [serialize_offer(o, session=session) for o in shop_offers(session, shop)]
+    rows = [
+        serialize_offer(o, session=session, shop_token=shop.intake_token)
+        for o in shop_offers(session, shop)
+    ]
     live = [r for r in rows if r["state"] in ("live", "expiring")]
     needing = [r for r in rows if r["needs_confirmation"]]
     city = session.get(City, shop.city_id)
@@ -642,8 +658,12 @@ def values_from_body(body: dict, existing: Optional[ShopOffer] = None) -> dict:
     v["tire_size"] = offer_rules.normalize_size(raw_size) if raw_size else (
         (existing.tire_sizes[0] if existing and existing.tire_sizes else ""))
     v["brand"] = _clean(body.get("brand"), 80) or (existing.brand if existing else "")
-    v["brand_tier"] = _clean(body.get("brand_tier"), 40).lower().replace("-", "_") or (
-        existing.brand_tier if existing else "")
+    explicit_tier = _clean(body.get("brand_tier"), 40).lower().replace("-", "_")
+    v["brand_tier"] = (
+        explicit_tier
+        or (existing.brand_tier if existing else "")
+        or offer_rules.infer_brand_tier(v["brand"])
+    )
     v["tire_type"] = _clean(body.get("tire_type"), 20).lower() or (existing.tire_type if existing else "unknown")
     v["condition"] = _clean(body.get("condition"), 10).lower() or (existing.condition if existing else "new")
     v["availability_note"] = _clean(body.get("availability_note"), 200) or (
@@ -715,25 +735,27 @@ def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] =
                 offer_rules.confirm(session, offer, via="intake")
                 went_live = offer_rules.maybe_activate(session, shop)
                 session.flush()
-                return {"offer": serialize_offer(offer, session=session),
+                return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
                         "went_live": went_live,
                         "message": "Price updated and showing to drivers."}
             offer.status = "draft"
             offer.confirmed_at = None
             offer.confirmed_via = None
             session.flush()
-            return {"offer": serialize_offer(offer, session=session),
+            return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
                     "went_live": False,
                     "message": "Price updated. That is a big change from your last price, so we will "
                                "check it before it shows."}
     offer_rules.confirm(session, offer, via="intake")
     if offer.status != "active":
         # Re-confirming a paused or expired offer never silently republishes it.
-        return {"offer": serialize_offer(offer, session=session), "went_live": False,
+        return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+                "went_live": False,
                 "message": "Saved. This set is not live yet."}
     went_live = offer_rules.maybe_activate(session, shop)
     session.flush()
-    return {"offer": serialize_offer(offer, session=session), "went_live": went_live,
+    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+            "went_live": went_live,
             "message": "Confirmed for this week."}
 
 
@@ -772,7 +794,8 @@ def pause_offer(session: Session, shop: Shop, offer_id, reason: Optional[str] = 
     offer.status = "inactive"
     offer.availability_note = _clean(reason, 200) or offer.availability_note
     session.flush()
-    return {"offer": serialize_offer(offer, session=session), "message": "Taken off the site."}
+    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+            "message": "Taken off the site."}
 
 
 def add_offer(session: Session, shop: Shop, body: dict) -> dict:
@@ -830,7 +853,8 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
             "You already have an active offer for this size, package, tier and condition.", 409) from exc
     matching = matching_demand_count(session, shop, values["tire_size"])
     if not opening:
-        return {"offer": serialize_offer(offer, session=session), "went_live": False,
+        return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+                "went_live": False,
                 "matching_drivers": matching,
                 "message": "Added. We'll check it and put it on the site."}
     offer_rules.confirm(session, offer, via="intake")
@@ -838,7 +862,8 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
     if shop.onboarding_step < 3:
         shop.onboarding_step = 3
     session.flush()
-    return {"offer": serialize_offer(offer, session=session), "went_live": went_live,
+    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+            "went_live": went_live,
             "matching_drivers": matching,
             "message": "That is your first price, and it is showing to drivers now."
                        if went_live else "That is your first price, and it is saved."}
@@ -877,16 +902,29 @@ def list_offer_photos(session: Session, shop: Shop, offer_id) -> dict:
     """List photos attached to one of this shop's own offers."""
     offer = _own_offer(session, shop, offer_id)
     return {
-        "photos": photo_rules.serialize_many(photo_rules.photos_of(session, offer.id)),
+        "photos": photo_rules.serialize_many(
+            photo_rules.photos_of(session, offer.id),
+            shop_token=shop.intake_token,
+        ),
         "coverage": photo_rules.coverage(session, offer),
     }
+
+
+def get_offer_photo(session: Session, shop: Shop, offer_id, photo_id: UUID):
+    """Fetch one OfferPhoto belonging to this shop's own offer, regardless of publish/freshness state."""
+    from models import OfferPhoto
+    offer = _own_offer(session, shop, offer_id)
+    photo = session.get(OfferPhoto, photo_id)
+    if photo is None or photo.offer_id != offer.id:
+        raise IntakeError("That picture is not on this offer.", 404)
+    return photo
 
 
 def add_offer_photo(session: Session, shop: Shop, offer_id, raw: bytes,
                     caption: Optional[str] = None) -> dict:
     """Attach one phone photo directly from the shop's private link. Strips EXIF/GPS via photos.add."""
     offer = _own_offer(session, shop, offer_id)
-    return photo_rules.add(session, offer, raw, caption)
+    return photo_rules.add(session, offer, raw, caption, shop_token=shop.intake_token)
 
 
 def remove_offer_photo(session: Session, shop: Shop, offer_id, photo_id: UUID) -> dict:

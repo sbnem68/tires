@@ -17,6 +17,21 @@ export const fetchPublicOffers = ({ city, need, size, condition, maxPriceCents, 
     },
   }).then((r) => r.data.offers);
 
+export const fetchCityOffers = (citySlug, { packageType, condition, size, tireType, shop, limit } = {}) =>
+  axios.get(`${API}/public/cities/${encodeURIComponent(citySlug)}/offers`, {
+    params: {
+      ...(packageType ? { package: packageType } : {}),
+      ...(condition ? { condition } : {}),
+      ...(size ? { size } : {}),
+      ...(tireType && tireType !== "any" ? { tire_type: tireType } : {}),
+      ...(shop ? { shop } : {}),
+      ...(limit ? { limit } : {}),
+    },
+  }).then((r) => r.data);
+
+export const fetchPublicShop = (citySlug, shopSlug) =>
+  axios.get(`${API}/public/cities/${encodeURIComponent(citySlug)}/shops/${encodeURIComponent(shopSlug)}`).then((r) => r.data);
+
 // Admin intake (bearer token, kept in memory only). The database stays the source of truth.
 const admin = (token) => ({ headers: { Authorization: `Bearer ${token}` } });
 export const adminImportCsv = (token, csvText, confirm) =>

@@ -24,6 +24,9 @@ OFFER_STATUSES = ("draft", "active", "inactive")
 PHOTO_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
 PACKAGE_TYPES = ("pair", "set_of_4")
 TIRE_TYPES = ("winter", "all_season", "summer", "performance", "unknown")
+# Founding partners get their first completed, fee-bearing installs at $0. Kept beside the
+# fee columns because it is a billing term: `intake` quotes it and `visits` applies it.
+FOUNDING_FREE_INSTALLS = 2
 TIRE_CONDITIONS = ("new", "used")
 CURRENT_TIRE_CONDITIONS = ("new", "good", "worn", "damaged", "unknown")
 PROSPECT_STATUSES = ("not_contacted", "contacted", "interested", "declined", "converted")
@@ -207,8 +210,11 @@ class Shop(Base, Timestamps):
     # The listing a shop gets: four prices, which the capacity helper splits evenly between the two
     # packages (two pairs, two sets of four). More is a paid addition, not a code change.
     offer_slot_limit: Mapped[int] = mapped_column(Integer, default=4, server_default=text("4"))
-    referral_fee_set_cents: Mapped[int] = mapped_column(Integer, default=4500, server_default=text("4500"))
-    referral_fee_pair_cents: Mapped[int] = mapped_column(Integer, default=2250, server_default=text("2250"))
+    referral_fee_set_cents: Mapped[int] = mapped_column(Integer, default=3500, server_default=text("3500"))
+    referral_fee_pair_cents: Mapped[int] = mapped_column(Integer, default=2000, server_default=text("2000"))
+    # Off unless an operator turns it on, so no shop is enrolled in the founding offer by
+    # accident. See `visits.founding_free_installs_left` for what it waives.
+    founding_partner: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     approved_by: Mapped[Optional[str]] = mapped_column(String(120))
     approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     notes: Mapped[Optional[str]] = mapped_column(Text)
@@ -741,6 +747,9 @@ class Install(Base, Timestamps):
     payment_status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
     paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # True when the fee was waived under the founding offer, so the promise can be counted
+    # instead of guessed at from a $0 fee.
+    founding_free_install: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     notes: Mapped[Optional[str]] = mapped_column(Text)
 
 

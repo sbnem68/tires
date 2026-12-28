@@ -22,11 +22,11 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import quotes as quote_rules
-from models import Install, Lead, LeadEvent, Shop
+from models import FOUNDING_FREE_INSTALLS, Install, Lead, LeadEvent, Shop
 
 # The two events a receipt reads. Named here so `receipt.py` and this module cannot disagree.
 CAME_EVENT = "install_recorded"
@@ -111,13 +111,37 @@ def state(session: Session, lead: Lead) -> dict:
     }
 
 
+def founding_free_installs_left(session: Session, shop: Shop) -> int:
+    """How many of a founding partner's free completed installs are still unused.
+
+    A free install is counted only when it was actually granted: the install row carries
+    `founding_free_install`, so an install that was already $0 (a shop-link driver) and demo data
+    never use one up. A shop that is not a founding partner always gets 0, which is why the waiver
+    cannot switch itself on for anyone else.
+    """
+    if not shop.founding_partner:
+        return 0
+    used = session.scalar(
+        select(func.count())
+        .select_from(Install)
+        .where(
+            Install.shop_id == shop.id,
+            Install.is_demo.is_(False),
+            Install.founding_free_install.is_(True),
+        )
+    ) or 0
+    return max(0, FOUNDING_FREE_INSTALLS - int(used))
+
+
 def record(session: Session, lead: Lead, came: bool, body: Optional[dict] = None,
            actor: str = "operator") -> dict:
     """Record that the driver came or did not, once.
 
     `came=True` is what creates the Install: the only place in the build where a referral fee is owed.
     The value defaults to the quote's all-in price because that is what the driver actually paid, and
-    the fee comes from the shop's own terms by package, never from a percentage of the price.
+    the fee comes from the shop's own terms by package, never from a percentage of the price. A
+    founding partner's first completed installs are free, and the install row records the waiver so
+    the promise can be counted rather than guessed at.
     """
     body = body or {}
     reason = blocked_reason(session, lead)
@@ -135,6 +159,7 @@ def record(session: Session, lead: Lead, came: bool, body: Optional[dict] = None
     appointment = quote.appointment_at.isoformat() if quote.appointment_at else None
 
     if came:
+        founding_free_install = False
         if lead.lead_origin == "shop_organic" and (
             lead.shop_link_shop_id is None or lead.shop_link_shop_id == shop.id
         ):
@@ -142,6 +167,11 @@ def record(session: Session, lead: Lead, came: bool, body: Optional[dict] = None
         else:
             fee = (shop.referral_fee_set_cents if quote.package_type == "set_of_4"
                    else shop.referral_fee_pair_cents)
+            # A founding partner's first completed installs are free, and the row says so, so the
+            # waiver is countable and auditable rather than an inference from a $0 fee.
+            if founding_free_installs_left(session, shop) > 0:
+                fee = 0
+                founding_free_install = True
         value = body.get("install_value_cents")
         try:
             value = int(value) if value not in (None, "") else int(quote.price_all_in_cents)
@@ -156,6 +186,7 @@ def record(session: Session, lead: Lead, came: bool, body: Optional[dict] = None
             install_value_cents=value, referral_fee_cents=fee,
             completed_at=_now(), statement_week_start=_monday(_now().date()),
             payment_status="pending", is_demo=bool(lead.is_demo), notes=note or None,
+            founding_free_install=founding_free_install,
         )
         session.add(install)
         lead.status = "completed"
@@ -163,6 +194,7 @@ def record(session: Session, lead: Lead, came: bool, body: Optional[dict] = None
             "quote_id": str(quote.id), "shop_id": str(shop.id),
             "package_type": quote.package_type, "tire_size": quote.tire_size,
             "install_value_cents": value, "referral_fee_cents": fee,
+            "founding_free_install": founding_free_install,
             "appointment_at": appointment, "lead_status": "completed",
         })
     else:

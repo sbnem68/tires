@@ -8,14 +8,26 @@ import { useSite } from "@/context/SiteContext";
 /**
  * Internal links keep the current query string so attribution parameters pass through.
  *
- * A path may name a fragment (`/terms#shops`). React Router refuses an object `to` whose `pathname`
- * contains `#`, so the fragment is split out into `hash`; a path without one is unchanged.
+ * A path may name a fragment (`/terms#shops`) or its own query string
+ * (`/tire-match?city=hamilton`). React Router refuses an object `to` whose `pathname` contains `#`
+ * or `?`, so both are split out: the fragment becomes `hash`, and the target's own parameters are
+ * merged over the ones already on the page (the target wins, everything else still carries) and
+ * handed back as `search`. A plain path is unchanged apart from the carried query string.
  */
 export const useCarry = () => {
   const { search } = useLocation();
   return (target) => {
-    const [pathname, hash] = target.split("#");
-    return hash ? { pathname, search, hash: `#${hash}` } : { pathname, search };
+    const [location, hash] = target.split("#");
+    const queryAt = location.indexOf("?");
+    const pathname = queryAt === -1 ? location : location.slice(0, queryAt);
+    const own = queryAt === -1 ? "" : location.slice(queryAt + 1);
+    const merged = new URLSearchParams(search || "");
+    if (own) new URLSearchParams(own).forEach((value, key) => merged.set(key, value));
+    const carried = merged.toString();
+    const mergedSearch = carried ? `?${carried}` : "";
+    return hash
+      ? { pathname, search: mergedSearch, hash: `#${hash}` }
+      : { pathname, search: mergedSearch };
   };
 };
 

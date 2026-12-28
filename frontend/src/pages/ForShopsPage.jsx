@@ -234,9 +234,12 @@ export default function ForShopsPage() {
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                   <span>
                     <strong className="text-foreground">$0 to join, $0 a month, $0 if nobody comes.</strong>{" "}
-                    Flat referral fee of <strong className="text-foreground">$45 per set of four</strong>{" "}
-                    (<strong className="text-foreground">$22.50 per pair</strong>) only when a driver we
-                    bring you actually turns up and gets tires put on.
+                    Founding partner shops get their{" "}
+                    <strong className="text-foreground">first 2 completed installs at $0 fee</strong> so you
+                    see real bay revenue first. After that, a flat{" "}
+                    <strong className="text-foreground">$35 per set of four</strong> (
+                    <strong className="text-foreground">$20 per pair</strong>) — only when a driver we bring
+                    you actually turns up and gets tires put on.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">

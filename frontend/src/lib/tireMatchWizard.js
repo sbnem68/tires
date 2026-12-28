@@ -440,6 +440,29 @@ export const wizardReducer = (state, action) => {
       }
       return { ...state, citySlug: action.value };
     }
+    case "hydrate-offer": {
+      const offer = action.offer;
+      if (!offer || !action.citySlug) return state;
+      const need = offer.package_type === "pair" ? "buy_2" : "buy_4";
+      const tireSize = normalizeTireSize(offer.tire_size || "") || offer.tire_size || "";
+      const tireType = TIRE_TYPES.includes(offer.tire_type) ? offer.tire_type : "any";
+      const conditions = offer.condition === "used" ? ["used"] : [];
+      return {
+        ...state,
+        step: 6,
+        citySlug: action.citySlug,
+        need,
+        outcome: "vehicle_tire_size",
+        vehicle: { tireSize, tireType, conditions, saved: Boolean(tireSize) },
+        preferences: {
+          priority: state.preferences.priority || "best_value",
+          budget: state.preferences.budget || "not_sure",
+          urgency: state.preferences.urgency || "this_week",
+        },
+        selectedOffer: offer,
+        request: { status: "idle", problem: null, confirmation: null },
+      };
+    }
     default:
       return state;
   }
