@@ -10,7 +10,11 @@ below in order. Do not skip step 1 and do not skip step 6.
 ## Protocol
 
 1. **Read.**
-   - `AGENT_LOG.md` — Status Snapshot, Active Claims, and the last three entries.
+   - `AGENT_LOG.md` in full — Rules, Status Snapshot, Active Claims, and the live entries at the bottom.
+   - `agent_log/` — the archived log parts. Read the index table at the top of each part in order (01
+     upward); open a part in full when its index names anything your scope touches. A session that can
+     hold all nine read all nine, and says which parts it read in its entry.
+   - `agent_log/STATUS_SNAPSHOT_HISTORY.md` — only when you need to know how a stated fact changed.
    - `WORKSPACE_STATE.md` — environment, branch, approvals, blockers.
    - `CHECKPOINTS.md` and `plan.md` — the checkpoint you may work in, and its acceptance criteria.
    - `AGENT_PROGRESS.md` — long-form history of what is already built (avoid rebuilding it).
@@ -36,8 +40,11 @@ below in order. Do not skip step 1 and do not skip step 6.
    which, `test_no_public_write_endpoints_exist`, predates the Checkpoint 7 public routes), and the
    staging architecture-endpoint test. On the full 45-city seed, 9 failures are expected because those
    tests assert the restricted three-city preview. Do not "fix" them by changing tests or seeds.
-6. **Log.** Append an entry to `AGENT_LOG.md` using the template in that file, refresh the Status
-   Snapshot, and release your claim. Then run `python3 scripts/agent_log_check.py`.
+6. **Log.** Append an entry to the bottom of `AGENT_LOG.md` using the template in that file, replace the
+   Status Snapshot line (the old one goes to the top of `agent_log/STATUS_SNAPSHOT_HISTORY.md`), and
+   release your claim. If your entry takes the live file past 600 lines, move its oldest entries into
+   the last part in `agent_log/` in the same push; if that part passes 1,100 lines, open the next one.
+   Then run `python3 scripts/agent_log_check.py`, which enforces all three limits.
    - **Keep `WORKSPACE_STATE.md` true.** Refresh its HEAD, test counts, local paths, approvals, blockers
      and next action in the same commit as the work. A snapshot that lags two commits is how an agent
      ends up rebuilding something that exists.
@@ -105,7 +112,8 @@ Exact environment setup is in `WORKSPACE_STATE.md`.
 | File | Job |
 |---|---|
 | `AGENTS.md` | This protocol |
-| `AGENT_LOG.md` | Mandatory append-only interaction log and claim board |
+| `AGENT_LOG.md` | Mandatory append-only interaction log and claim board; the live end, with the rules, current snapshot, claims board and newest entries |
+| `agent_log/` | The archived entries, split into numbered parts with an index in each, plus the snapshot history. Read in order; never edited after a part closes |
 | `docs/IMAGE_LOG.md` | Image work folder by folder; read before touching any picture, and check with `python3 scripts/image_log_check.py` |
 | `docs/SHOP_VALUE_MAP.md` | Where a shop's value is created, what the code charges, which leaks are recorded rather than fixed, and what would add value next |
 | `WORKSPACE_STATE.md` | Current snapshot: branch, environment, approvals, blockers |

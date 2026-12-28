@@ -2,10 +2,13 @@
 """Validate AGENT_LOG.md so the agent handoff contract is enforced, not just requested.
 
 Checks:
-  1. The file exists and has the required sections.
-  2. Every entry has a sequential AG-#### id and all required fields.
+  1. AGENT_LOG.md exists and has the required sections.
+  2. Every entry, across the archived parts in agent_log/ and the live file, has a
+     sequential AG-#### id and all required fields.
   3. The Status Snapshot names the newest entry id.
   4. Active Claims rows are well formed and not stale.
+  5. The parts are numbered 1..N with no gap, each within its line budget, and the
+     live file is small enough that a session reads it whole.
 
 Exit codes: 0 clean, 1 contract violation, 2 file missing.
 Usage:
@@ -21,7 +24,12 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-LOG = Path(__file__).resolve().parent.parent / "AGENT_LOG.md"
+ROOT = Path(__file__).resolve().parent.parent
+LOG = ROOT / "AGENT_LOG.md"
+LOG_DIR = ROOT / "agent_log"
+PART_RE = re.compile(r"^AGENT_LOG_PART_(\d{2})\.md$")
+PART_LINE_LIMIT = 1100
+LIVE_LINE_LIMIT = 600
 
 REQUIRED_SECTIONS = ["## Rules", "## Status Snapshot", "## Active Claims", "## Entries"]
 
@@ -43,6 +51,29 @@ ENTRY_RE = re.compile(r"^### (AG-(\d{4})) — (.+?) — (.+)$", re.MULTILINE)
 FIELD_RE = re.compile(r"^- ([^:\n]+): ?(.*)$", re.MULTILINE)
 FENCE_RE = re.compile(r"^```.*?^```", re.DOTALL | re.MULTILINE)
 STALE_HOURS = 24
+
+
+def load_parts(errors: list[str]) -> list[Path]:
+    """The archived parts, in reading order. Numbering must be 1..N with no gap."""
+    if not LOG_DIR.is_dir():
+        return []
+    parts = {}
+    for path in LOG_DIR.iterdir():
+        m = PART_RE.match(path.name)
+        if m:
+            parts[int(m.group(1))] = path
+    if not parts:
+        return []
+    ordered = [n for n in range(1, max(parts) + 1)]
+    for n in ordered:
+        if n not in parts:
+            errors.append(f"agent_log/ is missing AGENT_LOG_PART_{n:02d}.md; parts must run 1..{max(parts)} with no gap")
+    ordered_parts = [parts[n] for n in ordered if n in parts]
+    for path in ordered_parts:
+        count = len(path.read_text(encoding="utf-8").splitlines())
+        if count > PART_LINE_LIMIT:
+            errors.append(f"{path.name} is {count} lines, over the {PART_LINE_LIMIT}-line part limit; split it")
+    return ordered_parts
 
 
 def parse_entries(text: str) -> list[dict]:
@@ -137,9 +168,20 @@ def main() -> int:
             errors.append(f"missing section '{section}'")
 
     visible = FENCE_RE.sub("", text)  # the template inside a code fence is not an entry
-    entries = parse_entries(visible)
+    parts = load_parts(errors)
+    archived = [FENCE_RE.sub("", p.read_text(encoding="utf-8")) for p in parts]
+    entries = []
+    for part_text in archived:
+        entries.extend(parse_entries(part_text))
+    live = parse_entries(visible)
+    entries.extend(live)
     if "## Entries" in text:
         check_entries(entries, errors)
+    live_lines = len(text.splitlines())
+    if live_lines > LIVE_LINE_LIMIT:
+        errors.append(
+            f"AGENT_LOG.md is {live_lines} lines, over the {LIVE_LINE_LIMIT}-line live limit; "
+            "move its oldest entries into the newest agent_log/ part before pushing")
     if "## Status Snapshot" in text:
         check_snapshot(text, entries, errors, warnings)
     if "## Active Claims" in text:
