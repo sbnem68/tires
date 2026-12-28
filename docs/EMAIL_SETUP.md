@@ -133,6 +133,35 @@ own recommendation), or **upgrade the plan** and redeploy before SMTP is permitt
 happens, every message is composed, recorded in `email_messages`, and refused at the socket — and the
 desk says so rather than pretending the driver was written to.
 
+### How this gate was closed on the hosted deployment
+
+Resolved 2026-12-28 the first of those two ways: transport `resend`, host `api.resend.com`, port 443,
+From `Team@tires4today.com`, Reply-To and desk address `sam@tires4today.com`, and the password box
+holding a Resend **sending-only** API key scoped to `tires4today.com`. Nothing about the hosting plan
+changed and no redeploy was needed — the transport sends over HTTPS, so the network block is irrelevant.
+
+The order matters, and doing it out of order is what makes this look like a credential bug:
+
+1. Create the domain in Resend and add the DNS records it prints. Hostinger does not support Resend's
+   one-click setup, so the records are added by hand: a `TXT` at `resend._domainkey` (the DKIM key), an
+   `MX` at `send` pointing at `feedback-smtp.<region>.amazonses.com` with priority 10, a `TXT` at `send`
+   holding `v=spf1 include:amazonses.com ~all`, and a `CNAME` at `rsend` for the return-path. Verification
+   took about two minutes once the records resolved.
+2. Create an API key **after** the domain reads verified, and scope it to that domain with sending
+   permission only. A key made before verification, or a full-access key, is the wrong thing to put in a
+   shared settings row.
+3. Set Transport to **Resend HTTPS API (recommended, port 443)** on `/admin/settings`. The password field
+   relabels to "API key / server token" — that relabel is the confirmation you are on the right transport.
+4. Save, then press **Send a test**. Success reads "Accepted by the transport (resend) for <address>." and
+   "Last test …: delivered". Failure modes are in the table below; a `401` there almost always means the
+   box still holds the old SMTP password, because `api_key()` prefers the saved password over
+   `RESEND_API_KEY` in the environment.
+
+Two things to keep true. Open and click tracking must stay **off** in Resend, because this project forbids
+analytics and tracking in every environment, and a tracked link would be exactly that. And the key in the
+settings row is a live sending credential: it belongs in that row and nowhere else — not in a file, not in
+a commit, not in a chat message, and not in a command whose error output could echo it.
+
 ## Who hears from it
 
 - **Shops** are written to at the address on their own shop record, which an owner sets on the shop in
