@@ -635,15 +635,21 @@ test("a size that cannot be read is still refused, and nothing is invented for i
   expect(readWizardProgress().vehicle).toMatchObject({ tireSize: "225 65", saved: false });
 });
 
-test("the step asks for a tire size and type only, with no condition or vehicle fields", async () => {
+test("the step asks for a tire size and type, with vehicle details optional and folded away", async () => {
   await renderPage();
   await goToNeedStep();
   await click('[data-testid="need-option-buy_2"] input');
   await click('[data-testid="continue-need"]');
   const step = container.querySelector('[data-testid="vehicle-step"]');
-  expect(step.textContent).not.toMatch(/condition|make|model|year|trim|vehicle details/i);
+  // The current-condition field stays gone, as asked for when the step was last trimmed.
   expect(step.querySelector("#wizard-tire-condition")).toBeNull();
-  expect(step.querySelector("#wizard-vehicle-make")).toBeNull();
+  expect(step.querySelector('[data-testid="condition-new"]')).toBeNull();
+  // Vehicle details are offered for the shop's sake, but folded away: nothing is asked until opened,
+  // and the step still saves without any of them.
+  expect(step.querySelector('[data-testid="vehicle-details-optional"]')).not.toBeNull();
+  expect(step.querySelector('[data-testid="vehicle-fields-grid"]')).toBeNull();
+  await click('[data-testid="vehicle-fields-toggle"]');
+  expect(step.querySelector('[data-testid="vehicle-fields-grid"]')).not.toBeNull();
   const typeSelect = step.querySelector("#wizard-tire-type");
   expect([...typeSelect.options].map((option) => option.textContent)).toEqual([
     "No preference", "Winter", "All-season", "Summer", "Performance",
@@ -955,6 +961,8 @@ test("25b. Email alone is enough: name, phone and channel are all optional", asy
     email: "dana@example.com",
     preferred_contact_method: "email",
     consent: true,
+    // The marketing box starts unticked, so the lead carries an explicit no rather than nothing.
+    marketing_opt_in: false,
     notes: null,
   });
   expect(container.querySelector('[data-testid="request-receipt"]').textContent).toContain("Email");

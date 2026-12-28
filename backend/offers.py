@@ -55,20 +55,22 @@ CSV_COLUMNS = (
     "price_all_in", "includes_tires", "includes_mounting", "includes_balancing", "includes_disposal",
     "includes_taxes", "valid_from", "valid_until", "availability_note",
 )
-_SIZE = re.compile(r"^(\d{3})[/-]?(\d{2})(?:Z?R|[/-])?(\d{2})$")
+_SIZE = re.compile(r"^(P|LT|ST|T)?(\d{3})[/-]?(\d{2})(?:Z?R|[/-])?(\d{2})$")
 _TRUE = {"true", "yes", "y", "1"}
 _FALSE = {"false", "no", "n", "0", ""}
 
 
 def normalize_size(value: str) -> str:
-    """225 45 17 / 225/45R17 / 225/45ZR17 -> 225/45R17, or '' when malformed (mirrors the wizard)."""
+    """225 45 17 / P255/55R20 / 225/45ZR17 -> 225/45R17 / 255/55R20; keeps LT/ST/T prefixes for load safety."""
     m = _SIZE.match(re.sub(r"\s+", "", (value or "").upper()))
     if not m:
         return ""
-    w, r, rim = (int(x) for x in m.groups())
+    prefix, w, r, rim = m.group(1) or "", int(m.group(2)), int(m.group(3)), int(m.group(4))
     if not (125 <= w <= 355 and 20 <= r <= 90 and 12 <= rim <= 26):
         return ""
-    return f"{w}/{r}R{rim}"
+    # Passenger metric 'P' matches standard rack listings without prefix; keep LT/ST/T intact.
+    kept_prefix = "" if prefix in ("", "P") else prefix
+    return f"{kept_prefix}{w}/{r}R{rim}"
 
 
 def end_of_day(d: date) -> datetime:

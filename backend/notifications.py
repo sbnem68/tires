@@ -31,6 +31,10 @@ logger = logging.getLogger("tires4today.notifications")
 OUTBOX: list[dict] = []
 
 CONSENT_TEXT = "I agree to be contacted about my tire request."
+MARKETING_CONSENT_TEXT = (
+    "Email me seasonal tire deals, changeover reminders, and local shop offers matched to my vehicle "
+    "(unsubscribe anytime)."
+)
 
 
 def transport_name() -> str:
@@ -398,7 +402,14 @@ def send_shop_booking(shop, lead, quote, city_name: str, arrival_reference: str,
     return _send(to_address, subject, body)
 
 
-def _send(to_address: str, subject: str, body: str) -> dict:
+def _send(to_address: str, subject: str, body: str,
+          headers: Optional[dict[str, str]] = None) -> dict:
+    """Deliver one message.
+
+    `headers` carries anything the message type needs on top of the usual envelope — the RFC 8058
+    List-Unsubscribe pair for commercial email, for instance — so every caller keeps one SMTP path
+    and one set of mail settings rather than a second sender that can drift.
+    """
     transport = transport_name()
     result = {"to": to_address, "subject": subject, "transport": transport, "ok": False, "error": None}
 
@@ -411,7 +422,10 @@ def _send(to_address: str, subject: str, body: str) -> dict:
         return result
 
     if transport == "console":
-        OUTBOX.append({"to": to_address, "subject": subject, "body": body})
+        entry = {"to": to_address, "subject": subject, "body": body}
+        if headers:
+            entry["headers"] = dict(headers)
+        OUTBOX.append(entry)
         logger.info("notification (console) to=%s subject=%s", to_address, subject)
         result["ok"] = True
         return result
@@ -423,6 +437,8 @@ def _send(to_address: str, subject: str, body: str) -> dict:
     reply_to = email_reply_to()
     if reply_to:
         message["Reply-To"] = reply_to
+    for header, value in (headers or {}).items():
+        message[header] = value
     message.set_content(body)
     try:
         import email_settings

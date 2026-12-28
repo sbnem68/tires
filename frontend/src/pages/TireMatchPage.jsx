@@ -22,6 +22,7 @@ import {
   resolveInitialCity,
   URGENCY_OPTIONS,
   clearWizardProgress,
+  formatVehicleSummary,
   saveWizardProgress,
   wizardReducer,
   conditionFilter,
@@ -308,14 +309,19 @@ export default function TireMatchPage() {
         email: state.contact.email.trim() || null,
         preferred_contact_method: effectiveContactMethod(state.contact),
         consent: state.contact.consent === true,
+        marketing_opt_in: Boolean(state.contact.marketingOptIn === true && state.contact.email.trim()),
         notes: state.contact.notes.trim() || null,
       },
       vehicle: {
+        year: state.vehicle.year ? Number(state.vehicle.year) : null,
+        make: (state.vehicle.make || "").trim() || null,
+        model: (state.vehicle.model || "").trim() || null,
+        trim: (state.vehicle.trim || "").trim() || null,
         tire_size: state.vehicle.tireSize,
         // "any" means the driver did not name a type; the lead records no tire type rather than
-        // claiming one they never chose. Vehicle details and current tire condition are no longer
-        // asked for, so they are left out of the request entirely.
+        // claiming one they never chose.
         tire_type: state.vehicle.tireType === "any" ? null : state.vehicle.tireType,
+        condition: state.vehicle.conditions?.includes("used") ? "used" : null,
       },
       preferences: state.preferences,
       location: { postal_code: state.postalCode, radius: state.radius },
@@ -634,6 +640,7 @@ export default function TireMatchPage() {
                 need={state.need}
                 needLabel={NEED_OPTIONS.find((option) => option.value === state.need)?.label}
                 tireSize={state.vehicle.tireSize}
+                vehicleSummary={formatVehicleSummary(state.vehicle)}
                 preferences={state.preferences}
                 selectedOffer={state.selectedOffer}
                 onField={(field, value) => dispatch({ type: "set-contact-field", field, value })}

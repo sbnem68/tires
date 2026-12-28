@@ -5,9 +5,11 @@ import {
   adminApproveShopApplication,
   adminConvertProspect,
   adminDeclineShopApplication,
+  adminGetProspectPitchKit,
   adminImportProspects,
   adminListProspects,
   adminListShopApplications,
+  adminSendProspectPitch,
   adminUpdateProspect,
 } from "@/lib/prospectsApi";
 import { readAdminToken } from "@/lib/adminSession";
@@ -58,6 +60,53 @@ export default function AdminProspectsPage() {
   const [showEmpty, setShowEmpty] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pitchKit, setPitchKit] = useState(null);
+  const [pitchBusy, setPitchBusy] = useState(false);
+  const [pitchNotice, setPitchNotice] = useState("");
+
+  const copyText = async (label, value) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setPitchNotice(`Copied ${label}.`);
+    } catch {
+      setPitchNotice(`Could not copy ${label} automatically — select and copy it below.`);
+    }
+  };
+
+  const openPitch = async (row) => {
+    if (typeof adminGetProspectPitchKit !== "function") return;
+    setPitchBusy(true);
+    setPitchNotice("");
+    try {
+      const data = await adminGetProspectPitchKit(token, row.id, 30);
+      setPitchKit(data);
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setPitchBusy(false);
+    }
+  };
+
+  const sendPitch = async (prospectId) => {
+    if (typeof adminSendProspectPitch !== "function") return;
+    setPitchBusy(true);
+    setPitchNotice("");
+    try {
+      const res = await adminSendProspectPitch(token, prospectId, 30);
+      setPitchNotice(
+        res.status === "sent"
+          ? `Sent teaser email to ${res.to}.`
+          : res.status === "held"
+            ? `Saved email for ${res.to} (SMTP not configured yet).`
+            : `Email delivery status: ${res.status}.`
+      );
+      await load();
+    } catch (error) {
+      setPitchNotice(msg(error));
+    } finally {
+      setPitchBusy(false);
+    }
+  };
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -569,25 +618,38 @@ export default function AdminProspectsPage() {
                   </td>
                   <td className="px-2 py-1.5 text-xs text-muted-foreground">{row.notes || "—"}</td>
                   <td className="px-3 py-1.5">
-                    {row.converted_shop_id ? (
-                      <Link
-                        className="text-xs font-medium underline"
-                        to={`/admin/shops?shop=${row.converted_shop_id}`}
-                        data-testid="admin-prospect-open-shop"
-                      >
-                        Send its link
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        className="t4t-btn-secondary t4t-focus min-h-8 whitespace-nowrap px-2.5 text-xs"
-                        disabled={busy}
-                        onClick={() => signShop(row)}
-                        data-testid="admin-prospect-sign"
-                      >
-                        Mark signed
-                      </button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {!row.converted_shop_id && (
+                        <button
+                          type="button"
+                          className="t4t-focus min-h-8 whitespace-nowrap rounded-lg border px-2 text-xs font-medium hover:border-foreground"
+                          disabled={pitchBusy}
+                          onClick={() => openPitch(row)}
+                          data-testid={`admin-prospect-pitch-${row.id}`}
+                        >
+                          Pitch
+                        </button>
+                      )}
+                      {row.converted_shop_id ? (
+                        <Link
+                          className="text-xs font-medium underline"
+                          to={`/admin/shops?shop=${row.converted_shop_id}`}
+                          data-testid="admin-prospect-open-shop"
+                        >
+                          Send its link
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="t4t-btn-secondary t4t-focus min-h-8 whitespace-nowrap px-2.5 text-xs"
+                          disabled={busy}
+                          onClick={() => signShop(row)}
+                          data-testid="admin-prospect-sign"
+                        >
+                          Mark signed
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -601,6 +663,119 @@ export default function AdminProspectsPage() {
             </tbody>
           </table>
         </div>
+
+        {pitchKit && (
+          <div className="mt-4 rounded-2xl border bg-card p-4 shadow-sm" data-testid="admin-prospect-pitch-panel">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold">
+                  Pitch kit: {pitchKit.prospect?.business_name}
+                </h3>
+                <p className="text-xs text-muted-foreground">{pitchKit.terms_summary}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPitchKit(null)}
+                className="t4t-focus rounded-lg border px-2.5 py-1 text-xs font-medium"
+              >
+                Close
+              </button>
+            </div>
+            {pitchNotice && (
+              <p className="mt-2 rounded-lg bg-muted/50 px-3 py-1.5 text-xs font-medium" role="status">
+                {pitchNotice}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1 font-semibold text-[hsl(var(--t4t-cta))]">
+                {pitchKit.demand_snapshot?.total_unpriced_requests || 0} unpriced local requests ({pitchKit.demand_snapshot?.days || 30}d)
+              </span>
+              <span className="rounded-full border px-2.5 py-1 font-medium">
+                {pitchKit.demand_snapshot?.opted_in_drivers || 0} opted-in local email drivers
+              </span>
+              {pitchKit.demand_snapshot?.sample_vehicles?.length > 0 && (
+                <span className="rounded-full border px-2.5 py-1 font-medium">
+                  Cars: {pitchKit.demand_snapshot.sample_vehicles.join(", ")}
+                </span>
+              )}
+            </div>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div className="rounded-xl border bg-background p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">20-sec call opener</p>
+                  <button
+                    type="button"
+                    className="t4t-focus text-xs font-semibold underline"
+                    onClick={() => copyText("call script", pitchKit.scripts.call_script)}
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed">{pitchKit.scripts.call_script}</p>
+              </div>
+              <div className="rounded-xl border bg-background p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Reply-with-1-photo email</p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="t4t-focus text-xs font-semibold underline"
+                      onClick={() =>
+                        copyText(
+                          "email",
+                          `Subject: ${pitchKit.scripts.email_subject}\n\n${pitchKit.scripts.email_body}`
+                        )
+                      }
+                    >
+                      Copy
+                    </button>
+                    {pitchKit.prospect?.email && (
+                      <button
+                        type="button"
+                        disabled={pitchBusy}
+                        onClick={() => sendPitch(pitchKit.prospect.id)}
+                        className="t4t-btn-primary t4t-focus min-h-[28px] px-2.5 text-xs"
+                        data-testid="admin-prospect-send-pitch"
+                      >
+                        Send email
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="mt-1 text-xs font-semibold">{pitchKit.scripts.email_subject}</p>
+                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
+                  {pitchKit.scripts.email_body}
+                </p>
+              </div>
+              <div className="rounded-xl border bg-background p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Dead-stock rescue angle</p>
+                  <button
+                    type="button"
+                    className="t4t-focus text-xs font-semibold underline"
+                    onClick={() => copyText("dead-stock angle", pitchKit.scripts.dead_stock_angle)}
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed">{pitchKit.scripts.dead_stock_angle}</p>
+              </div>
+              <div className="rounded-xl border bg-background p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Facebook / text DM</p>
+                  <button
+                    type="button"
+                    className="t4t-focus text-xs font-semibold underline"
+                    onClick={() => copyText("DM script", pitchKit.scripts.dm_script)}
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed">{pitchKit.scripts.dm_script}</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {remainingProspects > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">

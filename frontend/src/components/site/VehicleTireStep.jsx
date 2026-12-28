@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import TireSizeLookup from "@/components/site/TireSizeLookup";
-import { CONDITION_OPTIONS, guessTireSize, normalizeTireSize, TIRE_TYPE_OPTIONS } from "@/lib/tireMatchWizard";
+import {
+  CONDITION_OPTIONS,
+  formatVehicleSummary,
+  guessTireSize,
+  normalizeTireSize,
+  parseVehicleLine,
+  TIRE_TYPE_OPTIONS,
+} from "@/lib/tireMatchWizard";
 
 const COMMON_SIZES = ["205/55R16", "215/60R16", "225/65R17", "225/55R17", "235/55R18"];
 
@@ -14,15 +21,30 @@ const labelClass = "mb-2 block text-sm font-semibold";
 export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
   const [showError, setShowError] = useState(false);
   const [repair, setRepair] = useState(null);
+  const [vehicleQuick, setVehicleQuick] = useState(() => formatVehicleSummary(vehicle));
+  const [showVehicleFields, setShowVehicleFields] = useState(() =>
+    Boolean(vehicle.year || vehicle.make || vehicle.model || vehicle.trim)
+  );
   const sizeInput = useRef(null);
   const heading = useRef(null);
   const { saved, tireSize } = vehicle;
   const normalized = normalizeTireSize(tireSize);
   const invalid = showError && !normalized;
+  const savedVehicleLine = formatVehicleSummary(vehicle);
   const update = (field) => (event) => {
     if (field === "tireSize") setRepair(null);
     dispatch({ type: "set-vehicle-field", field, value: event.target.value });
   };
+
+  function applyQuickVehicle(raw) {
+    const parsed = parseVehicleLine(raw);
+    if (!parsed) return;
+    if (parsed.year) dispatch({ type: "set-vehicle-field", field: "year", value: parsed.year });
+    if (parsed.make) dispatch({ type: "set-vehicle-field", field: "make", value: parsed.make });
+    if (parsed.model) dispatch({ type: "set-vehicle-field", field: "model", value: parsed.model });
+    if (parsed.trim) dispatch({ type: "set-vehicle-field", field: "trim", value: parsed.trim });
+    setShowVehicleFields(true);
+  }
 
   useEffect(() => {
     heading.current?.focus();
@@ -49,6 +71,9 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
 
   function submit(event) {
     event.preventDefault();
+    if (vehicleQuick.trim() && !vehicle.make && !vehicle.model) {
+      applyQuickVehicle(vehicleQuick);
+    }
     if (normalized) {
       setShowError(false);
       dispatch({ type: "save-vehicle" });
@@ -93,6 +118,11 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
             <span className="t4t-price text-xl font-bold">{normalized}</span>
             <span className="rounded-full bg-card/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-cta))]">Saved</span>
           </p>
+          {savedVehicleLine && (
+            <p className="mt-1.5 text-sm font-medium text-foreground" data-testid="vehicle-saved-car">
+              Vehicle: {savedVehicleLine}
+            </p>
+          )}
           {repairNote}
           <p className="mt-2 text-sm text-muted-foreground">Saved in this browser. No tire request has been submitted.</p>
           <button type="button" onClick={() => dispatch({ type: "edit-vehicle" })}
@@ -190,6 +220,84 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
                 </button>
               ))}
             </div>
+
+            {/* Optional quick vehicle capture — solves cross-origin lookup iframe isolation cleanly */}
+            <div className="mt-4 border-t border-[hsl(var(--t4t-cta))]/20 pt-3.5" data-testid="vehicle-details-optional">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <label htmlFor="wizard-vehicle-quick" className="text-sm font-semibold text-foreground">
+                  What do you drive? <span className="font-normal text-[hsl(var(--t4t-slate))]">(optional)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowVehicleFields((v) => !v)}
+                  className="t4t-focus text-xs font-semibold text-[hsl(var(--t4t-cta))] underline underline-offset-2"
+                  data-testid="vehicle-fields-toggle"
+                >
+                  {showVehicleFields ? "Hide fields" : "Enter year / make / model"}
+                </button>
+              </div>
+              <p className="mt-0.5 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+                Helps the shop double-check load rating and clearance before you drive over.
+              </p>
+              <input
+                id="wizard-vehicle-quick"
+                type="text"
+                autoComplete="off"
+                maxLength={120}
+                placeholder="e.g. 2020 Ford Explorer Limited"
+                className={`${fieldClass} mt-2 h-11 text-sm`}
+                value={vehicleQuick}
+                onChange={(event) => setVehicleQuick(event.target.value)}
+                onBlur={(event) => applyQuickVehicle(event.target.value)}
+                data-testid="vehicle-quick-input"
+              />
+              {showVehicleFields && (
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="vehicle-fields-grid">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="Year"
+                    aria-label="Vehicle year"
+                    className={`${fieldClass} h-10 text-sm`}
+                    value={vehicle.year || ""}
+                    onChange={update("year")}
+                    data-testid="vehicle-year"
+                  />
+                  <input
+                    type="text"
+                    maxLength={80}
+                    placeholder="Make"
+                    aria-label="Vehicle make"
+                    className={`${fieldClass} h-10 text-sm`}
+                    value={vehicle.make || ""}
+                    onChange={update("make")}
+                    data-testid="vehicle-make"
+                  />
+                  <input
+                    type="text"
+                    maxLength={80}
+                    placeholder="Model"
+                    aria-label="Vehicle model"
+                    className={`${fieldClass} h-10 text-sm`}
+                    value={vehicle.model || ""}
+                    onChange={update("model")}
+                    data-testid="vehicle-model"
+                  />
+                  <input
+                    type="text"
+                    maxLength={120}
+                    placeholder="Trim"
+                    aria-label="Vehicle trim"
+                    className={`${fieldClass} h-10 text-sm`}
+                    value={vehicle.trim || ""}
+                    onChange={update("trim")}
+                    data-testid="vehicle-trim"
+                  />
+                </div>
+              )}
+            </div>
+
             <details className="mt-3 rounded-lg border border-[hsl(var(--t4t-hairline))] bg-card px-3 py-2" data-testid="size-help-details">
               <summary className="t4t-focus cursor-pointer text-sm font-semibold">Where do I find my tire size?</summary>
               <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">

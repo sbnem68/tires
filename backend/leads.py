@@ -8,6 +8,7 @@ Deliberately absent (Checkpoint 8 onward): routing, shop alerts, quotes, booking
 """
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from datetime import datetime, timezone
@@ -21,6 +22,8 @@ import emails
 import notifications
 import offers as offer_rules
 from models import BUDGETS, CONTACT_METHODS, City, Lead, LeadEvent, PRIORITIES, Shop, ShopOffer, URGENCIES
+
+logger = logging.getLogger("tires4today.leads")
 
 NEED_LABELS = {
     "buy_2": "Buy 2 tires",
@@ -164,6 +167,9 @@ def validate(payload: dict, session: Session) -> dict:
     if contact.get("consent") is not True:
         bad("contact.consent", "We need your agreement before we can contact you.")
 
+    # Separate optional CASL express opt-in (NEVER required and NEVER inferred from transactional consent).
+    marketing_opt_in = bool(contact.get("marketing_opt_in") is True and email is not None)
+
     notes = _clean(contact.get("notes"), MAX_TEXT) or None
 
     tire_size_raw = _clean(vehicle.get("tire_size"), 40)
@@ -228,6 +234,9 @@ def validate(payload: dict, session: Session) -> dict:
         "preferred_contact_method": method,
         "consent": True,
         "consent_text": notifications.CONSENT_TEXT,
+        "marketing_opt_in": marketing_opt_in,
+        "marketing_opt_in_text": notifications.MARKETING_CONSENT_TEXT if marketing_opt_in else None,
+        "marketing_opt_in_source": "tire_match_step_6" if marketing_opt_in else None,
         "notes": notes,
         "vehicle": {
             "year": year,
@@ -256,7 +265,15 @@ def _tire_type_for_db(value: Optional[str]) -> Optional[str]:
 
 
 def _condition_for_db(value: Optional[str]) -> Optional[str]:
-    allowed = ("new", "used")
+    """Keep only the states the column is allowed to hold.
+
+    `current_tire_condition` describes the tires already on the car — new, good, worn, damaged or
+    unknown. "used" does not describe that; it arrives from the include-used-tires filter, which is
+    a buying preference with no column of its own. Passing it through failed the
+    `ck_leads_tire_condition` check constraint and turned a legitimate submission into a 500, so it
+    is dropped here; the preference itself is kept in `wants_used_tires`, where it means what it says.
+    """
+    allowed = ("new", "good", "worn", "damaged", "unknown")
     return value if value in allowed else None
 
 
@@ -312,6 +329,7 @@ def create_lead(session: Session, payload: dict, now: Optional[datetime] = None)
         tire_size_source="manual" if vehicle["tire_size"] else None,
         tire_type=_tire_type_for_db(vehicle["tire_type"]),
         current_tire_condition=_condition_for_db(vehicle["condition"]),
+        wants_used_tires=vehicle["condition"] == "used",
         priority=preferences["priority"],
         budget=preferences["budget"],
         urgency=preferences["urgency"],
@@ -322,6 +340,10 @@ def create_lead(session: Session, payload: dict, now: Optional[datetime] = None)
         consent_given=True,
         consent_text=v["consent_text"],
         consent_at=now,
+        marketing_opt_in=bool(v["marketing_opt_in"]),
+        marketing_opt_in_text=v["marketing_opt_in_text"],
+        marketing_opt_in_at=now if v["marketing_opt_in"] else None,
+        marketing_opt_in_source=v["marketing_opt_in_source"],
         notes=v["notes"],
         attr_city=v["city"].slug,
         attr_source=attribution["source"],
@@ -357,8 +379,21 @@ def create_lead(session: Session, payload: dict, now: Optional[datetime] = None)
         notes="Submitted from the Tire Match wizard.",
         payload={"need": lead.need_type, "city": v["city"].slug,
                  "source": lead.utm_source or lead.attr_source or "direct",
-                 "offer_id": str(offer.id) if offer else None},
+                 "offer_id": str(offer.id) if offer else None,
+                 "marketing_opt_in": bool(lead.marketing_opt_in)},
     ))
+
+    # Populate email subscriber profile & household garage (never auto-opts in).
+    if lead.email:
+        try:
+            import audience as audience_rules
+            audience_rules.upsert_from_lead(session, lead, now=now)
+        except Exception:
+            # Never let subscriber bookkeeping drop a valid driver lead. But silence here means a
+            # subscriber profile can stop being written with nobody the wiser, so it is logged loudly
+            # and the lead still goes through.
+            logger.exception("audience upsert failed for lead %s; lead kept", lead.id)
+
     session.commit()
     session.refresh(lead)
     return lead, True
@@ -412,6 +447,9 @@ def serialize_lead(lead: Lead, city: Optional[City] = None) -> dict:
             "preferred_contact_method": lead.preferred_contact_method,
             "consent_text": lead.consent_text,
             "consent_at": lead.consent_at.isoformat() if lead.consent_at else None,
+            "marketing_opt_in": bool(getattr(lead, "marketing_opt_in", False)),
+            "marketing_opt_in_at": (lead.marketing_opt_in_at.isoformat()
+                                    if getattr(lead, "marketing_opt_in_at", None) else None),
             "notes": lead.notes,
         },
         "vehicle": {

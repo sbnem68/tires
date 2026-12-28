@@ -109,6 +109,30 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
 
     rows = session.execute(query).all()
 
+    # Non-PII vehicle examples ("2020 Ford Explorer") per city+size so recruiting calls name real cars.
+    veh_query = (
+        select(Lead.requested_city_id, Lead.tire_size_normalized,
+               Lead.vehicle_year, Lead.vehicle_make, Lead.vehicle_model)
+        .where(Lead.created_at >= cutoff)
+        .where(Lead.is_demo.is_(False))
+        .where(Lead.lead_origin == "tires4today")
+        .where(Lead.tire_size_normalized.isnot(None))
+        .order_by(Lead.created_at.desc())
+        .limit(500)
+    )
+    if city is not None:
+        veh_query = veh_query.where(Lead.requested_city_id == city.id)
+    vehicle_examples: dict = {}
+    for c_id, sz, yr, mk, md in session.execute(veh_query).all():
+        label = " ".join(p for p in (str(yr) if yr else "", mk or "", md or "") if p).strip()
+        if not label:
+            continue
+        bucket = vehicle_examples.setdefault((c_id, sz), [])
+        if label not in bucket and len(bucket) < 4:
+            bucket.append(label)
+
+    import audience as audience_rules
+
     # city_id -> size -> counts. Built in Python because the shape the screen needs is per size per
     # city, and one grouped read is cheaper than a query per size.
     by_city: dict = {}
@@ -130,6 +154,8 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
         if record is None:
             continue
         live = _live_sizes(session, city_id, moment)
+        # One grouped read for every size this city is missing, not a query per gap row.
+        waitlist = audience_rules.opted_in_counts_for_sizes(session, city_id, sizes.keys())
         gaps = []
         for size, cell in sizes.items():
             if size in live:
@@ -140,6 +166,8 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
                 "lost": cell["lost"],
                 "open": cell["open"],
                 "installs": cell["installs"],
+                "vehicles": vehicle_examples.get((city_id, size), []),
+                "opted_in_waitlist": waitlist.get(size, 0),
             })
         if not gaps:
             continue

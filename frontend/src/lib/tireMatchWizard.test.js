@@ -105,3 +105,26 @@ test("hydrate-offer jumps directly to step 6 with the chosen city offer pre-fill
   expect(next.vehicle.saved).toBe(true);
   expect(next.selectedOffer).toEqual(offer);
 });
+
+test("parseVehicleLine and formatVehicleSummary parse quick single-line vehicle entries cleanly", () => {
+  const { formatVehicleSummary, parseVehicleLine } = require("@/lib/tireMatchWizard");
+  expect(parseVehicleLine("2020 Ford Explorer Limited")).toEqual({
+    year: "2020",
+    make: "Ford",
+    model: "Explorer",
+    trim: "Limited",
+  });
+  expect(parseVehicleLine("Honda Civic")).toEqual({
+    year: "",
+    make: "Honda",
+    model: "Civic",
+    trim: "",
+  });
+  expect(parseVehicleLine("   ")).toBeNull();
+  expect(formatVehicleSummary({ year: "2020", make: "Ford", model: "Explorer", trim: "Limited" })).toBe(
+    "2020 Ford Explorer Limited",
+  );
+  // CASL guardrail: marketing opt-in must ALWAYS start unchecked.
+  expect(INITIAL_WIZARD_STATE.contact.marketingOptIn).toBe(false);
+});
+

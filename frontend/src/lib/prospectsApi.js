@@ -49,3 +49,37 @@ export const adminDeclineShopApplication = (token, id, body = {}) =>
   axios
     .post(`${API}/admin/shop-applications/${id}/decline`, body, { headers: admin(token) })
     .then((response) => response.data);
+
+/** Live call/email/DM/dead-stock pitch scripts built from real local demand (zero driver PII). */
+export const adminGetProspectPitchKit = (token, id, days = 30) =>
+  axios
+    .get(`${API}/admin/prospects/${id}/pitch-kit`, { headers: admin(token), params: { days } })
+    .then((response) => response.data);
+
+/** Send the honest 'reply with 1 photo' teaser email to a prospective shop with an email on file. */
+export const adminSendProspectPitch = (token, id, days = 30) =>
+  axios
+    .post(`${API}/admin/prospects/${id}/send-pitch`, {}, { headers: admin(token), params: { days } })
+    .then((response) => response.data);
+
+/** Aggregate, zero-PII CASL-opted-in audience cohorts for recruiting and sponsor pitches. */
+export const adminGetAudienceSegments = (token, { city = "", days = 365 } = {}) =>
+  axios
+    .get(`${API}/admin/audience/segments`, { headers: admin(token), params: { ...(city ? { city } : {}), days } })
+    .then((response) => response.data);
+
+/** Preview how many opted-in drivers match a shop's fresh rack offers. */
+export const adminPreviewRackDrop = (token, shopId, cooldownDays = 14) =>
+  axios
+    .get(`${API}/admin/audience/rack-drop-preview`, {
+      headers: admin(token),
+      params: { shop_id: shopId, cooldown_days: cooldownDays },
+    })
+    .then((response) => response.data);
+
+/** Send a Tires4Today-branded Rack Drop alert to opted-in drivers matching a shop's live sizes. */
+export const adminSendRackDrop = (token, body) =>
+  axios
+    .post(`${API}/admin/audience/rack-drop-send`, body, { headers: admin(token) })
+    .then((response) => response.data);
+
