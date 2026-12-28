@@ -104,6 +104,10 @@ test("hydrate-offer jumps directly to step 6 with the chosen city offer pre-fill
   expect(next.vehicle.conditions).toEqual(["used"]);
   expect(next.vehicle.saved).toBe(true);
   expect(next.selectedOffer).toEqual(offer);
+  expect(next.offerLocked).toBe(true);
+  // Single-offer lock-in: direct offer landings must not jump back into competing offers.
+  expect(wizardReducer(next, { type: "back-from-request" }).step).toBe(6);
+  expect(wizardReducer(next, { type: "goto-step", step: 5 }).step).toBe(6);
 });
 
 test("parseVehicleLine and formatVehicleSummary parse quick single-line vehicle entries cleanly", () => {

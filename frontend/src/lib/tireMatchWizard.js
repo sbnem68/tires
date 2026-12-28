@@ -50,6 +50,8 @@ export const INITIAL_WIZARD_STATE = {
     notes: "",
   },
   selectedOffer: null,
+  // Direct ?offer=... landings lock into Step 6 for that single offer so drivers don't reopen a closed sale.
+  offerLocked: false,
   request: { status: "idle", problem: null, confirmation: null },
 };
 
@@ -444,7 +446,7 @@ export const wizardReducer = (state, action) => {
     // Checkpoint 7: pick an offer (or none) and move to the request step.
     case "request-offer":
       return state.step === 5
-        ? { ...state, step: 6, selectedOffer: action.value || null, request: { status: "idle", problem: null, confirmation: null } }
+        ? { ...state, step: 6, selectedOffer: action.value || null, offerLocked: false, request: { status: "idle", problem: null, confirmation: null } }
         : state;
     case "set-contact-field":
       return state.step === 6 && Object.hasOwn(INITIAL_WIZARD_STATE.contact, action.field)
@@ -463,6 +465,7 @@ export const wizardReducer = (state, action) => {
         ? { ...state, request: { status: "error", problem: action.value || {}, confirmation: null } }
         : state;
     case "back-from-request":
+      if (state.offerLocked) return state;
       return state.step === 6 && state.request.status !== "sent" ? { ...state, step: 5 } : state;
     case "back":
       return { ...state, step: Math.max(1, state.step - 1), outcome: null };
@@ -471,6 +474,7 @@ export const wizardReducer = (state, action) => {
     // The summary rail lets a driver step back to an earlier answer without walking the whole
     // wizard. It only ever moves backwards, so a half-filled step can never be skipped past.
     case "goto-step": {
+      if (state.offerLocked) return state;
       const target = Number(action.step);
       if (!Number.isInteger(target) || target < 1 || target > 6 || target > state.step) return state;
       if (target === 3) return { ...state, step: 3, vehicle: { ...state.vehicle, saved: false }, outcome: null };
@@ -517,6 +521,7 @@ export const wizardReducer = (state, action) => {
           urgency: state.preferences.urgency || "this_week",
         },
         selectedOffer: offer,
+        offerLocked: true,
         request: { status: "idle", problem: null, confirmation: null },
       };
     }

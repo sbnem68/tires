@@ -123,7 +123,7 @@ def accept(client, quote):
 
 # ---------------------------------------------------------------------- what the driver can see
 
-def test_before_the_release_the_link_shows_the_set_the_shop_and_only_the_area(client, session):
+def test_before_the_release_the_link_shows_the_set_the_blind_area_and_no_shop(client, session):
     """The gate, from the driver's side: a set, a price, a shop, a city and an area - and no street.
 
     The line is drawn at location, not identity (AG-0120). The driver picked this offer from a card
@@ -142,7 +142,9 @@ def test_before_the_release_the_link_shows_the_set_the_shop_and_only_the_area(cl
     assert body["tire_size"] == SIZE
     assert body["brand"] == "Toyo"
     assert body["released"] is False
-    assert body["shop"] == {"name": shop.name}
+    assert body["shop"]["identity_hidden"] is True
+    assert body["shop"]["name"].startswith("Verified Partner")
+    assert shop.name not in str(body)
     assert body["arrival_reference"] is None
     assert body["city"] == "Ottawa"
     # The first three characters of the postal code: a neighbourhood, not a street.

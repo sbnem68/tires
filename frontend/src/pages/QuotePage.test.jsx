@@ -302,15 +302,17 @@ test("keeps where the shop is to itself until the desk books the visit", async (
   expect(container.querySelector('[data-testid="quote-accept"]')).not.toBeNull();
 });
 
-test("names the shop but keeps the street back until the visit is booked", async () => {
+test("keeps the shop anonymous and the street back until the visit is booked", async () => {
   axios.get.mockResolvedValueOnce({ data: quote({
-    shop: { name: "Bytown Commercial Tires" }, released: false, released_at: null,
-    arrival_reference: null, area: "K1G",
+    shop: { name: "Verified Partner · Ottawa (K1G)", identity_hidden: true }, released: false,
+    released_at: null, arrival_reference: null, area: "K1G",
   }) });
   await render();
-  // No shop records all its data at once: the name comes through, nothing else does.
+  // Double-blind before the release: the driver sees the partner area label and nothing that
+  // would let them phone the counter directly and skip the relay.
   expect(container.querySelector('[data-testid="quote-shop"]').textContent)
-    .toBe("Bytown Commercial Tires");
+    .toBe("Verified Partner · Ottawa (K1G)");
+  expect(text()).not.toContain("Bytown Commercial Tires");
   expect(text()).not.toContain("3165 Swansea Crescent");
   expect(text()).not.toContain("K1G 3W5");
   expect(text()).not.toContain("(613) 555-0100");
@@ -319,9 +321,9 @@ test("names the shop but keeps the street back until the visit is booked", async
   expect(container.querySelector('[data-testid="quote-address"]')).toBeNull();
   expect(container.querySelector('[data-testid="quote-contact"]')).toBeNull();
   expect(container.querySelector('[data-testid="quote-arrival-reference"]')).toBeNull();
-  // It says when the rest arrives, and names the shop it is coming from.
+  // It says when the rest arrives, without naming the shop it is coming from.
   expect(container.querySelector('[data-testid="quote-release-note"]').textContent)
-    .toContain("Bytown Commercial Tires");
+    .toContain("Arrival Code");
   expect(text()).toContain("$565.00");
 });
 

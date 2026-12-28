@@ -113,7 +113,7 @@ test("public shop showcase page renders verified rack offers, local SEO markup, 
   const canonical = document.head.querySelector('link[rel="canonical"]')?.getAttribute("href");
   expect(canonical).toBe("https://tires4today.ca/hamilton/shops/steel-city-tires");
   const robots = document.head.querySelector('meta[name="robots"]')?.getAttribute("content");
-  expect(robots).toBe("index, follow");
+  expect(robots).toBe("noindex, nofollow");
   const jsonLd = document.head.querySelector('script[type="application/ld+json"][data-t4t-seo="true"]');
   expect(jsonLd).not.toBeNull();
   expect(jsonLd.textContent).toContain("AutoRepair");

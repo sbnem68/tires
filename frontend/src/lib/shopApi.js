@@ -47,6 +47,14 @@ export const pauseOffer = (token, offerId, reason) =>
 export const addOffer = (token, body) =>
   axios.post(`${base(token)}/offers`, body).then((response) => response.data);
 
+/** Edit a draft (or reopen a paused offer into draft) freely while waiting for desk check. */
+export const updateShopDraftOffer = (token, offerId, body) =>
+  axios.patch(`${base(token)}/offers/${encodeURIComponent(offerId)}`, body).then((response) => response.data);
+
+/** Withdraw an unpublished draft offer immediately and free its rack slot. */
+export const deleteShopDraftOffer = (token, offerId) =>
+  axios.delete(`${base(token)}/offers/${encodeURIComponent(offerId)}`).then((response) => response.data);
+
 /** Attach a phone photo directly to one of this shop's offers (EXIF/GPS stripped on server). */
 export const uploadShopOfferPhoto = (token, offerId, file, caption = "") => {
   const form = new FormData();

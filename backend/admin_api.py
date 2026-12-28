@@ -1255,6 +1255,9 @@ def city_channel_kit(slug: str, session: Session = Depends(get_session)):
         raise HTTPException(status_code=404, detail="City not found")
     q = offers.city_offers_query(city.slug, limit=offers.MAX_CITY_OFFERS)
     rows = [] if q is None else session.scalars(q).unique().all()
+    # Two audiences, two rules. The public classified copy (Kijiji/Facebook/Google) stays blind so a
+    # reader cannot phone a partner directly; each shop's own kit names that shop, because it is
+    # sent to the shop to share with its own customers.
     serialized = [offers.serialize_city_offer(o) for o in rows]
     now = datetime.now(timezone.utc)
     yyyymm = now.strftime("%Y%m")
@@ -1270,7 +1273,7 @@ def city_channel_kit(slug: str, session: Session = Depends(get_session)):
     offer_lines = []
     sizes = []
     by_shop: dict[str, dict] = {}
-    for o in serialized:
+    for row, o in zip(rows, serialized):
         size = o.get("tire_size") or ""
         if size and size not in sizes:
             sizes.append(size)
@@ -1279,11 +1282,13 @@ def city_channel_kit(slug: str, session: Session = Depends(get_session)):
         if o.get("availability_note"):
             line += f" ({o['availability_note']})"
         offer_lines.append(line)
-        shop_key = o.get("shop_slug") or o["shop_name"]
-        bucket = by_shop.setdefault(shop_key, {
-            "shop_name": o["shop_name"],
-            "shop_slug": o.get("shop_slug"),
-            "driver_link": f"{base}/{city.slug}/shops/{o.get('shop_slug')}?source=shop_link" if o.get("shop_slug") else "",
+        shop = row.shop
+        if shop is None or not shop.slug:
+            continue
+        bucket = by_shop.setdefault(shop.slug, {
+            "shop_name": shop.name,
+            "shop_slug": shop.slug,
+            "driver_link": f"{base}/{city.slug}/shops/{shop.slug}?source=shop_link",
             "lines": [],
         })
         bucket["lines"].append(line)
@@ -1697,3 +1702,21 @@ def agent_activity_feed(since: str = Query("", max_length=64),
         if since_dt.tzinfo is None:
             since_dt = since_dt.replace(tzinfo=timezone.utc)
     return agent_ops.activity_feed(session, since=since_dt, limit=limit)
+
+
+# --------------------------------------------------------------------------- 24h post-visit driver check-ins
+
+@router.post("/checkins/run")
+def run_driver_checkins(
+    confirm: bool = Query(False, description="Dry-run preview by default; pass confirm=true to email due drivers."),
+    hours_after: int = Query(24, ge=1, le=336),
+    who: adminauth.Who = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    """Preview or send 24-hour post-visit check-in emails to drivers after booking release."""
+    import checkin as checkin_rules
+
+    result = checkin_rules.send_due_checkins(session, hours_after=hours_after, confirm=confirm)
+    if confirm:
+        session.commit()
+    return result

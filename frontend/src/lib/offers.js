@@ -54,9 +54,10 @@ export const packageWord = (packageType) => PACKAGE_WORD[packageType] || null;
  * different tire, and a comparison there would be a claim the product cannot stand behind.
  */
 export const fourForLine = (pairOffer, setOffers = []) => {
-  if (!pairOffer || pairOffer.package_type !== "pair") return null;
+  if (!pairOffer || pairOffer.package_type !== "pair" || pairOffer.shop_identity_hidden) return null;
   const match = (setOffers || []).find((set) =>
     set?.package_type === "set_of_4" &&
+    !set.shop_identity_hidden &&
     set.shop_name === pairOffer.shop_name &&
     set.brand === pairOffer.brand &&
     set.condition === pairOffer.condition &&

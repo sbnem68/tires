@@ -369,7 +369,7 @@ export default function TireMatchPage() {
           <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[var(--t4t-shadow-card)] sm:p-8">
             <WizardProgress
               step={state.step}
-              canJumpBack={state.request.status !== "sent"}
+              canJumpBack={!state.offerLocked && state.request.status !== "sent"}
               onGotoStep={(target) => dispatch({ type: "goto-step", step: target })}
             />
             <MobileSummaryStrip state={state} city={city} dispatch={dispatch} />
@@ -623,6 +623,7 @@ export default function TireMatchPage() {
                 tireType={state.vehicle.tireType}
                 condition={conditionFilter(state.vehicle.conditions)}
                 maxPriceCents={maxPriceCentsFor(state.preferences.budget)}
+                priority={state.preferences.priority}
                 shop={new URLSearchParams(search).get("shop") || ""}
                 onBack={() => dispatch({ type: "back" })}
                 onChangeSize={() => dispatch({ type: "edit-vehicle" })}
@@ -643,6 +644,7 @@ export default function TireMatchPage() {
                 vehicleSummary={formatVehicleSummary(state.vehicle)}
                 preferences={state.preferences}
                 selectedOffer={state.selectedOffer}
+                offerLocked={state.offerLocked}
                 onField={(field, value) => dispatch({ type: "set-contact-field", field, value })}
                 onBack={() => dispatch({ type: "back-from-request" })}
                 onSubmit={submitRequest}

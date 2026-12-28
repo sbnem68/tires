@@ -43,11 +43,15 @@ test("buy_4_tires renders a set card with includes and no request button", async
 test("offers read as available, and availability is confirmed after the ask", async () => {
   fetchPublicOffers.mockResolvedValue([setForm("set_of_4"), { ...setForm("set_of_4"), id: "2", price_all_in_cents: 61000 }]);
   const c = await render({ need: "buy_4_tires" });
-  expect(c.querySelector('[data-testid="results-count"]').textContent).toContain("2 available offers");
+  // One decisive match, with the backup folded away rather than a wall of near-identical cards.
+  const count = c.querySelector('[data-testid="results-count"]').textContent;
+  expect(count).toContain("Your top match ready to confirm");
+  expect(count).toContain("(+ 1 backup option available)");
   const note = c.querySelector('[data-testid="results-availability"]').textContent;
   expect(note).toContain("posted offers, not locked stock");
-  expect(note).toContain("confirm availability with the shop when you ask");
-  expect(note).toContain("closest alternatives");
+  expect(note).toContain("confirm availability with the partner shop when you ask");
+  // The identity promise is stated where the driver decides, not buried after the request.
+  expect(note).toContain("shop name, street address, and phone unlock with your Arrival Code once booked");
   // Nothing in the card claims the stock or the price are locked.
   expect(c.querySelector('[data-testid="results-list"]').textContent).not.toMatch(/confirmed offer|reserved|in stock/i);
 });
@@ -94,7 +98,9 @@ test("display-only: no request button, no server write, no appointment promise",
   // Both calls are the same read, for the pair and for the set of four beside it; neither writes.
   expect(fetchPublicOffers.mock.calls.map(([args]) => args.need).sort())
     .toEqual(["buy_2_tires", "buy_4_tires"]);
-  expect(c.textContent).not.toMatch(/booked|appointment|in stock|request this offer/i);  // shop availability_note is never rendered
+  // Nothing claims a visit exists or a price is reserved; "once booked" describes the release
+  // condition, not a booking, and no availability_note is ever rendered.
+  expect(c.textContent).not.toMatch(/your appointment|is booked|booked for|in stock|request this offer/i);
 });
 
 test("a budget cap that hides every offer reveals the ones above it instead of dead-ending", async () => {
@@ -115,21 +121,20 @@ test("a budget cap that hides every offer reveals the ones above it instead of d
   expect(c.querySelector('[data-testid="results-count"]').textContent).toContain("budget cap is lifted");
 });
 
-test("offers from two shops are presented as offers, not as a choice of shop", async () => {
+test("offers from two shops are presented as blind offers, not as a choice of shop", async () => {
   fetchPublicOffers.mockResolvedValue([
-    { ...setForm("set_of_4"), id: "1", shop_name: "Bayfront Tire and Auto", price_all_in_cents: 23200 },
-    { ...setForm("set_of_4"), id: "2", shop_name: "Mountain Tire Centre", price_all_in_cents: 27900 },
+    { ...setForm("set_of_4"), id: "1", shop_name: "Verified Partner · Ottawa (K1A)", price_all_in_cents: 23200 },
+    { ...setForm("set_of_4"), id: "2", shop_name: "Verified Partner · Ottawa (K1G)", price_all_in_cents: 27900 },
   ]);
   const c = await render({ need: "buy_4_tires" });
   const count = c.querySelector('[data-testid="results-count"]').textContent;
-  expect(count).toContain("2 available offers");
+  expect(count).toContain("Your top match ready to confirm");
   // The shop is attribution - who told us this price - never the thing being chosen.
   expect(count).not.toMatch(/shop/i);
   expect(c.querySelector('[data-testid="results-list"]').textContent).not.toMatch(/choose a shop|pick a shop|shops near you/i);
   const shops = [...c.querySelectorAll('[data-testid="offer-shop"]')].map((el) => el.textContent);
-  expect(shops[0]).toContain("Bayfront Tire and Auto");
+  expect(shops[0]).toContain("Verified Partner · Ottawa (K1A)");
   expect(shops[0]).toContain("gave us this price");
-  expect(shops[1]).toContain("Mountain Tire Centre");
 });
 
 test("the price is the headline and the cheapest offer is badged", async () => {
@@ -143,6 +148,9 @@ test("the price is the headline and the cheapest offer is badged", async () => {
   // Per tire is a guide for comparing, folded away rather than printed beside the real price as if it
   // were a second charge.
   expect(c.textContent).toContain("About $97.50 a tire");
+  // The backup is one click away, and carries its own honest per-tire guide.
+  const compare = c.querySelector('[data-testid="results-compare-more"]');
+  await act(async () => { compare.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
   expect(c.textContent).toContain("About $142.50 a tire");
   expect(c.textContent).not.toMatch(/\$97\.50 per tire/);
   expect(c.querySelectorAll('[data-testid="offer-badge-lowest"]')).toHaveLength(1);
@@ -246,6 +254,8 @@ test("a card with no request button makes no promise about a reply", async () =>
 test("every card says how many tires the price is for", async () => {
   fetchPublicOffers.mockResolvedValue([setForm("pair"), { ...setForm("set_of_4"), id: "2" }]);
   const c = await render({ need: "buy_2_tires" });
+  const compare = c.querySelector('[data-testid="results-compare-more"]');
+  await act(async () => { compare.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
   const chips = [...c.querySelectorAll('[data-testid="offer-tire-count"]')].map((el) => el.textContent);
   expect(chips).toEqual(["2 tires", "4 tires"]);
   // The price line itself names the count, so nobody reads a whole-job figure as a per-tire one.

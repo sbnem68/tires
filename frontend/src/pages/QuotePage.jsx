@@ -204,6 +204,7 @@ export default function QuotePage() {
   const askedBefore = Boolean(checkAsked || recheck?.requested_at);
 
   const shop = quote?.shop;
+  const shopIdentityHidden = Boolean(!quote?.released && (shop?.identity_hidden || !shop));
 
   return (
     <div className="min-h-screen bg-background" data-testid="quote-page">
@@ -237,13 +238,13 @@ export default function QuotePage() {
               {quote.accepted ? "Thanks — you’ve accepted" : "Your quote"}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground" data-testid="quote-intro">
-              {shop
+              {!shopIdentityHidden && shop
                 ? (quote.accepted
                   ? `${shop.name} has your acceptance and will expect you at your appointment. Pay the shop when you arrive.`
                   : `${shop.name} confirmed these tires and this price. Nothing is paid yet.`)
                 : (quote.accepted
-                  ? "The shop confirmed these tires and this price, and we have your acceptance. Your visit is being booked — the shop's name, address and phone follow as soon as it is."
-                  : "A shop has confirmed these tires and this price. Nothing is paid yet, and you can accept the quote below.")}
+                  ? "Our verified local partner confirmed these tires and this price, and we have your acceptance. Your visit is being booked — the shop's name, street address, phone, and Arrival Code follow as soon as it is."
+                  : "A verified local partner shop confirmed these tires and this price. Nothing is paid yet — accept below and we'll send the shop's name, address, and Arrival Code once booked.")}
             </p>
 
             <EmailLine
@@ -266,7 +267,7 @@ export default function QuotePage() {
               </dl>
               <OfferPhotos
                 photos={quote.photos}
-                alt={`${quote.brand} ${quote.package_label} at ${shop?.name || "the shop"}`}
+                alt={`${quote.brand} ${quote.package_label} at ${shop?.name || "a verified local partner"}`}
                 testId="quote-photos"
                 className="mt-4"
               />
@@ -275,16 +276,15 @@ export default function QuotePage() {
                 <span className="text-sm text-muted-foreground">all in, fitted</span>
               </p>
               <Inclusions items={quote.inclusions} testId="quote-inclusions" />
-              <CheckedLine checked={quote.checked} shopName={shop?.name} />
+              <CheckedLine checked={quote.checked} shopName={shopIdentityHidden ? "our local partner" : shop?.name} />
             </section>
 
             <section className="mt-4 rounded-2xl border bg-card p-6" aria-labelledby="quote-where">
               <h2 id="quote-where" className="font-heading text-lg font-semibold">Where and when</h2>
-              {/* The shop is named from the start: the driver picked this offer from a card that
-                  already carried the name. What waits for the booking is the location - the street,
-                  the postal code, the phone, the person at the counter and the arrival reference -
-                  and those are absent from the payload until the desk releases the visit, not merely
-                  hidden here. */}
+              {/* Double-blind release gate: before the desk books the visit (`quote.released`),
+                  only the privacy-safe partner area label is returned. The real shop name, street,
+                  postal code, phone, counter contact, and Arrival Code are absent from the payload
+                  until booking release. */}
               {shop?.name && (
                 <p className="mt-3 text-sm font-medium" data-testid="quote-shop">{shop.name}</p>
               )}
@@ -310,9 +310,7 @@ export default function QuotePage() {
                   <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground" data-testid="quote-release-note">
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
-                      {shop?.name
-                        ? `The address and phone for ${shop.name} are sent as soon as we book your visit — accepting the quote is the next step.`
-                        : "The shop has confirmed this set and price. Its name, address and phone are sent as soon as we book your visit — accepting the quote is the next step."}
+                      The shop&rsquo;s name, street address, and phone are sent with your Arrival Code as soon as we book your visit — accepting the quote is the next step.
                     </span>
                   </p>
                 </>

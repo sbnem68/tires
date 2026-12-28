@@ -160,19 +160,78 @@ STATE_COPY = {
     "live": "Showing to drivers. Confirmed this week.",
     "expiring": "Showing to drivers, but this confirmation is nearly a week old.",
     "unconfirmed": "Hidden until you confirm this price for this week.",
-    "draft": "Waiting for us to publish it.",
+    "draft": "Saved — our desk checks new offers before they go live. You can keep editing or adding photos anytime.",
     "paused": "Not showing. You or we took it down.",
     "expired": "Past the last date you gave us.",
 }
 
+CLEAN_PHOTO_REMINDER = "Keep shop signs, counter phone numbers, and street addresses out of tire photos."
+
+
+def _review_stage(state: str) -> dict:
+    """3-stage unison progress tracker shown to the shop so publishing feels transparent."""
+    if state in ("live", "expiring"):
+        step, key = 3, "live"
+    elif state == "draft":
+        step, key = 2, "desk_check"
+    elif state in ("unconfirmed", "expired"):
+        step, key = 2, "needs_tap"
+    else:
+        step, key = 0, "paused"
+    return {
+        "step": step,
+        "key": key,
+        "steps": [
+            {"num": 1, "label": "Saved", "done": step >= 1},
+            {"num": 2, "label": "Desk check", "done": step >= 3, "current": step == 2},
+            {"num": 3, "label": "Live to drivers", "done": step >= 3, "current": step == 3},
+        ],
+    }
+
+
+def _driver_preview(offer: ShopOffer, photos: list[dict], shop: Optional[Shop] = None,
+                    city_name: str = "") -> dict:
+    """Exact blind driver card preview so shops see how their offer appears without leaking shop identity."""
+    n = offer.tire_count or offer_rules.PACKAGE_TIRE_COUNT.get(offer.package_type, 4)
+    owner = shop or getattr(offer, "shop", None)
+    resolved_city = city_name or (
+        owner.city.name if owner is not None and getattr(owner, "city", None) else ""
+    )
+    area = offer_rules.partner_area(owner, resolved_city)
+    return {
+        "shop_name": offer_rules.partner_area_label(owner, resolved_city),
+        "partner_area": area,
+        "shop_identity_hidden": True,
+        "package_type": offer.package_type,
+        "package_label": offer_rules.PACKAGE_LABELS.get(offer.package_type, offer.package_type),
+        "tire_size": offer.tire_sizes[0] if offer.tire_sizes else None,
+        "brand": offer.brand,
+        "brand_tier": offer.brand_tier,
+        "tire_type": offer.tire_type,
+        "condition": offer.condition,
+        "price_all_in_cents": offer.price_all_in_cents,
+        "includes": [f"{n} tires", "Mounting", "Balancing", "Disposal", "Taxes"],
+        "availability_note": offer.availability_note,
+        "photos": photos,
+    }
+
 
 def serialize_offer(offer: ShopOffer, session: Optional[Session] = None,
-                    shop_token: Optional[str] = None) -> dict:
+                    shop_token: Optional[str] = None, shop: Optional[Shop] = None,
+                    city_name: str = "") -> dict:
     state = offer_state(offer)
     photos = (
         photo_rules.photo_strip(session, offer.id, shop_token=shop_token)
         if session is not None else []
     )
+    owner = shop or (session.get(Shop, offer.shop_id) if session is not None else getattr(offer, "shop", None))
+    resolved_city = city_name
+    if not resolved_city and owner is not None:
+        if getattr(owner, "city", None) is not None:
+            resolved_city = owner.city.name
+        elif session is not None and owner.city_id is not None:
+            city_obj = session.get(City, owner.city_id)
+            resolved_city = city_obj.name if city_obj else ""
     return {
         "id": str(offer.id),
         "package_type": offer.package_type,
@@ -187,8 +246,20 @@ def serialize_offer(offer: ShopOffer, session: Optional[Session] = None,
         "state": state,
         "state_label": STATE_COPY.get(state, state),
         "confirmed_at": offer_rules.confirmed_stamp(offer).isoformat() if offer_rules.confirmed_stamp(offer) else None,
+        "updated_at": offer.updated_at.isoformat() if getattr(offer, "updated_at", None) else None,
         "valid_until": offer.valid_until.date().isoformat() if offer.valid_until else None,
         "needs_confirmation": state in ("unconfirmed", "expiring"),
+        "can_edit_draft": offer.status in ("draft", "inactive"),
+        "can_withdraw_draft": offer.status == "draft",
+        "review_stage": _review_stage(state),
+        "review_checks": {
+            "has_price": bool(offer.price_all_in_cents and offer.price_all_in_cents > 0),
+            "has_photos": len(photos) > 0,
+            "photo_count": len(photos),
+            "recommended_photos": 3,
+            "clean_photo_reminder": CLEAN_PHOTO_REMINDER,
+        },
+        "driver_preview": _driver_preview(offer, photos, shop=owner, city_name=resolved_city),
         "photos": photos,
         "photo_count": len(photos),
     }
@@ -569,13 +640,14 @@ def start_view(session: Session, shop: Shop) -> dict:
 def shop_view(session: Session, shop: Shop) -> dict:
     """Everything the shop's page needs in one response, so the phone makes one request, not five."""
     now = datetime.now(timezone.utc)
+    city = session.get(City, shop.city_id)
+    city_name = city.name if city else ""
     rows = [
-        serialize_offer(o, session=session, shop_token=shop.intake_token)
+        serialize_offer(o, session=session, shop_token=shop.intake_token, shop=shop, city_name=city_name)
         for o in shop_offers(session, shop)
     ]
     live = [r for r in rows if r["state"] in ("live", "expiring")]
     needing = [r for r in rows if r["needs_confirmation"]]
-    city = session.get(City, shop.city_id)
     return {
         "shop": {
             "name": shop.name,
@@ -611,6 +683,7 @@ def shop_view(session: Session, shop: Shop) -> dict:
             "live": len(live),
             "needs_confirmation": len(needing),
             "drafts": len([r for r in rows if r["state"] == "draft"]),
+            "paused": len([r for r in rows if r["state"] in ("paused", "expired")]),
             "checked_at": now.isoformat(),
             "window_days": offer_rules.FRESHNESS_WINDOW_DAYS,
         },
@@ -657,17 +730,22 @@ def values_from_body(body: dict, existing: Optional[ShopOffer] = None) -> dict:
     raw_size = _clean(body.get("tire_size"), 40)
     v["tire_size"] = offer_rules.normalize_size(raw_size) if raw_size else (
         (existing.tire_sizes[0] if existing and existing.tire_sizes else ""))
-    v["brand"] = _clean(body.get("brand"), 80) or (existing.brand if existing else "")
+    new_brand = _clean(body.get("brand"), 80)
+    brand_changed = bool(new_brand and existing is not None and new_brand.lower() != (existing.brand or "").lower())
+    v["brand"] = new_brand or (existing.brand if existing else "")
     explicit_tier = _clean(body.get("brand_tier"), 40).lower().replace("-", "_")
     v["brand_tier"] = (
         explicit_tier
+        or (offer_rules.infer_brand_tier(v["brand"]) if brand_changed else "")
         or (existing.brand_tier if existing else "")
         or offer_rules.infer_brand_tier(v["brand"])
     )
     v["tire_type"] = _clean(body.get("tire_type"), 20).lower() or (existing.tire_type if existing else "unknown")
     v["condition"] = _clean(body.get("condition"), 10).lower() or (existing.condition if existing else "new")
-    v["availability_note"] = _clean(body.get("availability_note"), 200) or (
-        existing.availability_note if existing else None)
+    if "availability_note" in body:
+        v["availability_note"] = _clean(body.get("availability_note"), 200) or None
+    else:
+        v["availability_note"] = existing.availability_note if existing else None
     if body.get("price_all_in") not in (None, ""):
         v["price_all_in_cents"] = _cents(body.get("price_all_in"))
     else:
@@ -735,26 +813,26 @@ def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] =
                 offer_rules.confirm(session, offer, via="intake")
                 went_live = offer_rules.maybe_activate(session, shop)
                 session.flush()
-                return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+                return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
                         "went_live": went_live,
                         "message": "Price updated and showing to drivers."}
             offer.status = "draft"
             offer.confirmed_at = None
             offer.confirmed_via = None
             session.flush()
-            return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+            return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
                     "went_live": False,
                     "message": "Price updated. That is a big change from your last price, so we will "
                                "check it before it shows."}
     offer_rules.confirm(session, offer, via="intake")
     if offer.status != "active":
         # Re-confirming a paused or expired offer never silently republishes it.
-        return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+        return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
                 "went_live": False,
                 "message": "Saved. This set is not live yet."}
     went_live = offer_rules.maybe_activate(session, shop)
     session.flush()
-    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
             "went_live": went_live,
             "message": "Confirmed for this week."}
 
@@ -794,8 +872,60 @@ def pause_offer(session: Session, shop: Shop, offer_id, reason: Optional[str] = 
     offer.status = "inactive"
     offer.availability_note = _clean(reason, 200) or offer.availability_note
     session.flush()
-    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
             "message": "Taken off the site."}
+
+
+def update_draft_offer(session: Session, shop: Shop, offer_id, body: dict) -> dict:
+    """Edit a draft offer freely while waiting for desk publish (or reopen a paused offer into draft).
+
+    Never self-publishes — the offer stays in `draft` so the desk's publish gate remains intact,
+    while removing the dead-end friction where a shop couldn't fix a typo or price before publish.
+    """
+    offer = _own_offer(session, shop, offer_id)
+    if offer.status == "active":
+        raise IntakeError(
+            "This offer is already live. Use 'Change price' to update the price or 'Sold — reload' to replace it.",
+            409,
+        )
+    values = values_from_body(body, existing=offer)
+    if values.get("condition") == "used" and not shop.sells_used_tires:
+        shop.sells_used_tires = True
+        session.flush()
+    _validate(session, shop, values)
+    needs_capacity_check = (offer.status != "draft") or (values["package_type"] != offer.package_type)
+    if needs_capacity_check:
+        _check_capacity(session, shop, values["package_type"], ignore=offer)
+    _apply(offer, values)
+    offer.status = "draft"
+    offer.confirmed_at = None
+    offer.confirmed_via = None
+    offer.updated_at = datetime.now(timezone.utc)
+    session.flush()
+    return {
+        "offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
+        "capacity": slot_capacity(session, shop),
+        "message": "Draft updated — still queued for quick desk check.",
+    }
+
+
+def delete_draft_offer(session: Session, shop: Shop, offer_id) -> dict:
+    """Withdraw an unpublished draft offer immediately and free its rack slot."""
+    offer = _own_offer(session, shop, offer_id)
+    if offer.status != "draft":
+        raise IntakeError(
+            "Only unpublished drafts can be withdrawn. Use 'We don't have this' to pause a live offer.",
+            409,
+        )
+    deleted_id = str(offer.id)
+    session.delete(offer)
+    session.flush()
+    session.refresh(shop, ["offers"])
+    return {
+        "deleted": deleted_id,
+        "capacity": slot_capacity(session, shop),
+        "message": "Draft withdrawn and rack slot freed.",
+    }
 
 
 def add_offer(session: Session, shop: Shop, body: dict) -> dict:
@@ -853,16 +983,16 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
             "You already have an active offer for this size, package, tier and condition.", 409) from exc
     matching = matching_demand_count(session, shop, values["tire_size"])
     if not opening:
-        return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+        return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
                 "went_live": False,
                 "matching_drivers": matching,
-                "message": "Added. We'll check it and put it on the site."}
+                "message": "Added. You can keep editing or adding photos while we do a quick check."}
     offer_rules.confirm(session, offer, via="intake")
     went_live = offer_rules.maybe_activate(session, shop)
     if shop.onboarding_step < 3:
         shop.onboarding_step = 3
     session.flush()
-    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token),
+    return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
             "went_live": went_live,
             "matching_drivers": matching,
             "message": "That is your first price, and it is showing to drivers now."

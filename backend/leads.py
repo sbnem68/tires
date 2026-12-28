@@ -221,7 +221,8 @@ def validate(payload: dict, session: Session) -> dict:
 
     snapshot = None
     if selected_offer is not None:
-        snapshot = offer_rules.serialize_public_offer(selected_offer, tire_size or "")
+        # Internal operator snapshot keeps the real shop identity for /admin/leads & operator alerts.
+        snapshot = offer_rules.serialize_public_offer(selected_offer, tire_size or "", blind=False)
 
     return {
         "idempotency_key": key,

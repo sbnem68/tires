@@ -197,13 +197,16 @@ def test_the_whole_relay_from_the_drivers_ask_to_the_shops_referral(client, sess
     public = client.get(f"/api/public/quotes/{quote.public_token}")
     assert public.status_code == 200, public.text
     body = public.json()
-    # The release gate: the quote names the set, the price and the shop, and not the street. The
-    # driver has accepted nothing and the desk has booked nothing, so an address here would send
-    # them to a counter that is not expecting them (AG-0116, narrowed to location in AG-0120).
+    # The double-blind release gate: the quote names the set and the price, and nothing about who
+    # the shop is. The driver has accepted nothing and the desk has booked nothing, so a name here
+    # would let them phone the counter directly, and an address would send them to a shop that is
+    # not expecting them (AG-0116, narrowed to location in AG-0120).
     assert body["released"] is False
-    assert body["shop"] == {"name": "Mountain Tire Centre"}
-    # Only the name: no street, no postal code, no phone, no counter contact.
-    assert set(body["shop"]) == {"name"}
+    assert body["shop"]["identity_hidden"] is True
+    assert body["shop"]["name"].startswith("Verified Partner")
+    assert "Mountain Tire Centre" not in str(body)
+    # Only the anonymous label: no business name, street, postal code, phone or counter contact.
+    assert set(body["shop"]) == {"name", "identity_hidden"}
     assert body["arrival_reference"] is None
     assert body["price_all_in_cents"] == 52000
     assert body["expires_at"] and body["can_accept"] is True

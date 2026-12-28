@@ -550,9 +550,10 @@ def test_public_shop_showcase_and_dynamic_seo_routes_respect_privacy_and_indexin
     offer.price_all_in_cents = 46000
     session.flush()
 
-    # Public shop showcase returns live offers & never leaks street address, phone, email, or token.
+    # Private shop flyer returns live offers with X-Robots-Tag: noindex & never leaks street address/phone/email.
     res = client.get(f"/api/public/cities/hamilton/shops/{shop.slug}")
     assert res.status_code == 200, res.text
+    assert "noindex" in (res.headers.get("x-robots-tag") or "")
     payload = res.json()
     assert payload["shop"]["name"] == "Escarpment Wheel & Tire"
     assert payload["offers"][0]["tire_size"] == "205/55R16"
@@ -571,14 +572,16 @@ def test_public_shop_showcase_and_dynamic_seo_routes_respect_privacy_and_indexin
     robots = client.get("/robots.txt").text
     assert "Disallow: /shop/" in robots and "Sitemap: https://tires4today.test/sitemap.xml" in robots
     sitemap = client.get("/sitemap.xml").text
-    assert f"https://tires4today.test/hamilton/shops/{shop.slug}" in sitemap
+    # Shop flyers are unlisted: a shop may share its own page, but the sitemap never advertises it.
+    assert f"https://tires4today.test/hamilton/shops/{shop.slug}" not in sitemap
     assert "https://tires4today.test/hamilton/tires/205-55r16" in sitemap
 
-    # Server-side head hydration strips default noindex and injects shop title, canonical, and JSON-LD.
+    # The shop flyer keeps its own title, canonical and JSON-LD for a direct share, but stays
+    # noindex: it is the shop's page to hand out, not a marketplace landing page.
     base_html = '<html><head><title>Tires4Today</title><meta name="robots" content="noindex, nofollow" /></head><body><div id="root"></div></body></html>'
     hydrated = seo.render_html_for_path(session, f"/hamilton/shops/{shop.slug}", base_html)
     assert "Escarpment Wheel &amp; Tire" in hydrated
-    assert 'content="index, follow"' in hydrated
+    assert 'content="noindex, nofollow"' in hydrated
     assert f'href="https://tires4today.test/hamilton/shops/{shop.slug}"' in hydrated
     assert "AutoRepair" in hydrated
     assert shop.address not in hydrated

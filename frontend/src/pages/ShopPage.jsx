@@ -3,16 +3,21 @@ import { Link, useParams } from "react-router-dom";
 import {
   ArrowRight,
   Camera,
+  Check,
   CheckCircle2,
   Copy,
+  Eye,
   ImagePlus,
   Loader2,
   Lock,
+  Pencil,
   Plus,
   RefreshCw,
   Share2,
+  ShieldCheck,
   Smartphone,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
@@ -33,12 +38,14 @@ import {
   answerShopRequest,
   confirmAllOffers,
   confirmOffer,
+  deleteShopDraftOffer,
   deleteShopOfferPhoto,
   getShop,
   pauseOffer,
   saveProfile,
   setQuiet,
   shopProblem,
+  updateShopDraftOffer,
   uploadShopOfferPhoto,
 } from "@/lib/shopApi";
 
@@ -367,11 +374,39 @@ function FourSlotRackBoard({ offers, capacity, onSelectEmptySlot, onFocusOffer }
   );
 }
 
-function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, onDeletePhoto }) {
+function OfferCard({
+  offer,
+  busy,
+  terms,
+  shopCity = "",
+  onConfirm,
+  onPause,
+  onReload,
+  onUpdateDraft,
+  onWithdrawDraft,
+  onUploadPhotos,
+  onDeletePhoto,
+}) {
   const [price, setPrice] = useState("");
   const [showPrice, setShowPrice] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [editingDraft, setEditingDraft] = useState(false);
+  const [draftForm, setDraftForm] = useState(() => ({
+    package_type: offer.package_type || "set_of_4",
+    tire_size: offer.tire_size || "",
+    brand: offer.brand || "",
+    tire_type: offer.tire_type || "all_season",
+    condition: offer.condition || "new",
+    price_all_in: offer.price_all_in_cents ? String(offer.price_all_in_cents / 100) : "",
+    availability_note: offer.availability_note || "",
+  }));
+
   const needsTap = offer.needs_confirmation;
-  const canConfirm = offer.state !== "draft";
+  const isDraft = offer.state === "draft";
+  const isPaused = offer.state === "paused" || offer.state === "expired";
+  const canConfirm = !isDraft;
+  const canEditDraft = Boolean(onUpdateDraft && (offer.can_edit_draft ?? (isDraft || isPaused)));
+  const canWithdrawDraft = Boolean(onWithdrawDraft && (offer.can_withdraw_draft ?? isDraft));
   const canPause =
     offer.state === "live" ||
     offer.state === "expiring" ||
@@ -379,6 +414,66 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
     offer.state === "expired";
   const photos = offer.photos || [];
   const badge = STATE_BADGES[offer.state] || STATE_BADGES.live;
+  const reviewSteps = offer.review_stage?.steps || (isDraft
+    ? [
+        { num: 1, label: "Saved", done: true },
+        { num: 2, label: "Desk check", done: false, current: true },
+        { num: 3, label: "Live to drivers", done: false, current: false },
+      ]
+    : null);
+  const checks = offer.review_checks || {
+    has_price: Boolean(offer.price_all_in_cents > 0),
+    has_photos: photos.length > 0,
+    photo_count: photos.length,
+    recommended_photos: 3,
+    clean_photo_reminder: "Keep shop signs, counter phone numbers, and street addresses out of tire photos.",
+  };
+  const preview = offer.driver_preview || {
+    shop_name: `Verified Partner · ${shopCity || "Local area"}`,
+    shop_identity_hidden: true,
+    package_label: offer.package_label,
+    tire_size: offer.tire_size,
+    brand: offer.brand,
+    condition: offer.condition,
+    tire_type: offer.tire_type,
+    price_all_in_cents: offer.price_all_in_cents,
+    includes: [
+      `${offer.package_type === "pair" ? 2 : 4} tires`,
+      "Mounting",
+      "Balancing",
+      "Disposal",
+      "Taxes",
+    ],
+    availability_note: offer.availability_note,
+    photos,
+  };
+  const draftKeepMath = useMemo(
+    () => (editingDraft ? estimateShopKeep(draftForm.price_all_in, draftForm.package_type, terms) : null),
+    [editingDraft, draftForm.price_all_in, draftForm.package_type, terms],
+  );
+
+  const openDraftEditor = () => {
+    setDraftForm({
+      package_type: offer.package_type || "set_of_4",
+      tire_size: offer.tire_size || "",
+      brand: offer.brand || "",
+      tire_type: offer.tire_type || "all_season",
+      condition: offer.condition || "new",
+      price_all_in: offer.price_all_in_cents ? String(offer.price_all_in_cents / 100) : "",
+      availability_note: offer.availability_note || "",
+    });
+    setEditingDraft(true);
+  };
+
+  const submitDraftEdit = async (event) => {
+    event.preventDefault();
+    if (!onUpdateDraft) return;
+    const ok = await onUpdateDraft(offer, {
+      ...draftForm,
+      tire_size: formatTireSizeInput(draftForm.tire_size),
+    });
+    if (ok) setEditingDraft(false);
+  };
 
   return (
     <article
@@ -432,31 +527,88 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
         {offer.state_label}
       </p>
 
-      {photos.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2.5" data-testid={`shop-offer-photos-${offer.id}`}>
-          {photos.map((photo, idx) => (
-            <div key={photo.id} className="relative">
-              <img
-                src={photo.url}
-                alt={`${offer.brand} ${offer.tire_size}`}
-                className="h-16 w-16 rounded-xl border object-cover"
-              />
-              {idx === 0 && (
-                <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-[9px] font-semibold text-white">
-                  Cover
-                </span>
-              )}
-              {onDeletePhoto && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-label="Remove photo"
-                  onClick={() => onDeletePhoto(offer, photo.id)}
-                  className="t4t-focus absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border bg-card text-foreground shadow-sm"
-                  data-testid={`shop-offer-photo-delete-${photo.id}`}
+      {/* 3-Stage Admin Unison Progress Tracker + Readiness Checks for Drafts */}
+      {isDraft && reviewSteps && (
+        <div
+          className="mt-2.5 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card p-3"
+          data-testid={`shop-offer-stage-${offer.id}`}
+        >
+          <ol className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+            {reviewSteps.map((st, idx) => (
+              <li key={st.num} className="inline-flex items-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
+                    st.done
+                      ? "bg-[hsl(var(--t4t-wash-1))] text-[hsl(var(--t4t-cta))]"
+                      : st.current
+                        ? "border border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]/60 text-[hsl(var(--t4t-cta))]"
+                        : "bg-muted text-muted-foreground"
+                  }`}
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                  {st.done ? <Check className="h-3 w-3" aria-hidden="true" /> : <span>{st.num}.</span>}
+                  {st.label}
+                </span>
+                {idx < reviewSteps.length - 1 && (
+                  <span className="text-muted-foreground" aria-hidden="true">&rarr;</span>
+                )}
+              </li>
+            ))}
+          </ol>
+          <ul
+            className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground"
+            data-testid={`shop-offer-checks-${offer.id}`}
+          >
+            <li className="inline-flex items-center gap-1">
+              <Check className="h-3 w-3 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+              All-in price set
+            </li>
+            <li className="inline-flex items-center gap-1">
+              <Check
+                className={`h-3 w-3 ${checks.has_photos ? "text-[hsl(var(--t4t-cta))]" : "text-amber-600"}`}
+                aria-hidden="true"
+              />
+              Photos ({checks.photo_count}/{checks.recommended_photos} recommended)
+            </li>
+            <li className="inline-flex items-center gap-1">
+              <ShieldCheck className="h-3 w-3 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+              {checks.clean_photo_reminder}
+            </li>
+          </ul>
+        </div>
+      )}
+
+      {photos.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-start gap-3 pt-1" data-testid={`shop-offer-photos-${offer.id}`}>
+          {photos.map((photo, idx) => (
+            <div key={photo.id} className="w-16">
+              <div className="relative h-16 w-16">
+                <img
+                  src={photo.url}
+                  alt={photo.caption || `${offer.brand} ${offer.tire_size}`}
+                  className="h-16 w-16 rounded-xl border object-cover"
+                />
+                {idx === 0 && (
+                  <span className="pointer-events-none absolute bottom-1 left-1 z-[1] rounded bg-black/75 px-1 py-0.5 text-[9px] font-semibold text-white">
+                    Cover
+                  </span>
+                )}
+                {onDeletePhoto && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label="Remove photo"
+                    onClick={() => onDeletePhoto(offer, photo.id)}
+                    className="t4t-focus absolute -right-1.5 -top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-foreground shadow-sm"
+                    data-testid={`shop-offer-photo-delete-${photo.id}`}
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              {photo.caption && (
+                <p className="mt-1 truncate text-[10px] leading-tight text-muted-foreground" title={photo.caption}>
+                  {photo.caption}
+                </p>
               )}
             </div>
           ))}
@@ -499,6 +651,18 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
             {price ? "Send new price" : "Still this price"}
           </button>
         )}
+        {canEditDraft && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => (editingDraft ? setEditingDraft(false) : openDraftEditor())}
+            className="t4t-focus inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[hsl(var(--t4t-cta))]/50 bg-card px-3 text-sm font-semibold text-[hsl(var(--t4t-cta))] disabled:opacity-60"
+            data-testid={`shop-offer-edit-${offer.id}`}
+          >
+            <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {editingDraft ? "Cancel edit" : isDraft ? "Edit draft" : "Reopen & edit"}
+          </button>
+        )}
         {onUploadPhotos && photos.length < 11 && (
           <label
             className="t4t-focus inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-card px-3 text-sm font-medium"
@@ -521,6 +685,16 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
             />
           </label>
         )}
+        <button
+          type="button"
+          onClick={() => setShowPreview((cur) => !cur)}
+          className="t4t-focus inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border bg-card px-3 text-sm font-medium"
+          data-testid={`shop-offer-preview-toggle-${offer.id}`}
+          aria-expanded={showPreview}
+        >
+          <Eye className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+          {showPreview ? "Hide preview" : "Preview driver card"}
+        </button>
         {canPause && onReload && (
           <button
             type="button"
@@ -543,6 +717,18 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
             {showPrice ? "Cancel" : "Change price"}
           </button>
         )}
+        {canWithdrawDraft && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onWithdrawDraft(offer)}
+            className="t4t-focus col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border bg-card px-3.5 text-xs font-medium text-muted-foreground hover:text-destructive disabled:opacity-60 sm:col-span-1 sm:text-sm"
+            data-testid={`shop-offer-withdraw-${offer.id}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Withdraw draft
+          </button>
+        )}
         {canPause && (
           <button
             type="button"
@@ -555,6 +741,196 @@ function OfferCard({ offer, busy, onConfirm, onPause, onReload, onUploadPhotos, 
           </button>
         )}
       </div>
+
+      {/* Inline Draft Editor */}
+      {editingDraft && canEditDraft && (
+        <form
+          onSubmit={submitDraftEdit}
+          className="mt-3 rounded-xl border border-[hsl(var(--t4t-cta))]/40 bg-background p-3.5"
+          data-testid={`shop-offer-edit-form-${offer.id}`}
+        >
+          <p className="text-xs font-semibold text-foreground">
+            Edit draft details — stays queued for quick desk check
+          </p>
+          <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold">Package</label>
+              <select
+                value={draftForm.package_type}
+                onChange={(e) => setDraftForm((cur) => ({ ...cur, package_type: e.target.value }))}
+                className="t4t-focus min-h-11 w-full rounded-xl border bg-background px-3 text-sm"
+                data-testid={`shop-offer-edit-pkg-${offer.id}`}
+              >
+                {PACKAGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold">Condition</label>
+              <select
+                value={draftForm.condition}
+                onChange={(e) => setDraftForm((cur) => ({ ...cur, condition: e.target.value }))}
+                className="t4t-focus min-h-11 w-full rounded-xl border bg-background px-3 text-sm"
+                data-testid={`shop-offer-edit-cond-${offer.id}`}
+              >
+                <option value="new">New</option>
+                <option value="used">Used</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold">Tire size</label>
+              <input
+                type="text"
+                autoCapitalize="characters"
+                value={draftForm.tire_size}
+                onChange={(e) => setDraftForm((cur) => ({ ...cur, tire_size: e.target.value }))}
+                onBlur={() =>
+                  setDraftForm((cur) => ({
+                    ...cur,
+                    tire_size: cur.tire_size.trim() ? formatTireSizeInput(cur.tire_size) : cur.tire_size,
+                  }))
+                }
+                className="t4t-focus t4t-price min-h-11 w-full rounded-xl border bg-background px-3 text-sm font-semibold"
+                data-testid={`shop-offer-edit-size-${offer.id}`}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold">Brand</label>
+              <input
+                type="text"
+                value={draftForm.brand}
+                onChange={(e) => setDraftForm((cur) => ({ ...cur, brand: e.target.value }))}
+                className="t4t-focus min-h-11 w-full rounded-xl border bg-background px-3 text-sm"
+                data-testid={`shop-offer-edit-brand-${offer.id}`}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold">Season / tire type</label>
+              <select
+                value={draftForm.tire_type}
+                onChange={(e) => setDraftForm((cur) => ({ ...cur, tire_type: e.target.value }))}
+                className="t4t-focus min-h-11 w-full rounded-xl border bg-background px-3 text-sm"
+                data-testid={`shop-offer-edit-type-${offer.id}`}
+              >
+                {TIRE_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold">All-in installed price ($)</label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={draftForm.price_all_in}
+                onChange={(e) => setDraftForm((cur) => ({ ...cur, price_all_in: e.target.value }))}
+                className="t4t-focus t4t-price min-h-11 w-full rounded-xl border bg-background px-3 text-sm font-bold"
+                data-testid={`shop-offer-edit-price-${offer.id}`}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] font-semibold">Tread / rim note (optional)</label>
+              <input
+                type="text"
+                value={draftForm.availability_note}
+                onChange={(e) => setDraftForm((cur) => ({ ...cur, availability_note: e.target.value }))}
+                className="t4t-focus min-h-11 w-full rounded-xl border bg-background px-3 text-sm"
+                data-testid={`shop-offer-edit-note-${offer.id}`}
+              />
+            </div>
+          </div>
+          {draftKeepMath && (
+            <p className="mt-2 rounded-lg bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1.5 text-xs font-medium text-foreground">
+              Driver pays you <strong>{formatPrice(draftKeepMath.grossCents)}</strong> at install · Fee{" "}
+              <strong>{formatPrice(draftKeepMath.feeCents)}</strong> only if installed &rarr;{" "}
+              <strong className="text-[hsl(var(--t4t-cta))]">You keep {formatPrice(draftKeepMath.keepCents)}</strong>
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={busy}
+              className="t4t-btn-primary t4t-focus min-h-11 px-4 text-sm font-semibold disabled:opacity-60"
+              data-testid={`shop-offer-edit-save-${offer.id}`}
+            >
+              {busy ? "Saving…" : "Save changes"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingDraft(false)}
+              className="t4t-focus min-h-11 rounded-xl border bg-card px-4 text-sm font-medium"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Exact Blind Driver Card Preview */}
+      {showPreview && (
+        <div
+          className="mt-3 rounded-xl border border-[hsl(var(--t4t-cta))]/35 bg-card p-3.5"
+          data-testid={`shop-offer-driver-preview-${offer.id}`}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--t4t-cta))]">
+            Exact driver card preview (before booking)
+          </p>
+          <div className="mt-2 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-background p-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="t4t-price rounded-md bg-[hsl(var(--t4t-wash-1))] px-2 py-0.5 text-xs font-bold text-[hsl(var(--t4t-cta))]">
+                    {preview.tire_size || "Size"}
+                  </span>
+                  <span className="rounded-md border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-2 py-0.5 text-xs font-semibold">
+                    {preview.condition === "used" ? "Used" : "New"}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{preview.package_label}</span>
+                </div>
+                <p className="mt-1.5 text-base font-bold text-foreground">{preview.brand}</p>
+                <p className="text-xs font-medium text-muted-foreground" data-testid={`shop-offer-preview-partner-${offer.id}`}>
+                  {preview.shop_name}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="t4t-price text-xl font-bold text-foreground">
+                  {formatPrice(preview.price_all_in_cents)}
+                </p>
+                <p className="text-[11px] text-muted-foreground">all in</p>
+              </div>
+            </div>
+            {preview.photos?.length > 0 && (
+              <div className="mt-2.5 flex gap-2 overflow-x-auto">
+                {preview.photos.slice(0, 3).map((ph) => (
+                  <img
+                    key={ph.id}
+                    src={ph.url}
+                    alt={`${preview.brand} ${preview.tire_size}`}
+                    className="h-16 w-20 shrink-0 rounded-lg border object-cover"
+                  />
+                ))}
+              </div>
+            )}
+            <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+              {(preview.includes || []).map((inc) => (
+                <li key={inc} className="inline-flex items-center gap-1">
+                  <Check className="h-3 w-3 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                  {inc}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+            <span>
+              Your shop name, street address, and phone stay private until a driver accepts your
+              confirmed price and books with an Arrival Code — protecting your counter from
+              tire-kicker calls.
+            </span>
+          </p>
+        </div>
+      )}
 
       {showPrice && canConfirm && (
         <div className="mt-3 rounded-xl border bg-background p-3">
@@ -1319,6 +1695,36 @@ export default function ShopPage() {
     }
   };
 
+  const updateDraft = async (offer, body) => {
+    setBusyId(offer.id);
+    setNotice("");
+    try {
+      const result = await updateShopDraftOffer(token, offer.id, body);
+      setNotice(result.message || "Draft updated.");
+      load();
+      return true;
+    } catch (error) {
+      setNotice(shopProblem(error));
+      return false;
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const withdrawDraft = async (offer) => {
+    setBusyId(offer.id);
+    setNotice("");
+    try {
+      const result = await deleteShopDraftOffer(token, offer.id);
+      setNotice(result.message || "Draft withdrawn and rack slot freed.");
+      load();
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const prefillDemandSize = (tireSize) => {
     setAddPrefill({ key: Date.now(), mode: "demand", tire_size: tireSize });
     setTimeout(() => {
@@ -1376,7 +1782,10 @@ export default function ShopPage() {
   const pendingRequests = view?.pending_requests || [];
   const needing = offers.filter((offer) => offer.needs_confirmation);
   const live = offers.filter((offer) => !offer.needs_confirmation && offer.state === "live");
-  const rest = offers.filter((offer) => !needing.includes(offer) && !live.includes(offer));
+  const drafts = offers.filter((offer) => offer.state === "draft");
+  const paused = offers.filter(
+    (offer) => !needing.includes(offer) && !live.includes(offer) && !drafts.includes(offer),
+  );
   const hasBlockingMissingDetail = Boolean(missingLine(view?.profile));
 
   const openAddForm = (packageType) => {
@@ -1636,9 +2045,13 @@ export default function ShopPage() {
                       key={offer.id}
                       offer={offer}
                       busy={busyId === offer.id}
+                      terms={view.terms}
+                      shopCity={shop.city}
                       onConfirm={(item, price) => act(item, confirmOffer, price)}
                       onPause={(item) => act(item, pauseOffer)}
                       onReload={reloadOffer}
+                      onUpdateDraft={updateDraft}
+                      onWithdrawDraft={withdrawDraft}
                       onUploadPhotos={uploadOfferPhotos}
                       onDeletePhoto={removeOfferPhoto}
                     />
@@ -1660,9 +2073,13 @@ export default function ShopPage() {
                       key={offer.id}
                       offer={offer}
                       busy={busyId === offer.id}
+                      terms={view.terms}
+                      shopCity={shop.city}
                       onConfirm={(item, price) => act(item, confirmOffer, price)}
                       onPause={(item) => act(item, pauseOffer)}
                       onReload={reloadOffer}
+                      onUpdateDraft={updateDraft}
+                      onWithdrawDraft={withdrawDraft}
                       onUploadPhotos={uploadOfferPhotos}
                       onDeletePhoto={removeOfferPhoto}
                     />
@@ -1671,24 +2088,65 @@ export default function ShopPage() {
               )}
             </section>
 
-            {rest.length > 0 && (
-              <section className="mt-6" aria-labelledby="shop-rest">
-                <h2 id="shop-rest" className="font-heading text-lg font-semibold">Drafts and paused</h2>
+            {drafts.length > 0 && (
+              <section className="mt-6" aria-labelledby="shop-drafts" data-testid="shop-drafts-section">
+                <h2 id="shop-drafts" className="font-heading text-lg font-semibold">
+                  Drafts awaiting desk check ({drafts.length})
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Edit price, size, photos, or preview the blind driver card anytime while our desk checks it.
+                </p>
                 <div className="mt-3 grid gap-3">
-                  {rest.map((offer) => (
+                  {drafts.map((offer) => (
                     <OfferCard
                       key={offer.id}
                       offer={offer}
                       busy={busyId === offer.id}
+                      terms={view.terms}
+                      shopCity={shop.city}
                       onConfirm={(item, price) => act(item, confirmOffer, price)}
                       onPause={(item) => act(item, pauseOffer)}
                       onReload={reloadOffer}
+                      onUpdateDraft={updateDraft}
+                      onWithdrawDraft={withdrawDraft}
                       onUploadPhotos={uploadOfferPhotos}
                       onDeletePhoto={removeOfferPhoto}
                     />
                   ))}
                 </div>
               </section>
+            )}
+
+            {paused.length > 0 && (
+              <details
+                className="mt-6 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4"
+                data-testid="shop-paused-drawer"
+              >
+                <summary className="t4t-focus cursor-pointer font-heading text-base font-semibold text-foreground">
+                  Paused &amp; past offers ({paused.length})
+                </summary>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Past or sold offers don&rsquo;t use a rack slot. Tap &ldquo;Reopen &amp; edit&rdquo; on any card to queue it again.
+                </p>
+                <div className="mt-3 grid gap-3">
+                  {paused.map((offer) => (
+                    <OfferCard
+                      key={offer.id}
+                      offer={offer}
+                      busy={busyId === offer.id}
+                      terms={view.terms}
+                      shopCity={shop.city}
+                      onConfirm={(item, price) => act(item, confirmOffer, price)}
+                      onPause={(item) => act(item, pauseOffer)}
+                      onReload={reloadOffer}
+                      onUpdateDraft={updateDraft}
+                      onWithdrawDraft={withdrawDraft}
+                      onUploadPhotos={uploadOfferPhotos}
+                      onDeletePhoto={removeOfferPhoto}
+                    />
+                  ))}
+                </div>
+              </details>
             )}
 
             {view.local_demand?.sizes?.length > 0 && (
@@ -1734,12 +2192,13 @@ export default function ShopPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-foreground">
-                      Your public shop page &amp; $0-fee link
+                      Your unlisted $0-fee flyer link
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      Share on Google Business Profile, your website, Facebook, or Kijiji. Your 4 featured
-                      deals and photos are indexed locally for drivers — and customers who come through
-                      your own link are always $0 referral fee.
+                      Share directly with your own customers on Facebook, Kijiji, Instagram, or your
+                      website — anyone who comes through your link is always $0 referral fee. On the
+                      Tires4Today marketplace, your shop name and address stay private until a visit is
+                      booked with an Arrival Code.
                     </p>
                     <p
                       className="mt-2 break-all rounded-lg border bg-background px-3 py-2 font-mono text-xs text-foreground"

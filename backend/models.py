@@ -41,6 +41,7 @@ QUOTE_STATUSES = ("draft", "sent", "accepted", "declined", "expired", "supersede
 PAYMENT_STATUSES = ("pending", "paid", "disputed")
 OVERRIDE_TYPES = ("initial_pilot", "five_shop_exception", "combined_market")
 SHOP_APPLICATION_STATUSES = ("pending", "approved", "declined")
+CHECKIN_RESPONSES = ("installed_as_quoted", "price_changed", "did_not_go", "rescheduled")
 
 
 def _in(column: str, values: tuple, nullable: bool = False) -> str:
@@ -395,6 +396,7 @@ class Lead(Base, Timestamps):
         # A lead must be reachable somehow. Email alone is enough; a phone number alone is enough.
         CheckConstraint("phone IS NOT NULL OR email IS NOT NULL", name="ck_leads_reachable"),
         CheckConstraint("consent_given", name="ck_leads_consent_required"),
+        CheckConstraint(_in("checkin_response", CHECKIN_RESPONSES, nullable=True), name="ck_leads_checkin_response"),
         Index("ix_leads_requested_city_status", "requested_city_id", "status"),
         Index("ix_leads_assigned_shop", "assigned_shop_id"),
         Index("ix_leads_created_at", "created_at"),
@@ -497,6 +499,13 @@ class Lead(Base, Timestamps):
     # The short code the driver says at the counter, and the shop reads on the booking notice. Unique
     # so two drivers can never arrive with the same one; null until release.
     arrival_reference: Mapped[Optional[str]] = mapped_column(String(16), unique=True)
+
+    # 24-hour post-visit driver check-in (anti-circumvention & price-integrity loop).
+    checkin_token: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    checkin_sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    checkin_response: Mapped[Optional[str]] = mapped_column(String(30))
+    checkin_responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    checkin_note: Mapped[Optional[str]] = mapped_column(String(400))
 
     # Two location concepts need explicit foreign keys; both point at cities.
     requested_city: Mapped["City"] = relationship(foreign_keys=[requested_city_id])
