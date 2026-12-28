@@ -244,6 +244,7 @@ class Shop(Base, Timestamps):
     onboarding_step: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
 
     city: Mapped[City] = relationship()
+    subarea: Mapped[Optional["LocationSubarea"]] = relationship()
     offers: Mapped[list["ShopOffer"]] = relationship(back_populates="shop")
 
 

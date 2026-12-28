@@ -348,3 +348,35 @@ def test_public_offers_reports_unconfirmed_match_count_when_only_stale_offers_ex
     assert len(fresh_body["offers"]) == 1
     assert fresh_body["unconfirmed_match_count"] == 0
 
+
+def test_same_fsa_competing_shops_get_neutral_partner_letters_without_leaking_identity(client, session):
+    from models import LocationSubarea
+
+    city = session.query(City).filter_by(slug="hamilton").one()
+    sub = LocationSubarea(city_id=city.id, name="Westdale", slug=f"westdale-{uuid.uuid4().hex[:6]}")
+    session.add(sub)
+    session.flush()
+
+    shop_a = make_shop(session)
+    shop_a.name = "Secret Garage Alpha"
+    shop_a.postal_code = "L8S 1A1"
+    shop_a.subarea_id = sub.id
+
+    shop_b = make_shop(session)
+    shop_b.name = "Secret Garage Beta"
+    shop_b.postal_code = "L8S 2B2"
+    shop_b.subarea_id = sub.id
+
+    active_offer(session, shop_a, package="set_of_4", price=42000)
+    active_offer(session, shop_b, package="set_of_4", price=46000)
+    session.flush()
+
+    cards = public(client, "buy_4_tires")
+    assert len(cards) == 2
+    labels = [c["shop_name"] for c in cards]
+    assert labels[0].startswith("Verified Partner A · Hamilton · Westdale (L8S)")
+    assert labels[1].startswith("Verified Partner B · Hamilton · Westdale (L8S)")
+    assert "Secret Garage" not in str(cards)
+    assert all(c["shop_identity_hidden"] is True and c["shop_slug"] is None for c in cards)
+
+

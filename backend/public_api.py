@@ -147,7 +147,11 @@ def public_offers(
                                    tire_type=tire_type)
     if q is None:
         return {"offers": [], "unconfirmed_match_count": 0}
-    matched = [offers.serialize_public_offer(o, size) for o in session.scalars(q).unique().all()]
+    raw_rows = list(session.scalars(q).unique().all())
+    matched = offers.differentiate_public_offers(
+        [offers.serialize_public_offer(o, size) for o in raw_rows],
+        raw_rows,
+    )
     unconfirmed = 0
     if not matched:
         unconfirmed = offers.unconfirmed_offers_count(
@@ -190,8 +194,11 @@ def public_city_offers(
         shop_slug=shop,
         limit=limit,
     )
-    rows = [] if q is None else session.scalars(q).unique().all()
-    serialized = [offers.serialize_city_offer(o) for o in rows]
+    rows = [] if q is None else list(session.scalars(q).unique().all())
+    serialized = offers.differentiate_public_offers(
+        [offers.serialize_city_offer(o) for o in rows],
+        rows,
+    )
     sizes = sorted({o["tire_size"] for o in serialized if o.get("tire_size")})
     return {
         "city": serialize_city(city),

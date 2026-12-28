@@ -52,3 +52,49 @@ def test_demo_seed_refuses_to_run_in_production(session, monkeypatch):
     monkeypatch.setattr(settings, "is_production", lambda: True)
     with pytest.raises(RuntimeError):
         seed.seed_demo_offers(session)
+    with pytest.raises(RuntimeError):
+        seed.seed_multi_shop_demo(session)
+
+
+def test_multi_shop_demo_seed_creates_four_ottawa_partners_with_overlapping_sizes(session):
+    seed.seed_demo_offers(session)
+    seed.seed_multi_shop_demo(session)
+    seed.seed_multi_shop_demo(session)  # idempotent
+
+    expected_slugs = {"abc-auto", "rideau-tire-auto", "kanata-tires-plus", "orleans-bay-tire"}
+    shops = session.scalars(select(Shop).where(Shop.slug.in_(expected_slugs))).all()
+    assert {s.slug for s in shops} == expected_slugs
+    assert all(s.is_demo and s.status == "active" and s.postal_code for s in shops)
+    # Every partner lives in a distinct FSA so drivers see realistic geographic options across Ottawa.
+    assert len({s.postal_code[:3] for s in shops}) == 4
+
+    # All 4 shops have fresh active 205/55R16 sets so multi-shop comparison works out of the box.
+    sets_205 = [
+        o for o in session.scalars(select(ShopOffer).where(
+            ShopOffer.shop_id.in_([s.id for s in shops]),
+            ShopOffer.package_type == "set_of_4",
+            ShopOffer.status == "active",
+        )).all()
+        if "205/55R16" in (o.tire_sizes or [])
+    ]
+    assert len({o.shop_id for o in sets_205}) == 4
+    assert all(o.confirmed_at is not None for o in sets_205)
+
+
+def test_multi_shop_demo_prices_fit_the_slots_they_occupy(session):
+    """A seeded shop whose prices overflow its slots tells its own page a lie ("4 of 3 sets")."""
+    import intake
+
+    seed.seed_multi_shop_demo(session)
+    for slug in ("abc-auto", "rideau-tire-auto", "kanata-tires-plus", "orleans-bay-tire"):
+        shop = session.scalars(select(Shop).where(Shop.slug == slug)).one()
+        capacity = intake.slot_capacity(session, shop)
+        assert capacity["used"] <= capacity["limit"], slug
+        assert capacity["left"] >= 0, slug
+        for package, row in capacity["packages"].items():
+            assert row["used"] <= row["cap"], f"{slug} overflows its {package} slots"
+
+    demo_offers = session.scalars(select(ShopOffer).where(ShopOffer.is_demo.is_(True))).all()
+    # `ck_shop_offers_confirmed_via` admits import, intake, admin and migration only.
+    assert {o.confirmed_via for o in demo_offers} == {"admin"}
+    assert all(o.confirmed_at is not None and o.price_week_start is not None for o in demo_offers)

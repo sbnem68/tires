@@ -65,7 +65,7 @@ subtracting any. "Leak" means value already escaping today, recorded rather than
 | Prospect list and outreach | `backend/prospects.py`, `frontend/src/pages/AdminProspectsPage.jsx`, `PROPOSAL_SHOP_NUDGES.md` | A first conversation that arrives with evidence, not a cold pitch | Pitch must identify the sender and carry an unsubscribe footer, and a same-day resend must dedupe — both fixed in PR #107; keep them. A counter contact and capacity question during the call is still missing from the prospect form |
 | Shop's own link and flyer | `/:citySlug/shops/:shopSlug` → `PublicShopPage.jsx`, `public_api.public_city_shop`, `intake.py` `source=shop_link` | A page the shop can hand to its own customers, and attribution that credits them | Leak: `source=shop_link` is client-controlled and makes the visit `shop_organic`, which bills $0 (`leads.py`, `visits.py`). A shop can publish that link anywhere and never pay. This is an open pricing decision, not a bug to patch silently |
 | Onboarding and first price | `/shop/:token/start` → `ShopStartPage.jsx`, `/shop/:token` → `ShopPage.jsx`, `backend/shop_api.py`, `backend/intake.py` | A live, priced offer in minutes, with photos, on a token link | A price change outside the self-publish band lands as `draft`, which takes the shop off the site until an operator approves — a recorded trade-off, not a defect. Readiness gates (email or phone) decide whether the shop can be reached at all |
-| Driver sees the offer | `OffersResults.jsx`, `CityOfferWall.jsx`, `backend/offers.py`, `backend/public_api.py` | Qualified demand at a price the shop set, with no listing fee | Leak: two shops in the same FSA render identical labels, so a driver cannot tell them apart before booking. Photos are re-encoded with metadata stripped (`backend/photos.py`), but the image content itself can still show signage or a branded bay |
+| Driver sees the offer | `OffersResults.jsx`, `CityOfferWall.jsx`, `backend/offers.py`, `backend/public_api.py` | Qualified demand at a price the shop set, with no listing fee | Two shops in one FSA used to render identical labels; since AG-0261 distinct shops sharing a label take neutral slot letters in price order (`differentiate_public_offers`), so a driver can tell them apart without learning either name. Leak: photos are re-encoded with metadata stripped (`backend/photos.py`), but the image content itself can still show signage or a branded bay |
 | Shop reply | `/r/:token` → `ShopReplyPage.jsx`, `backend/shop_reply.py` | One tap to confirm, reprice or say gone, from any device | Reply windows and the "gone" answer feed `relay.py`; a shop that answers is not chased again. Keep the reply free of driver identity before release |
 | Quote, acceptance, booking release | `/q/:token` → `QuotePage.jsx`, `backend/quotes.py` | The chokepoint: a driver who has accepted a price, and the moment the shop's identity is earned | Any new surface that shows a shop name, address or phone before `released_at` destroys the relay's value. Test both states — pre-release and post-release — not just one |
 | Rack Drop and audience campaigns | `backend/audience.py`, `backend/nudges.py` | A reason to come back to the desk, and a match the shop can act on | Leak: Rack Drop lists up to four matches but its call to action locks only `matched_offers[0]`. Copy there must keep saying the shop name and address arrive with the Arrival Code |
@@ -77,12 +77,17 @@ subtracting any. "Leak" means value already escaping today, recorded rather than
 
 ## 4. Leaks recorded, not fixed
 
-These are known and deliberate, because each needs Sam's commercial decision rather than a patch:
+These were known and deliberate, because each needed Sam's commercial decision rather than a patch.
+One has since closed, because it turned out to be a technical gap rather than a commercial one; the
+rest stand as written:
 
 1. `source=shop_link` bills $0 through client-controlled attribution (`leads.py`, `visits.py`). A shop
    can share that link anywhere.
 2. Shop photos can reveal signage or a branded bay even after metadata stripping.
-3. Two shops in one FSA produce the same blind label.
+3. Two shops in one FSA produce the same blind label. **Closed 2026-12-28 (AG-0261).** Distinct shops
+   that render the same label now take a neutral slot letter (`Verified Partner A · ...`) in price
+   order, via `differentiate_public_offers` in `backend/offers.py`. It reveals no name, street address
+   or full postal code, and a single shop in an area keeps its plain label untouched.
 4. Rack Drop's call to action locks only the first of up to four matches.
 5. Staging email is `transport: "console"` with `delivers: false`, so no shop-facing mail is proven to
    arrive from that host.
@@ -119,6 +124,13 @@ covers so an agent reads the right one instead of re-deriving it.
 
 ## 7. Notes
 
+- 2026-12-28 (AG-0261) — the driver-side results page no longer cuts the offer list to two backups:
+  every offer for the size is browsable, ordered so a card from another area or another shop comes
+  before a duplicate area, with one honest reason on each backup card (lower price, well-known brand,
+  different area, another local partner). The same change closed leak 3 above: two shops in one FSA
+  used to be indistinguishable before booking. The demo seed gained a three-shop Ottawa scenario
+  (`--with-multi-shop-demo`) so that path is exercised, and its slot limits now match the slots its
+  prices occupy.
 - 2026-12-28 (AG-0251) — PR #107 made the CASL mailing address mandatory, guarded Rack Drop on shop
   status, gave the prospect pitch its identification and unsubscribe footer, stopped a same-day
   resend double-send, and removed an invented dollar figure from the pitch. PR #108 shipped the

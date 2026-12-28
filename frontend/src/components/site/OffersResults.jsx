@@ -19,7 +19,7 @@ const BADGE_STRONG = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--
  * the title on every card, so five offers can be compared by scanning one edge of the deck instead of
  * reading five paragraphs.
  */
-function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", onRequest, index, four }) {
+function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differentiator = null, onRequest, index, four }) {
   const tireCount = tireCountFor(offer.package_type);
   const word = packageWord(offer.package_type);
   const freshness = freshnessLine(offer);
@@ -38,6 +38,9 @@ function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", onReques
           <div className="flex flex-wrap items-center gap-1.5">
             {showLowestBadge && (
               <span className={BADGE_STRONG} data-testid="offer-badge-lowest">{badgeLabel}</span>
+            )}
+            {!showLowestBadge && differentiator && (
+              <span className={BADGE} data-testid="offer-diff-pill">{differentiator}</span>
             )}
             {tireCount && (
               <span className={BADGE} data-testid="offer-tire-count">{tireCountLabel(offer.package_type)}</span>
@@ -152,9 +155,46 @@ function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", onReques
   );
 }
 
+// When 2-4+ shops match the same size, lead secondary options with distinct local partner areas
+// so one multi-tier shop does not crowd out competing areas in the city.
+function orderSecondaryOffers(primary, rest) {
+  if (!primary || rest.length <= 1) return rest;
+  const seen = new Set(primary.shop_name ? [primary.shop_name] : []);
+  const distinct = [];
+  const sameArea = [];
+  for (const offer of rest) {
+    if (offer.shop_name && !seen.has(offer.shop_name)) {
+      seen.add(offer.shop_name);
+      distinct.push(offer);
+    } else {
+      sameArea.push(offer);
+    }
+  }
+  return [...distinct, ...sameArea];
+}
+
+// One honest reason a backup card is worth a look, drawn from data the card already carries.
+// Used condition has its own badge, so the pill never repeats it. Area comes before shop name
+// because two partners in one FSA now carry different neutral letters over the same area.
+function secondaryDifferentiator(offer, primary) {
+  if (!offer || !primary) return null;
+  if (offer.price_all_in_cents < primary.price_all_in_cents) return "Lower price";
+  if (offer.brand_tier === "well_known" && primary.brand_tier !== "well_known") return "Well-known brand";
+  if (offer.partner_area && primary.partner_area && offer.partner_area !== primary.partner_area) {
+    return "Different area";
+  }
+  if (offer.shop_name && primary.shop_name && offer.shop_name !== primary.shop_name) {
+    return "Another local partner";
+  }
+  return null;
+}
+
+const INITIAL_SECONDARY_LIMIT = 3;
+
 // Offer results (Checkpoint 6), plus the Checkpoint 7 hand-off into lead capture.
-// Presents 1 Primary Best Match first ("don't re-open a closed sale") and tucks up to 2 secondary
-// alternatives behind an optional toggle so drivers can decide cleanly without choice overload.
+// Presents 1 Primary Best Match first ("don't re-open a closed sale") and tucks competing local
+// alternatives behind progressive disclosure so 2, 3, or 4+ competing locations stay scannable
+// without choice overload or silently dropping option #4.
 export default function OffersResults({
   city,
   need,
@@ -174,6 +214,7 @@ export default function OffersResults({
   const [showOverBudget, setShowOverBudget] = useState(false);
   const [showUsed, setShowUsed] = useState(false);
   const [showMoreOffers, setShowMoreOffers] = useState(false);
+  const [showAllSecondary, setShowAllSecondary] = useState(false);
   // Filled only when a pair search finds nothing and the same shops offer sets of four instead.
   const [biggerPackage, setBiggerPackage] = useState(null);
   // The same shops' four-tire prices, fetched only when a pair search has results, so a pair card can
@@ -195,6 +236,7 @@ export default function OffersResults({
     setBiggerPackage(null);
     setFourSets([]);
     setShowMoreOffers(false);
+    setShowAllSecondary(false);
     (async () => {
       try {
         const offers = await fetchPublicOffers({ ...base, maxPriceCents: cap });
@@ -261,8 +303,11 @@ export default function OffersResults({
     return a.price_all_in_cents - b.price_all_in_cents;
   });
   const primaryOffer = offers[0] || null;
-  // Cap secondary alternatives to 2 so drivers never get dragged back into endless comparison shopping.
-  const secondaryOffers = offers.slice(1, 3);
+  const secondaryOffers = orderSecondaryOffers(primaryOffer, offers.slice(1));
+  const visibleSecondaryOffers = showAllSecondary
+    ? secondaryOffers
+    : secondaryOffers.slice(0, INITIAL_SECONDARY_LIMIT);
+  const hiddenSecondaryCount = Math.max(0, secondaryOffers.length - visibleSecondaryOffers.length);
   const overBudget = [...(result.overBudget || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const usedAvailable = [...(result.usedAvailable || [])].sort((a, b) => a.price_all_in_cents - b.price_all_in_cents);
   const unconfirmedCount = Number(result.unconfirmedCount || 0);
@@ -435,7 +480,12 @@ export default function OffersResults({
             <div>
               <button
                 type="button"
-                onClick={() => setShowMoreOffers((cur) => !cur)}
+                onClick={() => {
+                  setShowMoreOffers((cur) => {
+                    if (cur) setShowAllSecondary(false);
+                    return !cur;
+                  });
+                }}
                 className="t4t-btn-secondary t4t-focus w-full text-sm sm:w-auto"
                 data-testid="results-compare-more"
                 aria-expanded={showMoreOffers}
@@ -446,16 +496,27 @@ export default function OffersResults({
               </button>
               {showMoreOffers && (
                 <div className="mt-3 grid gap-4" data-testid="results-secondary-list">
-                  {secondaryOffers.map((offer, idx) => (
+                  {visibleSecondaryOffers.map((offer, idx) => (
                     <OfferCard
                       key={offer.id}
                       offer={offer}
                       index={idx + 1}
                       showLowestBadge={false}
+                      differentiator={secondaryDifferentiator(offer, primaryOffer)}
                       onRequest={onRequestOffer}
                       four={fourForLine(offer, fourSets)}
                     />
                   ))}
+                  {hiddenSecondaryCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllSecondary(true)}
+                      className="t4t-btn-secondary t4t-focus w-full text-sm sm:w-auto"
+                      data-testid="results-show-all-more"
+                    >
+                      Show {hiddenSecondaryCount} more local {hiddenSecondaryCount === 1 ? "option" : "options"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -477,7 +538,9 @@ export default function OffersResults({
               className="t4t-btn-secondary t4t-focus w-full sm:w-auto"
               data-testid="results-request-options"
             >
-              Ask us to check all local options instead
+              {offers.length >= 2
+                ? `Ask us to check all ${offers.length} local options instead`
+                : "Ask us to check all local options instead"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
