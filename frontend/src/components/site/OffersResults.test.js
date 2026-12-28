@@ -416,7 +416,9 @@ test("under a brand priority a cheaper backup than the promoted card reads as lo
   ]);
 
   const c = await render({ need: "buy_4_tires", priority: "known_brand", onRequestOffer: () => {} });
+  await act(async () => { c.querySelector('[data-testid="results-compare-more"]').click(); });
 
-  const pills = [...c.querySelectorAll('[data-testid="offer-diff-pill"]')].map((el) => el.textContent);
-  expect(pills).toContain("Lower price");
+  // The promoted card is the well-known one, so the cheaper backup is the only way to see this pill.
+  const cheapest = c.querySelector('[data-testid="offer-diff-pill"]');
+  expect(cheapest.textContent).toBe("Lower price");
 });
