@@ -174,6 +174,10 @@ a commit, not in a chat message, and not in a command whose error output could e
 
 ## When it is not working
 
+If a send has failed before, read [`AGENT_PLAYBOOK.md`](AGENT_PLAYBOOK.md) CASE-001 first: it carries the
+stored-error-to-cause table and the evidence ladder, so you can tell which layer failed before changing
+any value. The rows below are the quick version.
+
 | Symptom | Look at |
 |---|---|
 | "Messages are recorded but nothing leaves the server" | Transport is `console`/`none`, or `smtp` with no host |

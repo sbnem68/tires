@@ -17,6 +17,10 @@ below in order. Do not skip step 1 and do not skip step 6.
    - `frontend/UI_SYSTEM.md` — the interface system: tokens, primitives, layout rules, the copy and test
      ids the suite pins, and the build/test commands that actually work here. Read it before changing any
      public screen.
+   - `docs/AGENT_PLAYBOOK.md` — how to prove a fix instead of assuming one: the symptom index into past
+     failures, the evidence ladder that separates an app-side "sent" from a delivered message, the
+     end-to-end walk that a mail-touching change has to pass, and the register of defects nobody has
+     fixed yet. Read it before debugging anything that has already failed once.
    - `docs/SHOP_VALUE_MAP.md` — the shop's economics, the relay's blind-and-release rules, and where value
      can be added at each surface of the shop journey. Read it before changing anything a shop sees, pays,
      or is trusted with, and before proposing a pricing, outreach or identity change.
