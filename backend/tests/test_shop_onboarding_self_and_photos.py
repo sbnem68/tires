@@ -67,6 +67,16 @@ def photo_bytes(color=(30, 80, 120), size=(640, 480), exif=None):
     return buf.getvalue()
 
 
+def go_live(session, city):
+    """Open a city the way the schema insists: a live city needs a recorded launch approval."""
+    now = datetime.now(timezone.utc)
+    city.launch_status = "live"
+    city.launch_approved_by = "operator"
+    city.launch_approved_at = now
+    city.launched_at = now
+    session.flush()
+
+
 def make_shop(session, city_slug="ottawa", name=None):
     city = session.query(City).filter_by(slug=city_slug).one()
     shop = Shop(
@@ -502,7 +512,7 @@ def test_brand_tier_auto_inferred_and_bay_fill_terms_and_admin_fee_override(clie
 def test_public_city_offers_wall_and_admin_channel_kit(client, session):
     hamilton = session.query(City).filter_by(slug="hamilton").one()
     hamilton.public_listing_enabled = True
-    hamilton.launch_status = "live"
+    go_live(session, hamilton)
     shop = make_shop(session, city_slug="hamilton", name="Steel City Tires")
     offer = make_offer(session, shop, size="225/65R17")
     offer.condition = "used"
@@ -533,8 +543,8 @@ def test_public_shop_showcase_and_dynamic_seo_routes_respect_privacy_and_indexin
 
     hamilton = session.query(City).filter_by(slug="hamilton").one()
     hamilton.public_listing_enabled = True
-    hamilton.launch_status = "live"
     hamilton.seo_indexable = True
+    go_live(session, hamilton)
     shop = make_shop(session, city_slug="hamilton", name="Escarpment Wheel & Tire")
     offer = make_offer(session, shop, size="205/55R16")
     offer.price_all_in_cents = 46000
