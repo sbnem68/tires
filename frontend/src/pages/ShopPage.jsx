@@ -439,6 +439,7 @@ function FourSlotRackBoard({ offers, capacity, onSelectEmptySlot, onFocusOffer }
 
   return (
     <section
+      id="shop-rack-board"
       className="mt-5 rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4"
       aria-labelledby="shop-rack-board-heading"
       data-testid="shop-rack-board"
@@ -450,6 +451,7 @@ function FourSlotRackBoard({ offers, capacity, onSelectEmptySlot, onFocusOffer }
           </h2>
           <p className="text-xs text-muted-foreground">
             {perCap} pairs + {perCap} sets of 4 — post once like Kijiji or Marketplace, tap once a week.
+            Select a filled slot to refresh it or reload a size that did not move.
           </p>
         </div>
         <span className="t4t-price rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-2.5 py-0.5 text-xs font-semibold text-foreground">
@@ -1735,6 +1737,14 @@ export default function ShopPage() {
   }, [token]);
 
   useEffect(() => load(), [load]);
+
+  // The weekly receipt deep-links to `#shop-rack-board` (`receipt._price_board_link`), but this page
+  // only paints the board after the shop's numbers arrive, so the browser's own anchor jump has
+  // nothing to land on. Scroll once the board exists rather than trusting the hash.
+  useEffect(() => {
+    if (!view || window.location.hash !== "#shop-rack-board") return;
+    document.getElementById("shop-rack-board")?.scrollIntoView?.({ block: "start" });
+  }, [view]);
 
   const act = async (offer, fn, price) => {
     setBusyId(offer.id);

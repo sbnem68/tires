@@ -269,6 +269,31 @@ test("the weekly ritual is one tap: confirm all posts once and reports the count
   expect(container.querySelector('[data-testid="shop-notice"]').textContent).toContain("1 price confirmed");
 });
 
+test("the rack board is a stable destination for the weekly receipt", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  expect(container.querySelector("#shop-rack-board")).toBeTruthy();
+  expect(container.querySelector("#shop-rack-board").textContent).toContain("reload a size that did not move");
+});
+
+test("the receipt deep link lands on the rack board once the page has data", async () => {
+  const scrollIntoView = jest.fn();
+  const original = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = scrollIntoView;
+  window.history.replaceState(null, "", "#shop-rack-board");
+  try {
+    axios.get.mockResolvedValueOnce({ data: view() });
+    await render();
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+  } finally {
+    window.history.replaceState(null, "", window.location.pathname);
+    if (original) Element.prototype.scrollIntoView = original;
+    else delete Element.prototype.scrollIntoView;
+  }
+});
+
 test("the reminder switch is on by default and turns off in one tap", async () => {
   axios.get.mockResolvedValueOnce({ data: view() });
   await render();

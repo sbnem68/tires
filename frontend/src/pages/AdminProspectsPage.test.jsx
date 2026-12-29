@@ -215,12 +215,23 @@ test("recording a call writes the status and refreshes the list", async () => {
   expect(adminListProspects).toHaveBeenCalled(); // the table reflects the change immediately
 });
 
-test("marking a shop signed creates the partner and takes it off the call controls", async () => {
+test("signing a shop opens call details before it creates the partner", async () => {
   adminListProspects.mockResolvedValueOnce({ prospects: PROSPECTS, count: 2, cities: CITIES });
   await render();
   await click('[data-testid="admin-prospect-sign"]');
 
-  expect(adminConvertProspect).toHaveBeenCalledWith("secret", "p1");
+  expect(adminConvertProspect).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-testid="admin-prospect-sign-form"]')).toBeTruthy();
+  expect(
+    container.querySelector('[data-testid="admin-prospect-sign-contact"]').getAttribute("placeholder")
+  ).toBe("Who confirms weekly prices?");
+
+  await click('[data-testid="admin-prospect-sign-submit"]');
+
+  expect(adminConvertProspect).toHaveBeenCalledWith("secret", "p1", {
+    email: "hello@bytowntires.com",
+    installs_per_day: 4,
+  });
   expect(adminListProspects).toHaveBeenCalledTimes(2);
 });
 
@@ -239,6 +250,7 @@ test("a signed shop shows its link and can send it without leaving the call", as
   await render();
 
   await click('[data-testid="admin-prospect-sign"]');
+  await click('[data-testid="admin-prospect-sign-submit"]');
 
   expect(container.querySelector('[data-testid="admin-prospect-converted-banner"]')).toBeTruthy();
   expect(container.querySelector('[data-testid="admin-prospect-converted-url"]').textContent)
