@@ -18,7 +18,7 @@ Related documents (read alongside this file):
 | `ROADMAP.md` | Canonical build plan and change log |
 | `docs/SHOP_VALUE_MAP.md` | The shop's economics, the relay's blind-and-release rules, where the shop journey can be improved, and the leaks recorded rather than fixed |
 | `plan.md` | Checkpoint checklist and closed decisions |
-| `agent_log/` | Archived log parts and the snapshot history; read every part in order |
+| `agent_log/` | Archived log parts, the snapshot history and the workspace-state history; read every part in order |
 
 The log outgrew a single file, so it is split: this file is the live end, and the older entries are in
 `agent_log/`, each part opening with a table of what it covers. Read this file in full; read the parts
@@ -80,6 +80,12 @@ If this log and any other document disagree, **this log wins for "what is happen
 14. **Nothing leaves the record.** Archiving is a move, never a deletion or a rewrite: an archived entry
     keeps its id, its fields and its wording, and a part is closed once and never edited. A session that
     needs to correct the past appends an entry that names the id it supersedes, exactly as rule 4 says.
+15. **Close finished work where it was opened.** A finished item is closed in the document that named it,
+    with the entry that finished it, instead of being restated as pending somewhere else, so no agent
+    re-opens work that is done or has to diff four documents to learn what is left. `WORKSPACE_STATE.md`
+    carries one `Updated:` line: replacing it moves the old line to the top of
+    `agent_log/WORKSPACE_STATE_ARCHIVE.md`, newest first, and superseded baseline bullets and state
+    narratives go there too. A next action names only work that is still open.
 
 Validate the file before pushing:
 
@@ -94,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-29 00:51 by AG-0264 (**full-repository gap audit applied and corrected through CI on branch `fix/ag0264-audit-and-wiring` from `main` `c7a64f6`, PR #120 at `d59bf52`, no DB migration.** Lands 12 verified supply/revenue/SEO/safety wiring fixes: cross-shop reassignment clears the previous shop's `shop_confirmation`/`shop_alert_sent_at`/`ask_reply_token` so the old shop loses reply access and the new one starts clean; phone asks record `shop_id` so they count in receipts; "alternative"/"unavailable" answers stop being chased by the digest, nudge ladder and waiting list and "alternative" gains a `desk-alternatives` queue; fairness rotation applies on "All cities"; `metrics.py` and `shop_history.py` count `shop_alternative_offered` and `driver_no_show`; `shop.is_demo` propagates to lead/quote/install so demo activity cannot inflate revenue; audiences exclude expired, incomplete, over-capacity and production-demo offers; `/{city}/tires/{size}` filters at DB level past 40 city offers with blind-label parity; a driver-reported counter price change writes `driver_reported_price_discrepancy` and `post-visit-checkins.yml` runs check-ins off the narrow scheduler role; founding-partner and pre-booking copy stops promising what the code does not do. **Review finding:** clearing `shop_confirmation` wrote JSON `null` into a JSONB column, so the `IS NULL` filters in `intake.pending_requests_for_shop` and `agent_ops` read a reset lead as answered and it vanished from the new shop's counter page; `models.py` now uses `JSONB(none_as_null=True)`, no DDL. Green run `52419957049`: backend 790 passed / 14 deselected, frontend 451 across 45 suites, log OK. Failed runs `52419159472` and `52419602501` recorded, the second being the one whose diagnostic exposed the JSONB cause. **Merged as `46e8652` on `main`, and the private mirror was refreshed to match (106 heads, 4 tags identical). Next: archive the stacked `Updated:` lines in `WORKSPACE_STATE.md`, then take Slice 2's three product choices and the four remaining commercial decisions to Sam.**)
+- Updated (UTC): 2026-12-29 01:05 by AG-0265 (**the completed history is closed into one archive, and the workspace snapshot stops restating it.** `WORKSPACE_STATE.md` fell from 1,070 lines to 98: its 132 earlier `Updated:` entries, the ten 2026-12-09 and 2026-12-10 state narratives, and 332 superseded baseline bullet lines moved verbatim into the new `agent_log/WORKSPACE_STATE_ARCHIVE.md`, so the file now holds one current line, one measured baseline, the environment sections and a handoff that names only open work. A new rule 15 makes that the standing discipline: finished work is closed where it was opened, a next action names only work still open, and the snapshot line is replaced rather than stacked. A line-preservation check compared every non-empty line before and after and found none missing (874 in, 874 out). Documentation only: no application, seed, test or migration file touched, so the hosted app serves what it did at `e227a48`. **Next: take Slice 2's three product choices and the four commercial decisions in `docs/SHOP_VALUE_MAP.md` section 4 to Sam.**)
 
 ## Active Claims
 
@@ -522,4 +528,18 @@ write `none` rather than leaving a field blank.
 - Decisions / approvals: kept schema at `0026` (zero migrations) and every open commercial question with Sam rather than deciding silently: Slice 2 multi-shop asks/options compare (`0027`), `source=shop_link` attribution leak, shop photo signage moderation, Rack Drop multi-match hold vs `matched_offers[0]`, `install_capacity_per_day` slot enforcement, 4h escalation, T-24h reminders, `Shop.payment_email` payout UI, `ProvinceConfig.tax_components_verified` endpoint, `CANONICAL_PUBLIC_APP_URL` / live email transport, and `WORKSPACE_STATE.md` archival
 - Blockers / risks: the new workflow needs `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` repository secrets, the same two the receipt and nudge workflows use, and fails loudly without them. `none_as_null=True` changes how a cleared `shop_confirmation` is stored, so any future reader comparing it to JSON `null` must use `IS NULL`
 - Next action: archive the stacked `Updated:` lines in `WORKSPACE_STATE.md`, then take Slice 2's three product choices and the four remaining commercial decisions to Sam
+- Snapshot updated: yes
+
+### AG-0265 — 2026-12-29 01:05 UTC — The completed history is closed into one archive, and the snapshot stops restating it
+
+- Agent / session: Perplexity Computer (`/root`), invoked from this Perplexity thread; `git`, `gh`, repository at `/tmp/tires`
+- Branch / base / HEAD: `log/close-completed-logs` from `main` `e227a48`; this entry on top
+- Checkpoint / authorisation: documentation hygiene on Sam's instruction to close completed logs and stop the duplication that would make a later agent repeat finished work. No checkpoint moved, no product code, no migration, no deploy
+- Scope claimed: `WORKSPACE_STATE.md`, the new `agent_log/WORKSPACE_STATE_ARCHIVE.md`, and the Rules, related-documents table, snapshot line and this entry in `AGENT_LOG.md`. Read `plan.md` and `ROADMAP.md` and deliberately left both alone
+- Files changed: `WORKSPACE_STATE.md` (1,070 lines to 98), `agent_log/WORKSPACE_STATE_ARCHIVE.md` (new, 1,001 lines), `AGENT_LOG.md`, `agent_log/STATUS_SNAPSHOT_HISTORY.md`. `WORKSPACE_STATE.md` had been stacking a full `Updated:` paragraph on every entry - 133 of them, interleaved around its own header - plus ten `## Latest state` narratives from 2026-12-09 and 2026-12-10 and a `## Current baseline` still carrying 2026-12-13 prohibitions that no longer applied. All of it now sits verbatim in the archive, newest first, under three headings: displaced snapshot entries, superseded state narratives, superseded baseline bullets. The live file keeps one current line, a baseline measured today, the local-environment and Railway sections, and a handoff naming only open work. Rule 15 makes the discipline standing: a finished item is closed in the document that named it, a next action names only what is still open, and `WORKSPACE_STATE.md` replaces its line into the archive instead of stacking
+- Commands run: `wc -l` on every log file, `grep -c` on the stacked `Updated:` lines, a python extraction that split the old file into header, `Updated:` entry blocks, narratives, baseline bullets and tail, a line-preservation check comparing the multiset of non-empty lines before and after (874 in, 874 out, 0 missing), `python3 scripts/agent_log_check.py`
+- Tests: no application code changed, so the suites are the ones already green at `e227a48` (backend 790 passed with 14 deselected, frontend 451 across 45 suites, run `52420721837`); the `log` job validates the restructured corpus on the pull request
+- Decisions / approvals: archived rather than deleted, per rule 14, so nothing left the record; kept the AG-0251 environment bullet and the repository remote line because both still describe this workspace; replaced the stale handoff's 2026-12-13 prohibitions with what the log proves today (protection, mirror, schema `0026`, workflow secrets). `plan.md` was read and left alone: its checkpoint ticks match the current-checkpoint paragraph in `ROADMAP.md` section 4, so it is not stale and rewriting it would invent approvals
+- Blockers / risks: the archive is 1,001 lines and grows by one entry per snapshot replacement, so a future session may need to split it by date the way `agent_log/` was split; rule 13 does not cover it yet
+- Next action: take Slice 2's three product choices and the four commercial decisions in `docs/SHOP_VALUE_MAP.md` section 4 to Sam
 - Snapshot updated: yes
