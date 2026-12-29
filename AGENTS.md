@@ -44,11 +44,14 @@ below in order. Do not skip step 1 and do not skip step 6.
    which, `test_no_public_write_endpoints_exist`, predates the Checkpoint 7 public routes), and the
    staging architecture-endpoint test. On the full 45-city seed, 9 failures are expected because those
    tests assert the restricted three-city preview. Do not "fix" them by changing tests or seeds.
-   - **Look for the small adjacent win.** Beyond the task as stated, check whether a small change
-     inside your claimed scope would shorten a shop's path to a live, priced offer or make a driver's
-     yes easier, and take the ones that are safe. `docs/SHOP_VALUE_MAP.md` section 5 and the five-question
-     conversion micro-check in `docs/SHOP_CONVERSION_AUDIT.md` section 8 are how to judge it. Say in
-     your entry what you took and what you considered and left, so the next agent does not re-argue it.
+   - **Conversion affinity is a standing duty, above the task as stated.** Every session leaves the
+     project better at converting a shop or a driver than it found it. Judge with `docs/SHOP_VALUE_MAP.md`
+     section 5 and the five-question micro-check in `docs/SHOP_CONVERSION_AUDIT.md` section 8, then take
+     every safe change inside your claimed scope that shortens a shop's path to a live, priced offer,
+     makes a driver's yes easier, or closes a leak. Executing the task as written is half the job; a
+     session that contributes nothing to conversion has not finished. What falls outside your scope goes
+     in the entry as a proposal with the evidence behind it, and what you took, considered and left goes
+     there too, so the next agent does not re-argue it.
 6. **Log.** Append an entry to the bottom of `AGENT_LOG.md` using the template in that file, replace the
    Status Snapshot line (the old one goes to the top of `agent_log/STATUS_SNAPSHOT_HISTORY.md`), and
    release your claim. If your entry takes the live file past 600 lines, move its oldest entries into
