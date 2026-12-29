@@ -885,6 +885,30 @@ Any agent who discovers a necessary scope change, upgrade, or deviation must:
 
 Do not silently expand scope. Do not mark a change approved without Sam's confirmation.
 
+### 2026-12-28 — Every posted price is browsable, and the FSA label leak closes (AG-0261, AG-0262)
+
+- Checkpoint: scope continuation of the shop-facing offer browsing and relay work; not a new checkpoint
+- Type: two patches from Sam, reviewed and repaired before merge
+- Proposed by: Sam, who supplied both patches and asked that each be checked against the project's scope
+  and value, and that every log be updated on completion
+- Reason: the results page cut the offer list to two backups, so a driver with five posted prices saw
+  three — demand the shops had already priced, suppressed by the display. Separately, two shops in one
+  FSA rendered the same blind label, so a driver could not tell them apart before booking; that was
+  recorded at AG-0251 as leak 3 of `docs/SHOP_VALUE_MAP.md` section 4 and left for Sam as a commercial
+  decision, when it was in fact a technical gap
+- Impact: PR #117 merged as `405f87c` and PR #118 as `fa2f47a`. Neither carries a migration, so both
+  deploys had nothing to upgrade and the hosted schema stayed at `0026`. Leak 3 is now closed in
+  `docs/SHOP_VALUE_MAP.md` sections 3 and 4 by `differentiate_public_offers` in `backend/offers.py`,
+  which gives distinct shops sharing a label a neutral slot letter in price order without revealing a
+  name, street address or full postal code; four commercial decisions remain. Four defects were repaired
+  in review before #117 merged: a seeded `confirmed_via="seed"` that `ck_shop_offers_confirmed_via`
+  rejects, a slot limit that would have told a demo shop "4 of 3 sets", a duplicated label format
+  string, and a "Different area" pill that fired when two shops shared an area. Backend 781 passed with
+  14 deselected and frontend 451 across 45 suites at `fa2f47a`
+- Status: merged on `main`. Do not re-open leak 3 or re-fix the same-FSA collision: it is closed in code,
+  covered on both sides by tests, and `docs/SHOP_VALUE_MAP.md` records the closure. The remaining four
+  decisions in that section are Sam's, not a later agent's to patch
+
 ### 2026-12-28 — The vehicle and CASL audience ships, and the relay goes double-blind (AG-0247 to AG-0250)
 
 - Checkpoint: scope continuation of the shop onboarding, relay and audience work; not a new checkpoint
