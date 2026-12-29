@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Copy,
   Eye,
-  ImagePlus,
   Loader2,
   Lock,
   Pencil,
@@ -21,6 +20,13 @@ import {
   X,
 } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
+import {
+  assignDefaultAngleCaptions,
+  nextAngleLabel,
+  normalizePhotoEntries,
+  OfferAngleQuickAdd,
+  ShopPhotoAngleComposer,
+} from "@/components/site/ShopPhotoAngles";
 import { formatPrice } from "@/lib/offers";
 import {
   appendQuickNote,
@@ -93,24 +99,6 @@ const TIRE_TYPE_OPTIONS = [
   { value: "performance", label: "Performance" },
   { value: "unknown", label: "Not sure" },
 ];
-
-function useLocalPhotoPreviews(files) {
-  const [previews, setPreviews] = useState([]);
-  useEffect(() => {
-    if (!files.length || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
-      setPreviews([]);
-      return undefined;
-    }
-    const items = files.map((file) => ({ name: file.name, url: URL.createObjectURL(file) }));
-    setPreviews(items);
-    return () => {
-      items.forEach((item) => {
-        if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(item.url);
-      });
-    };
-  }, [files]);
-  return previews;
-}
 
 function PendingRequestCard({ item, busy, onAnswer }) {
   const [mode, setMode] = useState("");
@@ -667,6 +655,8 @@ function OfferCard({
           </ul>
         </div>
       )}
+
+      <OfferAngleQuickAdd offer={offer} photos={photos} busy={busy} onUpload={onUploadPhotos} />
 
       {photos.length > 0 && (
         <div className="mt-3 flex flex-wrap items-start gap-3 pt-1" data-testid={`shop-offer-photos-${offer.id}`}>
@@ -1233,7 +1223,6 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
   });
   const [tierManual, setTierManual] = useState(false);
   const [photos, setPhotos] = useState([]);
-  const photoPreviews = useLocalPhotoPreviews(photos);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [added, setAdded] = useState("");
@@ -1261,14 +1250,33 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
     });
   };
 
-  const addSelectedPhotos = (fileList) => {
+  const addSelectedPhotos = (fileList, explicitCaption = "") => {
     const incoming = Array.from(fileList || []);
     if (!incoming.length) return;
-    setPhotos((current) => [...current, ...incoming].slice(0, 11));
+    setPhotos((current) => [
+      ...normalizePhotoEntries(current),
+      ...assignDefaultAngleCaptions(current, incoming, explicitCaption),
+    ].slice(0, 11));
   };
 
   const removeSelectedPhoto = (index) => {
     setPhotos((current) => current.filter((_, i) => i !== index));
+  };
+
+  const cycleSelectedPhotoAngle = (index) => {
+    setPhotos((current) =>
+      normalizePhotoEntries(current).map((item, i) =>
+        i === index ? { ...item, caption: nextAngleLabel(item.caption) } : item
+      )
+    );
+  };
+
+  const makeSelectedPhotoCover = (index) => {
+    setPhotos((current) => {
+      const list = normalizePhotoEntries(current);
+      if (index <= 0 || index >= list.length) return list;
+      return [list[index], ...list.slice(0, index), ...list.slice(index + 1)];
+    });
   };
 
   const keepMath = useMemo(
@@ -1294,9 +1302,9 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
       let uploaded = 0;
       const offerId = result?.offer?.id;
       if (offerId && photos.length > 0) {
-        for (const file of photos) {
+        for (const entry of normalizePhotoEntries(photos)) {
           try {
-            await uploadShopOfferPhoto(token, offerId, file);
+            await uploadShopOfferPhoto(token, offerId, entry.file, entry.caption);
             uploaded += 1;
           } catch {
             // Keep going so one unreadable photo never blocks the saved offer.
@@ -1378,65 +1386,18 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
         </button>
       </div>
 
-      {/* 1. PHOTO-FIRST DROPZONE (Kijiji / Facebook Marketplace familiarity) */}
-      <div className="mt-4 rounded-2xl border-2 border-dashed border-[hsl(var(--t4t-cta))]/45 bg-[hsl(var(--t4t-wash-1))]/60 p-3.5">
-        <label
-          htmlFor="add-photos"
-          className="t4t-focus flex min-h-[60px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3 text-center"
-        >
-          <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-            <ImagePlus className="h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-            {photos.length > 0 ? `Add more rack photos (${photos.length}/11)` : "Tap to snap or pick tire photos"}
-          </span>
-          <span className="text-[11px] text-muted-foreground">
-            3–6 photos sell fastest: tread depth, sidewall size, and full set · GPS stripped automatically
-          </span>
-        </label>
-        <input
-          id="add-photos"
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={(event) => {
-            addSelectedPhotos(event.target.files);
-            event.target.value = "";
-          }}
-          className="sr-only"
-          data-testid="shop-add-photos"
+      {/* 1. GUIDED 4-ANGLE PHOTO COMPOSER (Kijiji / Facebook Marketplace habit, 1-tap camera) */}
+      <div className="mt-4">
+        <ShopPhotoAngleComposer
+          entries={photos}
+          onAddFiles={addSelectedPhotos}
+          onRemove={removeSelectedPhoto}
+          onCycleCaption={cycleSelectedPhotoAngle}
+          onMakeCover={makeSelectedPhotoCover}
+          inputId="add-photos"
+          inputTestId="shop-add-photos"
+          disabled={busy}
         />
-        {photos.length > 0 && (
-          <div className="mt-2.5">
-            <p className="text-xs font-semibold text-[hsl(var(--t4t-cta))]">
-              {photos.length} {photos.length === 1 ? "photo" : "photos"} ready — photo #1 is your cover.
-            </p>
-            {photoPreviews.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {photoPreviews.map((item, idx) => (
-                  <div key={`${item.name}-${idx}`} className="relative">
-                    <img
-                      src={item.url}
-                      alt={item.name}
-                      className="h-16 w-16 rounded-xl border object-cover"
-                    />
-                    {idx === 0 && (
-                      <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 py-0.5 text-[9px] font-semibold text-white">
-                        Cover
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      aria-label="Remove selected photo"
-                      onClick={() => removeSelectedPhoto(idx)}
-                      className="t4t-focus absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-foreground shadow-sm"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* 2. FAST MARKETPLACE PILLS: PAIR/SET + NEW/USED */}
@@ -1747,15 +1708,16 @@ export default function ShopPage() {
     }
   };
 
-  const uploadOfferPhotos = async (offer, files) => {
+  const uploadOfferPhotos = async (offer, items) => {
     setBusyId(offer.id);
     setNotice("");
     let uploaded = 0;
     let lastError = "";
+    const entries = normalizePhotoEntries(items);
     try {
-      for (const file of files) {
+      for (const entry of entries) {
         try {
-          await uploadShopOfferPhoto(token, offer.id, file);
+          await uploadShopOfferPhoto(token, offer.id, entry.file, entry.caption);
           uploaded += 1;
         } catch (error) {
           lastError = shopProblem(error);

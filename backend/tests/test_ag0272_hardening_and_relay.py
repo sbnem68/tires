@@ -1,6 +1,7 @@
-"""AG-0268 regression tests: security headers & CORS safety, shop portal throttling & upload cap,
-daily install-capacity awareness & booking guard, 4h silent-shop escalation + backup rescue,
-multi-match Rack Drop links, and Shop.payment_email end-to-end wiring.
+"""AG-0272 regression tests: shop-facing hardening.
+
+Daily install-capacity awareness and the booking guard, 4h silent-shop escalation with backup
+rescue partners, multi-match Rack Drop links, upload limits and Shop.payment_email wiring.
 """
 import io
 import sys
@@ -14,7 +15,6 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import appointments  # noqa: E402
 import audience  # noqa: E402
 import desk  # noqa: E402
 import intake  # noqa: E402
@@ -29,6 +29,12 @@ from db import engine, get_session  # noqa: E402
 from models import City, EmailMessage, Lead, Quote, Shop, ShopOffer  # noqa: E402
 
 SIZE = "235/55R18"
+
+
+def _appt(days_ahead: int = 1) -> str:
+    """An appointment slot far enough ahead that the booking gate never calls it the past."""
+    return (datetime.now(timezone.utc) + timedelta(days=days_ahead)).replace(microsecond=0).isoformat()
+
 ADMIN = {"Authorization": "Bearer ag0268-test-token"}
 
 
@@ -202,7 +208,7 @@ def test_daily_capacity_guard_blocks_overbooking_until_overridden_and_deprioriti
     offer_full = _make_offer(session, full_shop, cents=50000)
     _make_offer(session, open_shop, cents=52000)
 
-    appt_iso = appointments.iso(days_ahead=1)
+    appt_iso = _appt(1)
     _, first_book = _book_lead(client, session, full_shop, offer_full, appt_iso)
     assert first_book.status_code == 200, first_book.text
 
@@ -294,7 +300,7 @@ def test_payment_email_wired_through_shop_update_and_referrals(client, session):
     assert ok.status_code == 200, ok.text
     assert ok.json()["shop"]["payment_email"] == "ap@billing-shop.test"
 
-    lead, book_res = _book_lead(client, session, shop, offer, appointments.iso(days_ahead=2))
+    lead, book_res = _book_lead(client, session, shop, offer, _appt(2))
     assert book_res.status_code == 200
     assert client.post(f"/api/admin/leads/{lead.id}/visit", headers=ADMIN, json={"came": True}).status_code == 200
 

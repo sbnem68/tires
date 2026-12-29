@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Copy, ImagePlus, Loader2, RefreshCw, Smartphone, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Copy, Loader2, RefreshCw, Smartphone } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
+import {
+  assignDefaultAngleCaptions,
+  nextAngleLabel,
+  normalizePhotoEntries,
+  ShopPhotoAngleComposer,
+} from "@/components/site/ShopPhotoAngles";
 import { formatPrice } from "@/lib/offers";
 import {
   appendQuickNote,
@@ -71,24 +77,6 @@ const FIELD_CLASS = "t4t-focus mt-1 min-h-12 w-full rounded-xl border bg-backgro
 
 const firstBeat = (view) => Math.min(Math.max(view?.onboarding_step || 1, 1), 4);
 
-function useLocalPhotoPreviews(files) {
-  const [previews, setPreviews] = useState([]);
-  useEffect(() => {
-    if (!files.length || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
-      setPreviews([]);
-      return undefined;
-    }
-    const items = files.map((file) => ({ name: file.name, url: URL.createObjectURL(file) }));
-    setPreviews(items);
-    return () => {
-      items.forEach((item) => {
-        if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(item.url);
-      });
-    };
-  }, [files]);
-  return previews;
-}
-
 export default function ShopStartPage() {
   const { token } = useParams();
   const [view, setView] = useState(null);
@@ -113,7 +101,6 @@ export default function ShopStartPage() {
   });
   const [tierManual, setTierManual] = useState(false);
   const [selectedPhotos, setSelectedPhotos] = useState([]);
-  const photoPreviews = useLocalPhotoPreviews(selectedPhotos);
   const keepMath = useMemo(
     () => estimateShopKeep(form.price_all_in, form.package_type, view?.terms),
     [form.price_all_in, form.package_type, view?.terms],
@@ -256,9 +243,9 @@ export default function ShopStartPage() {
       let uploaded = 0;
       const offerId = result?.offer?.id;
       if (offerId && selectedPhotos.length > 0) {
-        for (const file of selectedPhotos) {
+        for (const entry of normalizePhotoEntries(selectedPhotos)) {
           try {
-            await uploadShopOfferPhoto(token, offerId, file);
+            await uploadShopOfferPhoto(token, offerId, entry.file, entry.caption);
             uploaded += 1;
           } catch {
             // Keep going so one unreadable image never blocks the saved offer.
@@ -321,14 +308,33 @@ export default function ShopStartPage() {
     setNotice(message);
   };
 
-  const addSelectedPhotos = (fileList) => {
+  const addSelectedPhotos = (fileList, explicitCaption = "") => {
     const incoming = Array.from(fileList || []);
     if (!incoming.length) return;
-    setSelectedPhotos((current) => [...current, ...incoming].slice(0, 11));
+    setSelectedPhotos((current) => [
+      ...normalizePhotoEntries(current),
+      ...assignDefaultAngleCaptions(current, incoming, explicitCaption),
+    ].slice(0, 11));
   };
 
   const removeSelectedPhoto = (index) => {
     setSelectedPhotos((current) => current.filter((_, i) => i !== index));
+  };
+
+  const cycleSelectedPhotoAngle = (index) => {
+    setSelectedPhotos((current) =>
+      normalizePhotoEntries(current).map((item, i) =>
+        i === index ? { ...item, caption: nextAngleLabel(item.caption) } : item
+      )
+    );
+  };
+
+  const makeSelectedPhotoCover = (index) => {
+    setSelectedPhotos((current) => {
+      const list = normalizePhotoEntries(current);
+      if (index <= 0 || index >= list.length) return list;
+      return [list[index], ...list.slice(0, index), ...list.slice(index + 1)];
+    });
   };
 
   const arithmetic = view?.arithmetic;
@@ -620,8 +626,8 @@ export default function ShopStartPage() {
                 )}
 
                 <p className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground" data-testid="shop-start-visibility-disclosure">
-                  Drivers searching that size in your city see your shop name, tire photos, and all-in price.
-                  Your street address and phone number are shared only after a driver accepts a confirmed quote
+                  Drivers searching that size in your city see your local area (Verified Partner), tire photos, and all-in price.
+                  Your shop name, street address, and phone number are shared only after a driver accepts a confirmed quote
                   and a visit is booked.
                 </p>
 
@@ -637,64 +643,18 @@ export default function ShopStartPage() {
                     </div>
                   )}
 
-                  {/* 1. PHOTO-FIRST DROPZONE (Kijiji / Facebook Marketplace style) */}
-                  <div className="rounded-2xl border-2 border-dashed border-[hsl(var(--t4t-cta))]/45 bg-[hsl(var(--t4t-wash-1))]/60 p-3.5">
-                    <label className="t4t-focus flex min-h-[60px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3 text-center">
-                      <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-                        <ImagePlus className="h-5 w-5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                        {selectedPhotos.length > 0
-                          ? `Add more bay photos (${selectedPhotos.length}/11)`
-                          : "Tap to snap or pick tire photos from your phone"}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        3–6 photos (tread + sidewall size) help drivers say yes fast · GPS stripped automatically
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="sr-only"
-                        onChange={(event) => {
-                          addSelectedPhotos(event.target.files);
-                          event.target.value = "";
-                        }}
-                        data-testid="shop-start-photos"
-                      />
-                    </label>
-                    {selectedPhotos.length > 0 && (
-                      <div className="mt-2.5">
-                        <p className="text-xs font-semibold text-[hsl(var(--t4t-cta))]" data-testid="shop-start-photos-count">
-                          {selectedPhotos.length} {selectedPhotos.length === 1 ? "photo" : "photos"} ready to upload with this offer.
-                        </p>
-                        {photoPreviews.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {photoPreviews.map((item, idx) => (
-                              <div key={`${item.name}-${idx}`} className="relative">
-                                <img
-                                  src={item.url}
-                                  alt={item.name}
-                                  className="h-16 w-16 rounded-lg border object-cover"
-                                />
-                                {idx === 0 && (
-                                  <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 py-0.5 text-[9px] font-semibold text-white">
-                                    Cover
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  aria-label="Remove selected photo"
-                                  onClick={() => removeSelectedPhoto(idx)}
-                                  className="t4t-focus absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-foreground shadow-sm"
-                                >
-                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  {/* 1. GUIDED 4-ANGLE PHOTO COMPOSER (1-tap rear camera + angle tags) */}
+                  <ShopPhotoAngleComposer
+                    entries={selectedPhotos}
+                    onAddFiles={addSelectedPhotos}
+                    onRemove={removeSelectedPhoto}
+                    onCycleCaption={cycleSelectedPhotoAngle}
+                    onMakeCover={makeSelectedPhotoCover}
+                    inputId="shop-start-photos-input"
+                    inputTestId="shop-start-photos"
+                    countTestId="shop-start-photos-count"
+                    disabled={busy}
+                  />
 
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <label className="block text-sm font-medium">
