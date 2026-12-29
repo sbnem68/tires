@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-29 03:52 by AG-0272 (**the shop hardening slice is on branch `feat/ag0272-shop-hardening`, pending PR review; it is not on `main` yet.** It adds the local-day bay-capacity guard with an explicit override, 4h silent-shop escalation with backup partners, per-offer rack-drop links that cannot point at a dead page, the payout email wired end to end, security headers with CORS credentials only for named origins, guessed-URL redirects, a top-level crash guard, and private-link controls on the shop history page. Only the complete patch's new `AG-0268` hunks were taken; its `AG-0264`-`AG-0267` equivalents were already on `main` and its log hunks were stale. Tests run in CI only; `py_compile` and `git diff --check` passed here. **Next: CI both branches, merge AG-0271 first, then merge `main` into this branch and resolve the log-only conflict.**)
+- Updated (UTC): 2026-12-29 03:46 by AG-0273 (**AG-0272's commit reference is corrected: its work sits on `eee9b94`, not the pre-amend `133d574`, which never left this sandbox.** Everything else in AG-0272 stands. The two open PRs are #128 (bay-angle photos) and #129 (shop hardening, stacked on #128); neither is merged. **Next: merge AG-0271 when its frontend check is green, then retarget #129 at `main` and merge after CI.**)
 
 ## Active Claims
 
@@ -532,4 +532,18 @@ write `none` rather than leaving a field blank.
 - Decisions / approvals: the three-way apply kept only genuinely new hunks, which is why `admin_api.py` gained payment email but not the intake-link response we already landed, `relay.py` gained escalation but not the parts already present, and `routing.py` gained capacity but not the reassignment clearing from our own AG-0264. This branch is stacked on AG-0271 rather than branched from `main` because this slice's test resets the shop throttle, so the stack makes that dependency explicit instead of duplicating the limiter in two commits. `ErrorBoundary` wraps the router as a whole rather than each route so a route-level crash still leaves navigation alive. The stricter `audience` filter means a rack drop can no longer email a driver a link to a shop page that would 404, which protects the shop from paying attention for a dead click. Considered and left: the patch's `WORKSPACE_STATE_HISTORY.md` archive (this repository already keeps `agent_log/WORKSPACE_STATE_ARCHIVE.md`), and its log hunks, which were stale
 - Blockers / risks: the capacity guard changes booking behaviour, so the risk is a legitimate same-day second install being refused when the shop's typed capacity is stale; the error names the count and `override_capacity` is the way through, and the alternative would be silent overbooking the bay cannot serve. The relay escalation now runs `routing.candidates` per waiting lead, which is more queries on a busy desk. Neither was exercised against a live database here
 - Next action: let CI judge both PRs, merge AG-0271 first, then retarget this stacked branch at `main` and merge AG-0272
+- Snapshot updated: yes
+
+### AG-0273 — 2026-12-29 03:46 UTC — AG-0272's commit reference is corrected to the commit that exists
+
+- Agent / session: Perplexity Computer (`/root`), invoked from this Perplexity thread; `git`, repository at `/home/user/workspace/tires`
+- Branch / base / HEAD: `feat/ag0272-shop-hardening`, stacked on `feat/ag0271-bay-photo-angles`; this entry sits on top of `eee9b94`
+- Checkpoint / authorisation: Sam's instruction in this thread to land the reviewed patch content; log correction only, no code, seed, test or migration change
+- Scope claimed: none beyond this correction; no Active Claim was taken because no product file changes
+- Files changed: `AGENT_LOG.md` gains this entry and replaces the Status Snapshot line; `WORKSPACE_STATE.md` replaces its `Updated:` line; the displaced snapshot and `Updated:` lines move verbatim to their archives as the rules require
+- Commands run: `git log --oneline`, `python3 scripts/agent_log_check.py`, `git diff --check`
+- Tests: no code changed, so no suite was run; the log check passed with 273 entries
+- Decisions / approvals: AG-0272 says its work sits on merge commit `133d574`. That was the hash before a `git commit --amend` that ran before the push, so `133d574` is a dangling local commit and the pushed commit is `eee9b94`. The only incorrect fact is that hash; every other statement in AG-0272 stands, including the stack on AG-0271 and the CI-only test state. This entry names the superseded reference rather than editing a pushed entry
+- Blockers / risks: none. No code changed, so the branch's CI result is unaffected
+- Next action: merge AG-0271 when its frontend check is green, then retarget this stacked branch's PR at `main` and merge after CI
 - Snapshot updated: yes

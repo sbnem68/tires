@@ -7,7 +7,7 @@
 > [`agent_log/WORKSPACE_STATE_ARCHIVE.md`](./agent_log/WORKSPACE_STATE_ARCHIVE.md), so this file holds
 > one current line instead of a stack that has to be read from the top down.
 
-Updated: 2026-12-29 03:52 UTC (AG-0272 - **the shop hardening slice is on branch `feat/ag0272-shop-hardening`, stacked on the photo slice  and pending PR review; neither is on `main` yet.** It adds the local-day bay-capacity guard with an explicit override, 4h silent-shop escalation with backup partners, per-offer rack-drop links, the payout email wired end to end, security headers, guessed-URL redirects, a top-level crash guard, and private-link controls on the shop history page. Only the complete patch's new `AG-0268` hunks were taken; its `AG-0264`-`AG-0267` equivalents were already on `main` and its log hunks were stale. Tests run in CI only. **Next: merge AG-0271, then this branch.**)
+Updated: 2026-12-29 03:46 UTC (AG-0273 - **AG-0272's commit reference is corrected to `eee9b94`; the pre-amend `133d574` never left this sandbox.** Everything else in AG-0272 stands. Open: PR #128 (bay-angle photos) and PR #129 (shop hardening, stacked on #128); neither is merged. **Next: merge #128 when its frontend check is green, then retarget #129 at `main`.**)
 
 ## Current baseline
 - Current state (2026-12-29, AG-0271): `main` at `1fbfd70`, the AG-0270 merge record. Branch `feat/ag0271-bay-photo-angles` adds the bay-angle photo habit, shop write and upload throttles with an upload size cap, the driver-facing angle badge, and the AGENTS.md adjacent-win step; it is awaiting PR review. The complete patch's `AG-0268` hardening slice is not applied yet. Schema is unchanged at `0026`: no migration landed, and no agent deployed by hand
