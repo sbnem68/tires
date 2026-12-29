@@ -1150,6 +1150,7 @@ def _notify_desk_quote_accepted(session: Session, lead: Lead, quote: Quote,
                                 timing_note: Optional[str] = None) -> None:
     """Alert the operator desk immediately when a driver accepts a quote so booking never waits."""
     import emails as email_rules
+    import notifications
 
     shop = session.get(Shop, quote.shop_id)
     city = session.get(City, lead.requested_city_id)
