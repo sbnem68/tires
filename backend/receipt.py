@@ -120,6 +120,16 @@ def shop_receipt(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
     asked_n = len(asked)
     answered_n = len(answered)
     answer_pct = round(100 * answered_n / asked_n) if asked_n else None
+    # `active` is a workflow status, not a promise that the price still appears in matching. A
+    # weekly receipt is exactly where a shop needs that distinction: an active price whose weekly
+    # confirmation has lapsed is deliberately withheld from drivers.
+    active_offers = [offer for offer in (shop.offers or []) if offer.status == "active"]
+    confirmed_this_week = [
+        offer for offer in active_offers
+        if offer_rules.is_fresh(offer, now)
+        and offer.valid_from is not None and offer.valid_from <= now
+        and offer.valid_until is not None and offer.valid_until >= now
+    ]
 
     receipt = {
         "shop_id": str(shop.id),
@@ -129,7 +139,9 @@ def shop_receipt(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         "from": since.date().isoformat(),
         "to": until.date().isoformat(),
         "listed": {
-            "prices": len([o for o in (shop.offers or []) if o.status == "active"]),
+            "prices": len(active_offers),
+            "confirmed_this_week": len(confirmed_this_week),
+            "needs_confirmation": max(0, len(active_offers) - len(confirmed_this_week)),
             "slot_limit": shop.offer_slot_limit,
         },
         "asked": asked_n,
@@ -199,7 +211,14 @@ def ask_line(receipt: dict, shop: Shop) -> str:
         return "Answering faster is the cheapest thing you can do for your own ranking in the rotation."
     if receipt["listed"]["prices"] == 0:
         return "You have no prices listed, so no driver can find you. Add one on your link."
-    return "Nothing needed. Your prices are current - the tap this week keeps them on the site."
+    if receipt["listed"]["needs_confirmation"]:
+        count = receipt["listed"]["needs_confirmation"]
+        return (f"{count} price{' needs' if count == 1 else 's need'} a tap before it can match "
+                "with drivers again. Confirm it or swap it for another size on your rack.")
+    if receipt["asked"] == 0:
+        return ("Nothing needed today. If a price has been slow, use your rack board to free its slot "
+                "and drop in another size.")
+    return "Nothing needed. Your active prices are confirmed for this week."
 
 
 def _slots_line(shop: Shop) -> str:
@@ -216,6 +235,16 @@ def _link_line(shop: Shop) -> str:
     return intake_url(shop) or "(the link we last sent you)"
 
 
+def _price_board_link(shop: Shop) -> str:
+    """Deep-link receipts to the one surface that can confirm or replace a price.
+
+    A GET must never confirm, pause, or replace inventory. The anchor only removes navigation work;
+    the shop still explicitly chooses the price and action in its authenticated token portal.
+    """
+    link = _link_line(shop)
+    return f"{link}#shop-rack-board" if link.startswith(("/", "http://", "https://")) else link
+
+
 def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
                  now: Optional[datetime] = None) -> dict:
     """The email the shop receives. Same numbers as the JSON, written for a counter, not a dashboard."""
@@ -230,6 +259,8 @@ def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         f"- Requests sent to you: {receipt['asked']}",
         f"- You answered: {receipt['answered']}"
         + (f" ({receipt['answer_rate_pct']}%)" if receipt["answer_rate_pct"] is not None else ""),
+        f"- Prices confirmed this week: {receipt['listed']['confirmed_this_week']} "
+        f"of {receipt['listed']['prices']} active",
         f"- Still had the set: {o['confirmed']}",
         f"- Offered something else: {o['alternative']}",
         f"- Gone by the time we asked: {o['gone']}",
@@ -252,8 +283,9 @@ def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         receipt["ask_of_the_shop"],
         "",
         _slots_line(shop),
-        "Reply to this email if you want more slots, or open your own link for this week's prices:",
-        _link_line(shop),
+        "Reply to this email if you want more slots, or open your rack board to confirm a price or "
+        "swap a slow size:",
+        _price_board_link(shop),
         "",
         "Sam",
         "Tires4Today",

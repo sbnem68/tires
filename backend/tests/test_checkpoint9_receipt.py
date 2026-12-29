@@ -108,8 +108,32 @@ def test_a_shop_with_no_requests_gets_an_honest_zero(client, session):
     assert body["asked"] == 0 and body["answered"] == 0
     assert body["answer_rate_pct"] is None  # not 0%, which would read as a failure
     assert body["summary"].startswith("No driver requests came your way")
-    assert body["listed"]["prices"] == 1 and body["listed"]["slot_limit"] == 4
+    assert body["listed"] == {
+        "prices": 1,
+        "confirmed_this_week": 1,
+        "needs_confirmation": 0,
+        "slot_limit": 4,
+    }
     assert offer.id is not None
+
+
+def test_receipt_never_calls_a_lapsed_active_price_current(session):
+    """Active is not the same as fresh: a lapsed price is hidden from driver matching."""
+    shop = make_shop(session, slug="receipt-lapsed", email="lapsed@example.com")
+    offer = make_offer(session, shop)
+    offer.confirmed_at = datetime.now(timezone.utc) - timedelta(days=8)
+    token = intake.issue_token(session, shop)
+    session.flush()
+
+    body = receipt.shop_receipt(session, shop)
+    message = receipt.receipt_text(session, shop)["text"]
+
+    assert body["listed"]["prices"] == 1
+    assert body["listed"]["confirmed_this_week"] == 0
+    assert body["listed"]["needs_confirmation"] == 1
+    assert "1 price needs a tap before it can match with drivers again" in body["ask_of_the_shop"]
+    assert "Prices confirmed this week: 0 of 1 active" in message
+    assert f"/shop/{token}#shop-rack-board" in message
 
 
 # --------------------------------------------------------------------------- only this shop's work

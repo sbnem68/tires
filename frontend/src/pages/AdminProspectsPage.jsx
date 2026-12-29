@@ -771,19 +771,10 @@ export default function AdminProspectsPage() {
                             type="button"
                             className="t4t-btn-secondary t4t-focus min-h-8 whitespace-nowrap px-2.5 text-xs"
                             disabled={busy}
-                            onClick={() => signShop(row)}
+                            onClick={() => openSignDetails(row)}
                             data-testid="admin-prospect-sign"
                           >
-                            Mark signed
-                          </button>
-                          <button
-                            type="button"
-                            className="t4t-focus min-h-8 whitespace-nowrap rounded-lg border px-2 text-xs text-muted-foreground hover:border-foreground hover:text-foreground"
-                            disabled={busy}
-                            onClick={() => openSignDetails(row)}
-                            data-testid={`admin-prospect-sign-details-${row.id}`}
-                          >
-                            + Call details
+                            Sign with call details
                           </button>
                         </>
                       )}
@@ -819,7 +810,7 @@ export default function AdminProspectsPage() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold">
-                Sign {signDetailsFor.business_name} with call details
+                Sign {signDetailsFor.business_name} after the call
               </h3>
               <button
                 type="button"
@@ -829,20 +820,24 @@ export default function AdminProspectsPage() {
                 Cancel
               </button>
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              These details move with the shop, so you can send the onboarding link and know who to
+              call for weekly price checks. Leave a field blank only when it is not available yet.
+            </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <label className="block text-xs font-semibold">
-                Counter contact name
+                Counter contact
                 <input
                   type="text"
                   value={signDraft.counter_contact_name}
                   onChange={(e) => setSignDraft((c) => ({ ...c, counter_contact_name: e.target.value }))}
-                  placeholder="Who answered?"
+                  placeholder="Who confirms weekly prices?"
                   className={`${input} mt-1`}
                   data-testid="admin-prospect-sign-contact"
                 />
               </label>
               <label className="block text-xs font-semibold">
-                Email for onboarding link
+                Email for private onboarding link
                 <input
                   type="email"
                   value={signDraft.email}
@@ -853,7 +848,7 @@ export default function AdminProspectsPage() {
                 />
               </label>
               <label className="block text-xs font-semibold">
-                Extra installs / day
+                Install slots / day
                 <input
                   type="number"
                   min={0}
