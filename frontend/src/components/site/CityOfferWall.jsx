@@ -109,13 +109,13 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
               className="text-balance text-2xl font-bold tracking-tight sm:text-3xl"
             >
               {sizeFilter
-                ? `${sizeFilter} tires on local racks in ${city.name}`
-                : `This week\u2019s verified tires in ${city.name}`}
+                ? `${sizeFilter} tires installed in ${city.name}`
+                : `This week\u2019s installed tire prices in ${city.name}`}
             </h2>
             <p className="mt-2 text-pretty text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
-              Real pairs and sets posted by vetted local partner shops. Every price is installed all-in —
-              tires, mounting, balancing, disposal, and taxes. Availability is confirmed with the
-              partner after you ask; shop name, street address, and phone unlock with your Arrival Code once booked.
+              Pairs and sets posted by vetted local shops — tires, mounting, balancing, disposal,
+              and taxes included. We confirm stock before you go; the shop’s name, address, and
+              phone arrive once your visit is booked.
             </p>
           </div>
           <Link
@@ -123,7 +123,7 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
             className="t4t-btn-secondary t4t-focus shrink-0 text-sm"
             data-testid="city-offer-wall-full-search"
           >
-            Don&rsquo;t see your size? Ask us
+            Search my tire size
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
@@ -283,7 +283,7 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
                   </Link>
                   <p className="mt-2 flex items-center justify-center gap-1 text-[11px] text-[hsl(var(--t4t-slate))]">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                    Shop name &amp; address unlocked on booking · pay at install
+                    Shop details sent when booked · pay at the shop
                   </p>
                 </div>
               </article>

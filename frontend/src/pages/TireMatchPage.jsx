@@ -200,8 +200,8 @@ const WizardSummary = ({ state, city, dispatch }) => {
             Nothing is sent until the last step
           </p>
           <p className="mt-2 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
-            Your answers stay in this browser. We ask for a name and a way to reach you only when
-            you send the request, and you can close the tab before then.
+            Your answers stay in this browser. No name or account needed — we only ask how to reach
+            you on the last step, and nothing is sent until you tap submit.
           </p>
         </div>
       </div>
@@ -398,7 +398,7 @@ export default function TireMatchPage() {
                     Which city are you in?
                   </h1>
                   <p className="mt-3 text-base leading-relaxed text-[hsl(var(--t4t-slate))]">
-                    We only show offers from shops that actually install in your city.
+                    See all-in installed prices from local shops in your city.
                   </p>
                 </div>
 
@@ -442,7 +442,7 @@ export default function TireMatchPage() {
                   </div>
 
                   <div>
-                    <FieldLabel htmlFor="wizard-radius" optional>How far can you travel?</FieldLabel>
+                    <FieldLabel htmlFor="wizard-radius" optional>How far would you drive?</FieldLabel>
                     <select
                       id="wizard-radius"
                       className="t4t-focus t4t-input"
@@ -460,7 +460,7 @@ export default function TireMatchPage() {
 
                 <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Your progress is saved on this device only. Nothing is submitted.
+                    Saved in this browser only. Nothing is sent until the last step.
                   </p>
                   <button
                     type="submit"
@@ -653,7 +653,7 @@ export default function TireMatchPage() {
 
             {state.step < 6 && (
               <div className="mt-6 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="privacy-note">
-                Your answers so far stay in this browser. Your name and number are only asked for on the last step, when you send the request.
+                Your answers stay in this browser. We only ask for an email (or phone, if you prefer) on the last step.
               </div>
             )}
           </div>

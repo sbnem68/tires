@@ -242,7 +242,7 @@ export default function QuotePage() {
         {!loading && quote && (
           <>
             <h1 className="font-heading text-3xl font-bold tracking-tight" data-testid="quote-heading">
-              {quote.accepted ? "Thanks — you’ve accepted" : "Your quote"}
+              {quote.accepted ? "You’re all set — quote accepted" : "Your confirmed quote"}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground" data-testid="quote-intro">
               {!shopIdentityHidden && shop
@@ -280,7 +280,7 @@ export default function QuotePage() {
               />
               <p className="mt-4 flex items-baseline gap-2">
                 <span className="font-heading text-3xl font-bold" data-testid="quote-price">{money(quote)}</span>
-                <span className="text-sm text-muted-foreground">all in, fitted</span>
+                <span className="text-sm text-muted-foreground">all-in, installed</span>
               </p>
               <Inclusions items={quote.inclusions} testId="quote-inclusions" />
               <CheckedLine checked={quote.checked} shopName={shopIdentityHidden ? "our local partner" : shop?.name} />
@@ -322,7 +322,7 @@ export default function QuotePage() {
                   </p>
                 </>
               )}
-              <Row label="Time the shop offered" value={when(quote.appointment_at)} testId="quote-appointment" />
+              <Row label="Offered install time" value={when(quote.appointment_at)} testId="quote-appointment" />
               {/* Only while the shop has not named a time. The sentence is the backend's, so the
                   intake confirmation and this page can never disagree about the notice we assume. */}
               {!quote.appointment_at && quote.earliest_notice?.line && (
@@ -331,7 +331,7 @@ export default function QuotePage() {
                 </p>
               )}
               {quote.released && shop?.counter_contact_name && (
-                <Row label="Contact at the shop" value={shop.counter_contact_name} testId="quote-contact" />
+                <Row label="Ask for at the counter" value={shop.counter_contact_name} testId="quote-contact" />
               )}
             </section>
 
@@ -372,7 +372,7 @@ export default function QuotePage() {
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {quote.released
-                    ? "Bring the vehicle to the shop at the time above. If you need to move it, call the shop first — they set the time, not us. Nothing has been charged."
+                    ? "Bring your vehicle at the time above and share your Arrival Code at the counter. Need to reschedule? Call the shop directly. Nothing has been charged."
                     : "We have your acceptance and the desk is booking your visit. As soon as we book it, the address, the phone and your arrival reference arrive by email and appear here. Nothing has been charged."}
                 </p>
               </div>
@@ -394,8 +394,7 @@ export default function QuotePage() {
                   {accepting ? "Accepting…" : "Accept this quote"}
                 </button>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Accepting tells us you’re coming. It isn’t a payment and it isn’t a checkout — you
-                  pay the shop when you’re there.
+                  No payment or card needed — accepting tells us you’re coming. You pay the shop at install.
                 </p>
                 {acceptProblem && (
                   <p className="mt-2 text-sm font-medium text-red-600" role="alert" data-testid="quote-accept-problem">
@@ -421,7 +420,7 @@ export default function QuotePage() {
             )}
 
             <p className="mt-6 text-xs text-muted-foreground">
-              The shop fits the tires and takes payment. If anything about the tires or the price looks
+              The shop installs your tires and takes payment. If anything about the tires or the price looks
               wrong, tell us before you drive over.
             </p>
           </>

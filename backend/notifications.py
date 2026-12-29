@@ -273,10 +273,10 @@ def driver_quote_text(lead, quote, shop_name: str, city_name: str,
         + (f" for your {vehicle}" if vehicle else "") + ":",
         "",
         f"- {quote.tire_count} tires, {quote.brand}, {quote.tire_size}, {quote.condition}",
-        f"- {price} all in, fitted",
+        f"- {price} all-in, installed",
     ]
     if quote.appointment_at:
-        lines.append(f"- Time the shop offered: {_when(quote.appointment_at, tz_name)}")
+        lines.append(f"- Offered install time: {_when(quote.appointment_at, tz_name)}")
     if inclusions:
         lines.append("")
         lines.append(f"What the {price} all-in price covers:")
@@ -290,7 +290,7 @@ def driver_quote_text(lead, quote, shop_name: str, city_name: str,
             stamp = ""
         if stamp:
             lines.append("")
-            lines.append(f"The shop confirmed this at {stamp}, with the set in hand.")
+            lines.append(f"Confirmed by the shop at {stamp}.")
     lines += [
         "",
         "Open your quote to see the set, the price and the area:",

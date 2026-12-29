@@ -104,8 +104,8 @@ export default function ContactStep({
         </dl>
 
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-          A partner shop still has to confirm the price and the appointment. You are not booked until we
-          confirm with you, and there is nothing to pay now.
+          Next, a local partner confirms the tires, price, and an install time. Nothing is booked and
+          nothing is owed until you approve.
         </p>
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -152,8 +152,8 @@ export default function ContactStep({
           How should we reach you?
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]">
-          We confirm this {tireSize || "tire"} match with our local partner in {cityName} and come back
-          with your verified all-in quote. One message, no obligation, nothing to pay now.
+          We’ll verify {tireSize || "your tires"} with local partners in {cityName} and send back a
+          confirmed all-in price. One message, zero obligation, nothing paid online.
         </p>
         {/* Said on the last screen before they type, because this is where "ask" competes with
             phoning the shop. It promises our own reply time and nothing about stock. */}
@@ -208,8 +208,8 @@ export default function ContactStep({
         <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
         <ol className="mt-3 space-y-2.5">
           {[
-            "A person checks your request and confirms the tires with the local partner shop.",
-            "You get the verified all-in price and available times in one message.",
+            "A real person checks stock and confirms the exact all-in price with a local partner.",
+            "You receive your confirmed all-in quote and install time in one message.",
             "You accept if it suits you — then we send the shop name, street address, phone, and Arrival Code. You pay at the shop.",
           ].map((line, index) => (
             <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
@@ -235,7 +235,7 @@ export default function ContactStep({
           <fieldset>
             <legend className="mb-2 text-[15px] font-semibold">How should we reach you?</legend>
             <p className="mb-3 text-sm text-[hsl(var(--t4t-slate))]" data-testid="contact-method-hint">
-              Pick the speed you want. Email needs nothing else; text or call needs a mobile number.
+              Choose how to get your quote. Email needs nothing else; text or call needs a mobile number.
             </p>
             <div className="grid gap-3 sm:grid-cols-3">
               {CONTACT_METHOD_OPTIONS.map((option) => {
@@ -427,7 +427,7 @@ export default function ContactStep({
                 Sending…
               </>
             ) : (
-              "Send my request"
+              "Get my confirmed quote"
             )}
           </button>
           <p className="flex items-start gap-2 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
@@ -440,8 +440,8 @@ export default function ContactStep({
           <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
           <ol className="mt-3 space-y-2.5">
             {[
-              "A person checks your request and confirms the tires with the local partner shop.",
-              "You get the verified all-in price and available times in one message.",
+              "A real person checks stock and confirms the exact all-in price with a local partner.",
+              "You receive your confirmed all-in quote and install time in one message.",
               "You accept if it suits you — then we send the shop name, street address, phone, and Arrival Code. You pay at the shop.",
             ].map((line, index) => (
               <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">

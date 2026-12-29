@@ -135,7 +135,7 @@ test("a live city page renders the blind weekly verified rack wall with a 1-tap 
   expect(wall.textContent).toContain("225/65R17");
   expect(wall.textContent).toContain("$440");
   expect(wall.textContent).toContain("Verified Partner · Hamilton (L8E)");
-  expect(wall.textContent).toContain("Shop name & address unlocked on booking");
+  expect(wall.textContent).toContain("Shop details sent when booked");
   expect(wall.textContent).toContain("Westdale");
   expect(container.querySelector('[data-testid="city-wall-shop-link-offer-ham-1"]')).toBeNull();
   expect(wall.innerHTML).not.toContain("/hamilton/shops/");

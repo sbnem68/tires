@@ -502,7 +502,7 @@ test("15. No lead is created: no request reaches a lead endpoint and no lead rec
     expect(JSON.stringify(window.localStorage)).not.toMatch(/lead_id|idempotency|first_name|phone|email/i);
     expect(container.querySelector('[data-testid="vehicle-step"]')).not.toBeNull();
     // The old promise is gone on purpose: step 6 now does send a request, so the note names the step.
-    expect(container.querySelector('[data-testid="privacy-note"]').textContent).toContain("only asked for on the last step");
+    expect(container.querySelector('[data-testid="privacy-note"]').textContent).toContain("on the last step");
   } finally {
     restore();
   }
@@ -1048,7 +1048,7 @@ test("Step 3 makes clear the driver must type the size in the box to continue, e
   const entry = container.querySelector('[data-testid="tire-size-entry-box"]');
   expect(entry).not.toBeNull();
   expect(container.querySelector('[data-testid="size-ready-badge"]').textContent).toContain("Required to continue");
-  expect(container.querySelector('[data-testid="size-still-required"]').textContent).toContain("type it in this box to continue");
+  expect(container.querySelector('[data-testid="size-still-required"]').textContent).toContain("Type your size here to see local prices");
 
   // Pressing the jump control in the finder focuses the required input directly.
   await click('[data-testid="tire-size-lookup-jump"]');

@@ -84,8 +84,8 @@ const SiteFooter = () => {
             Tires<span className="text-[hsl(var(--t4t-cta))]">4</span>Today
           </div>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-[hsl(var(--t4t-slate))]" data-testid="footer-all-in-statement">
-            One installed price, confirmed by the shop that fits it. All-in pricing includes tires,
-            mounting, balancing, disposal and taxes.
+            One all-in installed price, confirmed by the local shop that installs them — tires,
+            mounting, balancing, disposal and taxes included.
           </p>
           <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[hsl(var(--t4t-slate))]">
             <li>No account</li>
@@ -144,7 +144,7 @@ const SiteFooter = () => {
       </div>
       <div className="border-t border-[hsl(var(--t4t-hairline))]">
         <div className="t4t-container flex flex-col gap-3 py-5 text-xs text-[hsl(var(--t4t-slate))] sm:flex-row sm:items-center sm:justify-between">
-          <span>&copy; {new Date().getFullYear()} Tires4Today. Installation is carried out by independent local partner shops.</span>
+          <span>&copy; {new Date().getFullYear()} Tires4Today. Tires and installation are provided by independent local partner shops.</span>
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legal and contact" data-testid="footer-trust-links">
             <Link to={carry("/contact")} className="t4t-focus rounded hover:text-[hsl(var(--t4t-cta))]" data-testid="footer-contact-link">
               Contact

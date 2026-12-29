@@ -227,7 +227,7 @@ def test_quote_text_calls_the_time_the_shops_not_the_drivers(session):
     lead, shop, quote = make_lead_and_quote(session, status="sent", hours=72)
     body = notifications.driver_quote_text(
         lead, quote, "Ottawa", "America/Toronto")
-    assert "Time the shop offered:" in body
+    assert "Offered install time:" in body
     assert "asked for" not in body
 
 

@@ -45,8 +45,8 @@ test("offers read as available, and availability is confirmed after the ask", as
   const c = await render({ need: "buy_4_tires" });
   // One decisive match, with the backup folded away rather than a wall of near-identical cards.
   const count = c.querySelector('[data-testid="results-count"]').textContent;
-  expect(count).toContain("Your top match ready to confirm");
-  expect(count).toContain("(+ 1 backup option available)");
+  expect(count).toContain("Top match ready to confirm");
+  expect(count).toContain("(+ 1 other local option available)");
   const note = c.querySelector('[data-testid="results-availability"]').textContent;
   expect(note).toContain("posted offers, not locked stock");
   expect(note).toContain("confirm availability with the partner shop when you ask");
@@ -128,7 +128,7 @@ test("offers from two shops are presented as blind offers, not as a choice of sh
   ]);
   const c = await render({ need: "buy_4_tires" });
   const count = c.querySelector('[data-testid="results-count"]').textContent;
-  expect(count).toContain("Your top match ready to confirm");
+  expect(count).toContain("Top match ready to confirm");
   // The shop is attribution - who told us this price - never the thing being chosen.
   expect(count).not.toMatch(/shop/i);
   expect(c.querySelector('[data-testid="results-list"]').textContent).not.toMatch(/choose a shop|pick a shop|shops near you/i);
@@ -350,7 +350,7 @@ test("4 competing shops in the same city all stay reachable without dropping opt
   ]);
 
   const c = await render({ need: "buy_4_tires", onRequestOffer: () => {} });
-  expect(c.querySelector('[data-testid="results-count"]').textContent).toContain("(+ 4 backup options available)");
+  expect(c.querySelector('[data-testid="results-count"]').textContent).toContain("(+ 4 other local options available)");
   expect(c.querySelector('[data-testid="results-request-options"]').textContent).toContain("check all 5 local options");
 
   // Expand backups: first 3 backups are the 3 OTHER distinct partner areas before the same-location duplicate.

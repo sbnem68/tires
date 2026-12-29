@@ -553,6 +553,6 @@ export const clearWizardProgress = (providedStorage) => {
 
 /** Driver-facing wording only. Internal checkpoint or development language never appears here. */
 export const outcomeCopy = {
-  changeover_request: "Winter tire changeover noted. The next steps are coming soon.",
-  repair_inspection: "Tire repair or inspection noted. The next steps are coming soon.",
+  changeover_request: "Winter tire changeover noted — online matching for changeovers without new tires is coming soon.",
+  repair_inspection: "Tire repair or inspection noted — online matching for repairs is coming soon.",
 };

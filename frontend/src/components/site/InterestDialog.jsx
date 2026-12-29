@@ -102,7 +102,7 @@ export const InterestDialog = () => {
           <DialogDescription>
             {status === "sent"
               ? `We will let you know the moment we start matching tires in ${name}.`
-              : `We are not matching tires in ${name} yet. Leave an email and you will be the first to know when we are.`}
+              : `We’re not open in ${name} yet. Leave your email and we’ll let you know as soon as local partner shops go live.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -137,11 +137,9 @@ export const InterestDialog = () => {
           </div>
         ) : (
           <>
-            <ul className="list-disc space-y-1.5 pl-5 text-sm text-foreground">
-              <li>It is not a quote request.</li>
-              <li>No shop is contacted.</li>
-              <li>It does not reserve anything or promise availability in {name}.</li>
-            </ul>
+            <p className="rounded-xl bg-[hsl(var(--t4t-surface-2))] px-3.5 py-2.5 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
+              No quote request, no shop calls, and no obligation — we’ll simply email you when {name} opens.
+            </p>
 
             <form onSubmit={submit} noValidate className="space-y-4" data-testid="interest-form">
               <div>

@@ -249,7 +249,7 @@ test("shows the shop's phone readably and calls the time the shop's, not the dri
   expect(container.querySelector('[data-testid="quote-phone"]').getAttribute("href")).toBe("tel:+16135550100");
   // The driver never picked this time; the shop offered it after we asked.
   expect(container.querySelector('[data-testid="quote-appointment"]').textContent).toContain("Friday, December 11");
-  expect(text()).toContain("Time the shop offered");
+  expect(text()).toContain("Offered install time");
   expect(text()).not.toContain("asked for");
 });
 

@@ -113,7 +113,7 @@ export default function PublicShopPage() {
 
   const sizeListText = availableSizes.slice(0, 4).join(", ");
   const subareaListText = subareas.slice(0, 6).join(", ");
-  const description = `Verified all-in installed tire offers from ${shop.name} in ${city.name}, ${city.province_code} — tires, mounting, balancing, disposal, and taxes.${sizeListText ? ` Sizes in stock: ${sizeListText}.` : ""}${subareaListText ? ` Serving ${subareaListText}.` : ""}`;
+  const description = `Verified all-in installed tire offers from ${shop.name} in ${city.name}, ${city.province_code} — tires, mounting, balancing, disposal, and taxes.${sizeListText ? ` Posted sizes: ${sizeListText}.` : ""}${subareaListText ? ` Serving ${subareaListText}.` : ""}`;
 
   return (
     <PageShell city={city}>
@@ -133,7 +133,7 @@ export default function PublicShopPage() {
             data-testid="public-shop-back-city"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            All {city.name} tire deals
+            All {city.name} installed prices
           </Link>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-3 py-1 text-xs font-medium text-[hsl(var(--t4t-slate))]">
             <MapPin className="h-3.5 w-3.5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
@@ -159,7 +159,7 @@ export default function PublicShopPage() {
               className="t4t-btn-primary t4t-focus inline-flex items-center gap-2 text-sm"
               data-testid="public-shop-ask-other"
             >
-              Ask {shop.name} for your tire size
+              Request a quote from {shop.name}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             {shop.sells_used_tires && (
@@ -174,7 +174,7 @@ export default function PublicShopPage() {
         <section className="mt-8" aria-labelledby="public-shop-offers-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="public-shop-offers-heading" className="text-2xl font-bold tracking-tight">
-              Featured tires in stock ({offers.length})
+              Posted installed prices ({offers.length})
             </h2>
             {availableSizes.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -193,8 +193,8 @@ export default function PublicShopPage() {
 
           {offers.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-[hsl(var(--t4t-hairline))] bg-card p-6 text-sm text-[hsl(var(--t4t-slate))]">
-              No active rack deals are posted by {shop.name} right now. Send your tire size below and
-              we will check their bay stock for you.
+              No installed prices are posted by {shop.name} right now. Send your tire size above and
+              we’ll check what they have available.
             </div>
           ) : (
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -285,8 +285,8 @@ export default function PublicShopPage() {
               Areas served in {city.name}, {city.province_code}
             </h2>
             <p className="mt-1.5 text-sm text-[hsl(var(--t4t-slate))]">
-              Drivers near {subareas.join(", ")} can request any pair or set above and confirm an
-              install time directly with {shop.name}. Street address is shared after booking.
+              Drivers near {subareas.join(", ")} can request any pair or set above. We confirm stock
+              and an install time with {shop.name}, then send the street address and phone when booked.
             </p>
           </section>
         )}

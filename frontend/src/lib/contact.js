@@ -30,14 +30,14 @@ export const CONTACT_METHOD_OPTIONS = [
   {
     value: "text",
     label: "Text me",
-    hint: "Fastest reply. Add a mobile number and we text the options.",
+    hint: "Add a mobile number and we’ll text your confirmed options.",
     needs: "phone",
     fastest: true,
   },
   {
     value: "call",
     label: "Call me",
-    hint: "Talk to a rep. Add a mobile number and we call once with the options.",
+    hint: "Add a mobile number and a real person calls once with your options.",
     needs: "phone",
     fastest: false,
   },
