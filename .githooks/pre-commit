@@ -4,7 +4,7 @@
 # Blocks a commit when:
 #   1. AGENT_LOG.md breaks its own contract (python3 scripts/agent_log_check.py), or
 #   2. build code, tests, migrations or seeds are staged without a matching AGENT_LOG.md entry
-     (or an agent_log/ part, when the entry rolled an archived part forward).
+#      (or an agent_log/ part, when the entry rolled an archived part forward).
 #
 # Documentation-only commits that do not touch build paths are always allowed.
 # Escape hatch for an intentional exception: SKIP_AGENT_LOG=1 git commit ...

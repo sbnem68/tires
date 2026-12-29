@@ -11,6 +11,8 @@ names the id it supersedes.
 
 ## Displaced `Updated:` entries (newest first)
 
+Updated: 2026-12-29 04:19 UTC (AG-0276 - **both reviewed patches are on `main` as `d368f44`, PR #129 squash-merged and green on all three jobs in run `52446790391`.** The bay-angle photo habit and the shop trust hardening landed together. **Next: take gaps G2-G5 and `docs/SHOP_VALUE_MAP.md` section 5 to Sam.**)
+
 Updated: 2026-12-29 04:11 UTC (AG-0275 - **PR #129 is green on all three jobs, run `52446466737`: backend 805 passed and 14 deselected, frontend 454 passed across 45 suites, log 5s.** It carries both reviewed slices, the bay-angle photo habit and the shop trust hardening, against `main`. **Next: merge on Sam's instruction.**)
 Updated: 2026-12-29 04:05 UTC (AG-0274 - **the photo preview render loop that cancelled PR #128's frontend job is fixed on the stacked branch; PR #128 is closed as superseded.** PR #129 now carries both patches and is retargeted at `main`, with all three jobs to confirm. **Next: push, retarget #129, confirm green, then merge on Sam's instruction.**)
 
@@ -438,6 +440,12 @@ portal is **deployed**: the host reports `migration_revision: "0017"`, `/access`
 `/api/access/state` answers `can_email: false, transport: console, accounts: 0, desk_open: false`. One
 sentence corrected so an unissued token is told apart from a spent one. The portal cannot actually email
 until SMTP is set, and there are still no owner accounts - `ADMIN_TOKEN` is the only key)
+
+## Superseded baseline bullets (newest first)
+
+- Current state (2026-12-29, AG-0271): `main` at `1fbfd70`, the AG-0270 merge record. Branch `feat/ag0271-bay-photo-angles` adds the bay-angle photo habit, shop write and upload throttles with an upload size cap, the driver-facing angle badge, and the AGENTS.md adjacent-win step; it is awaiting PR review. The complete patch's `AG-0268` hardening slice is not applied yet. Schema is unchanged at `0026`: no migration landed, and no agent deployed by hand
+
+- Test state (2026-12-29, AG-0270): PR #126 run `52430276663` was green on all three jobs before the squash-merge (backend 1m51s, frontend 56s, log 5s). CI holds the current totals; the last counts recorded in this file remain backend **790 passed, 14 deselected** and frontend **451 across 45 suites** from run `52427778179`, both now raised by this slice's new tests
 
 ## Superseded state narratives, 2026-12-09 to 2026-12-10
 

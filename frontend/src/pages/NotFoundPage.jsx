@@ -1,4 +1,5 @@
 import { MapPin } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PageShell } from "@/components/site/PageShell";
 import { Seo } from "@/components/site/Seo";
 import { useSite } from "@/context/SiteContext";
@@ -18,6 +19,15 @@ export default function NotFoundPage() {
             <MapPin className="h-5 w-5" aria-hidden="true" />
             Choose your city
           </button>
+          {/* A shop that guessed a URL lands here too, and the sentence above tells it we do not
+              serve its location - which is the opposite of the truth about the product. */}
+          <p className="mt-6 text-sm leading-relaxed text-muted-foreground" data-testid="not-found-shop-line">
+            Run a local tire shop?{" "}
+            <Link to="/for-shops" className="t4t-focus font-semibold text-[hsl(var(--t4t-cta))] underline" data-testid="not-found-shop-link">
+              Join as a local partner
+            </Link>
+            .
+          </p>
         </div>
       </section>
     </PageShell>
