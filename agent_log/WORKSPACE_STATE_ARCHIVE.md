@@ -11,6 +11,7 @@ names the id it supersedes.
 
 ## Displaced `Updated:` entries (newest first)
 
+Updated: 2026-12-29 04:11 UTC (AG-0275 - **PR #129 is green on all three jobs, run `52446466737`: backend 805 passed and 14 deselected, frontend 454 passed across 45 suites, log 5s.** It carries both reviewed slices, the bay-angle photo habit and the shop trust hardening, against `main`. **Next: merge on Sam's instruction.**)
 Updated: 2026-12-29 04:05 UTC (AG-0274 - **the photo preview render loop that cancelled PR #128's frontend job is fixed on the stacked branch; PR #128 is closed as superseded.** PR #129 now carries both patches and is retargeted at `main`, with all three jobs to confirm. **Next: push, retarget #129, confirm green, then merge on Sam's instruction.**)
 
 Updated: 2026-12-29 03:46 UTC (AG-0273 - **AG-0272's commit reference is corrected to `eee9b94`; the pre-amend `133d574` never left this sandbox.** Everything else in AG-0272 stands. Open: PR #128 (bay-angle photos) and PR #129 (shop hardening, stacked on #128); neither is merged. **Next: merge #128 when its frontend check is green, then retarget #129 at `main`.**)
