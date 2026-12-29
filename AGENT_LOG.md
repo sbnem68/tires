@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| C-1 | Perplexity Computer (`/root`) | Shop conversion audit: both onboarding journeys end to end, `backend/tests/test_shop_conversion_journeys.py`, `backend/tests/test_seed_shop_application_demo.py`, `backend/seed.py` demo application seed, `docs/SHOP_CONVERSION_AUDIT.md`, `AGENTS.md` / `docs/SHOP_VALUE_MAP.md` future-agent guidance, and the three log documents | `audit/shop-conversion-journey` | 2026-12-29 01:45 | active |
 
 ## Entries
 
