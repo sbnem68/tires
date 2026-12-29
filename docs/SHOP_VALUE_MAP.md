@@ -89,8 +89,10 @@ rest stand as written:
    order, via `differentiate_public_offers` in `backend/offers.py`. It reveals no name, street address
    or full postal code, and a single shop in an area keeps its plain label untouched.
 4. Rack Drop's call to action locks only the first of up to four matches. **Closed 2026-12-29 (AG-0268).** Multi-offer Rack Drop emails now attach a direct blind availability link to every listed match alongside the blind city+size comparison link.
-5. Staging email is `transport: "console"` with `delivers: false`, so no shop-facing mail is proven to
-   arrive from that host.
+5. Staging email is `transport: "console"` with `delivers: false`, so no
+   shop-facing onboarding mail is proven to arrive from that host. The code already supports SMTP,
+   Resend, Postmark and an owner-only test send (`POST /api/admin/settings/email/test`); what remains
+   is configuring a real transport on staging and verifying one real delivery.
 
 ## 5. How to add value without reducing it
 

@@ -498,7 +498,7 @@ def book(session: Session, lead: Lead, body: Optional[dict] = None,
     city = session.get(City, lead.requested_city_id)
     tz_name = city.timezone if city and city.timezone else "America/Toronto"
     cap_info = capacity_for_appointment(session, shop, appointment, tz_name, exclude_lead_id=lead.id)
-    if cap_info and cap_info["full"] and not body.get("override_capacity"):
+    if cap_info and cap_info["full"] and body.get("override_capacity") is not True:
         raise QuoteError(
             f"{shop.name} already has {cap_info['booked']}/{cap_info['capacity']} installs booked on "
             f"{cap_info['date']}. Confirm another time with the shop or pass override_capacity=true.",
@@ -640,7 +640,7 @@ def _latest_email_outcome(session: Session, lead_id, kind: str) -> Optional[dict
     }
 
 
-def state(session: Session, lead: Lead) -> dict:
+def state(session: Session, lead: Lead, appointment_at: Optional[str] = None) -> dict:
     """The quote and booking half of the operator screen: what exists, and what still blocks."""
     import notifications
 
@@ -663,6 +663,8 @@ def state(session: Session, lead: Lead) -> dict:
         shop_msg = _latest_email_outcome(session, lead.id, "shop_booking")
         if driver_msg is not None or shop_msg is not None:
             release_delivery = {"driver": driver_msg, "shop": shop_msg}
+    preview_dt = _aware(appointment_at) if appointment_at else None
+    cap_target = preview_dt or (current.appointment_at if current else None)
     return {
         "lead_id": str(lead.id),
         "lead_status": lead.status,
@@ -690,11 +692,11 @@ def state(session: Session, lead: Lead) -> dict:
             capacity_for_appointment(
                 session,
                 session.get(Shop, current.shop_id),
-                current.appointment_at,
+                cap_target,
                 (city.timezone if (city := session.get(City, lead.requested_city_id)) and city.timezone else "America/Toronto"),
                 exclude_lead_id=lead.id,
             )
-            if current and current.appointment_at else None
+            if current and cap_target else None
         ),
     }
 

@@ -625,9 +625,13 @@ def _quote_error(exc: "quote_rules.QuoteError"):
 
 
 @router.get("/leads/{lead_id}/quote")
-def get_quote(lead_id: UUID, session: Session = Depends(get_session)):
-    """The quote in play, its expiry, and what still blocks a booking."""
-    return quote_rules.state(session, _lead_or_404(session, lead_id))
+def get_quote(
+    lead_id: UUID,
+    appointment_at: Optional[str] = Query(None, max_length=64),
+    session: Session = Depends(get_session),
+):
+    """The quote in play, its expiry, what still blocks a booking, and optional date bay-load preview."""
+    return quote_rules.state(session, _lead_or_404(session, lead_id), appointment_at=appointment_at)
 
 
 @router.post("/leads/{lead_id}/quote")

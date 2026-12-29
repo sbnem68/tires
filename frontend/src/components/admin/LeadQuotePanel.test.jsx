@@ -380,3 +380,25 @@ test("displays full-day bay capacity status and sends override_capacity only whe
     override_capacity: true,
   });
 });
+
+test("changing the appointment date refreshes bay load and clears the full-day warning when open", async () => {
+  adminGetQuote
+    .mockResolvedValueOnce(state({
+      current_quote: { ...QUOTE, status: "accepted", accepted_at: "2026-12-08T16:00:00+00:00" },
+      booking_blocked: null,
+      can_book: true,
+      capacity_status: { date: "2026-12-11", booked: 4, capacity: 4, full: true },
+    }))
+    .mockResolvedValueOnce(state({
+      capacity_status: { date: "2026-12-12", booked: 0, capacity: 4, full: false },
+    }));
+  await render();
+  expect(container.querySelector('[data-testid="admin-quote-override-capacity"]')).not.toBeNull();
+
+  await setValue('[data-testid="admin-quote-appointment"]', "2026-12-12T10:00");
+  await act(async () => { await Promise.resolve(); });
+
+  expect(adminGetQuote).toHaveBeenCalledWith("secret", "lead-1", "2026-12-12T10:00");
+  expect(container.querySelector('[data-testid="admin-quote-capacity"]').textContent).toContain("0 of 4 booked");
+  expect(container.querySelector('[data-testid="admin-quote-override-capacity"]')).toBeNull();
+});
