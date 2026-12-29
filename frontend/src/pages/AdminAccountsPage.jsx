@@ -23,7 +23,7 @@ const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 te
 const ROLE_LABELS = {
   operator: "Operator - works the desk",
   owner: "Owner - can also add and revoke",
-  scheduler: "Scheduler - starts the Monday receipt run only",
+  scheduler: "Scheduler - starts receipt, nudge and check-in runs only",
   agent: "Agent - AI/automation assistant (read + audited triage)",
 };
 
@@ -215,9 +215,9 @@ export default function AdminAccountsPage() {
       <div className="mt-3 space-y-1 text-xs text-muted-foreground">
         {data?.roles?.includes("scheduler") && (
           <p data-testid="admin-accounts-scheduler-note">
-            A scheduler account is a machine&apos;s key: it can see what receipts are due and start the run, and
-            nothing else. Make one for the Monday workflow and put its token in the repository secret
-            SCHEDULER_TOKEN.
+            A scheduler account is a machine&apos;s key: it can run scheduled receipt, shop-nudge and
+            post-visit check-in jobs, and nothing else. Make one for the scheduled workflows and put
+            its token in the repository secret SCHEDULER_TOKEN.
           </p>
         )}
         {data?.roles?.includes("agent") && (

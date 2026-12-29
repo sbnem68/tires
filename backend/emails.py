@@ -596,18 +596,23 @@ def admin_request(session: Session, lead: Lead, city_name: str, need_label: str,
 def _waiting(session: Session, now: datetime, hours: int = 24) -> list[Lead]:
     """Requests that were asked of a shop and have not been answered.
 
-    Counted from the shop's own answer (`shop_confirmed_at`), not from an operator's note, because the
-    only answer that puts a price in front of a driver is the shop's.
+    Counted from the shop's own answer (`shop_confirmed_at`) and outcome, because an already-answered
+    request ("unavailable" or "alternative") or closed lead is no longer waiting on a reply.
     """
     cutoff = now - timedelta(hours=hours)
-    return list(session.scalars(
+    rows = session.scalars(
         select(Lead).where(
             Lead.assigned_shop_id.is_not(None),
             Lead.shop_confirmed_at.is_(None),
             Lead.shop_alert_sent_at.is_not(None),
             Lead.shop_alert_sent_at <= cutoff,
+            Lead.status.notin_(("booked", "completed", "lost")),
         ).order_by(Lead.shop_alert_sent_at)
-    ).all())
+    ).all()
+    return [
+        lead for lead in rows
+        if (lead.shop_confirmation or {}).get("outcome") not in ("unavailable", "alternative")
+    ]
 
 
 def _stale_shops(session: Session, now: datetime) -> list[str]:

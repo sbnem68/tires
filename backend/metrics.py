@@ -39,7 +39,7 @@ from models import Lead, LeadEvent
 # The events each stage is defined by. Named here so the funnel and the modules that write the events
 # cannot drift apart silently: if an event is renamed, this tuple is wrong in one place, visibly.
 ASKED_EVENTS = ("shop_alert_sent", "shop_asked_by_operator")
-ANSWERED_EVENTS = ("shop_availability_confirmed", "shop_availability_gone")
+ANSWERED_EVENTS = ("shop_availability_confirmed", "shop_alternative_offered", "shop_availability_gone")
 CONFIRMED_EVENTS = ("shop_availability_confirmed",)
 QUOTED_EVENTS = ("quote_sent",)
 ACCEPTED_EVENTS = ("quote_accepted",)

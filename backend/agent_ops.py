@@ -196,7 +196,7 @@ def shop_readiness(session: Session, shop: Shop, now: Optional[datetime] = None)
 
 def _email_health(session: Session, moment: datetime) -> dict:
     row = session.get(EmailSettings, 1)
-    settings_view = email_settings.serialize(row)
+    settings_view = email_settings.serialize(row, session=session)
     since_24h = moment - timedelta(hours=24)
     rows = session.execute(
         select(EmailMessage.status, func.count(EmailMessage.id))

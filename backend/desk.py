@@ -49,6 +49,8 @@ def today(session: Session, city_slug: Optional[str] = None,
         # A shop said no and nobody has offered the alternative yet. That is a driver waiting on us, so
         # it outranks a receipt: "nothing waiting" would be a lie with a driver on the screen.
         headline = queue["next_action"]
+    elif queue["counts"].get("alternatives"):
+        headline = queue["next_action"]
     elif due:
         headline = (f"No driver is waiting. {due} shop{'s' if due != 1 else ''} "
                     f"{'are' if due != 1 else 'is'} owed a receipt this week.")
@@ -69,6 +71,7 @@ def today(session: Session, city_slug: Optional[str] = None,
         # rules and no second interpretation of it.
         "recheck": queue["recheck"],
         "gone": queue["gone"],
+        "alternatives": queue.get("alternatives", []),
         "chase": [item for item in queue["awaiting_shop"] if item["chase"]],
         "waiting": queue["waiting"],
         "awaiting_shop": [item for item in queue["awaiting_shop"] if not item["chase"]],

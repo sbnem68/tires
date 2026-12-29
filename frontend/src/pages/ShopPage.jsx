@@ -2342,9 +2342,11 @@ export default function ShopPage() {
                 {view.terms && (
                   <p className="mt-3 text-xs text-muted-foreground" data-testid="shop-terms-line">
                     Tires4Today referrals: {formatPrice(view.terms.fee_set_cents)} per set of four ·{" "}
-                    {formatPrice(view.terms.fee_pair_cents)} per pair — $0 listing fee, $0 monthly fee,
-                    first {view.terms.founding_free_installs ?? 2} completed installs free for founding
-                    partners, only owed when a driver actually turns up.
+                    {formatPrice(view.terms.fee_pair_cents)} per pair — $0 listing fee, $0 monthly fee,{" "}
+                    {view.terms.founding_partner
+                      ? `first ${view.terms.founding_free_installs ?? 2} completed installs free (founding partner), `
+                      : ""}
+                    only owed when a driver actually turns up.
                   </p>
                 )}
               </section>

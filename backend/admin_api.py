@@ -50,7 +50,8 @@ import visits as visit_rules
 # and one to send it. Any other admin route is closed to it, so an unattended credential that leaks can
 # start a receipt run and cannot read a lead, change a shop or hand out access.
 SCHEDULER_PATHS = frozenset({"/api/admin/receipts/due", "/api/admin/receipts/run",
-                            "/api/admin/nudges/due", "/api/admin/nudges/run"})
+                            "/api/admin/nudges/due", "/api/admin/nudges/run",
+                            "/api/admin/checkins/run"})
 
 
 def require_admin(request: Request, authorization: str = Header(default=""),
@@ -1599,7 +1600,7 @@ def get_email_settings(who: adminauth.Who = Depends(require_owner),
     Owner-only because the form edits credentials and the address the whole desk is written to. The
     password itself is never in this response - only whether one is on file.
     """
-    return email_settings.serialize(session.get(email_settings.EmailSettings, 1))
+    return email_settings.serialize(session.get(email_settings.EmailSettings, 1), session=session)
 
 
 @router.get("/settings/email/providers")

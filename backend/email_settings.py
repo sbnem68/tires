@@ -529,10 +529,10 @@ def update(session: Session, payload: dict, actor: str = "owner") -> dict:
     session.add(row)
     session.flush()
     refresh(session)
-    return serialize(row)
+    return serialize(row, session=session)
 
 
-def serialize(row: Optional[EmailSettings] = None) -> dict:
+def serialize(row: Optional[EmailSettings] = None, session: Optional[Session] = None) -> dict:
     """The page's view: every effective value, where it came from, and never the secret itself."""
     import notifications
 
@@ -565,7 +565,7 @@ def serialize(row: Optional[EmailSettings] = None) -> dict:
         "last_test_error": row.last_test_error if row is not None else stored.get("last_test_error"),
         # Who hears from the wire, counted rather than described, so the section on the page cannot
         # claim a reach it does not have.
-        "audience": _audience(session=None),
+        "audience": _audience(session=session),
     }
 
 
@@ -625,4 +625,4 @@ def send_test(session: Session, to: Optional[str] = None, actor: str = "owner") 
     row.last_test_error = None if result.get("ok") else (result.get("error") or "delivery failed")[:200]
     session.add(row)
     session.flush()
-    return {"result": result, "settings": serialize(row)}
+    return {"result": result, "settings": serialize(row, session=session)}

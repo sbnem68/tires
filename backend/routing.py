@@ -301,14 +301,26 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
     elif not shop_id:
         reason = "best_match"
 
+    previous_shop_id = lead.assigned_shop_id
+    reassigned = previous_shop_id is not None and previous_shop_id != shop.id
+    if reassigned:
+        # Moving to another shop invalidates any previous shop's ask/answer/reply token so the old
+        # shop loses reply access and the new shop receives a fresh link and clean counter state.
+        lead.shop_confirmation = None
+        lead.shop_alert_sent_at = None
+        lead.ask_reply_token = None
+
     lead.assigned_shop_id = shop.id
     lead.routing_reason = reason
     if lead.status == "new":
         lead.status = "matched"
-    _event(session, lead, "shop_assigned", actor=actor, payload={
+    payload = {
         "shop_id": str(shop.id), "shop_name": shop.name, "offer_id": str(chosen_offer.id),
         "price_all_in_cents": chosen_offer.price_all_in_cents, "reason": reason,
-    })
+    }
+    if reassigned:
+        payload["previous_shop_id"] = str(previous_shop_id)
+    _event(session, lead, "shop_assigned", actor=actor, payload=payload)
     session.flush()
     return {"shop_id": str(shop.id), "shop_name": shop.name, "reason": reason,
             "reason_label": ROUTING_REASONS[reason],
@@ -483,11 +495,14 @@ def mark_asked(session: Session, lead: Lead, how: str = "phone", actor: str = "o
     """The operator asked by phone or in person. Counts as asked, so an answer can be recorded."""
     if lead.assigned_shop_id is None:
         raise RoutingError("Assign a shop before recording that you asked.", 409)
+    shop = session.get(Shop, lead.assigned_shop_id)
+    if shop is None:
+        raise RoutingError("The assigned shop no longer exists. Assign another.", 409)
     how = (how or "phone").strip()[:40]
     if lead.shop_alert_sent_at is None:
         lead.shop_alert_sent_at = _now()
     _event(session, lead, "shop_asked_by_operator", actor=actor, notes=f"Asked by {how}.",
-           payload={"how": how})
+           payload={"how": how, "shop_id": str(shop.id), "shop_name": shop.name})
     session.flush()
     return {"asked_at": lead.shop_alert_sent_at, "how": how}
 

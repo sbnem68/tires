@@ -498,17 +498,30 @@ def segments_report(session: Session, city_slug: Optional[str] = None, days: int
 
 
 def _active_shop_offers(session: Session, shop: Shop, offer_ids: Optional[list[str]] = None) -> list[ShopOffer]:
-    """Offers a driver could actually act on: live, fresh, and belonging to a shop that is open.
+    """Offers a driver could actually act on: live, fresh, valid, all-in, and belonging to an open shop.
 
-    The status check is not housekeeping. The public shop page returns 404 unless the shop is active,
-    so emailing a driver about a paused or inactive shop's rack would send them to a dead page.
+    The public shop/offer routes return 404 unless the shop is active with capacity > 0 and the
+    offer is valid, complete, fresh, and (in production) non-demo, so emailing a driver about any
+    other row would send them to a dead page.
     """
     if (shop.status or "").strip().lower() != "active":
         return []
+    if int(shop.install_capacity_per_day or 0) <= 0:
+        return []
+    if settings.is_production() and shop.is_demo:
+        return []
+    now = datetime.now(timezone.utc)
     q = select(ShopOffer).where(
         ShopOffer.shop_id == shop.id,
         ShopOffer.status == "active",
+        ShopOffer.valid_from <= now,
+        ShopOffer.valid_until >= now,
+        ShopOffer.price_all_in_cents > 0,
+        ShopOffer.brand_tier.in_(offer_rules.BRAND_TIERS),
+        *(getattr(ShopOffer, f).is_(True) for f in offer_rules.INCLUDE_FIELDS),
     )
+    if settings.is_production():
+        q = q.where(ShopOffer.is_demo.is_(False))
     if offer_ids:
         parsed = []
         for raw in offer_ids:
@@ -519,7 +532,6 @@ def _active_shop_offers(session: Session, shop: Shop, offer_ids: Optional[list[s
         if parsed:
             q = q.where(ShopOffer.id.in_(parsed))
     rows = list(session.scalars(q).all())
-    now = datetime.now(timezone.utc)
     return [r for r in rows if offer_rules.is_fresh(r, now)]
 
 

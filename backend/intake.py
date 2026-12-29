@@ -526,6 +526,7 @@ def _terms(shop: Shop) -> dict:
     return {
         "fee_set_cents": int(DEFAULT_FEE_SET_CENTS if raw_set is None else raw_set),
         "fee_pair_cents": int(DEFAULT_FEE_PAIR_CENTS if raw_pair is None else raw_pair),
+        "founding_partner": bool(getattr(shop, "founding_partner", False)),
         "founding_free_installs": FOUNDING_FREE_INSTALLS,
         "listing_fee_cents": 0,
         "monthly_fee_cents": 0,

@@ -138,6 +138,8 @@ def _waiting_leads(session: Session, shop: Shop, now: datetime) -> list[Lead]:
             continue
         if lead.shop_confirmed_at is not None:
             continue
+        if (lead.shop_confirmation or {}).get("outcome") in ("unavailable", "alternative"):
+            continue
         asked = _aware(lead.shop_alert_sent_at)
         if asked is None or (now - asked) < WAITING_AFTER:
             continue

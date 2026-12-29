@@ -234,7 +234,7 @@ export default function ForShopsPage() {
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                   <span>
                     <strong className="text-foreground">$0 to join, $0 a month, $0 if nobody comes.</strong>{" "}
-                    Founding partner shops get their{" "}
+                    Approved founding partner shops get their{" "}
                     <strong className="text-foreground">first 2 completed installs at $0 fee</strong> so you
                     see real bay revenue first. After that, a flat{" "}
                     <strong className="text-foreground">$35 per set of four</strong> (
@@ -254,8 +254,8 @@ export default function ForShopsPage() {
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                   <span>
                     <strong className="text-foreground">Your address stays private until booked.</strong>{" "}
-                    Drivers searching your city see your shop name, tire photos, and all-in price. Your
-                    street address and phone number are released only after a driver accepts a confirmed
+                    Drivers searching your city see your local area (Verified Partner), tire photos, and all-in price. Your
+                    shop name, street address, and phone number are released only after a driver accepts a confirmed
                     quote and we book the visit with an arrival reference.
                   </span>
                 </li>
