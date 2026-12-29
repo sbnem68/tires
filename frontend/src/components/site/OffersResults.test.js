@@ -121,6 +121,29 @@ test("a budget cap that hides every offer reveals the ones above it instead of d
   expect(c.querySelector('[data-testid="results-count"]').textContent).toContain("budget cap is lifted");
 });
 
+test("a within-budget offer says how much room is left under the driver's cap", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("pair")]);
+  const c = await render({ need: "buy_2_tires", maxPriceCents: 60000 });
+  const line = c.querySelector('[data-testid="offer-budget-line"]');
+  expect(line).not.toBeNull();
+  expect(line.textContent).toContain("$30 under");
+  expect(line.textContent).toContain("your $600 budget");
+});
+
+test("an offer exactly at the cap says so instead of claiming room that is not there", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("pair")]);
+  const c = await render({ need: "buy_2_tires", maxPriceCents: 57000 });
+  const line = c.querySelector('[data-testid="offer-budget-line"]');
+  expect(line.textContent).toContain("Right at your $570 budget cap");
+  expect(line.textContent).not.toContain("under");
+});
+
+test("no budget line is drawn when the driver set no cap", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("pair")]);
+  const c = await render({ need: "buy_2_tires" });
+  expect(c.querySelector('[data-testid="offer-budget-line"]')).toBeNull();
+});
+
 test("offers from two shops are presented as blind offers, not as a choice of shop", async () => {
   fetchPublicOffers.mockResolvedValue([
     { ...setForm("set_of_4"), id: "1", shop_name: "Verified Partner · Ottawa (K1A)", price_all_in_cents: 23200 },
