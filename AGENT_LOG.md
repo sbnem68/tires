@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-29 02:02 by AG-0269 (**minting the intake link at conversion closes the audit's high gap: a signed shop has a working link the moment it exists, the convert screen offers the send, and the reminder and welcome reuse that exact link, no DB migration.** `prospects.convert` mints the token through `intake.issue_token`, so no signed shop can sit linkless; the convert response returns `email`, `has_intake_link`, `intake_url` and `start_url`; and the prospects page shows a send-now banner with send, copy and open-shop actions that deliberately does not auto-email inside the conversion. `backend/tests/test_convert_mints_intake_token.py` holds the reminder carrying the URL and the welcome reusing the same token, and three shop-onboarding assertions were updated to the new contract, including a helper for shops signed before this change. G1 in `docs/SHOP_CONVERSION_AUDIT.md` is marked closed; G2-G5 remain. **Next: get CI green on the PR (`backend`, `frontend`, `log`), merge on Sam's instruction, then take G2-G5 to Sam.**)
+- Updated (UTC): 2026-12-29 02:34 by AG-0270 (**the G1 fix is on `main` as `cd70c14` (PR #126), green on all three jobs, so a converted shop has its intake link immediately and the send is one click from the conversion.** Squash-merged on Sam's instruction and the branch deleted; run `52430276663` passed `backend` (1m51s), `frontend` (56s) and `log` (5s). No code changed in this entry; it records the merge so the log matches `main`. **Next: take gaps G2-G5 in `docs/SHOP_CONVERSION_AUDIT.md` section 4 to Sam, starting with redirects for guessed shop URLs.**)
 
 ## Active Claims
 
@@ -490,4 +490,18 @@ write `none` rather than leaving a field blank.
 - Decisions / approvals: applied the patch's source and test hunks and rejected its three log hunks, which were written against `c7a64f6` and claimed AG-0267, an id already used by the audit entry on `main`; renumbered to AG-0269 and renamed the test off the stale id. Kept the patch's deliberate choice not to email inside `convert`, so the send stays an operator action with the shop on the phone. Updated the three existing assertions rather than weakening them: signing now asserts the link exists and reading it does not rotate, and the bulk-issue tests now build a shop signed before this change so they still prove the legacy backfill path
 - Blockers / risks: none for the change. The banner only emails when the shop has an email, which is the common blank-field case for a called shop, so the copy path is the fallback and is on the same panel. G2-G5 in `docs/SHOP_CONVERSION_AUDIT.md` remain open
 - Next action: push the branch, open the PR for CI (`backend`, `frontend`, `log`), merge on Sam's instruction once green, then take G2-G5 to Sam
+- Snapshot updated: yes
+
+### AG-0270 — 2026-12-29 02:34 UTC — The link-at-conversion fix is merged to main
+
+- Agent / session: Perplexity Computer (`/root`), invoked from this Perplexity thread; `git`, `gh`, repository at `/home/user/workspace/tires`
+- Branch / base / HEAD: `log/ag0270-record-merge` from `main` `cd70c14`; `4eb25d8` is the claim commit, this entry sits on top
+- Checkpoint / authorisation: Sam answered "Squash-merge now" to the merge question for PR #126. This entry records that merge; no application, seed, test or migration file changes with it
+- Scope claimed: the log documents only (`AGENT_LOG.md`, `agent_log/STATUS_SNAPSHOT_HISTORY.md`, `WORKSPACE_STATE.md`, `agent_log/WORKSPACE_STATE_ARCHIVE.md`
+- Files changed: `AGENT_LOG.md` gains this entry and replaces the Status Snapshot line; the AG-0269 snapshot line moves verbatim to `agent_log/STATUS_SNAPSHOT_HISTORY.md`; `WORKSPACE_STATE.md` replaces its `Updated:` line and refreshes the current-state and test-state bullets, with the displaced `Updated:` line moved to the top of `agent_log/WORKSPACE_STATE_ARCHIVE.md`
+- Commands run: `gh pr merge 126 --squash --delete-branch`, `git fetch origin main`, `git log --oneline -2 origin/main`, `gh pr checks 126`, `python3 scripts/agent_log_check.py`, `git diff --check`
+- Tests: no code changed, so no suite needed re-running. PR #126's run `52430276663` was green on `backend` (1m51s), `frontend` (56s) and `log` (5s), confirmed with `gh pr checks` before the merge
+- Decisions / approvals: squash-merged rather than a merge commit, matching the instruction and the repository's history; the remote branch was deleted by the merge. The G1 fix landed with two review corrections: the patch's log hunks were replaced because AG-0267 was already the audit entry, and three shop-onboarding assertions moved to the new contract
+- Blockers / risks: none for the merge. The audit's remaining gaps stand: guessed shop URLs miss the lander (G2), the shop history page has no link controls (G3), planned-city public visibility is unproven (G4), and the lander's jump anchor is untested (G5)
+- Next action: take gaps G2-G5 in `docs/SHOP_CONVERSION_AUDIT.md` section 4 to Sam, starting with redirects for guessed shop URLs
 - Snapshot updated: yes
