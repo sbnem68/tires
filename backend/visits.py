@@ -76,6 +76,23 @@ def blocked_reason(session: Session, lead: Lead) -> Optional[str]:
     return None
 
 
+def appointment_schedule(session: Session, lead: Lead) -> dict:
+    """When the visit is due, and whether that moment has not arrived yet.
+
+    The screen needs this because nothing in the database stops an operator recording a visit the day
+    a future appointment is booked - the install would then be stamped with today's date and the shop
+    billed for a visit that had not happened. `record` still allows an early record on purpose: a
+    driver genuinely can turn up early, and a hard time gate would refuse a real install. So the fact
+    is reported here and the desk asks for a second, explicit confirmation before it is written.
+    """
+    quote = quote_rules.current_quote(session, lead)
+    appointment = quote.appointment_at if quote is not None else None
+    if appointment is None:
+        return {"appointment_at": None, "appointment_in_future": False}
+    aware = appointment if appointment.tzinfo is not None else appointment.replace(tzinfo=timezone.utc)
+    return {"appointment_at": aware.isoformat(), "appointment_in_future": aware > _now()}
+
+
 def state(session: Session, lead: Lead) -> dict:
     """What the operator screen needs: can this be recorded, and what was recorded."""
     install = session.scalar(select(Install).where(Install.lead_id == lead.id))
@@ -108,6 +125,7 @@ def state(session: Session, lead: Lead) -> dict:
         "can_record": blocked_reason(session, lead) is None,
         "blocked": blocked_reason(session, lead),
         "recorded": recorded,
+        **appointment_schedule(session, lead),
     }
 
 

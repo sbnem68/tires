@@ -5,7 +5,7 @@ import { fetchPublicOffers } from "@/lib/offersApi";
 import { DESK_PROMISE } from "@/lib/desk";
 import {
   apiNeedFor, offerTitle, formatPrice, fourForLine, freshnessLine, packageForNeed,
-  packageWord, tireCountFor, tireCountLabel,
+  packageNoun, packageWord, tireCountFor, tireCountLabel,
 } from "@/lib/offers";
 
 // Per-tire figures are exact division results, so they keep cents: $142.50, never $142.5.
@@ -22,6 +22,8 @@ const BADGE_STRONG = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--
 function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differentiator = null, onRequest, index, four, budgetCapCents = null }) {
   const tireCount = tireCountFor(offer.package_type);
   const word = packageWord(offer.package_type);
+  // The availability line is built around "this", so it needs the noun without its article.
+  const noun = packageNoun(offer.package_type) || word;
   const freshness = freshnessLine(offer);
   const hasPhotos = (offer.photos || []).some((photo) => photo && photo.url);
   const isBlind = Boolean(offer.shop_identity_hidden);
@@ -177,8 +179,8 @@ function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differen
             </button>
             <p className="mt-1.5 text-center text-[11px] leading-snug text-[hsl(var(--t4t-slate))]" data-testid="offer-ask-note">
               {isBlind
-                ? `We verify this ${word} is still available — shop name & address follow when booked.`
-                : `Checks this ${word} with ${offer.shop_name} first.`}
+                ? `We verify this ${noun} is still available — shop name & address follow when booked.`
+                : `Checks this ${noun} with ${offer.shop_name} first.`}
             </p>
           </div>
         )}
