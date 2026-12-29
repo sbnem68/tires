@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from models import City, InterestRegistration
 import leads as lead_rules
+import attribution as attribution_rules
 
 CONSENT_TEXT = "I agree to be contacted when Tires4Today opens in my city."
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
@@ -119,7 +120,7 @@ def create(session: Session, body: dict) -> tuple[InterestRegistration, bool]:
         consent_given=True,
         consent_text=CONSENT_TEXT,
         locale=values["locale"],
-        attribution_raw=attribution if isinstance(attribution, dict) else {},
+        attribution_raw=attribution_rules.clean(attribution),
     )
     session.add(registration)
     session.commit()

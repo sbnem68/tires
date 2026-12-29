@@ -298,3 +298,14 @@ test("AG-0281: surfaces accepted quotes to book, phone-only draft quotes, and vi
   expect(container.querySelector('[data-testid="desk-phone-quotes"]').textContent).toContain("Prefers text");
   expect(container.querySelector('[data-testid="desk-visits-reconcile"]').textContent).toContain("T4T-4829");
 });
+
+test("shows saved requests needing email attention with a direct follow-up link", async () => {
+  adminDesk.mockResolvedValue({ ...DAY, notification_attention: {
+    count: 1, leads: [{ lead_id: "lead-retry", reference: "ABC12345", attempts: 1 }],
+  } });
+  await render();
+  const warning = container.querySelector('[data-testid="desk-notification-attention"]');
+  expect(warning.textContent).toContain("1 saved request needs email attention");
+  expect(warning.textContent).toContain("Check the email log and retry worker");
+  expect(warning.querySelector('a[href="/admin/leads?lead=lead-retry"]')).not.toBeNull();
+});

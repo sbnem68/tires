@@ -1,37 +1,8 @@
-"""The address every link is built from, and what happens when it stops answering.
+"""Check a configured public address and optionally repair it to an approved HTTPS origin.
 
-`notifications.public_app_url()` is stamped into every link the product sends: a shop's private page, a
-driver's quote, the desk's dashboard, the Monday receipt, the alert that a shop applied to join. It is
-one stored string, and a string does not go stale loudly. That is how the product came to mail
-`https://t4.up.railway.app/shop/...` months after the app moved to `tires4today.ca`: the host answered
-Railway's own 404, every link pointed at it, and the only way out was an owner pressing Save on a
-settings screen with the right address typed into it.
-
-`link_check` already asks that stored address a question and says the answer in a sentence. What was
-missing is anybody acting on the answer. This module is that: it watches the address, and when the
-saved one provably does not serve this app while another address provably does, it corrects the stored
-value itself, in the same row the settings screen edits, so every link in the product follows without a
-person having to notice, decide, and type.
-
-Two things make that safe to do unattended:
-
-* **Nothing is condemned on suspicion.** The saved address is only treated as broken when its own health
-  route says so - the 404 a dead host returns, or a host that answers with something that is not this
-  app. A slow or briefly unavailable host fails the same test as a wrong one, but see the next point.
-* **A replacement must be proven, not guessed.** The address that takes its place is one the product has
-  just served a real page on - the host in an inbound request, which by definition works for the person
-  who used it - and it must pass the same health check before it is written. Both facts are measured on
-  the same network path, so a host that cannot reach its own public address through a container's
-  networking fails the replacement check too and nothing is written.
-
-Until a replacement is proven, the worst outcome is the old behaviour: the stored value is used and a
-link points where it always did. An unproven address is never invented, and a value that answers is
-never touched - including one a person saved deliberately a minute ago.
-
-Two channels, because the answer arrives at different times. `effective()` is the cheap, synchronous
-answer used while building a link: it never probes and never raises, so a link is never delayed by a
-question about where it should point. `assess()` is the expensive one, run on a background thread, and
-it is the only thing that probes or writes.
+Request hostnames and a generic health response do not establish ownership. Replacement is disabled
+by default, and a candidate must be an exact member of PUBLIC_APP_TRUSTED_ORIGINS even when a watcher
+is enabled. A configured address remains effective until an approved alternative passes its check.
 """
 from __future__ import annotations
 
@@ -97,7 +68,7 @@ def public_origin(scheme: Optional[str], host: Optional[str]) -> Optional[str]:
     refused here rather than discovered later by whoever clicks the link.
     """
     scheme = (scheme or "").strip().lower()
-    if scheme not in ("http", "https"):
+    if scheme != "https":
         return None
     name = (host or "").strip().lower()
     # A port may be present, an IPv6 literal may not: `[::1]:8080` splits to nothing useful and is not a
@@ -218,7 +189,11 @@ def assess(*, probe_fn=None, configured_fn=None, observed_fn=None, write_fn=None
 
     if not verdict["configured_ok"]:
         candidate = (observed_fn or observed_origin)()
-        if candidate and candidate != configured:
+        # A request Host and an easily copied health response do not prove domain ownership.
+        # Only deployment-approved HTTPS origins can ever become a replacement.
+        approved = {v.strip().rstrip("/").lower() for v in
+                    os.environ.get("PUBLIC_APP_TRUSTED_ORIGINS", "").split(",") if v.strip()}
+        if candidate and candidate == candidate.lower() and candidate.startswith("https://") and candidate in approved and candidate != configured:
             answer = probe(candidate)
             if answer.get("reachable"):
                 verdict["working"] = candidate

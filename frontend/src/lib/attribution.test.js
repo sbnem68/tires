@@ -72,3 +72,29 @@ test("starts a new original touch after the 30-day lock expires", () => {
   expect(laterVisit.getAttribution().utm_source).toBe("second");
   expect(laterVisit.getAttributionRecord().last_touch).toBeNull();
 });
+
+test.each(["/shop/private-token", "/q/private-token", "/r/private-token", "/access?token=private-token"])(
+  "never stores credentials from private landing %s", (path) => {
+    window.history.replaceState({}, "", path);
+    const attribution = loadAttribution();
+    attribution.captureAttribution();
+    expect(window.localStorage.getItem("t4t.attribution.v1")).toBeNull();
+  },
+);
+
+test("keeps campaign context but strips other query parameters and fragments", () => {
+  window.history.replaceState({}, "", "/ottawa?utm_source=partner&token=secret#secret2");
+  const attribution = loadAttribution();
+  attribution.captureAttribution();
+  expect(attribution.getAttribution().landing_url).toContain("utm_source=partner");
+  expect(JSON.stringify(attribution.getAttributionRecord())).not.toContain("secret");
+});
+
+test("purges private landing records written by an older version", () => {
+  window.localStorage.setItem("t4t.attribution.v1", JSON.stringify({
+    original: { landing_url: "https://example.com/shop/secret" },
+    original_meta: { landing_path: "/shop/secret", captured_at: new Date().toISOString() },
+  }));
+  expect(loadAttribution().getAttributionRecord()).toBeNull();
+  expect(window.localStorage.getItem("t4t.attribution.v1")).toBeNull();
+});

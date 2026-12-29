@@ -388,3 +388,129 @@ def test_admin_lead_routes_are_read_only_except_the_availability_conversation():
             assert set(route.methods) <= {"GET", "POST"}, path
             continue
         assert set(route.methods) <= {"GET", "HEAD", "OPTIONS"}, path
+
+
+def test_subscriber_database_error_does_not_lose_driver_request(client, session, monkeypatch):
+    import audience
+    from sqlalchemy import text
+
+    def bad_subscriber(db, lead, now=None):
+        db.execute(text("SELECT 1 / 0"))
+
+    monkeypatch.setattr(audience, "upsert_from_lead", bad_subscriber)
+    body = payload()
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201, response.text
+    assert session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"])) is not None
+
+
+def test_crash_after_lead_commit_leaves_a_recoverable_notification_job(client, session, monkeypatch):
+    import lead_notifications
+    from models import LeadNotificationJob
+
+    real_notify = leads.notify
+    def interrupted(*args, **kwargs):
+        raise RuntimeError("simulated process interruption")
+    monkeypatch.setattr(leads, "notify", interrupted)
+    body = payload()
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201, response.text
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    job = session.get(LeadNotificationJob, lead.id)
+    assert job is not None and job.completed_at is None
+    monkeypatch.setattr(leads, "notify", real_notify)
+    from datetime import datetime, timedelta, timezone
+    job.next_attempt_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    session.commit()
+    assert lead_notifications.process_one(session, lead.id) is True
+    session.refresh(job)
+    assert job.completed_at is not None
+    count = len(notifications.OUTBOX)
+    assert lead_notifications.process_one(session, lead.id) is False
+    assert len(notifications.OUTBOX) == count
+
+
+def test_server_filters_sensitive_attribution_urls(client, session):
+    body = payload()
+    body["attribution"]["landing_url"] = "https://tires4today.ca/shop/sensitive-token"
+    body["attribution"]["referrer_url"] = "https://example.com/?utm_source=ad&token=sensitive-token#secret"
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201, response.text
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    assert lead.landing_url is None
+    assert "sensitive-token" not in str(lead.attribution_raw)
+    assert lead.referrer_url == "https://example.com/?utm_source=ad"
+
+
+def test_retry_failed_operator_alert_does_not_resend_driver_confirmation(client, session, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import lead_notifications
+    from models import LeadNotificationJob
+
+    real_send = notifications._send
+    def sometimes_fails(to, subject, body, **kwargs):
+        if to == "operator@example.com":
+            return {"ok": False, "transport": "console", "error": "simulated mail failure"}
+        return real_send(to, subject, body, **kwargs)
+    monkeypatch.setattr(notifications, "_send", sometimes_fails)
+    body = payload()
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201, response.text
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    job = session.get(LeadNotificationJob, lead.id)
+    assert job.completed_at is None and job.attempts == 1
+    assert len([m for m in notifications.OUTBOX if m["to"] == "dana@example.com"]) == 1
+    monkeypatch.setattr(notifications, "_send", real_send)
+    job.next_attempt_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    session.commit()
+    assert lead_notifications.process_one(session, lead.id)
+    session.refresh(job)
+    assert job.completed_at is not None
+    assert len([m for m in notifications.OUTBOX if m["to"] == "dana@example.com"]) == 1
+    assert len([m for m in notifications.OUTBOX if m["to"] == "operator@example.com"]) == 1
+
+
+def test_desk_exposes_failed_notification_for_follow_up(client, session, monkeypatch):
+    import desk
+    from models import LeadNotificationJob
+    def fail_send(to, subject, body, **kwargs):
+        return {"ok": False, "transport": "console", "error": "simulated"}
+    monkeypatch.setattr(notifications, "_send", fail_send)
+    body = payload()
+    assert client.post("/api/public/leads", json=body).status_code == 201
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    session.refresh(lead)
+    day = desk.today(session, "ottawa", include_demo=True)
+    assert any(item["lead_id"] == str(lead.id) for item in day["notification_attention"]["leads"])
+    assert session.get(LeadNotificationJob, lead.id).completed_at is None
+
+
+def test_production_console_keeps_notification_queued_until_real_mail(client, session, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import lead_notifications
+    import settings
+    from models import LeadNotificationJob
+
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    body = payload()
+    response = client.post("/api/public/leads", json=body)
+    assert response.status_code == 201, response.text
+    lead = session.scalar(select(Lead).where(Lead.idempotency_key == body["idempotency_key"]))
+    job = session.get(LeadNotificationJob, lead.id)
+    assert job.completed_at is None and job.attempts == 1
+    assert not notifications.OUTBOX
+    assert "transport" in job.last_error.lower()
+
+    # Retry must not be suppressed by a console-delivered dedupe record.
+    monkeypatch.setattr(notifications, "transport_name", lambda: "smtp")
+    sent = []
+    def fake_send(to, subject, body, **kwargs):
+        sent.append(to)
+        return {"to": to, "subject": subject, "transport": "smtp", "ok": True, "error": None}
+    monkeypatch.setattr(notifications, "_send", fake_send)
+    job.next_attempt_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    session.commit()
+    assert lead_notifications.process_one(session, lead.id)
+    session.refresh(job)
+    assert job.completed_at is not None
+    assert {"dana@example.com", "operator@example.com"} <= set(sent)

@@ -179,7 +179,9 @@ export default function AccessPage() {
         <p className="mt-6 rounded-lg border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
           {state.transport === "none"
             ? "This deployment has no mail server set up yet, so a link cannot reach you. Whoever runs the deployment has to set one - until then, the token is the only way in."
-            : "This deployment is a preview: messages go to the server log rather than to an inbox, so the link will not arrive by email."}
+            : state.transport === "console"
+              ? "This deployment is a preview: messages go to the server log rather than to an inbox, so the link will not arrive by email."
+              : "Email sign-in is temporarily unavailable. Contact the desk for help."}
         </p>
       ) : null}
 

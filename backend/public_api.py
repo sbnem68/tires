@@ -31,6 +31,7 @@ from db import get_session
 import interest
 import leads
 import notifications
+import lead_notifications
 import offers
 import photos as photo_rules
 import quotes as quote_rules
@@ -290,12 +291,11 @@ def _public_guard(request: Request, scope: str) -> None:
     the message tells a person to phone instead, which is the right answer for a real driver anyway.
     """
     key = f"{scope}:{throttle.caller_key(request.headers, request.client)}"
-    wait = throttle.public_writes.wait_for(key)
+    wait = throttle.public_writes.consume(key)
     if wait > 0:
         raise HTTPException(status_code=429, headers={"Retry-After": str(int(wait) + 1)},
                             detail="Too many submissions from this connection just now. "
                                    "Wait a few minutes, or call us and we will take it down by hand.")
-    throttle.public_writes.fail(key)
 
 
 @router.post("/leads", status_code=201)
@@ -317,7 +317,12 @@ def create_lead(request: Request, body: dict = Body(...),
         raise HTTPException(status_code=422, detail={"problems": exc.problems})
 
     if created:
-        leads.notify(session, lead, lead.requested_city.name)
+        # Lead and job are already durable. Delivery failure must not lose the driver submission.
+        try:
+            lead_notifications.process_one(session, lead.id)
+        except Exception:
+            session.rollback()
+            lead_notifications.logger.exception("lead notification attempt failed for %s", lead.id)
 
     payload = {
         "lead": {"reference": str(lead.id)[:8].upper(), "status": lead.status},
@@ -380,12 +385,11 @@ def resend_quote(token: str, session: Session = Depends(get_session)):
     per quote so a forwarded link cannot be used to hammer an inbox.
     """
     key = "quote-resend:" + hashlib.sha256((token or "").strip().encode()).hexdigest()[:24]
-    wait = quote_resends.wait_for(key)
+    wait = quote_resends.consume(key)
     if wait > 0:
         raise HTTPException(status_code=429, headers={"Retry-After": str(int(wait) + 1)},
                             detail="We have just sent that a few times. Give it a few minutes, "
                                    "then try again.")
-    quote_resends.fail(key)
     try:
         result = quote_rules.resend_link(session, token)
     except quote_rules.QuoteError as exc:

@@ -30,14 +30,13 @@ def _fail(exc: "intake.IntakeError"):
 
 def _limit(request: Request, shop, scope: str, counter: throttle.Attempts) -> None:
     key = f"{scope}:{shop.id}:{throttle.caller_key(request.headers, request.client)}"
-    wait = counter.wait_for(key)
+    wait = counter.consume(key)
     if wait > 0:
         raise HTTPException(
             status_code=429,
             headers={"Retry-After": str(int(wait) + 1)},
             detail="Too many requests in a short time. Wait a few minutes and try again.",
         )
-    counter.fail(key)
 
 
 def _wrap(fn, *args, **kwargs):

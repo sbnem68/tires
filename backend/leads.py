@@ -18,10 +18,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+import attribution as attribution_rules
 import emails
 import notifications
 import offers as offer_rules
-from models import BUDGETS, CONTACT_METHODS, City, Lead, LeadEvent, PRIORITIES, Shop, ShopOffer, URGENCIES
+from models import BUDGETS, CONTACT_METHODS, City, Lead, LeadEvent, LeadNotificationJob, PRIORITIES, Shop, ShopOffer, URGENCIES
 
 logger = logging.getLogger("tires4today.leads")
 
@@ -117,7 +118,7 @@ def validate(payload: dict, session: Session) -> dict:
     contact = body.get("contact") if isinstance(body.get("contact"), dict) else {}
     vehicle = body.get("vehicle") if isinstance(body.get("vehicle"), dict) else {}
     preferences = body.get("preferences") if isinstance(body.get("preferences"), dict) else {}
-    attribution = body.get("attribution") if isinstance(body.get("attribution"), dict) else {}
+    attribution = attribution_rules.clean(body.get("attribution"))
     location = body.get("location") if isinstance(body.get("location"), dict) else {}
 
     key = _clean(body.get("idempotency_key"), 64)
@@ -373,6 +374,7 @@ def create_lead(session: Session, payload: dict, now: Optional[datetime] = None)
             raise
         return raced, False
 
+    session.add(LeadNotificationJob(lead_id=lead.id))
     session.add(LeadEvent(
         lead_id=lead.id,
         event_type="lead_created",
@@ -387,8 +389,10 @@ def create_lead(session: Session, payload: dict, now: Optional[datetime] = None)
     # Populate email subscriber profile & household garage (never auto-opts in).
     if lead.email:
         try:
-            import audience as audience_rules
-            audience_rules.upsert_from_lead(session, lead, now=now)
+            # A failed flush poisons the surrounding transaction unless isolated by a savepoint.
+            with session.begin_nested():
+                import audience as audience_rules
+                audience_rules.upsert_from_lead(session, lead, now=now)
         except Exception:
             # Never let subscriber bookkeeping drop a valid driver lead. But silence here means a
             # subscriber profile can stop being written with nobody the wiser, so it is logged loudly
@@ -460,7 +464,7 @@ def _trigger_stale_offer_taps(session: Session, lead: Lead, city_name: str) -> l
     return sent
 
 
-def notify(session: Session, lead: Lead, city_name: str) -> dict:
+def notify(session: Session, lead: Lead, city_name: str, *, commit: bool = True) -> dict:
     """Send both messages and record the outcome. Never raises for a delivery problem."""
     need_label = NEED_LABELS.get(lead.need_type, lead.need_type)
     driver = None
@@ -472,6 +476,7 @@ def notify(session: Session, lead: Lead, city_name: str) -> dict:
             lead_id=lead.id,
             subject="Your Tires4Today request has been received",
             body=notifications.driver_confirmation_text(lead, city_name),
+            dedupe_key=f"lead:{lead.id}:driver",
         )
     operator = emails.admin_request(session, lead, city_name, need_label)
 
@@ -492,10 +497,13 @@ def notify(session: Session, lead: Lead, city_name: str) -> dict:
         ))
     stale_taps = []
     try:
-        stale_taps = _trigger_stale_offer_taps(session, lead, city_name)
+        with session.begin_nested():
+            stale_taps = _trigger_stale_offer_taps(session, lead, city_name)
     except Exception:
+        logger.exception("stale offer nudge failed for lead %s", lead.id)
         stale_taps = []
-    session.commit()
+    if commit:
+        session.commit()
     return {"driver_confirmation": driver, "operator_alert": operator, "stale_taps": stale_taps}
 
 
