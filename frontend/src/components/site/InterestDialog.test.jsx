@@ -67,8 +67,8 @@ afterEach(async () => {
 test("the dialog explains what interest is not, and asks for an email and consent", async () => {
   await render();
   const text = view().querySelector('[data-testid="interest-dialog"]').textContent;
-  expect(text).toContain("It is not a quote request.");
-  expect(text).toContain("No shop is contacted.");
+  expect(text).toContain("No quote request");
+  expect(text).toContain("no obligation");
   expect(view().querySelector('[data-testid="interest-form"]')).not.toBeNull();
   expect(view().querySelector('[data-testid="interest-submit"]').disabled).toBe(true);
   // No error is thrown at the driver before they type.

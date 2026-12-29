@@ -103,8 +103,8 @@ function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differen
           <span className="font-semibold text-foreground">{offer.shop_name}</span>
           <span className="text-[hsl(var(--t4t-slate))]" data-testid="offer-city">
             {isBlind
-              ? ` · Installed in ${offer.city_name} · Shop name & address unlocked on booking`
-              : ` · gave us this price · Installed in ${offer.city_name}`}
+              ? ` · Installed in ${offer.city_name} · Name & address sent when booked`
+              : ` · Verified price · Installed in ${offer.city_name}`}
           </span>
         </p>
         {freshness && (
@@ -140,12 +140,12 @@ function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differen
               className="t4t-btn-primary t4t-focus w-full text-sm"
               data-testid="offer-request"
             >
-              Ask about this
+              Check availability
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <p className="mt-1.5 text-center text-[11px] leading-snug text-[hsl(var(--t4t-slate))]" data-testid="offer-ask-note">
               {isBlind
-                ? `We confirm this ${word} with the local partner first — shop name & address shared when booked.`
+                ? `We verify this ${word} is still available — shop name & address follow when booked.`
                 : `Checks this ${word} with ${offer.shop_name} first.`}
             </p>
           </div>
@@ -421,8 +421,8 @@ export default function OffersResults({
             </>
           ) : (
             <p className="mt-2 text-[hsl(var(--t4t-slate))]">
-              Partner shops stock more sizes than the few posted online. Send a quick request and we will
-              check local shops in your city and come back with a real all-in installed price for {tireSize}.
+              Local shops carry far more sizes than they post online. Send a quick request and we’ll
+              check nearby partners for a confirmed all-in installed price on {tireSize}.
             </p>
           )}
           <p className="mt-2 text-xs font-medium text-foreground">{DESK_PROMISE}</p>
@@ -448,10 +448,10 @@ export default function OffersResults({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-medium text-foreground" data-testid="results-count">
               {secondaryOffers.length === 0
-                ? "Top verified match in your city"
-                : `Your top match ready to confirm`}
+                ? "Top match in your city"
+                : "Top match ready to confirm"}
               <span className="font-normal text-[hsl(var(--t4t-slate))]">
-                {secondaryOffers.length > 0 ? ` (+ ${secondaryOffers.length} backup ${secondaryOffers.length === 1 ? "option" : "options"} available).` : "."}
+                {secondaryOffers.length > 0 ? ` (+ ${secondaryOffers.length} other local ${secondaryOffers.length === 1 ? "option" : "options"} available).` : "."}
               </span>
               {showOverBudget && <span className="font-normal text-[hsl(var(--t4t-slate))]"> Your budget cap is lifted.</span>}
             </p>
@@ -523,8 +523,8 @@ export default function OffersResults({
           {onRequestOffer && (
             <div className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3" data-testid="results-ask-note">
               <p className="text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
-                Asking sends your details to us, not to the shop. A person rings the shop, checks these
-                tires in with them, then replies with a yes or the closest alternatives.
+                Your contact info stays with us — never sent to shops before you book. A real person
+                confirms stock and price with the partner, then replies with a yes or the closest alternatives.
               </p>
               <p className="mt-1 text-[13px] font-medium text-foreground" data-testid="offer-desk-promise">{DESK_PROMISE}</p>
             </div>
@@ -537,8 +537,8 @@ export default function OffersResults({
               data-testid="results-request-options"
             >
               {offers.length >= 2
-                ? `Ask us to check all ${offers.length} local options instead`
-                : "Ask us to check all local options instead"}
+                ? `Have us check all ${offers.length} local options`
+                : "Have us check all local options"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
@@ -549,7 +549,7 @@ export default function OffersResults({
         <ul className="mt-5 grid gap-2.5 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card p-4 text-[13px] text-[hsl(var(--t4t-slate))] sm:grid-cols-3" data-testid="results-trust">
           <li className="flex items-start gap-2"><Tag className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />One all-in price</li>
           <li className="flex items-start gap-2"><Wrench className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Installed by the shop</li>
-          <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Re-checked with the shop every week</li>
+          <li className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />Prices re-confirmed weekly</li>
         </ul>
       )}
 
@@ -578,7 +578,7 @@ export default function OffersResults({
               <p className="t4t-price text-xl font-bold leading-none">{formatPrice(primaryOffer.price_all_in_cents)}</p>
             </div>
             <button type="button" onClick={() => onRequestOffer(primaryOffer)} className="t4t-btn-primary t4t-focus flex-1 max-w-[220px]">
-              Ask about this
+              Check availability
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>

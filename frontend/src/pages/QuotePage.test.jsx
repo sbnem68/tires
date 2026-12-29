@@ -181,8 +181,8 @@ test("says nothing about locked stock, payments taken or a confirmed booking", a
   // The page may only promise what a shop has confirmed. No hold, no booking, no charge.
   expect(text()).not.toMatch(/reserved|set aside|held for you|is booked|your booking|has been charged to/i);
   expect(text()).toContain("Nothing is paid yet");
-  expect(text()).toContain("isn’t a payment");
-  expect(text()).toContain("you pay the shop when you’re there");
+  expect(text()).toContain("No payment or card needed");
+  expect(text()).toContain("You pay the shop at install");
 });
 
 test("a bad link explains itself instead of showing a price", async () => {
@@ -249,7 +249,7 @@ test("shows the shop's phone readably and calls the time the shop's, not the dri
   expect(container.querySelector('[data-testid="quote-phone"]').getAttribute("href")).toBe("tel:+16135550100");
   // The driver never picked this time; the shop offered it after we asked.
   expect(container.querySelector('[data-testid="quote-appointment"]').textContent).toContain("Friday, December 11");
-  expect(text()).toContain("Time the shop offered");
+  expect(text()).toContain("Offered install time");
   expect(text()).not.toContain("asked for");
 });
 

@@ -34,8 +34,8 @@ export default function HomePage() {
   return (
     <PageShell>
       <Seo
-        title="Tires installed at a clear all-in price"
-        description="Tell us your vehicle and tire needs and get a clear all-in installed price from a local partner shop."
+        title="Local tires, installed — one all-in price"
+        description="Pick your city and tire size. Local partner shops confirm real stock and one all-in installed price — tires, mounting, balancing, disposal and taxes included."
         indexable={indexable}
         path="/"
       />
@@ -49,11 +49,11 @@ export default function HomePage() {
           <div className="relative grid gap-10 px-5 py-10 sm:px-10 sm:py-14 lg:grid-cols-12 lg:items-center lg:gap-14 lg:px-14 lg:py-16">
             <div className="lg:col-span-7">
               <h1 className="max-w-2xl text-balance text-[2.1rem] font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]" data-testid="hero-title">
-                Find tire installation in your city
+                Local tires, installed. One all-in price.
               </h1>
               <p className="mt-5 max-w-xl text-pretty text-[17px] leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg">
-                Tell us your vehicle and tire needs, and a local partner shop in Ontario comes back
-                with one installed price — tires, mounting, balancing, disposal and taxes inside it.
+                Pick your city and tire size. Local partner shops confirm real stock and one total —
+                tires, mounting, balancing, disposal and taxes included.
               </p>
 
               {/* The button owns its own line. Beside it, the city chips wrapped around it and left one
@@ -104,7 +104,7 @@ export default function HomePage() {
           to accept still reads as one number covering the whole job. */}
       <section className="t4t-container pt-4 sm:pt-6" data-testid="home-included" aria-labelledby="included-title">
         <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6">
-          <h2 id="included-title" className="text-base font-semibold text-foreground">One price, all of this included</h2>
+          <h2 id="included-title" className="text-base font-semibold text-foreground">One all-in price — everything included</h2>
           <ul className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-included-list">
             {INCLUDED.map(({ icon: Icon, label }) => (
               <li key={label} className="flex items-center gap-3 py-2">
@@ -210,9 +210,10 @@ export default function HomePage() {
       <section className="t4t-container pt-14 sm:pt-16" data-testid={HOME.signInRegion} aria-labelledby="signin-title">
         <div className="flex flex-col gap-4 rounded-2xl border border-dashed border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
-            <h2 id="signin-title" className="font-heading text-base font-semibold">Shops and desk staff</h2>
+            <h2 id="signin-title" className="font-heading text-base font-semibold">Run a local shop?</h2>
             <p className="mt-1 max-w-xl text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
-              No password. We email a one-time link to the address already on file.
+              Get confirmed tire-and-install buyers at your own all-in price — $0 to join, $0 a month.
+              Existing shops and desk staff sign in by one-time email link.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

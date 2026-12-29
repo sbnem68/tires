@@ -110,7 +110,7 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
       </h1>
       {!saved && (
         <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))] text-pretty">
-          One size, from the sidewall of a tire. This is what shops price against.
+          Enter one size from your tire sidewall so shops can quote the exact fit.
         </p>
       )}
       {saved ? (
@@ -169,7 +169,7 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
               )}
             </div>
             <p className="mt-1.5 text-sm leading-relaxed text-foreground text-pretty" data-testid="size-still-required">
-              Whether you already know your size or looked it up above, type it in this box to continue (example: <span className="t4t-price font-semibold">225/65R17</span>).
+              Type your size here to see local prices — whether you read it off the sidewall or used the finder above (example: <span className="t4t-price font-semibold">225/65R17</span>).
             </p>
             <input
               ref={sizeInput}

@@ -83,7 +83,7 @@ export default function PreferencesStep({ preferences, dispatch }) {
         What matters most to you?
       </h1>
       <p className="mt-2 text-[15px] leading-relaxed text-[hsl(var(--t4t-slate))]">
-        Three quick answers and you will see real all-in prices from shops in your city.
+        Three quick taps to see all-in installed prices from local shops.
       </p>
 
       <PreferenceGroup
@@ -96,7 +96,7 @@ export default function PreferencesStep({ preferences, dispatch }) {
       />
       <PreferenceGroup
         legend="Your budget for the full installed price"
-        hint="The whole job, not per tire. Pick the top of what you would pay."
+        hint="Total installed price for all tires — not per tire. Pick your max budget."
         options={BUDGET_OPTIONS}
         field="budget"
         preferences={preferences}
@@ -118,7 +118,7 @@ export default function PreferencesStep({ preferences, dispatch }) {
       <div className="mt-8 flex flex-col-reverse gap-3 border-t border-[hsl(var(--t4t-hairline))] pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-start gap-2 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          Every price is all-in: tires, mounting, balancing, disposal and taxes. We never show a price you cannot get.
+          Every price is all-in: tires, mounting, balancing, disposal and taxes — confirmed by a local shop this week.
         </p>
         <button
           type="submit"

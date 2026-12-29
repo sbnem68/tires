@@ -252,8 +252,8 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
     if path == "/":
         return {
             **default,
-            "title": "Tires installed at a clear all-in price | Tires4Today",
-            "description": "Tell us your vehicle and tire needs and get a clear all-in installed price from a local partner shop.",
+            "title": "Local tires, installed — one all-in price | Tires4Today",
+            "description": "Pick your city and tire size. Local partner shops confirm real stock and one all-in installed price — tires, mounting, balancing, disposal and taxes included.",
             "indexable": indexing_on,
         }
 
@@ -305,7 +305,7 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
         first_photo = next((o["photos"][0]["url"] for o in serialized if o.get("photos")), None)
         og_image = f"{base}{first_photo}" if first_photo else None
         area_phrase = f" Serving {areas}." if areas else ""
-        size_phrase = f" Sizes in stock: {', '.join(sizes[:4])}." if sizes else ""
+        size_phrase = f" Posted sizes: {', '.join(sizes[:4])}." if sizes else ""
         desc = (
             f"Verified all-in installed tire offers from {shop.name} in {city.name}, {city.province_code} — "
             f"tires, mounting, balancing, disposal, and taxes.{size_phrase}{area_phrase}"
