@@ -450,3 +450,15 @@ test("AG-0281: matching Canadian postal FSA surfaces Near you on a same-FSA part
   const pills = [...c.querySelectorAll('[data-testid="offer-diff-pill"]')].map((el) => el.textContent);
   expect(pills).toContain("Near you");
 });
+
+test("AG-0284: the request note shows the private-quote illustration, and only when a driver can ask", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
+  const withAsk = await render({ onRequestOffer: jest.fn() });
+  const visual = withAsk.querySelector('[data-testid="results-ask-visual"]');
+  expect(visual).not.toBeNull();
+  expect(visual.getAttribute("src")).toBe("/images/driver/private-quote-no-spam.webp");
+  expect(visual.getAttribute("alt")).toMatch(/verified quote/i);
+
+  const withoutAsk = await render({});
+  expect(withoutAsk.querySelector('[data-testid="results-ask-note"]')).toBeNull();
+});

@@ -104,20 +104,37 @@ export default function HomePage() {
           to accept still reads as one number covering the whole job. */}
       <section className="t4t-container pt-4 sm:pt-6" data-testid="home-included" aria-labelledby="included-title">
         <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6">
-          <h2 id="included-title" className="text-base font-semibold text-foreground">One all-in price — everything included</h2>
-          <ul className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-included-list">
-            {INCLUDED.map(({ icon: Icon, label }) => (
-              <li key={label} className="flex items-center gap-3 py-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--t4t-surface-2))]">
-                  <Icon className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                </span>
-                <span className="text-sm text-foreground">{label}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
-            Nothing is added at the counter. The number you accept is the number you pay the shop.
-          </p>
+          <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div>
+              <h2 id="included-title" className="text-base font-semibold text-foreground">One all-in price — everything included</h2>
+              <ul className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-included-list">
+                {INCLUDED.map(({ icon: Icon, label }) => (
+                  <li key={label} className="flex items-center gap-3 py-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--t4t-surface-2))]">
+                      <Icon className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm text-foreground">{label}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 border-t border-[hsl(var(--t4t-hairline))] pt-4 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
+                Nothing is added at the counter. The number you accept is the number you pay the shop.
+              </p>
+            </div>
+            <figure
+              className="overflow-hidden rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-2"
+              data-testid="home-visual-all-in"
+            >
+              <img
+                src="/images/driver/all-in-price-bundle.webp"
+                alt="Illustration of a set of four tires bundled under one all-in price tag, with mounting, balancing, disposal and wheel icons"
+                width={1152}
+                height={864}
+                loading="lazy"
+                className="aspect-[4/3] w-full rounded-lg object-cover"
+              />
+            </figure>
+          </div>
         </div>
       </section>
 
