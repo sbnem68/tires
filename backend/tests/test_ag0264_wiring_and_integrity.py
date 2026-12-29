@@ -182,8 +182,11 @@ def test_reassigning_after_gone_resets_token_and_lets_second_shop_reply_and_see_
     new_token = lead.ask_reply_token
     assert new_token and new_token != old_token
 
+    session.refresh(lead)
     portal_b = client.get(f"/api/shop/{token_b}").json()
-    assert len(portal_b["pending_requests"]) == 1
+    assert len(portal_b["pending_requests"]) == 1, (
+        lead.status, lead.shop_alert_sent_at, lead.shop_confirmed_at, lead.shop_confirmation,
+        lead.ask_reply_token, portal_b)
     assert portal_b["pending_requests"][0]["id"] == str(lead.id)
 
     reply_state = client.get(f"/api/public/shop-reply/{new_token}").json()
@@ -352,7 +355,7 @@ def test_seo_size_page_filters_at_db_level_past_40_city_offers(session):
     shop = _make_shop(session, city_slug="ottawa")
     # Seed 45 cheaper offers of other sizes so an unfiltered 40-row city cap would drop 255/55R20.
     for idx in range(45):
-        _make_offer(session, shop, size=f"2{10 + (idx % 40)}/55R16", cents=20000 + idx)
+        _make_offer(session, shop, size=f"2{10 + idx}/55R16", cents=20000 + idx)
     _make_offer(session, shop, size="255/55R20", cents=99000)
     session.flush()
 
