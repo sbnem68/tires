@@ -282,6 +282,7 @@ def test_rescue_backups_deprioritize_full_today_shop_and_escalate_leads_next_act
         status="matched",
         shop_alert_sent_at=now - timedelta(hours=5),
         idempotency_key=uuid.uuid4().hex,
+        email="driver@example.com",
         consent_given=True,
         consent_text="I agree to be contacted about my tire request.",
         consent_at=datetime.now(timezone.utc),
