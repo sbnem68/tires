@@ -79,6 +79,15 @@ function App() {
           <Route path="/shops" element={<Navigate to="/for-shops" replace />} />
           <Route path="/partners" element={<Navigate to="/for-shops" replace />} />
           <Route path="/list-your-shop" element={<Navigate to="/for-shops" replace />} />
+          {/* The rest of the short list docs/SHOP_CONVERSION_AUDIT.md G2 names. A flyer, an ad or a
+              partner's page can guess any of these, and each one used to fall through to /:citySlug
+              and answer a shop with a city page it never asked for. */}
+          <Route path="/join" element={<Navigate to="/for-shops" replace />} />
+          <Route path="/join-us" element={<Navigate to="/for-shops" replace />} />
+          <Route path="/apply" element={<Navigate to="/for-shops" replace />} />
+          <Route path="/onboarding" element={<Navigate to="/for-shops" replace />} />
+          <Route path="/signup" element={<Navigate to="/for-shops" replace />} />
+          <Route path="/register" element={<Navigate to="/for-shops" replace />} />
           <Route path="/login" element={<Navigate to="/access" replace />} />
           <Route path="/signin" element={<Navigate to="/access" replace />} />
           <Route path="/sign-in" element={<Navigate to="/access" replace />} />
