@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| C-1 | Perplexity (bay photo angles + upload limits) | Shop conversion: hold back `AG-0269` bay-angle photo habit plus the upload throttle/cap it needs, add the driver-facing angle label the patch leaves unrendered, and log the standing "add adjacent value" expectation; branches `feat/ag0271-bay-photo-angles` and the hardening slice that follows | `feat/ag0271-bay-photo-angles` | 2026-12-29 03:43 UTC | active |
 
 ## Entries
 
