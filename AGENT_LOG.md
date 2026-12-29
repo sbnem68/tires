@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0278 shop-ops hardening | Perplexity Computer (`/root`) | the attached `ag0276-shop-ops-hardening-and-ux.patch` content minus its duplicate G2 aliases, not-found page, Part 10 rollover and log hunks: backend `audience.py`, `intake.py`, `offers.py`, `quotes.py`, `relay.py`, `routing.py` with its new test, the admin and shop frontend panels and tests it touches, `.github/workflows/tests.yml` timeouts, the G3/G4/G5 closures in `docs/SHOP_CONVERSION_AUDIT.md`, and the log documents | `fix/ag0278-shop-ops-hardening` | 2026-12-29 05:20 | held |
 
 ## Entries
 
