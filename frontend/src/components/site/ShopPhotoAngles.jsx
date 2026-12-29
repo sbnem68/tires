@@ -50,6 +50,13 @@ export function assignDefaultAngleCaptions(existingEntries, incomingFiles, expli
 }
 
 function useEntryPreviews(entries) {
+  // The caller rebuilds `entries` on every render, so depending on the array itself would create a
+  // new object URL, set state and render again, forever. The signature changes only when a file or
+  // its caption actually changes.
+  const signature = (entries || []).map((entry) => {
+    const file = entry?.file || entry;
+    return [file?.name || "", file?.size || 0, file?.lastModified || 0, entry?.caption || ""].join(":");
+  }).join("|");
   const [previews, setPreviews] = useState([]);
   useEffect(() => {
     const normalized = normalizePhotoEntries(entries);
@@ -68,7 +75,8 @@ function useEntryPreviews(entries) {
         if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(item.url);
       });
     };
-  }, [entries]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
   return previews;
 }
 

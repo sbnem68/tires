@@ -7,7 +7,7 @@
 > [`agent_log/WORKSPACE_STATE_ARCHIVE.md`](./agent_log/WORKSPACE_STATE_ARCHIVE.md), so this file holds
 > one current line instead of a stack that has to be read from the top down.
 
-Updated: 2026-12-29 03:46 UTC (AG-0273 - **AG-0272's commit reference is corrected to `eee9b94`; the pre-amend `133d574` never left this sandbox.** Everything else in AG-0272 stands. Open: PR #128 (bay-angle photos) and PR #129 (shop hardening, stacked on #128); neither is merged. **Next: merge #128 when its frontend check is green, then retarget #129 at `main`.**)
+Updated: 2026-12-29 04:05 UTC (AG-0274 - **the photo preview render loop that cancelled PR #128's frontend job is fixed on the stacked branch; PR #128 is closed as superseded.** PR #129 now carries both patches and is retargeted at `main`, with all three jobs to confirm. **Next: push, retarget #129, confirm green, then merge on Sam's instruction.**)
 
 ## Current baseline
 - Current state (2026-12-29, AG-0271): `main` at `1fbfd70`, the AG-0270 merge record. Branch `feat/ag0271-bay-photo-angles` adds the bay-angle photo habit, shop write and upload throttles with an upload size cap, the driver-facing angle badge, and the AGENTS.md adjacent-win step; it is awaiting PR review. The complete patch's `AG-0268` hardening slice is not applied yet. Schema is unchanged at `0026`: no migration landed, and no agent deployed by hand

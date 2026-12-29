@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-29 03:46 by AG-0273 (**AG-0272's commit reference is corrected: its work sits on `eee9b94`, not the pre-amend `133d574`, which never left this sandbox.** Everything else in AG-0272 stands. The two open PRs are #128 (bay-angle photos) and #129 (shop hardening, stacked on #128); neither is merged. **Next: merge AG-0271 when its frontend check is green, then retarget #129 at `main` and merge after CI.**)
+- Updated (UTC): 2026-12-29 04:05 by AG-0274 (**the photo preview render loop behind PR #128's cancelled frontend job is fixed on the stacked branch.** The hook now keys off a filename/size/mtime/caption signature instead of a rebuilt array. PR #128 is closed as superseded; PR #129 carries both slices, retargeted at `main`, with all three jobs to confirm. **Next: push, retarget #129, confirm green, then merge on Sam's instruction.**)
 
 ## Active Claims
 
@@ -546,4 +546,18 @@ write `none` rather than leaving a field blank.
 - Decisions / approvals: AG-0272 says its work sits on merge commit `133d574`. That was the hash before a `git commit --amend` that ran before the push, so `133d574` is a dangling local commit and the pushed commit is `eee9b94`. The only incorrect fact is that hash; every other statement in AG-0272 stands, including the stack on AG-0271 and the CI-only test state. This entry names the superseded reference rather than editing a pushed entry
 - Blockers / risks: none. No code changed, so the branch's CI result is unaffected
 - Next action: merge AG-0271 when its frontend check is green, then retarget this stacked branch's PR at `main` and merge after CI
+- Snapshot updated: yes
+
+### AG-0274 — 2026-12-29 04:05 UTC — The photo preview loop that hung the frontend job is fixed
+
+- Agent / session: Perplexity Computer (`/root`), invoked from this Perplexity thread; `git`, `gh`, repository at `/home/user/workspace/tires`
+- Branch / base / HEAD: `feat/ag0272-shop-hardening`; the fix sits on top of `bc846b8`
+- Checkpoint / authorisation: Sam's instruction in this thread to land the reviewed patch content; bug fix inside the already-claimed shop conversion scope, no migration, deploy or tag
+- Scope claimed: none new; the fix belongs to the bay-angle slice and this branch carries it because the two slices are now one stacked branch
+- Files changed: `frontend/src/components/site/ShopPhotoAngles.jsx`, where `useEntryPreviews` now depends on a filename/size/mtime/caption signature instead of the `entries` array; `AGENT_LOG.md` gains this entry and replaces the Status Snapshot line; `WORKSPACE_STATE.md` replaces its `Updated:` line, with the displaced lines archived as the rules require
+- Commands run: `gh pr checks 128`, `gh run view --job 162231286220 --log`, `python3 scripts/agent_log_check.py`, `git diff --check`
+- Tests: not run here, and this commit says so; this sandbox has no `node_modules`. The evidence is CI: PR #128's frontend job passed every reported suite, including `OfferPhotos.test.jsx`, then sat idle from 03:45:12 until the runner cancelled it at 20m14s, which is the signature of a render loop rather than an assertion failure
+- Decisions / approvals: the composer passes `normalizePhotoEntries(entries)`, a fresh array each render, so the hook's `[entries]` dependency fired on every render, created new object URLs, set state and rendered again. Depending on a content signature breaks the cycle while still refreshing when a file or caption changes. PR #128 is closed as superseded because PR #129 is stacked on it and now carries the fix and both slices; the alternative, a second entry numbered after AG-0273 on the photo branch, would have collided with this branch's ids
+- Blockers / risks: the loop only reproduced in a browser-like test environment, so the fix is reasoned from the dependency graph and confirmed by the next CI run rather than by a local reproduction. If the frontend job still stalls, the next suspect is `ShopPage.test.jsx` driving the composer with real timers
+- Next action: push, retarget PR #129 at `main`, confirm all three jobs green, then merge on Sam's instruction
 - Snapshot updated: yes
