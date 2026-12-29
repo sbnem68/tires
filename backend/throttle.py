@@ -78,6 +78,14 @@ PUBLIC_LIMIT = 20
 PUBLIC_WINDOW_SECONDS = 600
 public_writes = Attempts(limit=PUBLIC_LIMIT, window=PUBLIC_WINDOW_SECONDS)
 
+# Shop portal mutations and bay photo uploads get their own generous counters so normal weekly
+# price updates never stall, while a runaway script or stolen link cannot flood DB photo storage.
+SHOP_WRITE_LIMIT = 60
+SHOP_UPLOAD_LIMIT = 30
+SHOP_WINDOW_SECONDS = 600
+shop_writes = Attempts(limit=SHOP_WRITE_LIMIT, window=SHOP_WINDOW_SECONDS)
+shop_uploads = Attempts(limit=SHOP_UPLOAD_LIMIT, window=SHOP_WINDOW_SECONDS)
+
 
 def caller_key(headers, client) -> str:
     """Who to count this against.

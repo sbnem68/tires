@@ -1,3 +1,4 @@
+- Updated (UTC): 2026-12-29 02:34 by AG-0270 (**the G1 fix is on `main` as `cd70c14` (PR #126), green on all three jobs, so a converted shop has its intake link immediately and the send is one click from the conversion.** Squash-merged on Sam's instruction and the branch deleted; run `52430276663` passed `backend` (1m51s), `frontend` (56s) and `log` (5s). No code changed in this entry; it records the merge so the log matches `main`. **Next: take gaps G2-G5 in `docs/SHOP_CONVERSION_AUDIT.md` section 4 to Sam, starting with redirects for guessed shop URLs.**)
 # Status Snapshot history
 
 Every Status Snapshot line that was current at some point, newest first, exactly as it was pushed. `AGENT_LOG.md` keeps only the current one; each of these duplicates the summary of the entry it belongs to, which stays verbatim in the log. Read this only to trace how a stated fact changed over time.
