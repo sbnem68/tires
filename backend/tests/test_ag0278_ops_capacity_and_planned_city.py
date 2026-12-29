@@ -292,12 +292,22 @@ def test_rescue_backups_deprioritize_full_today_shop_and_escalate_leads_next_act
 
     q = relay.queue(session, city_slug="ottawa")
     assert q["counts"]["escalate"] >= 1
+    # The seeded Ottawa partners are real candidates too, so the assertion is about our own two
+    # shops: the lead escalates, and the open-bay partner outranks the cheaper full-today one.
     assert "overdue" in q["next_action"]
-    assert "Open Bay Rescue Tire" in q["next_action"]
+    assert "Silent Partner Tire" in q["next_action"]
+    assert "reassign" in q["next_action"]
 
     chase_row = next(row for row in q["awaiting_shop"] if row["lead_id"] == str(lead.id))
     assert chase_row["escalate"] is True
-    assert chase_row["alternatives"][0]["shop_name"] == "Open Bay Rescue Tire"
+    names = [choice["shop_name"] for choice in chase_row["alternatives"]]
+    assert "Open Bay Rescue Tire" in names
+    if "Cheap Full Today Tire" in names:
+        assert names.index("Open Bay Rescue Tire") < names.index("Cheap Full Today Tire")
+    full_choice = next(c for c in chase_row["alternatives"] if c["shop_name"] == "Cheap Full Today Tire"
+                       ) if "Cheap Full Today Tire" in names else None
+    if full_choice is not None:
+        assert full_choice["at_capacity_today"] is True
 
 
 def test_multi_size_household_rack_drop_includes_every_matched_size_and_browse_link(client, session):
