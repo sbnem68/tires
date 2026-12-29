@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session, joinedload
 
 import intake
 import routing
-from models import City, Lead, Quote, Shop, ShopOffer
+from models import City, Install, Lead, LeadEvent, Quote, Shop, ShopOffer
 
 # A shop that has not answered in this long is worth a second nudge. Short enough that the driver is
 # still deciding, long enough not to nag a counter that is serving somebody.
@@ -467,6 +467,198 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
     return out
 
 
+def _accepted_to_book(session: Session, city: Optional[City], now: datetime,
+                      include_demo: bool = False) -> list[dict]:
+    """Drivers who clicked Accept on their quote and are waiting for booking & Arrival Code release."""
+    query = (
+        select(Lead)
+        .where(
+            Lead.released_at.is_(None),
+            Lead.status.notin_(("completed", "lost")),
+        )
+        .order_by(Lead.created_at.asc())
+        .limit(MAX_ITEMS)
+    )
+    if not include_demo:
+        query = query.where(Lead.is_demo.is_(False))
+    if city is not None:
+        query = query.where(Lead.requested_city_id == city.id)
+    leads = list(session.scalars(query).all())
+    if not leads:
+        return []
+
+    cities = {c.id: c.name for c in session.scalars(select(City)).all()}
+    items: list[dict] = []
+    for lead in leads:
+        quote = session.scalar(
+            select(Quote)
+            .where(Quote.lead_id == lead.id, Quote.status == "accepted")
+            .order_by(Quote.accepted_at.desc().nullslast(), Quote.created_at.desc())
+            .limit(1)
+        )
+        if quote is None:
+            continue
+        shop = session.get(Shop, quote.shop_id) if quote.shop_id else None
+        ev = session.scalar(
+            select(LeadEvent)
+            .where(LeadEvent.lead_id == lead.id, LeadEvent.event_type == "quote_accepted")
+            .order_by(LeadEvent.created_at.desc())
+            .limit(1)
+        )
+        timing_note = (ev.notes if ev and ev.notes else None) or (
+            (ev.payload or {}).get("preferred_timing") if ev else None
+        )
+        accepted_at = _aware(quote.accepted_at) or _aware(quote.created_at)
+        items.append({
+            "lead_id": str(lead.id),
+            "quote_id": str(quote.id),
+            "reference": _reference(lead),
+            "city": cities.get(lead.requested_city_id),
+            "shop_id": str(shop.id) if shop else None,
+            "shop_name": shop.name if shop else None,
+            "tire_size": quote.tire_size or lead.tire_size_normalized or lead.tire_size,
+            "brand": quote.brand,
+            "price_all_in_cents": quote.price_all_in_cents,
+            "appointment_at": _aware(quote.appointment_at).isoformat() if quote.appointment_at else None,
+            "accepted_at": accepted_at.isoformat() if accepted_at else None,
+            "waiting_minutes": _minutes(accepted_at, now),
+            "timing_note": timing_note,
+            "why_now": "driver accepted the quote and is waiting for the shop address & Arrival Code",
+        })
+    items.sort(key=lambda item: -(item["waiting_minutes"] or 0))
+    return items
+
+
+def _phone_quotes_unsent(session: Session, city: Optional[City], now: datetime,
+                         include_demo: bool = False) -> list[dict]:
+    """Shop confirmed, but driver had no email (text/call) so auto-quote stayed as draft."""
+    query = (
+        select(Lead)
+        .where(
+            Lead.shop_confirmed_at.is_not(None),
+            Lead.released_at.is_(None),
+            Lead.status.notin_(("booked", "completed", "lost")),
+        )
+        .order_by(Lead.shop_confirmed_at.asc())
+        .limit(MAX_ITEMS)
+    )
+    if not include_demo:
+        query = query.where(Lead.is_demo.is_(False))
+    if city is not None:
+        query = query.where(Lead.requested_city_id == city.id)
+    leads = list(session.scalars(query).all())
+    if not leads:
+        return []
+
+    cities = {c.id: c.name for c in session.scalars(select(City)).all()}
+    items: list[dict] = []
+    for lead in leads:
+        quote = session.scalar(
+            select(Quote)
+            .where(Quote.lead_id == lead.id)
+            .order_by(Quote.created_at.desc())
+            .limit(1)
+        )
+        if quote is None or quote.status != "draft":
+            continue
+        shop = session.get(Shop, quote.shop_id) if quote.shop_id else None
+        confirmed_at = _aware(lead.shop_confirmed_at)
+        items.append({
+            "lead_id": str(lead.id),
+            "quote_id": str(quote.id),
+            "reference": _reference(lead),
+            "city": cities.get(lead.requested_city_id),
+            "shop_id": str(shop.id) if shop else None,
+            "shop_name": shop.name if shop else None,
+            "tire_size": quote.tire_size or lead.tire_size_normalized or lead.tire_size,
+            "price_all_in_cents": quote.price_all_in_cents,
+            "contact_method": lead.preferred_contact_method,
+            "confirmed_at": confirmed_at.isoformat() if confirmed_at else None,
+            "waiting_minutes": _minutes(confirmed_at, now),
+            "why_now": "shop confirmed, but driver has no email — send or copy quote link by text/phone",
+        })
+    items.sort(key=lambda item: -(item["waiting_minutes"] or 0))
+    return items
+
+
+def _visits_to_reconcile(session: Session, city: Optional[City], now: datetime,
+                         include_demo: bool = False) -> list[dict]:
+    """Past-due booked visits without a recorded install outcome, plus post-visit check-in flags."""
+    query = (
+        select(Lead)
+        .where(
+            Lead.released_at.is_not(None),
+            Lead.status.in_(("booked", "completed", "lost")),
+        )
+        .order_by(Lead.released_at.asc())
+        .limit(MAX_ITEMS)
+    )
+    if not include_demo:
+        query = query.where(Lead.is_demo.is_(False))
+    if city is not None:
+        query = query.where(Lead.requested_city_id == city.id)
+    leads = list(session.scalars(query).all())
+    if not leads:
+        return []
+
+    cities = {c.id: c.name for c in session.scalars(select(City)).all()}
+    installed_ids = set(
+        session.scalars(
+            select(Install.lead_id).where(Install.lead_id.in_([l.id for l in leads]))
+        ).all()
+    )
+    overdue_cutoff = now - timedelta(hours=12)
+    items: list[dict] = []
+    for lead in leads:
+        quote = session.scalar(
+            select(Quote)
+            .where(Quote.lead_id == lead.id)
+            .order_by(Quote.accepted_at.desc().nullslast(), Quote.created_at.desc())
+            .limit(1)
+        )
+        appt = _aware(quote.appointment_at) if quote and quote.appointment_at else None
+        released_at = _aware(lead.released_at)
+        ref_dt = appt or (released_at + timedelta(hours=24) if released_at else None)
+        has_install = lead.id in installed_ids
+        checkin = (lead.checkin_response or "").strip().lower()
+        discrepancy = (
+            (checkin in ("installed_as_quoted", "price_changed") and lead.status in ("booked", "lost"))
+            or checkin == "price_changed"
+        )
+        past_due_unrecorded = (
+            lead.status == "booked"
+            and not has_install
+            and ref_dt is not None
+            and ref_dt <= overdue_cutoff
+        )
+        if not (discrepancy or past_due_unrecorded):
+            continue
+        shop = session.get(Shop, lead.assigned_shop_id) if lead.assigned_shop_id else None
+        hours_overdue = int((now - ref_dt).total_seconds() // 3600) if ref_dt and ref_dt < now else 0
+        items.append({
+            "lead_id": str(lead.id),
+            "reference": _reference(lead),
+            "arrival_reference": lead.arrival_reference,
+            "city": cities.get(lead.requested_city_id),
+            "shop_id": str(shop.id) if shop else None,
+            "shop_name": shop.name if shop else None,
+            "tire_size": (quote.tire_size if quote else None) or lead.tire_size_normalized or lead.tire_size,
+            "price_all_in_cents": quote.price_all_in_cents if quote else None,
+            "appointment_at": appt.isoformat() if appt else None,
+            "hours_overdue": hours_overdue,
+            "checkin_response": checkin or None,
+            "checkin_note": lead.checkin_note,
+            "discrepancy": discrepancy,
+            "why_now": (
+                "driver check-in flagged a price change or unreported install"
+                if discrepancy
+                else f"booked visit passed {hours_overdue}h ago — record Came or No-show"
+            ),
+        })
+    items.sort(key=lambda item: (0 if item["discrepancy"] else 1, -(item["hours_overdue"] or 0)))
+    return items
+
+
 def _nudge(session: Session, city: Optional[City]) -> list[dict]:
     """Shops whose prices are about to leave the site. The other half of a weekly promise."""
     report = intake.freshness_report(session, city.slug if city is not None else None)
@@ -484,6 +676,9 @@ def queue(session: Session, city_slug: Optional[str] = None,
     if city_slug and city is None:
         raise routing.RoutingError("That city is not in the directory.", 404)
 
+    accepted_to_book = _accepted_to_book(session, city, now, include_demo=show_demo)
+    phone_quotes = _phone_quotes_unsent(session, city, now, include_demo=show_demo)
+    visits_to_reconcile = _visits_to_reconcile(session, city, now, include_demo=show_demo)
     waiting, blocked = _waiting(session, city, now, include_demo=show_demo)
     recheck = _recheck(session, city, now, include_demo=show_demo)
     gone = _gone(session, city, now, include_demo=show_demo)
@@ -496,6 +691,9 @@ def queue(session: Session, city_slug: Optional[str] = None,
     chases = [item for item in awaiting if item["chase"]]
     escalations = [item for item in chases if item.get("escalate")]
     counts = {
+        "accepted_to_book": len(accepted_to_book),
+        "phone_quotes": len(phone_quotes),
+        "visits_to_reconcile": len(visits_to_reconcile),
         "recheck": len(recheck),
         "gone": len(gone),
         "alternatives": len(alternatives),
@@ -518,10 +716,16 @@ def queue(session: Session, city_slug: Optional[str] = None,
         days = hours // 24
         return f"{days} day{'s' if days != 1 else ''}"
 
-    # A fresh check sorts first, above the chase list, because it is the only item on this screen where
-    # the driver has already been given a price and has come back to say it still matters. Everything
-    # below it is us waiting on someone else.
-    if recheck:
+    # An accepted quote waiting for its shop address & Arrival Code is the single hottest item on
+    # the board; after that, a fresh check, overdue shop chases, and phone-only draft quotes.
+    if accepted_to_book:
+        first = accepted_to_book[0]
+        waited = _human_wait(first["waiting_minutes"])
+        next_action = (
+            f"Book & release {first['reference']} at {first['shop_name'] or 'the shop'}"
+            + (f" — driver accepted {waited} ago." if waited else " — driver accepted.")
+        )
+    elif recheck:
         first = recheck[0]
         waited = _human_wait(first["waiting_minutes"])
         next_action = (f"Re-check {first['reference']}"
@@ -540,6 +744,12 @@ def queue(session: Session, city_slug: Optional[str] = None,
         waited = _human_wait(chases[0]["waiting_minutes"])
         next_action = (f"Call {chases[0]['shop_name']} about {chases[0]['reference']}: "
                        f"asked {waited or 'earlier'} ago and no answer.")
+    elif phone_quotes:
+        first = phone_quotes[0]
+        next_action = (
+            f"Send quote to {first['reference']} ({first['contact_method'] or 'phone'}-only): "
+            f"{first['shop_name'] or 'shop'} confirmed."
+        )
     elif waiting:
         first = waiting[0]
         shop = first["recommended"]["shop_name"] if first["recommended"] else None
@@ -554,6 +764,11 @@ def queue(session: Session, city_slug: Optional[str] = None,
     elif alternatives:
         first = alternatives[0]
         next_action = f"{first['shop_name'] or 'The shop'} offered a different set for {first['reference']}."
+    elif visits_to_reconcile:
+        first = visits_to_reconcile[0]
+        next_action = (
+            f"Reconcile {first['reference']} at {first['shop_name'] or 'the shop'}: {first['why_now']}."
+        )
     elif awaiting:
         next_action = "Everything asked is still fresh. Nothing to chase yet."
     elif nudge:
@@ -571,6 +786,9 @@ def queue(session: Session, city_slug: Optional[str] = None,
         "checked_at": now.isoformat(),
         "counts": counts,
         "next_action": next_action,
+        "accepted_to_book": accepted_to_book,
+        "phone_quotes": phone_quotes,
+        "visits_to_reconcile": visits_to_reconcile,
         "recheck": recheck,
         "gone": gone,
         "alternatives": alternatives,

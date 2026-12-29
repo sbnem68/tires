@@ -176,9 +176,20 @@ function orderSecondaryOffers(primary, rest) {
 // One honest reason a backup card is worth a look, drawn from data the card already carries.
 // Used condition has its own badge, so the pill never repeats it. Area comes before shop name
 // because two partners in one FSA now carry different neutral letters over the same area.
-function secondaryDifferentiator(offer, primary) {
+function fsaOf(value = "") {
+  const cleaned = String(value || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  return /^[A-Z]\d[A-Z]/.test(cleaned) ? cleaned.slice(0, 3) : "";
+}
+
+function isNearDriver(offer, driverFsa) {
+  if (!driverFsa || !offer?.partner_area) return false;
+  return String(offer.partner_area).toUpperCase().includes(driverFsa);
+}
+
+function secondaryDifferentiator(offer, primary, driverFsa = "") {
   if (!offer || !primary) return null;
   if (offer.price_all_in_cents < primary.price_all_in_cents) return "Lower price";
+  if (driverFsa && isNearDriver(offer, driverFsa) && !isNearDriver(primary, driverFsa)) return "Near you";
   if (offer.brand_tier === "well_known" && primary.brand_tier !== "well_known") return "Well-known brand";
   if (offer.partner_area && primary.partner_area && offer.partner_area !== primary.partner_area) {
     return "Different area";
@@ -204,6 +215,7 @@ export default function OffersResults({
   maxPriceCents,
   tireType,
   priority = "",
+  postalCode = "",
   shop,
   onBack,
   onChangeSize,
@@ -293,14 +305,38 @@ export default function OffersResults({
     return () => { cancelled = true; };
   }, [city, need, tireSize, condition, maxPriceCents, tireType, shop, package_, showOverBudget, showUsed, biggerNeed]);
 
-  // Honor driver priority (`known_brand` promotes well-known brands first; otherwise lowest all-in price).
+  const driverFsa = fsaOf(postalCode);
+  // Honor every driver priority truthfully from real data on the offer card (never invented scores):
+  // - known_brand: well-known tier first, then lowest price
+  // - fastest_appointment: open bay today first, then most recently confirmed, then lowest price
+  // - best_value: offers with real photos & well-known tier / lowest price balance
+  // - lowest_price / default: lowest all-in price, breaking ties by matching postal FSA
   const offers = [...(result.offers || [])].sort((a, b) => {
     if (priority === "known_brand") {
       const aKnown = a.brand_tier === "well_known" ? 0 : 1;
       const bKnown = b.brand_tier === "well_known" ? 0 : 1;
       if (aKnown !== bKnown) return aKnown - bKnown;
+    } else if (priority === "fastest_appointment") {
+      const aOpen = a.has_open_bay_today === false ? 1 : 0;
+      const bOpen = b.has_open_bay_today === false ? 1 : 0;
+      if (aOpen !== bOpen) return aOpen - bOpen;
+      const aConf = a.confirmed_at ? new Date(a.confirmed_at).getTime() : 0;
+      const bConf = b.confirmed_at ? new Date(b.confirmed_at).getTime() : 0;
+      if (aConf !== bConf) return bConf - aConf;
+    } else if (priority === "best_value") {
+      const aScore = (a.photos?.length > 0 ? 0 : 1) + (a.brand_tier === "well_known" ? 0 : 1);
+      const bScore = (b.photos?.length > 0 ? 0 : 1) + (b.brand_tier === "well_known" ? 0 : 1);
+      if (aScore !== bScore) return aScore - bScore;
     }
-    return a.price_all_in_cents - b.price_all_in_cents;
+    if (a.price_all_in_cents !== b.price_all_in_cents) {
+      return a.price_all_in_cents - b.price_all_in_cents;
+    }
+    if (driverFsa) {
+      const aNear = isNearDriver(a, driverFsa) ? 0 : 1;
+      const bNear = isNearDriver(b, driverFsa) ? 0 : 1;
+      if (aNear !== bNear) return aNear - bNear;
+    }
+    return 0;
   });
   const primaryOffer = offers[0] || null;
   const secondaryOffers = orderSecondaryOffers(primaryOffer, offers.slice(1));
@@ -314,7 +350,13 @@ export default function OffersResults({
   const cheapest = offers.length > 0 ? Math.min(...offers.map((o) => o.price_all_in_cents)) : undefined;
   const primaryBadge = priority === "known_brand" && primaryOffer?.brand_tier === "well_known"
     ? "Best brand match"
-    : "Best match";
+    : priority === "fastest_appointment" && primaryOffer?.has_open_bay_today !== false
+      ? "Fastest local match"
+      : priority === "best_value"
+        ? "Best value match"
+        : driverFsa && isNearDriver(primaryOffer, driverFsa)
+          ? "Best match · Near you"
+          : "Best match";
 
   return (
     <section aria-labelledby="wizard-results-heading" data-testid="wizard-results" className="pb-24 sm:pb-0">
@@ -500,7 +542,7 @@ export default function OffersResults({
                       offer={offer}
                       index={idx + 1}
                       showLowestBadge={false}
-                      differentiator={secondaryDifferentiator(offer, primaryOffer)}
+                      differentiator={secondaryDifferentiator(offer, primaryOffer, driverFsa)}
                       onRequest={onRequestOffer}
                       four={fourForLine(offer, fourSets)}
                     />

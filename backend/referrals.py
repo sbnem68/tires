@@ -297,9 +297,11 @@ def statement(session: Session, shop_id, week_value) -> dict:
         closing,
     ]
 
+    billing_email = (shop.payment_email or shop.email or "").strip() or None
     return {
         "shop": {"id": str(shop.id), "name": shop.name,
-                 "city": city.name if city is not None else None},
+                 "city": city.name if city is not None else None,
+                 "billing_email": billing_email},
         "week_start": week.isoformat(),
         "week_end": week_end.isoformat(),
         "installs": lines,
@@ -316,4 +318,67 @@ def statement(session: Session, shop_id, week_value) -> dict:
         "instructions_configured": instructions != NO_INSTRUCTIONS,
         "closing": closing,
         "text": "\n".join(body),
+    }
+
+
+def send_statement_email(session: Session, shop_id, week_value, actor: str = "operator") -> dict:
+    """Email a shop's weekly referral statement through the verified wire (`emails.py`)."""
+    import emails as email_rules
+
+    report = statement(session, shop_id, week_value)
+    if not report["instructions_configured"]:
+        raise ReferralError("Payment instructions are not configured yet (REFERRAL_PAYMENT_INSTRUCTIONS).", 409)
+    if report["totals"]["count"] == 0:
+        raise ReferralError("No completed referred installs in that week to bill.", 409)
+    shop = session.get(Shop, shop_id)
+    if shop is None:
+        raise ReferralError("No such shop", status_code=404)
+    target = (shop.payment_email or shop.email or "").strip()
+    if "@" not in target:
+        raise ReferralError("This shop has no billing or contact email address on file.", 422)
+    subject = f"Tires4Today weekly referral statement — week of {report['week_start']}"
+    delivery = email_rules.send(
+        session,
+        "shop_statement",
+        to=target,
+        shop=shop,
+        subject=subject,
+        body=report["text"],
+        dedupe_key=f"statement-{shop.id}-{report['week_start']}",
+    )
+    return {
+        "statement": report,
+        "delivery": delivery,
+        "sent_to": target,
+        "actor": actor,
+    }
+
+
+def mark_week_paid(session: Session, shop_id, week_value, actor: str,
+                   note: Optional[str] = None) -> dict:
+    """Mark every pending non-demo install in one shop-week as paid in a single audited action."""
+    week = statement_week(week_value)
+    shop = session.get(Shop, shop_id) if shop_id else None
+    if shop is None:
+        raise ReferralError("No such shop", status_code=404)
+    rows = list(
+        session.scalars(
+            select(Install).where(
+                Install.shop_id == shop.id,
+                Install.statement_week_start == week,
+                Install.is_demo.is_(False),
+                Install.payment_status == "pending",
+            )
+        ).all()
+    )
+    updated = 0
+    for install in rows:
+        set_payment(session, install, "paid", actor=actor, note=note or f"Marked paid with week {week.isoformat()}")
+        updated += 1
+    return {
+        "updated": updated,
+        "shop_id": str(shop.id),
+        "week_start": week.isoformat(),
+        "statement": statement(session, shop.id, week),
+        "summary": summary(session),
     }

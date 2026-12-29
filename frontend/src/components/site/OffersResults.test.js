@@ -422,3 +422,31 @@ test("under a brand priority a cheaper backup than the promoted card reads as lo
   const cheapest = c.querySelector('[data-testid="offer-diff-pill"]');
   expect(cheapest.textContent).toBe("Lower price");
 });
+
+test("AG-0281: fastest_appointment promotes shops with open bays today and labels the match honestly", async () => {
+  fetchPublicOffers.mockResolvedValue([
+    { ...setForm("set_of_4"), id: "full-1", brand: "Sailun", price_all_in_cents: 40000,
+      has_open_bay_today: false, shop_name: "Verified Partner · Ottawa (K1G)", partner_area: "Ottawa (K1G)", shop_identity_hidden: true },
+    { ...setForm("set_of_4"), id: "open-1", brand: "Kumho", price_all_in_cents: 43000,
+      has_open_bay_today: true, shop_name: "Verified Partner · Ottawa (K2K)", partner_area: "Ottawa (K2K)", shop_identity_hidden: true },
+  ]);
+
+  const c = await render({ need: "buy_4_tires", priority: "fastest_appointment", onRequestOffer: () => {} });
+  const cards = [...c.querySelectorAll('[data-testid="offer-card"]')];
+  expect(cards[0].textContent).toContain("Kumho");
+  expect(c.querySelector('[data-testid="offer-badge-lowest"]').textContent).toBe("Fastest local match");
+});
+
+test("AG-0281: matching Canadian postal FSA surfaces Near you on a same-FSA partner", async () => {
+  fetchPublicOffers.mockResolvedValue([
+    { ...setForm("set_of_4"), id: "far-1", brand: "Sailun", price_all_in_cents: 40000,
+      shop_name: "Verified Partner · Ottawa (K1G)", partner_area: "Ottawa (K1G)", shop_identity_hidden: true },
+    { ...setForm("set_of_4"), id: "near-1", brand: "Kumho", price_all_in_cents: 42000,
+      shop_name: "Verified Partner · Ottawa (K2K)", partner_area: "Ottawa (K2K)", shop_identity_hidden: true },
+  ]);
+
+  const c = await render({ need: "buy_4_tires", postalCode: "K2K 1A1", onRequestOffer: () => {} });
+  await act(async () => { c.querySelector('[data-testid="results-compare-more"]').click(); });
+  const pills = [...c.querySelectorAll('[data-testid="offer-diff-pill"]')].map((el) => el.textContent);
+  expect(pills).toContain("Near you");
+});

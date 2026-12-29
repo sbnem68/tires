@@ -13,10 +13,18 @@ const signIn = (token = "secret") =>
 jest.mock("@/lib/referralsApi", () => ({
   adminReferrals: jest.fn(),
   adminReferralStatement: jest.fn(),
+  adminSendReferralStatement: jest.fn(),
+  adminMarkReferralWeekPaid: jest.fn(),
   adminSetReferralPayment: jest.fn(),
 }));
 
-const { adminReferrals, adminReferralStatement, adminSetReferralPayment } = require("@/lib/referralsApi");
+const {
+  adminMarkReferralWeekPaid,
+  adminReferrals,
+  adminReferralStatement,
+  adminSendReferralStatement,
+  adminSetReferralPayment,
+} = require("@/lib/referralsApi");
 
 const REPORT = {
   count: 1,
@@ -167,4 +175,29 @@ test("builds the week's statement for a shop when the operator asks for it", asy
   expect(panel.textContent).toContain("Hamilton Tire");
   expect(panel.textContent).toContain("Total referral fees: $90.00");
   expect(panel.textContent).toContain("not configured yet");
+});
+
+test("AG-0281: statement supports emailing to shop, marking week paid, and CSV export button", async () => {
+  adminReferralStatement.mockResolvedValue({
+    shop: { id: "22222222-2222-2222-2222-222222222222", name: "Hamilton Tire", billing_email: "ap@ht.test" },
+    week_start: "2026-12-07",
+    week_end: "2026-12-13",
+    installs: [],
+    totals: { count: 1, fee_display: "$45.00", owed_cents: 4500, owed_display: "$45.00", paid_display: "$0.00" },
+    instructions_configured: true,
+    text: "Referral statement - Hamilton Tire",
+  });
+  adminSendReferralStatement.mockResolvedValue({ sent_to: "ap@ht.test" });
+  adminMarkReferralWeekPaid.mockResolvedValue({ updated: 1 });
+
+  await render();
+  expect(container.querySelector('[data-testid="referrals-export-csv"]')).not.toBeNull();
+  const openBtn = container.querySelector('[aria-label^="Weekly statement for Hamilton Tire"]');
+  await act(async () => { openBtn.click(); });
+
+  await act(async () => { container.querySelector('[data-testid="statement-email"]').click(); });
+  expect(adminSendReferralStatement).toHaveBeenCalledWith("secret", "22222222-2222-2222-2222-222222222222", "2026-12-07");
+
+  await act(async () => { container.querySelector('[data-testid="statement-mark-paid"]').click(); });
+  expect(adminMarkReferralWeekPaid).toHaveBeenCalledWith("secret", "22222222-2222-2222-2222-222222222222", "2026-12-07");
 });

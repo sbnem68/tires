@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/admin/AdminNav";
-import { adminReferrals, adminReferralStatement, adminSetReferralPayment } from "@/lib/referralsApi";
+import {
+  adminMarkReferralWeekPaid,
+  adminReferrals,
+  adminReferralStatement,
+  adminSendReferralStatement,
+  adminSetReferralPayment,
+} from "@/lib/referralsApi";
 import { readAdminToken } from "@/lib/adminSession";
 
 const msg = (error) => {
@@ -32,6 +38,7 @@ export default function AdminReferralsPage() {
   const [filters, setFilters] = useState({ status: "", city: "", week: "" });
   const [report, setReport] = useState(null);
   const [notice, setNotice] = useState("");
+  const [statusNote, setStatusNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [statement, setStatement] = useState(null);
 
@@ -58,10 +65,74 @@ export default function AdminReferralsPage() {
   const openStatement = (install) => {
     if (!install.shop?.id || !install.week_start) return;
     setBusy(true);
+    setStatusNote("");
     adminReferralStatement(token, install.shop.id, install.week_start)
       .then((data) => { setStatement(data); setNotice(""); })
       .catch((error) => setNotice(msg(error)))
       .finally(() => setBusy(false));
+  };
+
+  const copyStatement = async () => {
+    if (!statement?.text) return;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(statement.text);
+      setStatusNote(`Copied ${statement.shop?.name || "shop"} statement.`);
+    } catch {
+      setStatusNote("Could not copy automatically — select the text above.");
+    }
+  };
+
+  const emailStatement = () => {
+    if (!statement?.shop?.id || !statement?.week_start || typeof adminSendReferralStatement !== "function") return;
+    setBusy(true);
+    setNotice("");
+    setStatusNote("");
+    adminSendReferralStatement(token, statement.shop.id, statement.week_start)
+      .then((data) => {
+        setStatusNote(`Statement queued/sent to ${data?.sent_to || "shop"}.`);
+      })
+      .catch((error) => setNotice(msg(error)))
+      .finally(() => setBusy(false));
+  };
+
+  const markWeekPaid = () => {
+    if (!statement?.shop?.id || !statement?.week_start || typeof adminMarkReferralWeekPaid !== "function") return;
+    setBusy(true);
+    setNotice("");
+    setStatusNote("");
+    adminMarkReferralWeekPaid(token, statement.shop.id, statement.week_start)
+      .then((data) => {
+        if (data?.statement) setStatement(data.statement);
+        setStatusNote(`Marked ${data?.updated || 0} pending install(s) paid for week of ${statement.week_start}.`);
+        load();
+      })
+      .catch((error) => { setNotice(msg(error)); setBusy(false); });
+  };
+
+  const exportCsv = () => {
+    if (!installs.length || typeof window === "undefined") return;
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const header = ["Shop", "City", "Week Start", "Completed", "Package", "Tire Size", "Fee CAD", "Status"];
+    const rows = installs.map((row) => [
+      row.shop?.name || "",
+      row.city || "",
+      row.week_start || "",
+      row.completed_at || "",
+      row.package_label || "",
+      row.tire_size || "",
+      ((row.referral_fee_cents || 0) / 100).toFixed(2),
+      row.payment_status || "",
+    ]);
+    const csv = [header, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = `tires4today-referrals-${filters.week || "all"}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(href);
   };
 
   const summary = report?.summary;
@@ -71,13 +142,25 @@ export default function AdminReferralsPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6" data-testid="admin-referrals">
       <AdminNav />
-      <header>
-        <h1 className="text-2xl font-semibold">Referrals</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Every completed install creates a referral fee at the shop&rsquo;s agreed term. Mark a fee as
-          paid when the money arrives, or as disputed while it is being sorted out. Only an install
-          counts here &mdash; never a request, a quote or a booking.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Referrals</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Every completed install creates a referral fee at the shop&rsquo;s agreed term. Mark a fee as
+            paid when the money arrives, or as disputed while it is being sorted out. Only an install
+            counts here &mdash; never a request, a quote or a booking.
+          </p>
+        </div>
+        {installs.length > 0 && (
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="t4t-focus min-h-10 rounded-lg border bg-card px-3.5 text-xs font-semibold hover:border-foreground"
+            data-testid="referrals-export-csv"
+          >
+            Export CSV ({installs.length})
+          </button>
+        )}
       </header>
 
       <section aria-label="Totals" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -128,18 +211,40 @@ export default function AdminReferralsPage() {
       </div>
 
       {notice ? <p className="mt-4 text-sm text-destructive" role="alert">{notice}</p> : null}
+      {statusNote ? <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-xs font-medium" role="status" data-testid="referrals-status-note">{statusNote}</p> : null}
 
       {statement ? (
         <section aria-label="Weekly statement" data-testid="referral-statement"
                  className="mt-5 rounded-xl border p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">
               {statement.shop?.name} &middot; week of {day(statement.week_start)}
             </h2>
-            <button type="button" onClick={() => setStatement(null)}
-                    className="t4t-focus min-h-9 rounded-full border px-3 text-xs hover:border-foreground">
-              Close
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={copyStatement}
+                      className="t4t-focus min-h-9 rounded-full border px-3 text-xs font-medium hover:border-foreground"
+                      data-testid="statement-copy">
+                Copy statement
+              </button>
+              <button type="button" onClick={emailStatement}
+                      disabled={busy || !statement.instructions_configured || !statement.totals?.count}
+                      className="t4t-focus min-h-9 rounded-full border px-3 text-xs font-medium hover:border-foreground disabled:opacity-50"
+                      data-testid="statement-email">
+                Email to shop
+              </button>
+              {(statement.totals?.owed_cents || 0) > 0 && (
+                <button type="button" onClick={markWeekPaid}
+                        disabled={busy}
+                        className="t4t-btn-primary t4t-focus min-h-9 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
+                        data-testid="statement-mark-paid">
+                  Mark week paid ({statement.totals?.owed_display})
+                </button>
+              )}
+              <button type="button" onClick={() => setStatement(null)}
+                      className="t4t-focus min-h-9 rounded-full border px-3 text-xs hover:border-foreground">
+                Close
+              </button>
+            </div>
           </div>
           <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-sm">{statement.text}</pre>
           <p className="mt-2 text-xs text-muted-foreground">

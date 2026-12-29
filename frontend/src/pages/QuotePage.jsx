@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Clock, Mail, MapPin, Phone, X } from "lucide-react";
+import { CalendarPlus, CheckCircle2, Clock, ExternalLink, Mail, MapPin, Phone, RefreshCw, X } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { Seo } from "@/components/site/Seo";
 import { acceptQuote, getQuote, quoteProblem, requestRecheck, resendQuote } from "@/lib/quoteApi";
@@ -34,6 +34,61 @@ const hoursLeft = (seconds) => {
 };
 
 const money = (quote) => quote?.price_display || "";
+
+const TIMING_PREFERENCES = [
+  "Matches shop's offered window",
+  "Tomorrow morning",
+  "Tomorrow afternoon",
+  "Flexible — reach out to pick a time",
+];
+
+function mapsUrlFor(shop, city) {
+  const parts = [shop?.name, shop?.address, city, shop?.postal_code].filter(Boolean);
+  if (parts.length === 0) return "";
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parts.join(", "))}`;
+}
+
+function formatIcsStamp(date) {
+  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+function downloadAppointmentIcs(quote) {
+  if (!quote?.appointment_at || typeof window === "undefined") return;
+  const start = new Date(quote.appointment_at);
+  if (Number.isNaN(start.getTime())) return;
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const shop = quote.shop || {};
+  const location = [shop.name, shop.address, quote.city, shop.postal_code].filter(Boolean).join(", ");
+  const summary = `Tire install — ${quote.brand || ""} ${quote.tire_size || ""}`.trim();
+  const desc = [
+    quote.arrival_reference ? `Arrival Code: ${quote.arrival_reference}` : "",
+    quote.price_display ? `Confirmed all-in price: ${quote.price_display} (pay at shop)` : "",
+    shop.counter_contact_name ? `Ask for: ${shop.counter_contact_name}` : "",
+    shop.phone ? `Shop phone: ${shop.phone}` : "",
+  ].filter(Boolean).join("\\n");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Tires4Today//Arrival Pass//EN",
+    "BEGIN:VEVENT",
+    `DTSTART:${formatIcsStamp(start)}`,
+    `DTEND:${formatIcsStamp(end)}`,
+    `SUMMARY:${summary}`,
+    location ? `LOCATION:${location}` : "",
+    desc ? `DESCRIPTION:${desc}` : "",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].filter(Boolean).join("\r\n");
+  const blob = new Blob([lines], { type: "text/calendar;charset=utf-8" });
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = `tires4today-${quote.arrival_reference || "install"}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
+}
 
 /**
  * "All in" is the only claim this page makes about money, so it shows its parts. A line that is not
@@ -146,6 +201,7 @@ export default function QuotePage() {
   const [problem, setProblem] = useState("");
   const [accepting, setAccepting] = useState(false);
   const [acceptProblem, setAcceptProblem] = useState("");
+  const [timingPref, setTimingPref] = useState("");
   const [checking, setChecking] = useState(false);
   const [checkProblem, setCheckProblem] = useState("");
   const [checkAsked, setCheckAsked] = useState(false);
@@ -169,7 +225,7 @@ export default function QuotePage() {
   const accept = () => {
     setAccepting(true);
     setAcceptProblem("");
-    acceptQuote(token)
+    acceptQuote(token, timingPref)
       .then((data) => setQuote(data.quote))
       .catch((error) => {
         setAcceptProblem(quoteProblem(error));
@@ -308,7 +364,50 @@ export default function QuotePage() {
                 </p>
               )}
               {quote.released && quote.arrival_reference && (
-                <Row label="Arrival reference" value={quote.arrival_reference} testId="quote-arrival-reference" />
+                <div
+                  className="mt-4 rounded-2xl border-2 border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))]/60 p-4"
+                  data-testid="quote-arrival-pass"
+                >
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--t4t-cta))]">
+                    Show this at the counter
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2">
+                    <p
+                      className="font-heading text-2xl font-bold tracking-wider text-foreground tabular-nums"
+                      data-testid="quote-arrival-reference"
+                    >
+                      {quote.arrival_reference}
+                    </p>
+                    <p className="t4t-price text-lg font-bold text-foreground">
+                      {money(quote)} <span className="text-xs font-normal text-muted-foreground">all-in · pay at shop</span>
+                    </p>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {mapsUrlFor(shop, quote.city) && (
+                      <a
+                        href={mapsUrlFor(shop, quote.city)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="t4t-btn-secondary t4t-focus inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs font-semibold"
+                        data-testid="quote-directions-link"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        Get directions
+                      </a>
+                    )}
+                    {quote.appointment_at && (
+                      <button
+                        type="button"
+                        onClick={() => downloadAppointmentIcs(quote)}
+                        className="t4t-btn-secondary t4t-focus inline-flex min-h-[40px] items-center gap-1.5 px-3 text-xs font-semibold"
+                        data-testid="quote-calendar-download"
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Add to calendar
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
               {!quote.released && (
                 <>
@@ -375,6 +474,17 @@ export default function QuotePage() {
                     ? "Bring your vehicle at the time above and share your Arrival Code at the counter. Need to reschedule? Call the shop directly. Nothing has been charged."
                     : "We have your acceptance and the desk is booking your visit. As soon as we book it, the address, the phone and your arrival reference arrive by email and appear here. Nothing has been charged."}
                 </p>
+                {!quote.released && (
+                  <button
+                    type="button"
+                    onClick={load}
+                    className="t4t-btn-secondary t4t-focus mt-3 inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs font-semibold"
+                    data-testid="quote-refresh-status"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Check booking status
+                  </button>
+                )}
               </div>
             ) : quote.can_accept ? (
               <div className="mt-4 rounded-2xl border bg-card p-6">
@@ -384,6 +494,31 @@ export default function QuotePage() {
                     `This price holds until ${when(quote.expires_at)}${hoursLeft(quote.expires_in_seconds) ? ` — ${hoursLeft(quote.expires_in_seconds)}` : ""}`
                   )}
                 </p>
+                <div className="mt-4" data-testid="quote-timing-prefs">
+                  <p className="text-xs font-semibold text-foreground">
+                    Preferred install timing <span className="font-normal text-muted-foreground">(optional)</span>
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {TIMING_PREFERENCES.map((option) => {
+                      const active = timingPref === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          onClick={() => setTimingPref(active ? "" : option)}
+                          aria-pressed={active}
+                          className={`t4t-focus rounded-full border px-3 py-1.5 text-xs transition ${
+                            active
+                              ? "border-[hsl(var(--t4t-cta))] bg-[hsl(var(--t4t-wash-1))] font-semibold text-[hsl(var(--t4t-cta))]"
+                              : "bg-background text-muted-foreground hover:bg-muted"
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={accept}

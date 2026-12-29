@@ -20,7 +20,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
@@ -86,29 +86,40 @@ def _now() -> datetime:
 
 # --------------------------------------------------------------- when it could realistically happen
 
-def earliest_realistic(now: Optional[datetime] = None) -> datetime:
+def _driver_tz(tz_name: Optional[str] = None):
+    if not tz_name:
+        return DRIVER_TZ
+    try:
+        return ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        return DRIVER_TZ
+
+
+def earliest_realistic(now: Optional[datetime] = None, tz_name: Optional[str] = None) -> datetime:
     """The soonest a partner shop could plausibly have the tires and fit them.
 
     Notice is counted in real hours, then pushed forward to the next weekday: a request made on a
     Friday afternoon lands on Monday morning, not on a Saturday night. Nothing is refused by this
     - the shop can still name any time it likes - so the answer is a sentence, not a gate.
     """
-    local = (now or _now()).astimezone(DRIVER_TZ) + timedelta(hours=MIN_NOTICE_HOURS)
+    zone = _driver_tz(tz_name)
+    local = (now or _now()).astimezone(zone) + timedelta(hours=MIN_NOTICE_HOURS)
     while local.weekday() >= 5:
         local = (local + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
     return local
 
 
-def earliest_label(at: datetime) -> str:
+def earliest_label(at: datetime, tz_name: Optional[str] = None) -> str:
     """A date a driver reads at a glance: "Thursday, December 10"."""
-    local = at.astimezone(DRIVER_TZ) if at.tzinfo else at
+    zone = _driver_tz(tz_name)
+    local = at.astimezone(zone) if at.tzinfo else at
     return f"{local:%A, %B} {local.day}"
 
 
-def notice_line(now: Optional[datetime] = None) -> str:
+def notice_line(now: Optional[datetime] = None, tz_name: Optional[str] = None) -> str:
     """The one sentence both driver screens say, so the copy can never drift between them."""
     return ("Most shops need about a day's notice, so the earliest this can usually be fitted is "
-            f"{earliest_label(earliest_realistic(now))}.")
+            f"{earliest_label(earliest_realistic(now, tz_name=tz_name), tz_name=tz_name)}.")
 
 
 def _active_offers(session: Session, lead: Lead, package: str) -> list[ShopOffer]:

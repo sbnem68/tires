@@ -88,6 +88,9 @@ def test_every_api_route_is_read_only():
                             # and writes the event naming who did it - it creates no install, changes
                             # no fee and touches no driver detail.
                             "/api/admin/installs/{install_id}/payment",
+                            # AG-0281: weekly referral statement email & bulk week-paid reconciliation.
+                            "/api/admin/referrals/statement/send",
+                            "/api/admin/referrals/statement/paid",
                             # Checkpoint 8: the driver accepting their own quote. The token is the
                             # only credential, and the route can only move one sent quote to
                             # accepted - it books nothing and touches no other row.

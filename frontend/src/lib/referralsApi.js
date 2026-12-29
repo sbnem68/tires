@@ -25,3 +25,14 @@ export const adminSetReferralPayment = (token, installId, status, note = "") =>
 export const adminReferralStatement = (token, shopId, week) =>
   axios.get(`${API}/admin/referrals/statement`, { ...admin(token), params: { shop_id: shopId, week } })
     .then((r) => r.data);
+
+export const adminSendReferralStatement = (token, shopId, week) =>
+  axios.post(`${API}/admin/referrals/statement/send`, { shop_id: shopId, week }, admin(token))
+    .then((r) => r.data);
+
+export const adminMarkReferralWeekPaid = (token, shopId, week, note = "") =>
+  axios.post(
+    `${API}/admin/referrals/statement/paid`,
+    { shop_id: shopId, week, ...(note ? { note } : {}) },
+    admin(token),
+  ).then((r) => r.data);

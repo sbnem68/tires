@@ -14,7 +14,13 @@ export const getQuote = (token) => axios.get(url(token)).then((response) => resp
  * The driver accepting. Idempotent on the server, so a double tap is not an error.
  * This books nothing and takes no payment: it tells us the driver intends to come.
  */
-export const acceptQuote = (token) => axios.post(`${url(token)}/accept`).then((response) => response.data);
+export const acceptQuote = (token, timingNote = "") => {
+  const clean = typeof timingNote === "string" ? timingNote.trim() : "";
+  return (clean
+    ? axios.post(`${url(token)}/accept`, { timing_note: clean })
+    : axios.post(`${url(token)}/accept`)
+  ).then((response) => response.data);
+};
 
 /**
  * The driver asking us to confirm an aged price again (AG-0039). One tap, one stamp, and the desk is

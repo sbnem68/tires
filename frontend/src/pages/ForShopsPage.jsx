@@ -132,43 +132,63 @@ export default function ForShopsPage() {
       />
 
       <section className="t4t-container pt-5 sm:pt-10" data-testid="for-shops-page">
-        <div className="rounded-[20px] border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-4 py-7 sm:px-10 sm:py-14 lg:px-14">
-          <div className="max-w-3xl">
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-3 py-1 text-xs font-semibold text-[hsl(var(--t4t-slate))]">
-              <Smartphone className="h-3.5 w-3.5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-              Built to run from a shop phone &middot; No app or password
-            </p>
-            <h1 className="mt-4 text-balance text-[1.85rem] font-bold leading-[1.08] tracking-[-0.03em] sm:text-5xl" data-testid="for-shops-heading">
-              Move the pairs and sets already sitting on your racks
-            </h1>
-            <p className="mt-4 text-pretty text-base leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg">
-              Every shop takes in good pairs and sets and waits for the right driver to call. Tires4Today
-              puts them in front of local drivers already looking for that exact size — in any city,
-              managed in 30 seconds from any phone at the counter, with zero re-posting and zero monthly fees.
-            </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <a href="#shop-apply-form" className="t4t-btn-primary t4t-focus min-h-12 w-full sm:w-auto" data-testid="for-shops-jump-form">
-                Request your shop link (60 sec)
-                <ArrowRight className="h-5 w-5" aria-hidden="true" />
-              </a>
-              <Link to="/access?mode=shop" className="t4t-btn-secondary t4t-focus min-h-12 w-full sm:w-auto" data-testid="for-shops-existing-signin">
-                Already a partner? Shop sign-in
-              </Link>
+        <div className="rounded-[20px] border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] px-4 py-7 sm:px-10 sm:py-12 lg:px-12">
+          <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+            <div className="lg:col-span-7">
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--t4t-hairline))] bg-card px-3 py-1 text-xs font-semibold text-[hsl(var(--t4t-slate))]">
+                <Smartphone className="h-3.5 w-3.5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                Built to run from a shop phone &middot; No app or password
+              </p>
+              <h1 className="mt-4 text-balance text-[1.85rem] font-bold leading-[1.08] tracking-[-0.03em] sm:text-5xl" data-testid="for-shops-heading">
+                Move the pairs and sets already sitting on your racks
+              </h1>
+              <p className="mt-4 text-pretty text-base leading-relaxed text-[hsl(var(--t4t-slate))] sm:text-lg">
+                Every shop takes in good pairs and sets and waits for the right driver to call. Tires4Today
+                puts them in front of local drivers already looking for that exact size — in any city,
+                managed in 30 seconds from any phone at the counter, with zero re-posting and zero monthly fees.
+              </p>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <a href="#shop-apply-form" className="t4t-btn-primary t4t-focus min-h-12 w-full sm:w-auto" data-testid="for-shops-jump-form">
+                  Request your shop link (60 sec)
+                  <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                </a>
+                <Link to="/access?mode=shop" className="t4t-btn-secondary t4t-focus min-h-12 w-full sm:w-auto" data-testid="for-shops-existing-signin">
+                  Already a partner? Shop sign-in
+                </Link>
+              </div>
+              <ul className="mt-5 grid grid-cols-1 gap-2 text-sm text-[hsl(var(--t4t-slate))] sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2">
+                <li className="inline-flex items-center gap-2">
+                  <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                  $0 listing fee &middot; $0 monthly fee
+                </li>
+                <li className="inline-flex items-center gap-2">
+                  <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                  Pay only when a driver shows up &amp; installs
+                </li>
+                <li className="inline-flex items-center gap-2">
+                  <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+                  Open to independent shops in any location
+                </li>
+              </ul>
             </div>
-            <ul className="mt-5 grid grid-cols-1 gap-2 text-sm text-[hsl(var(--t4t-slate))] sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2">
-              <li className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                $0 listing fee &middot; $0 monthly fee
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                Pay only when a driver shows up &amp; installs
-              </li>
-              <li className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                Open to independent shops in any location
-              </li>
-            </ul>
+
+            <figure
+              className="overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-2.5 shadow-[var(--t4t-shadow-card)] lg:col-span-5"
+              data-testid="for-shops-visual-bay"
+            >
+              <img
+                src="/images/for-shops/shop-desk-bay-lift.webp"
+                alt="Illustration of a tire shop counter computer showing a confirmed tire booking alongside an open service bay with a car raised on a lift ready for installation"
+                width={1152}
+                height={864}
+                loading="eager"
+                className="aspect-[4/3] w-full rounded-xl object-cover"
+              />
+              <figcaption className="px-2 pb-1 pt-2.5 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+                <strong className="font-semibold text-foreground">Confirmed at your counter first.</strong>{" "}
+                We verify the tires and all-in price with your team before anyone drives over — so every car pulling onto your lift is already a sold job.
+              </figcaption>
+            </figure>
           </div>
         </div>
       </section>
@@ -203,6 +223,24 @@ export default function ForShopsPage() {
       <section className="t4t-container pt-10 sm:pt-14" aria-labelledby="shop-deal-title">
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="order-2 space-y-4 lg:order-1 lg:col-span-5">
+            <figure
+              className="overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-2.5 shadow-[var(--t4t-shadow-card)]"
+              data-testid="for-shops-visual-arrival"
+            >
+              <img
+                src="/images/for-shops/driver-phone-arrival-ref.webp"
+                alt="Illustration of a smiling driver at a tire shop counter showing a smartphone with a verified Arrival Code reference for pickup and installation"
+                width={1152}
+                height={864}
+                loading="lazy"
+                className="aspect-[4/3] w-full rounded-xl object-cover"
+              />
+              <figcaption className="px-2 pb-1 pt-2.5 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+                <strong className="font-semibold text-foreground">Clean counter handoff with zero guesswork.</strong>{" "}
+                Every driver arrives with a verified Arrival Code and agreed all-in price on their phone. You install, they pay you directly — no POS integration or coupons.
+              </figcaption>
+            </figure>
+
             <div className="rounded-2xl border border-[hsl(var(--t4t-cta))]/30 bg-[hsl(var(--t4t-wash-1))] p-5 sm:p-6" data-testid="for-shops-delegate-card">
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />

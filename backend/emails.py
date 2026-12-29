@@ -146,6 +146,16 @@ KINDS: dict[str, dict] = {
         "label": "Outreach pitch to prospective shop",
         "about": "Honest local-demand outreach sent from the prospect call list.",
     },
+    "admin_quote_accepted": {
+        "audience": "admin",
+        "label": "Driver accepted a quote",
+        "about": "Sent to the desk immediately when a driver accepts a quote on /q/{token} so booking and Arrival Code release happen fast.",
+    },
+    "shop_statement": {
+        "audience": "shop",
+        "label": "Weekly referral statement",
+        "about": "Sent from /admin/referrals with the shop's completed referred installs and payment instructions.",
+    },
 }
 
 

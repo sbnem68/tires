@@ -266,3 +266,35 @@ test("shows bay-load badges on recommended shops and backup partners on alternat
   expect(alts.textContent).toContain("Bayfront Tire and Auto");
   expect(alts.textContent).toContain("Full today (4/4)");
 });
+
+test("AG-0281: surfaces accepted quotes to book, phone-only draft quotes, and visits to reconcile", async () => {
+  adminDesk.mockResolvedValue({
+    ...DAY,
+    accepted_to_book: [
+      {
+        lead_id: "lead-acc", reference: "T4T-9100", city: "Hamilton", shop_name: "Bayfront Tire",
+        tire_size: "225/65R17", price_all_in_cents: 54000, waiting_minutes: 12,
+        timing_note: "Tomorrow morning",
+      },
+    ],
+    phone_quotes: [
+      {
+        lead_id: "lead-ph", reference: "T4T-9101", city: "Hamilton", shop_name: "Delta Tire",
+        tire_size: "205/55R16", price_all_in_cents: 48000, contact_method: "text", waiting_minutes: 30,
+      },
+    ],
+    visits_to_reconcile: [
+      {
+        lead_id: "lead-vis", reference: "T4T-9102", arrival_reference: "T4T-4829",
+        shop_name: "Bayfront Tire", tire_size: "225/65R17", discrepancy: true,
+        why_now: "driver check-in flagged a price change or unreported install",
+        checkin_note: "Added $40 at counter",
+      },
+    ],
+  });
+  await render();
+  await open();
+  expect(container.querySelector('[data-testid="desk-accepted-book"]').textContent).toContain("Tomorrow morning");
+  expect(container.querySelector('[data-testid="desk-phone-quotes"]').textContent).toContain("Prefers text");
+  expect(container.querySelector('[data-testid="desk-visits-reconcile"]').textContent).toContain("T4T-4829");
+});

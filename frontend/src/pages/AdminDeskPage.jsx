@@ -318,6 +318,10 @@ export default function AdminDeskPage() {
 
   const counts = day?.counts || {};
   const pendingApps = briefing?.pending_shop_applications || [];
+  const pendingDraftOffers = briefing?.counts?.pending_draft_offers || 0;
+  const acceptedToBook = day?.accepted_to_book || [];
+  const phoneQuotes = day?.phone_quotes || [];
+  const visitsToReconcile = day?.visits_to_reconcile || [];
   const emailHealth = briefing?.email_transport;
   const autoEligible = (briefing?.action_items || []).filter((item) => item.automation_eligible).length;
   const humanItems = (briefing?.action_items || []).filter((item) => !item.automation_eligible).length;
@@ -440,6 +444,15 @@ export default function AdminDeskPage() {
               {pendingApps.length} new shop {pendingApps.length === 1 ? "application" : "applications"}
             </Link>
           )}
+          {pendingDraftOffers > 0 && (
+            <Link
+              to="/admin/offers?status=draft"
+              className="rounded-full border border-amber-400/60 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-950"
+              data-testid="desk-draft-offers-pill"
+            >
+              {pendingDraftOffers} draft {pendingDraftOffers === 1 ? "price" : "prices"} waiting
+            </Link>
+          )}
           {briefing.missed_demand_top && (
             <Link
               to="/admin/missed-demand"
@@ -520,6 +533,114 @@ export default function AdminDeskPage() {
               />
             </div>
           </div>
+
+          {(acceptedToBook.length > 0 || phoneQuotes.length > 0 || visitsToReconcile.length > 0) && (
+            <div className="mt-4 space-y-3" data-testid="desk-revenue-alerts">
+              {acceptedToBook.length > 0 && (
+                <Section
+                  title="Accepted quotes — book & release now"
+                  testId="desk-accepted-book"
+                  badge={`${acceptedToBook.length} ready to book`}
+                  note="Driver accepted the confirmed price and is waiting for the shop name, street address, and Arrival Code."
+                >
+                  <div className="space-y-2">
+                    {acceptedToBook.map((item) => (
+                      <div
+                        key={item.lead_id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/60 bg-emerald-50/40 p-3 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-foreground">
+                            {item.reference} · {item.shop_name || "Assigned shop"} · {item.tire_size} · {money(item.price_all_in_cents)} all-in
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.city ? `${item.city} · ` : ""}Accepted {clock(item.waiting_minutes)} ago
+                            {item.timing_note ? ` · Driver timing: “${item.timing_note}”` : ""}
+                          </p>
+                        </div>
+                        <Link
+                          to={`/admin/leads?lead=${item.lead_id}`}
+                          className="t4t-btn-primary t4t-focus min-h-9 px-3.5 text-xs font-semibold"
+                        >
+                          Book &amp; send Arrival Code
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              )}
+
+              {phoneQuotes.length > 0 && (
+                <Section
+                  title="Confirmed — needs phone or text quote"
+                  testId="desk-phone-quotes"
+                  badge={`${phoneQuotes.length} no email`}
+                  note="The shop confirmed, but the driver chose text or call with no email address on file. Open the lead to copy the quote link."
+                >
+                  <div className="space-y-2">
+                    {phoneQuotes.map((item) => (
+                      <div
+                        key={item.lead_id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-amber-50/40 p-3 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-foreground">
+                            {item.reference} · {item.shop_name || "Assigned shop"} · {item.tire_size} · {money(item.price_all_in_cents)} all-in
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.city ? `${item.city} · ` : ""}Prefers {item.contact_method || "phone"} · Confirmed {clock(item.waiting_minutes)} ago
+                          </p>
+                        </div>
+                        <Link
+                          to={`/admin/leads?lead=${item.lead_id}`}
+                          className="t4t-btn-secondary t4t-focus min-h-9 px-3.5 text-xs font-semibold"
+                        >
+                          Open &amp; copy quote link
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              )}
+
+              {visitsToReconcile.length > 0 && (
+                <Section
+                  title="Visits to reconcile & check-in flags"
+                  testId="desk-visits-reconcile"
+                  badge={`${visitsToReconcile.length} to close`}
+                  note="Booked visits past appointment time without a recorded install outcome, plus any post-visit driver check-in discrepancies."
+                >
+                  <div className="space-y-2">
+                    {visitsToReconcile.map((item) => (
+                      <div
+                        key={item.lead_id}
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm ${
+                          item.discrepancy ? "border-destructive/50 bg-destructive/5" : "bg-background"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-foreground">
+                            {item.arrival_reference || item.reference} · {item.shop_name || "Shop"} · {item.tire_size}
+                            {item.discrepancy ? " · Check-in flag" : ""}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.why_now}
+                            {item.checkin_note ? ` — “${item.checkin_note}”` : ""}
+                          </p>
+                        </div>
+                        <Link
+                          to={`/admin/leads?lead=${item.lead_id}`}
+                          className="t4t-btn-secondary t4t-focus min-h-9 px-3.5 text-xs font-semibold"
+                        >
+                          Record visit outcome
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              )}
+            </div>
+          )}
 
           {/* 2-column command center: Driver revenue actions on left, Shop value & Autopilot on right */}
           <div className="mt-5 grid gap-4 lg:grid-cols-[1.35fr_1fr] lg:items-start">

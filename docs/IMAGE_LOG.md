@@ -102,7 +102,8 @@ Reviewed 2026-12-26 (AG-0191).
 | `docs/recovery-screenshots` | KEEP (evidence screenshots) | 8 | [log](recovery-screenshots/IMAGE_LOG.md) |
 | `frontend` | NO IMAGE FILES | 0 | this file |
 | `frontend/plugins/health-check` | NO IMAGE FILES | 0 | this file |
-| `frontend/public` | REAL PHOTOS under `examples/` | 0 | this file |
+| `frontend/public` | REAL PHOTOS under `examples/` and shop lander illustrations under `images/for-shops/` | 0 | this file |
+| `frontend/public/images/for-shops` | EDITORIAL ILLUSTRATIONS (`/for-shops`, approved by Sam) | 2 | [log](../frontend/public/images/for-shops/IMAGE_LOG.md) |
 | `frontend/public/examples/205-55r16-bridgestone` | REAL PHOTOS, LANDING EXAMPLES | 18 | [log](../frontend/public/examples/205-55r16-bridgestone/IMAGE_LOG.md) |
 | `frontend/public/examples/jan17-225-55r17` | REAL PHOTOS, LANDING EXAMPLES | 6 | [log](../frontend/public/examples/jan17-225-55r17/IMAGE_LOG.md) |
 | `frontend/public/examples/205-55r16-bridgestone-techno` | REAL PHOTOS, LANDING EXAMPLES | 12 | [log](../frontend/public/examples/205-55r16-bridgestone-techno/IMAGE_LOG.md) |
