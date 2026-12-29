@@ -838,6 +838,14 @@ test("23. Requesting one offer opens the request step with that offer frozen in"
   expect(container.querySelector('[data-testid="wizard-progress-label"]').textContent).toBe("Step 6 of 6");
   expect(container.querySelector('[data-testid="contact-step"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="request-summary-offer"]').textContent).toContain("$570 all-in");
+  const nextSteps = container.querySelector('[data-testid="after-submit-mobile"]');
+  const recap = container.querySelector('[data-testid="request-submit-recap"]');
+  const submit = container.querySelector('[data-testid="submit-request"]');
+  expect(nextSteps.textContent).toContain("Nothing is booked until you approve");
+  expect(recap.textContent).toContain("$570 all-in, subject to confirmation");
+  expect(recap.textContent).toContain("4 tires");
+  expect(nextSteps.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(recap.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(readWizardProgress().step).toBe(5);
   expect(JSON.stringify(window.localStorage)).not.toMatch(/first_name|contact|selectedOffer/i);
 });
@@ -874,6 +882,7 @@ test("24. The request step asks for nothing until requested and refuses an incom
   await click('[data-testid="results-request-options"]');
 
   expect(container.querySelector('[data-testid="request-summary-open"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="request-submit-recap"]')).toBeNull();
   const submit = container.querySelector('[data-testid="submit-request"]');
   expect(submit.disabled).toBe(true);
   // No error is thrown at the driver before they type.
@@ -1049,6 +1058,15 @@ test("Step 3 makes clear the driver must type the size in the box to continue, e
   expect(entry).not.toBeNull();
   expect(container.querySelector('[data-testid="size-ready-badge"]').textContent).toContain("Required to continue");
   expect(container.querySelector('[data-testid="size-still-required"]').textContent).toContain("Type your size here to see local prices");
+
+  // The guidance the input points at has to exist, or a screen reader is told nothing.
+  const sizeInput = container.querySelector("#wizard-tire-size");
+  const describedBy = (sizeInput.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+  expect(describedBy.length).toBeGreaterThan(0);
+  describedBy.forEach((id) => {
+    expect(container.querySelector(`#${id}`)).not.toBeNull();
+  });
+  expect(container.querySelector("#size-still-required").textContent).toContain("Type your size here to see local prices");
 
   // Pressing the jump control in the finder focuses the required input directly.
   await click('[data-testid="tire-size-lookup-jump"]');

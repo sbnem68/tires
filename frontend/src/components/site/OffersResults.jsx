@@ -134,6 +134,11 @@ function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differen
               : ` · Verified price · Installed in ${offer.city_name}`}
           </span>
         </p>
+        {offer.partner_area && !String(offer.shop_name || "").toLowerCase().includes(String(offer.partner_area).toLowerCase()) && (
+          <p className="text-[13px] text-[hsl(var(--t4t-slate))]" data-testid="offer-area">
+            Area: {offer.partner_area}
+          </p>
+        )}
         {freshness && (
           <p className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[hsl(var(--t4t-cta))]" data-testid="offer-freshness">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />

@@ -75,7 +75,7 @@ export default function TireSizeLookup({ onJumpToInput } = {}) {
       >
         <p className="flex items-center gap-2 text-xs font-semibold text-foreground text-pretty">
           <ArrowDown className="h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-          Got your size? Type it in the box below to continue.
+          Got your size? Type it in the box below to continue. Check it against your tire sidewall.
         </p>
         {onJumpToInput && (
           <button

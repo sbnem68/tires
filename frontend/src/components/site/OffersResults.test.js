@@ -89,6 +89,24 @@ test("every card shows the installation city and the shop link param is forwarde
   expect(c.querySelector('[data-testid="offer-city"]').textContent).toContain("Installed in Ottawa");
 });
 
+test("shows a known partner area without repeating one already in the shop label", async () => {
+  fetchPublicOffers.mockResolvedValue([{ ...setForm("set_of_4"), partner_area: "Ottawa · Kanata (K2K)" }]);
+  const c = await render({ need: "buy_4_tires" });
+  expect(c.querySelector('[data-testid="offer-area"]').textContent).toContain("Ottawa · Kanata (K2K)");
+});
+
+test("does not repeat or invent a partner area", async () => {
+  fetchPublicOffers.mockResolvedValue([{ ...setForm("set_of_4"), shop_name: "Verified Partner · Ottawa (K1G)", partner_area: "Ottawa (K1G)", shop_identity_hidden: true }]);
+  const c = await render({ need: "buy_4_tires" });
+  expect(c.querySelector('[data-testid="offer-area"]')).toBeNull();
+});
+
+test("does not invent an area when none is provided", async () => {
+  fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
+  const c = await render({ need: "buy_4_tires" });
+  expect(c.querySelector('[data-testid="offer-area"]')).toBeNull();
+});
+
 test("display-only: no request button, no server write, no appointment promise", async () => {
   fetchPublicOffers.mockResolvedValue([setForm("pair")]);
   const c = await render({ need: "buy_2_tires" });

@@ -125,7 +125,9 @@ and the only fix would be rewording a factual all-in definition, so it is kept o
 
 Contact method first, then only the field that method needs emphasised (the other is marked optional,
 never hidden, because the test harness fills both). The receipt names the frozen offer and its all-in
-price. "What happens next" sits beside the form on desktop and below the button on phones. The desk
+price. "What happens next" sits beside the form on desktop and above the submit button on phones, immediately
+before the selected-offer recap; that recap is phones-only, repeating only the actual tire count, size and
+all-in price where the summary card can be a scroll away, with confirmation still required. The desk
 promise (`DESK_PROMISE`) is stated once, in the header, and must never promise stock, a booking or an
 appointment.
 
