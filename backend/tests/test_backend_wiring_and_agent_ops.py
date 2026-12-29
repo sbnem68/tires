@@ -423,7 +423,7 @@ def test_admin_shop_contact_edit_offers_freshness_and_relay_human_wait(client, s
     session.flush()
     q_chase = client.get("/api/admin/relay/queue?city=ottawa", headers=ADMIN)
     assert q_chase.status_code == 200, q_chase.text
-    assert "16 days ago" in q_chase.json()["next_action"]
+    assert "16 days overdue" in q_chase.json()["next_action"]
 
 
 def test_shop_view_shows_zero_pii_upcoming_visits_and_honest_needs_setup(client, session):

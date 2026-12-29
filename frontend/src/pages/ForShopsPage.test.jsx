@@ -206,5 +206,5 @@ test("G5: hero jump CTA targets the application form and confirmation keeps refe
   const success = container.querySelector('[data-testid="shop-apply-success"]');
   expect(success).not.toBeNull();
   expect(container.querySelector('[data-testid="shop-apply-ref"]').textContent).toContain("22222222");
-  expect(success.textContent).toMatch(/next|private shop link/i);
+  expect(success.textContent).toMatch(/private onboarding link/i);
 });

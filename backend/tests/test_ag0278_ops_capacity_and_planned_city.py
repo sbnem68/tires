@@ -139,6 +139,7 @@ def _book_visit(session: Session, city: City, shop: Shop, offer: ShopOffer, appt
         shop_confirmation={"outcome": "confirmed", "price_all_in_cents": offer.price_all_in_cents},
         released_at=datetime.now(timezone.utc),
         arrival_reference=f"T4T-{uuid.uuid4().hex[:6].upper()}",
+        idempotency_key=uuid.uuid4().hex,
         email="driver@example.com",
     )
     session.add(lead)
@@ -277,6 +278,7 @@ def test_rescue_backups_deprioritize_full_today_shop_and_escalate_leads_next_act
         tire_size=SIZE_A,
         status="matched",
         shop_alert_sent_at=now - timedelta(hours=5),
+        idempotency_key=uuid.uuid4().hex,
     )
     session.add(lead)
     session.flush()
@@ -294,8 +296,12 @@ def test_rescue_backups_deprioritize_full_today_shop_and_escalate_leads_next_act
 def test_multi_size_household_rack_drop_includes_every_matched_size_and_browse_link(client, session):
     """A two-vehicle household matching two sizes gets both sizes in the subject and per-size browse links."""
     city = session.query(City).filter_by(slug="ottawa").one()
+    now = datetime.now(timezone.utc)
     city.public_listing_enabled = True
     city.launch_status = "live"
+    city.launch_approved_by = "operator"
+    city.launch_approved_at = now
+    city.launched_at = now
     shop = _make_shop(session, city, "Two-Car Rack Tire", capacity=4)
     o1 = _make_offer(session, shop, size=SIZE_A, price_cents=58000, brand="Toyo")
     o2 = _make_offer(session, shop, size=SIZE_B, price_cents=69000, brand="Michelin")
