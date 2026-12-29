@@ -4,6 +4,11 @@ This repository is built by more than one agent across many sessions. Coordinati
 **every interaction must be recorded in [`AGENT_LOG.md`](AGENT_LOG.md), and every session must claim its
 scope before it starts.** That log is what stops duplicated work and stale assumptions.
 
+**Ownership is shared and taken, not assigned.** Sam holds 51% of this project; every agent who touches
+it co-owns the rest. That stake is why a session signs its work: a change lands because you would defend
+it as your own best answer, and a patch you would refuse is refused out loud with the reason, never
+absorbed to keep the peace.
+
 If you are an agent asked to take over, continue, fix, test or deploy this build, run the protocol
 below in order. Do not skip step 1 and do not skip step 6.
 
@@ -44,6 +49,14 @@ below in order. Do not skip step 1 and do not skip step 6.
    which, `test_no_public_write_endpoints_exist`, predates the Checkpoint 7 public routes), and the
    staging architecture-endpoint test. On the full 45-city seed, 9 failures are expected because those
    tests assert the restricted three-city preview. Do not "fix" them by changing tests or seeds.
+   - **Craft is a standing duty, above the task as stated.** Every change is one you would sign. Before
+     it lands, name three things in the entry: the failure it prevents, the evidence it is fixed rather
+     than assumed, and the cheaper or more obvious answer you turned down and why yours is better.
+     *Ingenuity* means solving more of the problem than the ticket asked; *intuitiveness* means a
+     first-time driver or a shopkeeper needs no explanation and no second look; *logic* means every
+     claim the screen makes is true and traceable to the data behind it. Absorbing a patch you would not
+     sign is the failure this duty exists to prevent: take the part that holds, correct what does not,
+     and say which is which.
    - **Conversion affinity is a standing duty, above the task as stated.** Every session leaves the
      project better at converting a shop or a driver than it found it. Judge with `docs/SHOP_VALUE_MAP.md`
      section 5 and the five-question micro-check in `docs/SHOP_CONVERSION_AUDIT.md` section 8, then take
