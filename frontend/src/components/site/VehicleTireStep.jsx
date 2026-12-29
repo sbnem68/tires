@@ -305,6 +305,16 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
               <p id="wizard-size-help" className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 Look for a size like 205/55R16 on the sidewall. To check the recommended size, see the label inside the driver’s door or your owner’s manual.
               </p>
+              <figure className="mb-1 mt-3 overflow-hidden rounded-lg border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-1.5" data-testid="size-help-visual">
+                <img
+                  src="/images/driver/tire-sidewall-size-guide.webp"
+                  alt="Illustration of a tire sidewall with the size 205/55R16 circled, and an open car door showing the door jamb label"
+                  width={1152}
+                  height={864}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full rounded-md object-cover"
+                />
+              </figure>
             </details>
           </div>
           <div>

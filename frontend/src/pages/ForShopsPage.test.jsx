@@ -223,3 +223,18 @@ test("AG-0281: renders both conversion visuals in hero and beside the onboarding
   expect(arrivalImg.getAttribute("src")).toBe("/images/for-shops/driver-phone-arrival-ref.webp");
   expect(arrivalImg.getAttribute("alt")).toMatch(/arrival code/i);
 });
+
+test("AG-0284: the loop section and the counter card show their workflow illustrations", async () => {
+  await renderPage();
+  const loopFigure = container.querySelector('[data-testid="for-shops-visual-loop"]');
+  const confirmFigure = container.querySelector('[data-testid="for-shops-visual-confirm"]');
+  expect(loopFigure).not.toBeNull();
+  expect(confirmFigure).not.toBeNull();
+
+  const loopImg = loopFigure.querySelector("img");
+  const confirmImg = confirmFigure.querySelector("img");
+  expect(loopImg.getAttribute("src")).toBe("/images/shops/shop-phone-snap-rack.webp");
+  expect(loopImg.getAttribute("alt")).toMatch(/rack/i);
+  expect(confirmImg.getAttribute("src")).toBe("/images/shops/shop-one-tap-confirm.webp");
+  expect(confirmImg.getAttribute("alt")).toMatch(/confirm/i);
+});

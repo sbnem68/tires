@@ -564,11 +564,24 @@ export default function OffersResults({
 
           {onRequestOffer && (
             <div className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card px-4 py-3" data-testid="results-ask-note">
-              <p className="text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
-                Your contact info stays with us — never sent to shops before you book. A real person
-                confirms stock and price with the partner, then replies with a yes or the closest alternatives.
-              </p>
-              <p className="mt-1 text-[13px] font-medium text-foreground" data-testid="offer-desk-promise">{DESK_PROMISE}</p>
+              <div className="flex items-start gap-3">
+                <img
+                  src="/images/driver/private-quote-no-spam.webp"
+                  alt="Illustration of a driver holding a phone with one verified quote, protected by a shield that turns away incoming phone calls"
+                  width={1152}
+                  height={864}
+                  loading="lazy"
+                  data-testid="results-ask-visual"
+                  className="hidden w-28 shrink-0 rounded-lg border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] object-cover sm:block"
+                />
+                <div>
+                  <p className="text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
+                    Your contact info stays with us — never sent to shops before you book. A real person
+                    confirms stock and price with the partner, then replies with a yes or the closest alternatives.
+                  </p>
+                  <p className="mt-1 text-[13px] font-medium text-foreground" data-testid="offer-desk-promise">{DESK_PROMISE}</p>
+                </div>
+              </div>
             </div>
           )}
           {onRequestOffer && (

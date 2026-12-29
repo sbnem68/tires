@@ -194,13 +194,33 @@ export default function ForShopsPage() {
       </section>
 
       <section className="t4t-container pt-10 sm:pt-14" aria-labelledby="shop-loop-title">
-        <div className="max-w-2xl">
-          <h2 id="shop-loop-title" className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
-            Post once, show fresh every day, reload when it installs
-          </h2>
-          <p className="mt-2 text-pretty text-base text-[hsl(var(--t4t-slate))]">
-            Designed so any counter person or bay tech can run it between customers without extra paperwork.
-          </p>
+        <div className="grid items-center gap-6 lg:grid-cols-2">
+          <div className="max-w-2xl">
+            <h2 id="shop-loop-title" className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
+              Post once, show fresh every day, reload when it installs
+            </h2>
+            <p className="mt-2 text-pretty text-base text-[hsl(var(--t4t-slate))]">
+              Designed so any counter person or bay tech can run it between customers without extra paperwork.
+            </p>
+          </div>
+          <figure
+            className="overflow-hidden rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-2.5 shadow-[var(--t4t-shadow-card)]"
+            data-testid="for-shops-visual-loop"
+          >
+            <img
+              src="/images/shops/shop-phone-snap-rack.webp"
+              alt="Illustration of a smiling shop employee photographing a rack of four tires with a phone, the listing marked live"
+              width={1152}
+              height={864}
+              loading="lazy"
+              className="aspect-[4/3] w-full rounded-xl object-cover"
+            />
+            <figcaption className="px-2 pb-1 pt-2.5 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
+              <strong className="font-semibold text-foreground">Snap the rack, it’s live.</strong>{" "}
+              A phone photo of the set you actually have is all a listing needs — the same thing you would post to Kijiji
+              or Marketplace, minus the re-typing whenever the rack changes.
+            </figcaption>
+          </figure>
         </div>
         <ol className="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-4">
           {LOOP_STEPS.map(({ icon: Icon, title, desc }, index) => (
@@ -249,6 +269,19 @@ export default function ForShopsPage() {
               <p className="mt-1.5 text-xs leading-relaxed text-[hsl(var(--t4t-slate))]">
                 Handing this to a service advisor, counter lead, or bay tech? They don’t need training or another login:
               </p>
+              <figure
+                className="mt-3 overflow-hidden rounded-xl border border-[hsl(var(--t4t-cta))]/20 bg-card p-2"
+                data-testid="for-shops-visual-confirm"
+              >
+                <img
+                  src="/images/shops/shop-one-tap-confirm.webp"
+                  alt="Illustration of a shop staff member holding a phone that shows a verified 225/65R17 tire request above a green confirm button"
+                  width={1152}
+                  height={864}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full rounded-lg object-cover"
+                />
+              </figure>
               <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-[hsl(var(--t4t-slate))]">
                 <li className="flex items-start gap-2">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />

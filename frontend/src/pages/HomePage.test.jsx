@@ -72,3 +72,15 @@ test("shop sign-in opens the access page", async () => {
 
   expect(container.querySelector('[data-testid="access-page"]')).not.toBeNull();
 });
+
+test("AG-0284: the all-in price card shows the bundle illustration beside the itemised list", async () => {
+  await render();
+  const figure = container.querySelector('[data-testid="home-visual-all-in"]');
+  expect(figure).not.toBeNull();
+
+  const img = figure.querySelector("img");
+  expect(img.getAttribute("src")).toBe("/images/driver/all-in-price-bundle.webp");
+  expect(img.getAttribute("alt")).toMatch(/all-in price/i);
+  // The itemised list the illustration explains is still on the page next to it.
+  expect(container.querySelector('[data-testid="home-included-list"]')).not.toBeNull();
+});
