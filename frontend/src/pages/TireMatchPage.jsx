@@ -576,14 +576,33 @@ export default function TireMatchPage() {
                     <p className="mt-2 pl-7 text-sm leading-relaxed text-muted-foreground">
                       Your selections stay in this browser. Nothing has been submitted, and no request has been created.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => dispatch({ type: "edit-need" })}
-                      className="t4t-focus mt-3 min-h-10 rounded-lg px-2 text-sm font-semibold underline underline-offset-4"
-                      data-testid="edit-need"
-                    >
-                      Edit this step
-                    </button>
+                    <div className="mt-3 flex flex-wrap items-center gap-3 pl-7">
+                      <button
+                        type="button"
+                        onClick={() => dispatch({ type: "set-need", value: "buy_4" })}
+                        className="t4t-btn-secondary t4t-focus min-h-10 px-3.5 text-sm font-semibold"
+                        data-testid="pivot-to-buy-tires"
+                      >
+                        Looking for replacement tires instead?
+                      </button>
+                      {city && (
+                        <Link
+                          to={carry(`/${city.slug}`)}
+                          className="t4t-focus min-h-10 inline-flex items-center rounded-lg px-2 text-sm font-medium text-[hsl(var(--t4t-cta))] underline underline-offset-4"
+                          data-testid="outcome-city-prices-link"
+                        >
+                          Browse {city.name} installed prices
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => dispatch({ type: "edit-need" })}
+                        className="t4t-focus min-h-10 rounded-lg px-2 text-sm font-semibold underline underline-offset-4"
+                        data-testid="edit-need"
+                      >
+                        Edit this step
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -624,6 +643,7 @@ export default function TireMatchPage() {
                 condition={conditionFilter(state.vehicle.conditions)}
                 maxPriceCents={maxPriceCentsFor(state.preferences.budget)}
                 priority={state.preferences.priority}
+                postalCode={state.postalCode}
                 shop={new URLSearchParams(search).get("shop") || ""}
                 onBack={() => dispatch({ type: "back" })}
                 onChangeSize={() => dispatch({ type: "edit-vehicle" })}

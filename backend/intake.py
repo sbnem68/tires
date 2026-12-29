@@ -28,6 +28,7 @@ operator can see, for any city, how much of what drivers are shown was actually 
 from __future__ import annotations
 
 import secrets
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
@@ -433,6 +434,12 @@ def upcoming_visits_for_shop(session: Session, shop: Shop, limit: int = 20,
     """
     moment = now or datetime.now(timezone.utc)
     cutoff = moment - timedelta(hours=12)
+    city = session.get(City, shop.city_id) if shop.city_id else None
+    try:
+        shop_zone = ZoneInfo((city.timezone if city and city.timezone else None) or "America/Toronto")
+    except ZoneInfoNotFoundError:
+        shop_zone = timezone.utc
+    local_today = moment.astimezone(shop_zone).date()
     leads = session.scalars(
         select(Lead)
         .where(
@@ -488,7 +495,7 @@ def upcoming_visits_for_shop(session: Session, shop: Shop, limit: int = 20,
             "price_all_in_cents": cents,
             "price_display": (f"${cents / 100:,.0f}" if cents and cents % 100 == 0
                               else (f"${cents / 100:,.2f}" if cents else None)),
-            "is_today": bool(appt is not None and appt.date() == moment.date()),
+            "is_today": bool(appt is not None and appt.astimezone(shop_zone).date() == local_today),
             "_sort_appt": appt or datetime.max.replace(tzinfo=timezone.utc),
         })
 

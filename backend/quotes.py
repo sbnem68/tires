@@ -1100,9 +1100,12 @@ def public_state(session: Session, quote: Quote) -> dict:
         # used, drawn from the one notice default. The page prints it; nothing here enforces it.
         "earliest_notice": {
             "hours": routing.MIN_NOTICE_HOURS,
-            "at": routing.earliest_realistic().isoformat(),
-            "label": routing.earliest_label(routing.earliest_realistic()),
-            "line": routing.notice_line(),
+            "at": routing.earliest_realistic(tz_name=city.timezone if city else None).isoformat(),
+            "label": routing.earliest_label(
+                routing.earliest_realistic(tz_name=city.timezone if city else None),
+                tz_name=city.timezone if city else None,
+            ),
+            "line": routing.notice_line(tz_name=city.timezone if city else None),
         },
         "expires_at": expires_at.isoformat() if expires_at else None,
         "expires_in_seconds": seconds_left,
@@ -1143,12 +1146,54 @@ def public_state(session: Session, quote: Quote) -> dict:
     }
 
 
-def accept_from_link(session: Session, token: str) -> dict:
+def _notify_desk_quote_accepted(session: Session, lead: Lead, quote: Quote,
+                                timing_note: Optional[str] = None) -> None:
+    """Alert the operator desk immediately when a driver accepts a quote so booking never waits."""
+    import emails as email_rules
+
+    shop = session.get(Shop, quote.shop_id)
+    city = session.get(City, lead.requested_city_id)
+    ref = str(lead.id)[:8].upper()
+    price = f"${quote.price_all_in_cents / 100:,.2f}"
+    subject = f"Driver accepted quote — {ref} ({quote.tire_size} at {shop.name if shop else 'shop'})"
+    lines = [
+        f"Request {ref} ({city.name if city else 'Unknown city'}) accepted their confirmed quote.",
+        f"Shop: {shop.name if shop else 'Assigned shop'}",
+        f"Set: {PACKAGE_LABELS.get(quote.package_type, quote.package_type)} — {quote.brand} {quote.tire_size} ({price} all-in)",
+    ]
+    if timing_note:
+        lines.append(f"Driver timing note: {timing_note}")
+    lines += [
+        "",
+        "Next step: book the visit and release the Arrival Code.",
+        f"Open lead on desk: {notifications.dashboard_link(lead.id)}",
+    ]
+    body = "\n".join(lines)
+    recipients = email_rules.admin_recipients(session)
+    dedupe = f"quote-accepted-{quote.id}"
+    try:
+        if recipients:
+            for idx, addr in enumerate(recipients):
+                email_rules.send(
+                    session, "admin_quote_accepted", to=addr, shop=shop, lead_id=lead.id,
+                    subject=subject, body=body, dedupe_key=f"{dedupe}-{idx}",
+                )
+        else:
+            email_rules.send(
+                session, "admin_quote_accepted", shop=shop, lead_id=lead.id,
+                subject=subject, body=body, dedupe_key=dedupe,
+            )
+    except Exception:
+        # Mail failure must never block a driver from accepting a valid quote.
+        pass
+
+
+def accept_from_link(session: Session, token: str, timing_note: Optional[str] = None) -> dict:
     """The driver accepting their own quote. The one public write in this flow.
 
     Idempotent on purpose: a driver refreshing the page or double-tapping must not see an error for
-    something that already happened. It records the acceptance as the driver's, so the event trail
-    distinguishes a driver's click from an operator taking a phone call.
+    something that already happened. It records the acceptance as the driver's, alerts the desk so
+    booking & Arrival Code release happen fast, and optionally records the driver's preferred timing.
     """
     quote = by_token(session, token)
     lead = session.get(Lead, quote.lead_id)
@@ -1166,10 +1211,16 @@ def accept_from_link(session: Session, token: str) -> dict:
         expire_stale(session, lead)
         raise QuoteError("This quote expired. Ask for a fresh one.", 409)
 
+    clean_timing = (str(timing_note or "").strip()[:160]) or None
     quote.status = "accepted"
     quote.accepted_at = _now()
-    _event(session, lead, "quote_accepted", actor="driver", payload={
+    payload = {
         "quote_id": str(quote.id), "price_all_in_cents": quote.price_all_in_cents,
-        "shop_id": str(quote.shop_id), "how": "driver_link"})
+        "shop_id": str(quote.shop_id), "how": "driver_link",
+    }
+    if clean_timing:
+        payload["preferred_timing"] = clean_timing
+    _event(session, lead, "quote_accepted", actor="driver", notes=clean_timing, payload=payload)
     session.flush()
+    _notify_desk_quote_accepted(session, lead, quote, timing_note=clean_timing)
     return {"quote": public_state(session, quote), "already_accepted": False}

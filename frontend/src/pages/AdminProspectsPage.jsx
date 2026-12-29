@@ -61,6 +61,8 @@ export default function AdminProspectsPage() {
   const [showEmpty, setShowEmpty] = useState(false);
   const [notice, setNotice] = useState("");
   const [convertedShop, setConvertedShop] = useState(null);
+  const [signDetailsFor, setSignDetailsFor] = useState(null);
+  const [signDraft, setSignDraft] = useState({ counter_contact_name: "", email: "", installs_per_day: "4" });
   const [sendLinkBusy, setSendLinkBusy] = useState(false);
   const [sendLinkNotice, setSendLinkNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -226,19 +228,31 @@ export default function AdminProspectsPage() {
     }
   };
 
-  const signShop = async (row) => {
+  const signShop = async (row, body = null) => {
     setBusy(true);
     setNotice("");
     setSendLinkNotice("");
     try {
-      const res = await adminConvertProspect(token, row.id);
+      const res = body
+        ? await adminConvertProspect(token, row.id, body)
+        : await adminConvertProspect(token, row.id);
       setConvertedShop(res?.shop || null);
+      setSignDetailsFor(null);
       await load();
     } catch (error) {
       setNotice(msg(error));
     } finally {
       setBusy(false);
     }
+  };
+
+  const openSignDetails = (row) => {
+    setSignDetailsFor(row);
+    setSignDraft({
+      counter_contact_name: "",
+      email: row.email || "",
+      installs_per_day: "4",
+    });
   };
 
   const sendConvertedWelcome = async () => {
@@ -752,15 +766,26 @@ export default function AdminProspectsPage() {
                           Send its link
                         </Link>
                       ) : (
-                        <button
-                          type="button"
-                          className="t4t-btn-secondary t4t-focus min-h-8 whitespace-nowrap px-2.5 text-xs"
-                          disabled={busy}
-                          onClick={() => signShop(row)}
-                          data-testid="admin-prospect-sign"
-                        >
-                          Mark signed
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="t4t-btn-secondary t4t-focus min-h-8 whitespace-nowrap px-2.5 text-xs"
+                            disabled={busy}
+                            onClick={() => signShop(row)}
+                            data-testid="admin-prospect-sign"
+                          >
+                            Mark signed
+                          </button>
+                          <button
+                            type="button"
+                            className="t4t-focus min-h-8 whitespace-nowrap rounded-lg border px-2 text-xs text-muted-foreground hover:border-foreground hover:text-foreground"
+                            disabled={busy}
+                            onClick={() => openSignDetails(row)}
+                            data-testid={`admin-prospect-sign-details-${row.id}`}
+                          >
+                            + Call details
+                          </button>
+                        </>
                       )}
                     </div>
                   </td>
@@ -776,6 +801,82 @@ export default function AdminProspectsPage() {
             </tbody>
           </table>
         </div>
+
+        {signDetailsFor && (
+          <form
+            className="mt-4 rounded-2xl border border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]/40 p-4"
+            data-testid="admin-prospect-sign-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              signShop(signDetailsFor, {
+                ...(signDraft.counter_contact_name.trim()
+                  ? { counter_contact_name: signDraft.counter_contact_name.trim() }
+                  : {}),
+                ...(signDraft.email.trim() ? { email: signDraft.email.trim() } : {}),
+                installs_per_day: Number(signDraft.installs_per_day) || 4,
+              });
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold">
+                Sign {signDetailsFor.business_name} with call details
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSignDetailsFor(null)}
+                className="t4t-focus rounded-lg border bg-card px-2.5 py-1 text-xs"
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-semibold">
+                Counter contact name
+                <input
+                  type="text"
+                  value={signDraft.counter_contact_name}
+                  onChange={(e) => setSignDraft((c) => ({ ...c, counter_contact_name: e.target.value }))}
+                  placeholder="Who answered?"
+                  className={`${input} mt-1`}
+                  data-testid="admin-prospect-sign-contact"
+                />
+              </label>
+              <label className="block text-xs font-semibold">
+                Email for onboarding link
+                <input
+                  type="email"
+                  value={signDraft.email}
+                  onChange={(e) => setSignDraft((c) => ({ ...c, email: e.target.value }))}
+                  placeholder="counter@shop.ca"
+                  className={`${input} mt-1`}
+                  data-testid="admin-prospect-sign-email"
+                />
+              </label>
+              <label className="block text-xs font-semibold">
+                Extra installs / day
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={signDraft.installs_per_day}
+                  onChange={(e) => setSignDraft((c) => ({ ...c, installs_per_day: e.target.value }))}
+                  className={`${input} mt-1`}
+                  data-testid="admin-prospect-sign-capacity"
+                />
+              </label>
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={busy}
+                className="t4t-btn-primary t4t-focus min-h-10 px-4 text-xs font-semibold"
+                data-testid="admin-prospect-sign-submit"
+              >
+                Sign &amp; mint onboarding link
+              </button>
+            </div>
+          </form>
+        )}
 
         {pitchKit && (
           <div className="mt-4 rounded-2xl border bg-card p-4 shadow-sm" data-testid="admin-prospect-pitch-panel">

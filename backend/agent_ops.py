@@ -246,6 +246,32 @@ def briefing(session: Session, city_slug: Optional[str] = None, now: Optional[da
         city_obj = session.scalar(select(City).where(City.slug == city_slug.strip().lower()))
     demand = missed_demand.report(session, days=30, city=city_obj, now=moment)
     freshness = intake.freshness_report(session, city_slug)
+    draft_q = (
+        select(ShopOffer)
+        .join(Shop, Shop.id == ShopOffer.shop_id)
+        .where(
+            ShopOffer.status == "draft",
+            Shop.is_demo.is_(False),
+            Shop.status.in_(("active", "onboarding")),
+        )
+        .order_by(ShopOffer.updated_at.desc())
+        .limit(50)
+    )
+    if city_obj is not None:
+        draft_q = draft_q.where(Shop.city_id == city_obj.id)
+    draft_rows = list(session.scalars(draft_q).all())
+    pending_draft_offers = [
+        {
+            "offer_id": str(o.id),
+            "shop_id": str(o.shop_id),
+            "shop_name": o.shop.name if o.shop else None,
+            "shop_status": o.shop.status if o.shop else None,
+            "tire_size": (o.tire_sizes or [""])[0],
+            "brand": o.brand,
+            "price_all_in_cents": o.price_all_in_cents,
+        }
+        for o in draft_rows
+    ]
 
     # Precompute readiness only for shops referenced in the current desk work items.
     referenced_ids: set[uuid.UUID] = set()
@@ -262,6 +288,36 @@ def briefing(session: Session, city_slug: Optional[str] = None, now: Optional[da
             readiness_by_shop[str(shop.id)] = shop_readiness(session, shop, moment)
 
     action_items: list[dict] = []
+    for item in day.get("accepted_to_book", []):
+        action_items.append({
+            "priority": 0,
+            "kind": "book_and_release",
+            "lead_id": item["lead_id"],
+            "reference": item["reference"],
+            "city": item.get("city"),
+            "tire_size": item.get("tire_size"),
+            "shop_name": item.get("shop_name"),
+            "waiting_minutes": item.get("waiting_minutes"),
+            "recommended_action": "Book appointment and release Arrival Code to driver",
+            "recommended_method": "POST",
+            "recommended_endpoint": f"/api/admin/leads/{item['lead_id']}/booking",
+            "automation_eligible": False,
+        })
+    for item in day.get("phone_quotes", []):
+        action_items.append({
+            "priority": 1,
+            "kind": "send_phone_quote",
+            "lead_id": item["lead_id"],
+            "reference": item["reference"],
+            "city": item.get("city"),
+            "tire_size": item.get("tire_size"),
+            "shop_name": item.get("shop_name"),
+            "waiting_minutes": item.get("waiting_minutes"),
+            "recommended_action": "Copy quote link and send to phone/text-only driver",
+            "recommended_method": "POST",
+            "recommended_endpoint": f"/api/admin/quotes/{item['quote_id']}/copied",
+            "automation_eligible": False,
+        })
     for item in day.get("recheck", []):
         action_items.append({
             "priority": 1,
@@ -358,10 +414,12 @@ def briefing(session: Session, city_slug: Optional[str] = None, now: Optional[da
         "counts": {
             **day["counts"],
             "pending_shop_applications": len(pending_apps),
+            "pending_draft_offers": len(pending_draft_offers),
             "unpriced_supply_gaps": demand["totals"]["unpriced_sizes"],
         },
         "action_items": action_items,
         "pending_shop_applications": pending_apps,
+        "pending_draft_offers": pending_draft_offers[:10],
         "missed_demand_top": demand["top"],
         "missed_demand_sentence": demand["sentence"],
         "stale_offers": {

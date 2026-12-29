@@ -39,9 +39,17 @@ def today(session: Session, city_slug: Optional[str] = None,
 
     # Same precedence as the queue, and for the same reason: a driver who came back to ask is above the
     # work we are waiting on other people for.
-    if recheck:
+    accepted_to_book = queue["counts"].get("accepted_to_book", 0)
+    phone_quotes = queue["counts"].get("phone_quotes", 0)
+    visits_to_reconcile = queue["counts"].get("visits_to_reconcile", 0)
+
+    if accepted_to_book:
+        headline = queue["next_action"]
+    elif recheck:
         headline = queue["next_action"]
     elif chase:
+        headline = queue["next_action"]
+    elif phone_quotes:
         headline = queue["next_action"]
     elif waiting:
         headline = queue["next_action"]
@@ -50,6 +58,8 @@ def today(session: Session, city_slug: Optional[str] = None,
         # it outranks a receipt: "nothing waiting" would be a lie with a driver on the screen.
         headline = queue["next_action"]
     elif queue["counts"].get("alternatives"):
+        headline = queue["next_action"]
+    elif visits_to_reconcile:
         headline = queue["next_action"]
     elif due:
         headline = (f"No driver is waiting. {due} shop{'s' if due != 1 else ''} "
@@ -69,6 +79,9 @@ def today(session: Session, city_slug: Optional[str] = None,
         "one_email": can_email,
         # The day's work, in the order it expires. Same objects as the queue, so there is one set of
         # rules and no second interpretation of it.
+        "accepted_to_book": queue.get("accepted_to_book", []),
+        "phone_quotes": queue.get("phone_quotes", []),
+        "visits_to_reconcile": queue.get("visits_to_reconcile", []),
         "recheck": queue["recheck"],
         "gone": queue["gone"],
         "alternatives": queue.get("alternatives", []),

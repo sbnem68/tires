@@ -19,7 +19,8 @@ import PhotoViewer from "@/components/site/PhotoViewer";
  * shop could type, and before a request is answered the shop is deliberately unnamed, so anything that
  * is not a known angle stays private and is left to the picture itself.
  */
-export default function OfferPhotos({ photos, alt, testId = "offer-photos", className = "" }) {
+export default function OfferPhotos({ photos, alt, label, testId = "offer-photos", className = "" }) {
+  const photoAlt = alt || label || "Tire offer";
   const angleOf = (photo) => knownAngleLabel(photo?.caption);
   const [failed, setFailed] = useState([]);
   const list = (photos || []).filter((photo) => photo && photo.url && !failed.includes(photo.url));
@@ -47,12 +48,12 @@ export default function OfferPhotos({ photos, alt, testId = "offer-photos", clas
               type="button"
               onClick={() => setOpenAt(index)}
               className="t4t-focus relative block overflow-hidden rounded-lg border bg-secondary"
-              aria-label={`${alt} — picture ${index + 1} of ${list.length}`}
+              aria-label={`${photoAlt} — picture ${index + 1} of ${list.length}`}
               data-testid={`${testId}-thumb`}
             >
               <img
                 src={photo.url}
-                alt={`${alt} — picture ${index + 1} of ${list.length}`}
+                alt={`${photoAlt} — picture ${index + 1} of ${list.length}`}
                 width={photo.width || undefined}
                 height={photo.height || undefined}
                 loading="lazy"
@@ -81,7 +82,7 @@ export default function OfferPhotos({ photos, alt, testId = "offer-photos", clas
         <PhotoViewer
           photos={list}
           index={openAt}
-          alt={alt}
+          alt={photoAlt}
           testId={testId}
           onClose={close}
           onStep={step}

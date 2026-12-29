@@ -30,7 +30,7 @@ from __future__ import annotations
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -90,20 +90,31 @@ def _now() -> datetime:
 
 # --------------------------------------------------------------------------- when they could do it
 
-def offered_windows(now: Optional[datetime] = None) -> list[dict]:
-    """Only the windows that are still ahead. A time that has passed is not offered at all."""
-    local = (now or _now()).astimezone(SHOP_TZ)
+def _shop_tz(tz_name: Optional[str] = None):
+    if not tz_name:
+        return SHOP_TZ
+    try:
+        return ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        return SHOP_TZ
+
+
+def offered_windows(now: Optional[datetime] = None, tz_name: Optional[str] = None) -> list[dict]:
+    """Only the windows that are still ahead in the shop's local timezone."""
+    zone = _shop_tz(tz_name)
+    local = (now or _now()).astimezone(zone)
     return [{"key": key, "label": label}
             for key, label, _days, _hour, cutoff in WINDOWS
             if cutoff is None or local.hour < cutoff]
 
 
-def resolve_window(key: str, now: Optional[datetime] = None) -> datetime:
-    """Turn "tomorrow morning" into a real instant, and refuse one that has already gone."""
+def resolve_window(key: str, now: Optional[datetime] = None, tz_name: Optional[str] = None) -> datetime:
+    """Turn "tomorrow morning" into a real instant in the shop's timezone, refusing one already gone."""
     key = (key or "").strip().lower()
-    if key not in {item["key"] for item in offered_windows(now)}:
+    if key not in {item["key"] for item in offered_windows(now, tz_name=tz_name)}:
         raise ShopReplyError("That time has already passed. Pick one of the times on the page.", 422)
-    local = (now or _now()).astimezone(SHOP_TZ)
+    zone = _shop_tz(tz_name)
+    local = (now or _now()).astimezone(zone)
     for window_key, _label, days, hour, _cutoff in WINDOWS:
         if window_key == key:
             start = (local + timedelta(days=days)).replace(hour=hour, minute=0, second=0,
@@ -112,9 +123,10 @@ def resolve_window(key: str, now: Optional[datetime] = None) -> datetime:
     raise ShopReplyError("Pick one of the times on the page.", 422)
 
 
-def window_label(at: datetime) -> str:
-    """The shop's window, said back with the date pinned to it."""
-    local = at.astimezone(SHOP_TZ) if at.tzinfo else at
+def window_label(at: datetime, tz_name: Optional[str] = None) -> str:
+    """The shop's window, said back with the date pinned to it in the shop's local timezone."""
+    zone = _shop_tz(tz_name)
+    local = at.astimezone(zone) if at.tzinfo else at
     part = "morning" if local.hour < 12 else "afternoon"
     return f"{local:%a %d %b}, {part}"
 
@@ -210,7 +222,7 @@ def public_state(session: Session, lead: Lead) -> dict:
                      "hint": CHOICE_HINTS[outcome]} for outcome in CHOICES],
         # Offered only while they are still ahead, and only where the page asks for an answer: the
         # shop can say when, but it is never a required field.
-        "windows": offered_windows() if not closed and answered is None else [],
+        "windows": offered_windows(tz_name=city.timezone if city else None) if not closed and answered is None else [],
     }
 
 
@@ -276,9 +288,11 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
         # A time only means something on a yes. On a "gone" it would be a promise we cannot keep.
         raise ShopReplyError("A time only goes with the yes answer.", 422)
     if (window or "").strip():
-        at = resolve_window(window)
+        city = session.get(City, lead.requested_city_id)
+        tz_name = city.timezone if city else None
+        at = resolve_window(window, tz_name=tz_name)
         body["window"] = window.strip().lower()
-        body["window_label"] = window_label(at)
+        body["window_label"] = window_label(at, tz_name=tz_name)
         body["appointment_at"] = at.isoformat()
 
     try:

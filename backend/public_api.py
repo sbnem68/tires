@@ -16,6 +16,7 @@ Only cities with public_listing_enabled are ever returned or accepted. Planning 
 other shops' pipelines are never exposed here.
 """
 import hashlib
+from datetime import datetime, timezone
 from typing import Optional
 
 from uuid import UUID
@@ -148,8 +149,29 @@ def public_offers(
     if q is None:
         return {"offers": [], "unconfirmed_match_count": 0}
     raw_rows = list(session.scalars(q).unique().all())
+    booked_map: dict[str, int] = {}
+    if raw_rows:
+        import routing as routing_rules
+        city_tz = (
+            raw_rows[0].shop.city.timezone
+            if raw_rows[0].shop and raw_rows[0].shop.city and raw_rows[0].shop.city.timezone
+            else "America/Toronto"
+        )
+        booked_map = routing_rules._booked_today_map(
+            session, {o.shop_id for o in raw_rows}, datetime.now(timezone.utc), tz_name=city_tz,
+        )
     matched = offers.differentiate_public_offers(
-        [offers.serialize_public_offer(o, size) for o in raw_rows],
+        [
+            offers.serialize_public_offer(
+                o,
+                size,
+                has_open_bay_today=(
+                    int(o.shop.install_capacity_per_day or 0) <= 0
+                    or booked_map.get(str(o.shop_id), 0) < int(o.shop.install_capacity_per_day or 0)
+                ),
+            )
+            for o in raw_rows
+        ],
         raw_rows,
     )
     unconfirmed = 0
@@ -373,10 +395,12 @@ def resend_quote(token: str, session: Session = Depends(get_session)):
 
 
 @router.post("/quotes/{token}/accept")
-def accept_quote(token: str, session: Session = Depends(get_session)):
+def accept_quote(token: str, body: Optional[dict] = Body(default=None),
+                 session: Session = Depends(get_session)):
     """The driver accepting their quote. Idempotent, and it books nothing."""
+    timing_note = body.get("timing_note") if isinstance(body, dict) else None
     try:
-        result = quote_rules.accept_from_link(session, token)
+        result = quote_rules.accept_from_link(session, token, timing_note=timing_note)
     except quote_rules.QuoteError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     session.commit()

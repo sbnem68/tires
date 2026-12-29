@@ -346,6 +346,7 @@ async def convert_prospect(prospect_id: UUID, request: Request,
     session.commit()
     return {"shop": {"id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
                      "email": shop.email,
+                     "counter_contact_name": shop.counter_contact_name,
                      "install_capacity_per_day": shop.install_capacity_per_day,
                      "has_intake_link": bool(shop.intake_token),
                      "intake_url": intake.intake_url(shop) if shop.intake_token else None,
@@ -781,6 +782,46 @@ def referral_statement(shop_id: UUID = Query(...), week: str = Query(..., max_le
         return referral_rules.statement(session, shop_id, week)
     except referral_rules.ReferralError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.post("/referrals/statement/send")
+async def send_referral_statement(request: Request,
+                                  session: Session = Depends(get_session),
+                                  who: adminauth.Who = Depends(require_admin)):
+    """Email one shop's weekly referral statement through the recorded wire."""
+    body = await _body(request)
+    raw_shop_id = body.get("shop_id")
+    week = str(body.get("week") or "").strip()[:10]
+    try:
+        shop_id = UUID(str(raw_shop_id))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="shop_id must be a valid UUID.")
+    try:
+        result = referral_rules.send_statement_email(session, shop_id, week, actor=who.name)
+    except referral_rules.ReferralError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    session.commit()
+    return result
+
+
+@router.post("/referrals/statement/paid")
+async def mark_referral_statement_paid(request: Request,
+                                       session: Session = Depends(get_session),
+                                       who: adminauth.Who = Depends(require_admin)):
+    """Mark every pending non-demo install in one shop-week as paid in one audited step."""
+    body = await _body(request)
+    raw_shop_id = body.get("shop_id")
+    week = str(body.get("week") or "").strip()[:10]
+    try:
+        shop_id = UUID(str(raw_shop_id))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="shop_id must be a valid UUID.")
+    try:
+        result = referral_rules.mark_week_paid(session, shop_id, week, actor=who.name, note=body.get("note"))
+    except referral_rules.ReferralError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    session.commit()
+    return result
 
 
 @router.post("/installs/{install_id}/payment")

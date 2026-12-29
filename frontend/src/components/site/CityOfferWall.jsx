@@ -251,7 +251,7 @@ export function CityOfferWall({ city, activeSize = "", onOffersLoaded }) {
                   {offer.photos?.length > 0 && (
                     <OfferPhotos
                       photos={offer.photos}
-                      label={`${offer.brand} ${offer.tire_size}`}
+                      alt={`${offer.brand} ${offer.tire_size}`}
                     />
                   )}
 

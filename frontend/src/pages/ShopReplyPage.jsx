@@ -49,6 +49,7 @@ export default function ShopReplyPage() {
   const [note, setNote] = useState("");
   const [window, setWindow] = useState("");
   const [price, setPrice] = useState("");
+  const [adjustPrice, setAdjustPrice] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendProblem, setSendProblem] = useState("");
 
@@ -82,7 +83,7 @@ export default function ShopReplyPage() {
       body.note = note.trim();
     }
     if (choice === "confirmed" && window) body.window = window;
-    if (choice === "confirmed" && state?.price_required) {
+    if (choice === "confirmed" && (state?.price_required || (adjustPrice && price.trim()))) {
       const cents = Math.round(parseFloat(price.replace(/[^0-9.]/g, "")) * 100);
       if (!Number.isFinite(cents) || cents <= 0) {
         setSendProblem("Add the all-in installed price so the driver has a number.");
@@ -267,17 +268,35 @@ export default function ShopReplyPage() {
                   </label>
                 )}
 
-                {choice === "confirmed" && state.price_required && (
+                {choice === "confirmed" && !state.price_required && offer?.price_all_in_cents && (
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdjustPrice((cur) => !cur);
+                        if (adjustPrice) setPrice("");
+                      }}
+                      className="t4t-focus text-xs font-medium text-[hsl(var(--t4t-cta))] underline underline-offset-4"
+                      data-testid="reply-adjust-price-toggle"
+                    >
+                      {adjustPrice ? "Use listed price instead" : "Price changed slightly? Update all-in price"}
+                    </button>
+                  </div>
+                )}
+
+                {choice === "confirmed" && (state.price_required || adjustPrice) && (
                   <label className="mt-4 block text-sm font-medium" htmlFor="reply-price-input">
-                    All-in installed price, taxes and disposal included
+                    {state.price_required
+                      ? "All-in installed price, taxes and disposal included"
+                      : "Updated all-in installed price, taxes and disposal included"}
                     <input
                       id="reply-price-input"
                       value={price}
                       onChange={(event) => setPrice(event.target.value)}
                       inputMode="decimal"
-                      required
+                      required={state.price_required}
                       className="t4t-focus mt-1 w-full rounded-md border bg-background p-3 text-sm"
-                      placeholder="520.00"
+                      placeholder={offer?.price_all_in_cents ? (offer.price_all_in_cents / 100).toFixed(2) : "520.00"}
                       data-testid="reply-price-input"
                     />
                   </label>

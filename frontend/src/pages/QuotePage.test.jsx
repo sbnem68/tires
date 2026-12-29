@@ -436,3 +436,46 @@ test("never renders a doubled full stop after timestamps ending in p.m.", async 
   expect(expiry).not.toContain("..");
 });
 
+
+test("AG-0281: released quote renders high-contrast counter Arrival Pass with Maps link and calendar button", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: quote({
+      accepted: true,
+      can_accept: false,
+      released: true,
+      arrival_reference: "T4T-4829",
+      appointment_at: "2026-12-30T15:00:00+00:00",
+      shop: {
+        name: "Bayfront Tire",
+        address: "100 Main St W",
+        postal_code: "L8P 1A1",
+        phone: "9055550101",
+        counter_contact_name: "Dev",
+        identity_hidden: false,
+      },
+    }),
+  });
+  await render();
+  const pass = container.querySelector('[data-testid="quote-arrival-pass"]');
+  expect(pass).not.toBeNull();
+  expect(pass.textContent).toContain("T4T-4829");
+  expect(container.querySelector('[data-testid="quote-directions-link"]').getAttribute("href"))
+    .toContain("google.com/maps/search");
+  expect(container.querySelector('[data-testid="quote-calendar-download"]')).not.toBeNull();
+});
+
+test("AG-0281: driver can pick an optional preferred timing chip before accepting a quote", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote() });
+  await render();
+  const chip = [...container.querySelectorAll('[data-testid="quote-timing-prefs"] button')]
+    .find((b) => /tomorrow morning/i.test(b.textContent));
+  expect(chip).not.toBeNull();
+  await act(async () => { chip.click(); });
+  axios.post.mockResolvedValueOnce({ data: { quote: quote({ accepted: true, can_accept: false }) } });
+  const acceptBtn = container.querySelector('[data-testid="quote-accept"]');
+  await act(async () => { acceptBtn.click(); });
+  expect(axios.post).toHaveBeenCalledWith(
+    expect.stringContaining("/accept"),
+    { timing_note: "Tomorrow morning" },
+  );
+});

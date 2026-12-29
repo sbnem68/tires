@@ -208,3 +208,18 @@ test("G5: hero jump CTA targets the application form and confirmation keeps refe
   expect(container.querySelector('[data-testid="shop-apply-ref"]').textContent).toContain("22222222");
   expect(success.textContent).toMatch(/private onboarding link/i);
 });
+
+test("AG-0281: renders both conversion visuals in hero and beside the onboarding form with accessible alt text", async () => {
+  await renderPage();
+  const bayFigure = container.querySelector('[data-testid="for-shops-visual-bay"]');
+  const arrivalFigure = container.querySelector('[data-testid="for-shops-visual-arrival"]');
+  expect(bayFigure).not.toBeNull();
+  expect(arrivalFigure).not.toBeNull();
+
+  const bayImg = bayFigure.querySelector("img");
+  const arrivalImg = arrivalFigure.querySelector("img");
+  expect(bayImg.getAttribute("src")).toBe("/images/for-shops/shop-desk-bay-lift.webp");
+  expect(bayImg.getAttribute("alt")).toMatch(/confirmed/i);
+  expect(arrivalImg.getAttribute("src")).toBe("/images/for-shops/driver-phone-arrival-ref.webp");
+  expect(arrivalImg.getAttribute("alt")).toMatch(/arrival code/i);
+});

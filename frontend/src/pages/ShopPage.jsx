@@ -242,23 +242,50 @@ function formatVisitWhen(iso) {
  * Ensures the shop never depends solely on email to know a driver is coming to the bay.
  */
 function UpcomingVisitsSection({ visits }) {
+  const [codeFilter, setCodeFilter] = useState("");
   if (!visits || visits.length === 0) return null;
+  const q = codeFilter.trim().toUpperCase();
+  const visible = q
+    ? visits.filter((v) =>
+        `${v.arrival_reference || ""} ${v.tire_size || ""} ${v.vehicle || ""} ${v.brand || ""}`
+          .toUpperCase()
+          .includes(q)
+      )
+    : visits;
   return (
     <section
       className="mt-5 rounded-2xl border-2 border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))]/60 p-4"
       aria-labelledby="shop-upcoming-visits-heading"
       data-testid="shop-upcoming-visits"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="shop-upcoming-visits-heading" className="font-heading text-base font-bold text-foreground">
-          Upcoming confirmed visits ({visits.length})
-        </h2>
-        <span className="text-xs font-medium text-muted-foreground">
-          Match the Arrival Code when the driver pulls in
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="shop-upcoming-visits-heading" className="font-heading text-base font-bold text-foreground">
+            Upcoming confirmed visits ({visits.length})
+          </h2>
+          <span className="text-xs font-medium text-muted-foreground">
+            Match the Arrival Code when the driver pulls in
+          </span>
+        </div>
+        {visits.length >= 2 && (
+          <input
+            type="search"
+            value={codeFilter}
+            onChange={(e) => setCodeFilter(e.target.value)}
+            placeholder="Filter by Arrival Code or size..."
+            aria-label="Filter upcoming visits by Arrival Code"
+            className="t4t-focus min-h-[38px] w-full rounded-xl border bg-card px-3 text-xs sm:w-56"
+            data-testid="shop-visits-search"
+          />
+        )}
       </div>
+      {visible.length === 0 && (
+        <p className="mt-3 rounded-xl border bg-card p-3 text-xs text-muted-foreground" data-testid="shop-visits-empty-filter">
+          No upcoming visit matches “{codeFilter}”.
+        </p>
+      )}
       <div className="mt-3 grid gap-2.5">
-        {visits.map((visit) => (
+        {visible.map((visit) => (
           <article
             key={visit.lead_id}
             className="rounded-xl border border-[hsl(var(--t4t-hairline))] bg-card p-3.5"
@@ -1026,36 +1053,55 @@ function OfferCard({
         </div>
       )}
 
-      {showPrice && canConfirm && (
-        <div className="mt-3 rounded-xl border bg-background p-3">
-          <label htmlFor={`price-${offer.id}`} className="mb-1 block text-xs font-semibold">
-            New all-in price for this {offer.package_label.toLowerCase()} (fitted, taxes included)
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              id={`price-${offer.id}`}
-              inputMode="decimal"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-              placeholder={formatPrice(offer.price_all_in_cents)}
-              className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
-              data-testid={`shop-offer-price-input-${offer.id}`}
-            />
-            <button
-              type="button"
-              disabled={busy || !price.trim()}
-              onClick={() => onConfirm(offer, price)}
-              className="t4t-btn-primary t4t-focus min-h-12 shrink-0 px-4 text-sm font-semibold disabled:opacity-50"
-            >
-              Save price
-            </button>
+      {showPrice && canConfirm && (() => {
+        const parsed = parseFloat(String(price || "").replace(/[^0-9.]/g, ""));
+        const newCents = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 100) : null;
+        const prevCents = Number(offer.price_all_in_cents || 0);
+        const maxDelta = prevCents > 0 ? Math.min(30000, Math.max(2500, Math.round(prevCents * 0.2))) : 0;
+        const outsideBand = Boolean(
+          offer.status === "active" && newCents && prevCents > 0 && Math.abs(newCents - prevCents) > maxDelta
+        );
+        return (
+          <div className="mt-3 rounded-xl border bg-background p-3">
+            <label htmlFor={`price-${offer.id}`} className="mb-1 block text-xs font-semibold">
+              New all-in price for this {offer.package_label.toLowerCase()} (fitted, taxes included)
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                id={`price-${offer.id}`}
+                inputMode="decimal"
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+                placeholder={formatPrice(offer.price_all_in_cents)}
+                className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3 text-base"
+                data-testid={`shop-offer-price-input-${offer.id}`}
+              />
+              <button
+                type="button"
+                disabled={busy || !price.trim()}
+                onClick={() => onConfirm(offer, price)}
+                className="t4t-btn-primary t4t-focus min-h-12 shrink-0 px-4 text-sm font-semibold disabled:opacity-50"
+              >
+                Save price
+              </button>
+            </div>
+            {outsideBand ? (
+              <p
+                className="mt-2 rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950"
+                role="status"
+                data-testid={`shop-offer-band-warning-${offer.id}`}
+              >
+                Heads up: changes over 20% (or $300) pause this listing briefly while our desk checks it before showing drivers again.
+              </p>
+            ) : (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Most changes go up straight away. One big enough to look like a misplaced decimal waits
+                for a person to check it first.
+              </p>
+            )}
           </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Most changes go up straight away. One big enough to look like a misplaced decimal waits
-            for a person to check it first.
-          </p>
-        </div>
-      )}
+        );
+      })()}
     </article>
   );
 }

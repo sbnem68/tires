@@ -375,6 +375,7 @@ def convert(session: Session, prospect: Prospect, payload: dict) -> Shop:
         address=prospect.address,
         phone=prospect.phone,
         email=(payload.get("email") or prospect.email or None),
+        counter_contact_name=(str(payload.get("counter_contact_name") or "").strip()[:120] or None),
         sells_used_tires=bool(payload.get("sells_used_tires", selling_used)),
         install_capacity_per_day=capacity,
         notes=f"Converted from the prospect list on {datetime.now(timezone.utc).date().isoformat()}.",

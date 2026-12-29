@@ -649,7 +649,8 @@ def differentiate_public_offers(serialized: list[dict], raw_offers: list[ShopOff
     return out
 
 
-def serialize_public_offer(offer: ShopOffer, size: str, blind: bool = True) -> dict:
+def serialize_public_offer(offer: ShopOffer, size: str, blind: bool = True,
+                           has_open_bay_today: Optional[bool] = None) -> dict:
     n = offer.tire_count
     city_name = offer.shop.city.name
     area = partner_area(offer.shop, city_name)
@@ -677,6 +678,9 @@ def serialize_public_offer(offer: ShopOffer, size: str, blind: bool = True) -> d
         "valid_until": offer.valid_until.date().isoformat(),
         "confirmed_at": (confirmed_stamp(offer).isoformat() if confirmed_stamp(offer) else None),
         "freshness": freshness_payload(offer),
+        # Privacy-safe capacity signal: lets "Fastest appointment" prioritize shops with open bays
+        # today without revealing raw capacity counts or booking totals.
+        "has_open_bay_today": True if has_open_bay_today is None else bool(has_open_bay_today),
         # The shop's own pictures of the set. This is what a driver is actually choosing between.
         "photos": photo_rules.serialize_many(offer.photos or []),
     }
