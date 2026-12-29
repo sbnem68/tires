@@ -593,11 +593,11 @@ def admin_request(session: Session, lead: Lead, city_name: str, need_label: str,
     subject = f"New Tire Match request — {lead.first_name or 'no name given'}, {city_name}"
     recipients = admin_recipients(session)
     results = [send(session, "admin_request", to=address, lead_id=lead.id,
-                    subject=subject, body=body, now=now)
+                    subject=subject, body=body, dedupe_key=f"lead:{lead.id}:admin:{address.lower()}", now=now)
                for address in recipients]
     if not results:
         results = [send(session, "admin_request", lead_id=lead.id,
-                        subject=subject, body=body, now=now)]
+                        subject=subject, body=body, dedupe_key=f"lead:{lead.id}:admin:default", now=now)]
     return {"ok": any(r["ok"] for r in results), "transport": results[0]["transport"],
             "to": ", ".join(r["to"] for r in results if r["to"]), "subject": subject,
             "recipients": len(results), "results": results}

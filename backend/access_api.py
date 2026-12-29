@@ -51,14 +51,13 @@ def _caller(request: Request, scope: str) -> str:
 
 def _guard_request(request: Request, scope: str) -> str:
     key = _caller(request, scope)
-    wait = link_requests.wait_for(key)
+    wait = link_requests.consume(key)
     if wait > 0:
         raise HTTPException(
             status_code=429, headers={"Retry-After": str(int(wait) + 1)},
             detail="That is a lot of links in a short time. Wait a few minutes, or ask the desk to "
                    "send one by hand.",
         )
-    link_requests.fail(key)
     return key
 
 

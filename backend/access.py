@@ -25,6 +25,7 @@ What this module refuses to do:
 from __future__ import annotations
 
 import hashlib
+from urllib.parse import urlsplit
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -100,6 +101,34 @@ def _new_token() -> str:
     return secrets.token_urlsafe(TOKEN_BYTES)
 
 
+def _safe_link_base(base_url: str = "") -> str:
+    """Never build production credentials from a request-controlled Host header."""
+    configured = notifications.public_app_url().strip().rstrip("/")
+    # Request-host fallback is only for local/preview links that cannot deliver to a real inbox.
+    if not settings.is_production() and notifications.transport_name() not in notifications.REAL_TRANSPORTS:
+        return configured or (base_url or "").rstrip("/")
+    try:
+        parsed = urlsplit(configured)
+        hostname = parsed.hostname
+    except ValueError:
+        return ""
+    if (parsed.scheme != "https" or not hostname or parsed.username or parsed.password
+            or parsed.query or parsed.fragment or parsed.path not in ("", "/")):
+        return ""
+    return configured
+
+
+def _real_delivery_possible() -> bool:
+    """Whether a link could actually reach an inbox from an address this deployment can vouch for.
+
+    A mailbox that cannot receive is worse than an honest shrug, and a link built from a request
+    header is worse than no link: on a real deployment both are refused here rather than mailed.
+    """
+    if settings.is_production() or notifications.transport_name() in notifications.REAL_TRANSPORTS:
+        return bool(_safe_link_base())
+    return True
+
+
 def state(session: Session) -> dict:
     """What the portal needs to be honest about before anyone types an address.
 
@@ -113,7 +142,7 @@ def state(session: Session) -> dict:
     return {
         # Only a real mail transport (HTTPS provider or SMTP) reaches an inbox. Console writes to the
         # log and `none` writes nowhere; both are shown as they are so the screen stays honest.
-        "can_email": transport in notifications.REAL_TRANSPORTS,
+        "can_email": transport in notifications.REAL_TRANSPORTS and bool(_safe_link_base()),
         "transport": transport,
         "accounts": len(owners),
         # False until the first account exists: the bootstrap token is the only way in, and the portal
@@ -126,6 +155,8 @@ def _delivery_sentence(default: str) -> str:
     """The one place the portal is allowed to be specific, because the fact is about the deployment
     rather than about any person: a mailbox that cannot receive is worse than an honest shrug."""
     transport = notifications.transport_name()
+    if not _real_delivery_possible():
+        return "Sign-in links are temporarily unavailable. Please contact the desk."
     if transport in notifications.REAL_TRANSPORTS:
         return default
     if transport == "console":
@@ -146,7 +177,7 @@ def request_admin(session: Session, email: Optional[str], base_url: str,
     address = normalise_email(email)
     answer = {"ok": True, "transport": notifications.transport_name(),
               "message": _delivery_sentence(ADMIN_SENTENCE)}
-    if address is None:
+    if address is None or not _real_delivery_possible():
         return answer
 
     user = session.scalar(
@@ -196,7 +227,7 @@ def request_shop(session: Session, email: Optional[str], base_url: str,
     address = normalise_email(email)
     answer = {"ok": True, "transport": notifications.transport_name(),
               "message": _delivery_sentence(SHOP_SENTENCE)}
-    if address is None:
+    if address is None or not _real_delivery_possible():
         return answer
 
     shops = session.scalars(
@@ -260,7 +291,7 @@ def confirm(session: Session, token: str, now: Optional[datetime] = None) -> dic
     if not cleaned:
         raise AccessError("That link is incomplete. Ask for a fresh one.", 410)
 
-    link = session.scalar(select(AccessLink).where(AccessLink.token_hash == _hash(cleaned)))
+    link = session.scalar(select(AccessLink).where(AccessLink.token_hash == _hash(cleaned)).with_for_update())
     if link is None:
         # Not "used": this token was never one of ours, which is a different sentence and a more useful
         # one - a half-copied link is the usual cause, and it says so.
@@ -294,7 +325,7 @@ def confirm(session: Session, token: str, now: Optional[datetime] = None) -> dic
 def link_url(base_url: str, token: str) -> str:
     """The address the email points at. `PUBLIC_APP_URL` wins, because the host behind a proxy does not
     know its own public name; the request's base URL is the fallback for a development box."""
-    base = (notifications.public_app_url() or (base_url or "").rstrip("/")).rstrip("/")
+    base = _safe_link_base(base_url)
     return f"{base}/access?token={token}"
 
 
@@ -343,7 +374,7 @@ def shop_links_text(shops: list[Shop], base_url: str) -> str:
 def intake_link(shop: Shop, base_url: str) -> str:
     """The shop's page address, built the same way everywhere. Kept here so the shop email and the admin
     screen cannot drift into two different URLs."""
-    base = (notifications.public_app_url() or (base_url or "").rstrip("/")).rstrip("/")
+    base = _safe_link_base(base_url)
     return f"{base}/shop/{shop.intake_token}"
 
 

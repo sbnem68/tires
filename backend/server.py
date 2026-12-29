@@ -5,6 +5,8 @@ Checkpoint 1: public read-only location API (see public_api.py).
 """
 import logging
 import os
+from functools import lru_cache
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
@@ -14,6 +16,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 import email_settings
 import notifications
+import lead_notifications
 import public_address
 import seo
 import settings
@@ -31,15 +34,30 @@ logger = logging.getLogger("tires4today")
 logging.basicConfig(level=logging.INFO)
 
 
+@lru_cache(maxsize=1)
+def expected_migration_revision():
+    """The image's migration head; readiness fails when the release step was skipped."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    base = Path(__file__).resolve().parent
+    config = Config(str(base / "alembic.ini"))
+    config.set_main_option("script_location", str(base / "alembic"))
+    return ScriptDirectory.from_config(config).get_current_head()
+
+
 @api.get("/health")
 def health(session: Session = Depends(get_session)):
     """Liveness + database + migration check. Used by the host's health probe."""
     try:
         session.execute(text("SELECT 1"))
         revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+        expected = expected_migration_revision()
     except Exception as exc:  # report, never leak connection details
         logger.error("health check failed: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Database unavailable or not migrated")
+    if not revision or revision != expected:
+        logger.error("health check failed: database migration revision does not match this image")
+        raise HTTPException(status_code=503, detail="Database migration is not current")
     return {"status": "ok", "database": "connected", "migration_revision": revision,
             "environment": settings.APP_ENV, "email": _email_readiness()}
 
@@ -198,6 +216,8 @@ async def _remember_the_address_a_page_was_served_on(request, call_next):
 # The watcher only runs where the deployment allows it to correct the stored address, and it starts with
 # the app rather than on the first request so a fresh deploy measures its own address immediately.
 app.add_event_handler("startup", public_address.start)
+app.add_event_handler("startup", lead_notifications.start)
+app.add_event_handler("shutdown", lead_notifications.stop)
 
 
 # ---- Optional static frontend -------------------------------------------------------------

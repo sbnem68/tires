@@ -47,6 +47,7 @@ def recorder(writes):
 
 def run(monkeypatch, *, configured, live=(), observed=None, enabled=True, now=None, write=None, seen=None):
     monkeypatch.setenv("PUBLIC_APP_URL_REPAIR", "on" if enabled else "off")
+    monkeypatch.setenv("PUBLIC_APP_TRUSTED_ORIGINS", LIVE)
     return public_address.assess(
         probe_fn=prober(live=live, seen=seen),
         configured_fn=lambda: configured,
@@ -228,3 +229,19 @@ def test_a_dashboard_link_is_built_from_that_one_function(monkeypatch):
 
     monkeypatch.setattr(notifications, "public_app_url", lambda: LIVE)
     assert notifications.dashboard_link(7) == f"{LIVE}/admin/leads?lead=7"
+
+
+def test_unapproved_observed_origin_cannot_replace_a_failed_url(monkeypatch):
+    monkeypatch.setenv("PUBLIC_APP_URL_REPAIR", "on")
+    monkeypatch.setenv("PUBLIC_APP_TRUSTED_ORIGINS", LIVE)
+    bad = "https://unapproved.example"
+    writes = []
+    verdict = public_address.assess(probe_fn=prober(live=(bad,)), configured_fn=lambda: DEAD,
+        observed_fn=lambda: bad, write_fn=recorder(writes))
+    assert verdict["working"] is None
+    assert writes == []
+    assert public_address.effective(DEAD) == DEAD
+
+
+def test_http_origin_is_never_a_candidate():
+    assert public_address.public_origin("http", "tires4today.ca") is None

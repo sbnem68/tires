@@ -12,7 +12,7 @@ from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text,
+    Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, LargeBinary, String, Text,
     UniqueConstraint, Uuid, func, text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -275,6 +275,9 @@ class ShopOffer(Base, Timestamps):
             name="ck_shop_offers_all_in",
         ),
         Index("ix_shop_offers_shop_status", "shop_id", "status"),
+        # These existing indexes are created by migration 0005; keep metadata in sync.
+        Index("ix_shop_offers_public_fresh", "status", "package_type", "confirmed_at", "valid_until"),
+        Index("ix_shop_offers_sizes", "tire_sizes", postgresql_using="gin"),
         # Race-proof duplicate protection (migration 0003): one active offer per combination.
         Index("uq_shop_offers_active_combo", "shop_id", text("(tire_sizes[1])"), "package_type", "brand_tier",
               "condition", unique=True, postgresql_where=text("status = 'active'")),
@@ -538,6 +541,20 @@ class LeadEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class LeadNotificationJob(Base):
+    """Durable handoff for a newly captured lead; one row per lead."""
+    __tablename__ = "lead_notification_jobs"
+    __table_args__ = (Index("ix_lead_notification_jobs_pending", "next_attempt_at",
+                            postgresql_where=text("completed_at IS NULL")),)
+
+    lead_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"), default=0)
+    last_error: Mapped[Optional[str]] = mapped_column(String(200))
+
+
 class Quote(Base, Timestamps):
     __tablename__ = "quotes"
     __table_args__ = (
@@ -701,7 +718,7 @@ class ShopNudge(Base, Timestamps):
     outcome: Mapped[str] = mapped_column(String(20))
     reason: Mapped[Optional[str]] = mapped_column(String(200))
     subject: Mapped[Optional[str]] = mapped_column(String(300))
-    payload: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    payload: Mapped[dict] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
 
     shop: Mapped["Shop"] = relationship()
 

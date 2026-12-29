@@ -353,6 +353,7 @@ def test_demo_shop_access_request_stays_non_enumerating_and_logs_skipped_row(cli
 
 
 def test_access_state_recognizes_https_transports_resend_and_postmark(client, session, monkeypatch):
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://tires4today.example")
     for provider in ("resend", "postmark"):
         monkeypatch.setenv("NOTIFY_TRANSPORT", provider)
         st = client.get("/api/access/state").json()

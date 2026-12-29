@@ -10,10 +10,13 @@ screen and adds the arithmetic an operator would otherwise do in their head at 9
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
+
+from models import City, Lead, LeadNotificationJob
 
 import receipt as receipt_rules
 import relay
@@ -36,6 +39,18 @@ def today(session: Session, city_slug: Optional[str] = None,
     waiting = queue["counts"]["waiting"]
     due = receipts["due_count"]
     can_email = sum(1 for item in queue["awaiting_shop"] if not item["chase"])
+
+    # Failed or unexpectedly old handoffs need a human eye, even though the lead is safely stored.
+    pending_query = (select(LeadNotificationJob, Lead).join(Lead, Lead.id == LeadNotificationJob.lead_id)
+                     .where(LeadNotificationJob.completed_at.is_(None))
+                     .where(or_(LeadNotificationJob.attempts > 0,
+                                LeadNotificationJob.created_at < _now() - timedelta(minutes=2))))
+    if queue["city_slug"]:
+        pending_query = pending_query.join(City, City.id == Lead.requested_city_id).where(City.slug == queue["city_slug"])
+    if not queue["include_demo"]:
+        pending_query = pending_query.where(Lead.is_demo.is_(False))
+    pending_count = session.scalar(select(func.count()).select_from(pending_query.subquery()))
+    pending = session.execute(pending_query.order_by(LeadNotificationJob.created_at).limit(10)).all()
 
     # Same precedence as the queue, and for the same reason: a driver who came back to ask is above the
     # work we are waiting on other people for.
@@ -77,6 +92,10 @@ def today(session: Session, city_slug: Optional[str] = None,
                    "receipts_sendable": sum(1 for item in receipts["due"])},
         "calls_now": chase,
         "one_email": can_email,
+        "notification_attention": {"count": pending_count, "leads": [
+            {"lead_id": str(lead.id), "reference": str(lead.id)[:8].upper(), "attempts": job.attempts}
+            for job, lead in pending
+        ]},
         # The day's work, in the order it expires. Same objects as the queue, so there is one set of
         # rules and no second interpretation of it.
         "accepted_to_book": queue.get("accepted_to_book", []),

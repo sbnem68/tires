@@ -470,6 +470,18 @@ export default function AdminDeskPage() {
         </p>
       ) : null}
 
+      {day?.notification_attention?.count > 0 && (
+        <section role="status" className="mt-3 rounded-lg border border-destructive/40 bg-background px-3 py-3 text-sm" data-testid="desk-notification-attention">
+          <p className="font-semibold">{day.notification_attention.count} saved request{day.notification_attention.count === 1 ? " needs" : "s need"} email attention</p>
+          <p className="mt-1 text-muted-foreground">The requests are saved. Check the email log and retry worker; follow up with drivers as needed.</p>
+          <div className="mt-2 flex flex-wrap gap-3">
+            {day.notification_attention.leads.map((item) => (
+              <Link className="underline" key={item.lead_id} to={`/admin/leads?lead=${item.lead_id}`}>Open {item.reference}</Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {day ? (
         <>
           <div className="mt-4 rounded-2xl border border-muted bg-muted/20 p-4">

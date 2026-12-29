@@ -64,11 +64,45 @@ const storage = {
   },
 };
 
+// Private URLs are bearer credentials. They must never be attribution, even on a first visit.
+const privatePath = (path) => /^\/(?:access|shop|q|r)(?:\/|$)/i.test(path || "");
+const safeUrl = (value) => {
+  if (!value) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || privatePath(decodeURIComponent(url.pathname))) return null;
+    // Keep campaign context, never arbitrary query parameters or fragments that may contain secrets.
+    for (const key of [...url.searchParams.keys()]) {
+      if (!URL_PARAM_KEYS.includes(key)) url.searchParams.delete(key);
+    }
+    url.hash = "";
+    return clean(url.toString());
+  } catch (e) { return null; }
+};
+
+// Purge credentials written by older builds as soon as this module reads the record.
+const safeRecord = () => {
+  const record = storage.read(STORAGE_KEY);
+  if (!record) return null;
+  if (privatePath(record.original_meta?.landing_path) ||
+      (record.original?.landing_url && !safeUrl(record.original.landing_url))) {
+    storage.remove(STORAGE_KEY);
+    return null;
+  }
+  const cleanTouch = (touch) => touch ? { ...touch,
+    landing_url: safeUrl(touch.landing_url), referrer_url: safeUrl(touch.referrer_url),
+    ...(privatePath(touch.landing_path) ? { landing_path: null } : {}),
+  } : touch;
+  const sanitized = { ...record, original: cleanTouch(record.original), last_touch: cleanTouch(record.last_touch) };
+  storage.write(STORAGE_KEY, sanitized);
+  return sanitized;
+};
+
 const externalReferrer = () => {
   const ref = document.referrer;
   if (!ref) return null;
   try {
-    return new URL(ref).origin === window.location.origin ? null : clean(ref);
+    return new URL(ref).origin === window.location.origin ? null : safeUrl(ref);
   } catch (e) {
     return null;
   }
@@ -87,8 +121,8 @@ const readTouch = () => {
   const explicitReferrer = clean(params.get("referrer_url"));
   const explicitLanding = clean(params.get("landing_url"));
   INTERNAL_PARAMS.forEach((key) => url.searchParams.delete(key));
-  touch.referrer_url = explicitReferrer || externalReferrer();
-  touch.landing_url = explicitLanding || clean(url.toString());
+  touch.referrer_url = safeUrl(explicitReferrer) || externalReferrer();
+  touch.landing_url = safeUrl(explicitLanding) || safeUrl(url.toString());
 
   const firstSegment = url.pathname.split("/").filter(Boolean)[0] || null;
   return {
@@ -107,8 +141,9 @@ export const captureAttribution = () => {
   if (capturedThisLoad) return;
   capturedThisLoad = true;
 
+  const stored = safeRecord();
+  try { if (privatePath(decodeURIComponent(window.location.pathname))) return; } catch (e) { return; }
   const { touch, hasParams, meta } = readTouch();
-  const stored = storage.read(STORAGE_KEY);
   const capturedAt = stored?.original_meta?.captured_at
     ? new Date(stored.original_meta.captured_at).getTime()
     : Number.NaN;
@@ -125,11 +160,11 @@ export const captureAttribution = () => {
 };
 
 /** Full stored record: { original, original_meta, original_has_params, last_touch }. */
-export const getAttributionRecord = () => storage.read(STORAGE_KEY);
+export const getAttributionRecord = () => safeRecord();
 
 /** Flat original attribution with all 11 keys present (null when not supplied). */
 export const getAttribution = () => {
-  const original = storage.read(STORAGE_KEY)?.original || {};
+  const original = safeRecord()?.original || {};
   return ATTRIBUTION_KEYS.reduce((acc, key) => ({ ...acc, [key]: original[key] ?? null }), {});
 };
 
