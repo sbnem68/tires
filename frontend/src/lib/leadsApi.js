@@ -54,8 +54,11 @@ export const adminRecordAnswer = (token, id, body = {}) =>
 
 // The quote and the booking (Checkpoint 8, fourth slice). A quote needs a shop's confirmation, and
 // a booking needs the driver to have accepted an unexpired quote: both refusals come from the API.
-export const adminGetQuote = (token, id) =>
-  axios.get(`${API}/admin/leads/${id}/quote`, admin(token)).then((r) => r.data);
+export const adminGetQuote = (token, id, appointmentAt = "") =>
+  axios.get(`${API}/admin/leads/${id}/quote`, {
+    ...admin(token),
+    ...(appointmentAt ? { params: { appointment_at: appointmentAt } } : {}),
+  }).then((r) => r.data);
 
 export const adminCreateQuote = (token, id, body = {}) =>
   axios.post(`${API}/admin/leads/${id}/quote`, body, admin(token)).then((r) => r.data);
