@@ -181,3 +181,12 @@ test("the summary cards double as filters", async () => {
   await click(q("admin-count-nophoto"));
   expect(all("admin-offer")).toHaveLength(3);
 });
+
+test("publishing an offer shows a calm confirmation status and renders readable package labels", async () => {
+  await render();
+  const draftRow = all("admin-offer").find((r) => r.textContent.includes("draft"));
+  expect(draftRow.textContent).toContain("Set of 4");
+  const publishBtn = [...draftRow.querySelectorAll("button")].find((b) => b.textContent.trim() === "Publish");
+  await click(publishBtn);
+  expect(q("admin-offers-status")?.textContent).toContain("Published Goodyear 205/55R16");
+});

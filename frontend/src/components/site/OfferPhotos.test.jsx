@@ -107,4 +107,12 @@ test("shows a known bay-angle label so a driver can see what the picture proves"
 test("never shows a caption that is not one of the known angles", () => {
   render({ photos: [{ ...photos(1)[0], caption: "Joe's Tire Hamilton side door" }] });
   expect(byTestId("offer-photos-angle")).toBeNull();
+  act(() => byTestId("offer-photos-thumb").click());
+  expect(byTestId("offer-photos-viewer-label")).toBeNull();
+});
+
+test("enlarged viewer also shows a known bay-angle label", () => {
+  render({ photos: [{ ...photos(1)[0], caption: "Sidewall size" }] });
+  act(() => byTestId("offer-photos-thumb").click());
+  expect(byTestId("offer-photos-viewer-label")?.textContent).toBe("Sidewall size");
 });

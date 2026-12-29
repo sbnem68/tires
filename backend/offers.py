@@ -354,18 +354,20 @@ def freshness_payload(offer: ShopOffer, now: Optional[datetime] = None) -> dict:
     }
 
 
-def shop_visibility_reason(shop: Shop) -> Optional[str]:
+def shop_visibility_reason(shop: Shop, city: Optional[City] = None) -> Optional[str]:
     """Why none of this shop's prices can show yet, or None when they can.
 
-    The same two gates `public_offers_query` applies to the shop itself, said as a sentence so the
-    operator screen and the import never invent different words for the same refusal. The capacity gate
-    is the one that used to fail silently: a signed shop with published prices and no capacity set is
-    invisible to every driver, and nothing on any screen said why.
+    The same gates `public_offers_query` applies to the shop and its city, said as a sentence so the
+    operator screen, shop portal, and import never invent different words for the same refusal. The
+    capacity gate is the one that used to fail silently: a signed shop with published prices and no
+    capacity set is invisible to every driver, and nothing on any screen said why.
     """
     if not shop.install_capacity_per_day or shop.install_capacity_per_day <= 0:
         return "No installs per day is set for this shop, so no price can show yet."
     if shop.status != "active":
         return f"The shop is {shop.status}, so no price can show yet."
+    if city is not None and not city.public_listing_enabled:
+        return f"{city.name} is not open to public listings yet — your prices are saved and ready for launch."
     return None
 
 
@@ -443,6 +445,7 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
         .join(City, City.id == Shop.city_id)
         .where(
             City.slug == city_slug.lower(),
+            City.public_listing_enabled.is_(True),
             Shop.status == "active",
             Shop.install_capacity_per_day > 0,
             ShopOffer.status == "active",
@@ -503,6 +506,7 @@ def unconfirmed_offers_count(session: Session, city_slug: str, need: str, size: 
         .join(City, City.id == Shop.city_id)
         .where(
             City.slug == city_slug.lower(),
+            City.public_listing_enabled.is_(True),
             Shop.status == "active",
             Shop.install_capacity_per_day > 0,
             ShopOffer.status == "active",
@@ -749,7 +753,12 @@ def why_not_public(session: Session, offer: ShopOffer) -> list[str]:
     reasons = []
     if offer.status != "active":
         reasons.append(f"Offer status is {offer.status}.")
-    reasons += evaluate_offer(session.get(Shop, offer.shop_id), offer_values(offer), for_public=True)
+    shop = session.get(Shop, offer.shop_id)
+    reasons += evaluate_offer(shop, offer_values(offer), for_public=True)
+    if shop is not None:
+        city = session.get(City, shop.city_id)
+        if city is None or not city.public_listing_enabled:
+            reasons.append("City is not open to public listings yet.")
     now = datetime.now(timezone.utc)
     if offer.valid_from and offer.valid_from > now:
         reasons.append("Offer has not started yet.")

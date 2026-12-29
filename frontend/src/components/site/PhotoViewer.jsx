@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
  *
  * Every test id is prefixed with the caller's `testId`, so a screen can say which viewer opened.
  */
-export default function PhotoViewer({ photos, index, alt, testId, onClose, onStep }) {
+export default function PhotoViewer({ photos, index, alt, testId, onClose, onStep, getLabel }) {
   const closeRef = useRef(null);
 
   useEffect(() => {
@@ -27,6 +27,7 @@ export default function PhotoViewer({ photos, index, alt, testId, onClose, onSte
 
   const current = photos[index];
   if (!current) return null;
+  const label = typeof getLabel === "function" ? getLabel(current) : "";
 
   return createPortal(
     <div
@@ -44,9 +45,19 @@ export default function PhotoViewer({ photos, index, alt, testId, onClose, onSte
           className="max-h-[68vh] w-auto max-w-full rounded-lg object-contain"
         />
         <div className="mt-3 flex w-full items-center justify-between gap-3 text-sm text-white">
-          <span data-testid={`${testId}-viewer-count`}>
-            {index + 1} of {photos.length}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span data-testid={`${testId}-viewer-count`}>
+              {index + 1} of {photos.length}
+            </span>
+            {label && (
+              <span
+                className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white"
+                data-testid={`${testId}-viewer-label`}
+              >
+                {label}
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"

@@ -131,9 +131,46 @@ def _rank(pool: dict, lead: Lead, turns: dict) -> list[dict]:
     return ordered
 
 
+def _rank_backups(pool: dict, turns: dict, exclude_shop_id: str) -> tuple[list[dict], bool]:
+    """Order backup shops for gone/alternative/chase rescue: open bays first, fewest weekly turns, then price."""
+    matches = [c for c in pool.get("matches", []) if c["shop_id"] != exclude_shop_id]
+    near = [c for c in pool.get("near_misses", []) if c["shop_id"] != exclude_shop_id]
+    source = matches or near
+    ordered = sorted(
+        source,
+        key=lambda c: (
+            1 if c.get("at_capacity_today") else 0,
+            turns.get(c["shop_id"], 0),
+            c["price_all_in_cents"],
+        ),
+    )
+    out = []
+    for candidate in ordered[:GONE_ALTERNATIVES]:
+        row = dict(candidate)
+        row["turn_count"] = turns.get(candidate["shop_id"], 0)
+        out.append(row)
+    return out, bool(matches)
+
+
 def _lead_brief(lead: Lead, city_name: Optional[str], pool: dict, ordered: list[dict],
                 now: datetime) -> dict:
     best = ordered[0] if ordered else None
+    options = [
+        {
+            "shop_id": candidate["shop_id"],
+            "shop_name": candidate["shop_name"],
+            "price_all_in_cents": candidate["price_all_in_cents"],
+            "offer_id": candidate["offer_id"],
+            "package_label": candidate["package_label"],
+            "brand": candidate["brand"],
+            "turn_count": candidate["turn_count"],
+            "first_choice": candidate["first_choice"],
+            "booked_today": candidate.get("booked_today", 0),
+            "install_capacity_per_day": candidate.get("install_capacity_per_day", 0),
+            "at_capacity_today": bool(candidate.get("at_capacity_today")),
+        }
+        for candidate in ordered[:3]
+    ]
     return {
         "lead_id": str(lead.id),
         "reference": _reference(lead),
@@ -151,23 +188,8 @@ def _lead_brief(lead: Lead, city_name: Optional[str], pool: dict, ordered: list[
         "asked_at": lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else None,
         "why_now": ("an agreed offer matches this size exactly" if best
                     else pool.get("reason") or "no agreed offer matches yet"),
-        "recommended": (None if best else None),
-        "options": [
-            {
-                "shop_id": candidate["shop_id"],
-                "shop_name": candidate["shop_name"],
-                "price_all_in_cents": candidate["price_all_in_cents"],
-                "offer_id": candidate["offer_id"],
-                "package_label": candidate["package_label"],
-                "brand": candidate["brand"],
-                "turn_count": candidate["turn_count"],
-                "first_choice": candidate["first_choice"],
-                "booked_today": candidate.get("booked_today", 0),
-                "install_capacity_per_day": candidate.get("install_capacity_per_day", 0),
-                "at_capacity_today": bool(candidate.get("at_capacity_today")),
-            }
-            for candidate in ordered[:3]
-        ],
+        "recommended": options[0] if options else None,
+        "options": options,
         "shop_count": len(ordered),
     }
 
@@ -306,15 +328,15 @@ def _gone(session: Session, city: Optional[City], now: datetime,
 
     shop_ids = {lead.assigned_shop_id for lead in leads}
     shops = {shop.id: shop for shop in session.scalars(select(Shop).where(Shop.id.in_(shop_ids)))}
+    turns = recent_turns(session, city.id if city is not None else None, now)
     out = []
     for lead in leads:
         shop = shops.get(lead.assigned_shop_id)
         pool = routing.candidates(session, lead)
         said_no = str(lead.assigned_shop_id)
-        # The shop that just said no is not an alternative. Exact matches first, then near misses - the
-        # operator's judgement about "close enough" is the same one `routing.candidates` already encodes.
-        matches = [c for c in pool.get("matches", []) if c["shop_id"] != said_no]
-        near = [c for c in pool.get("near_misses", []) if c["shop_id"] != said_no]
+        # The shop that just said no is not an alternative. Exact matches first, then near misses,
+        # ordered so open-bay partners with fewer weekly turns lead the rescue list.
+        ranked, exact = _rank_backups(pool, turns, said_no)
         answered_at = _aware((lead.shop_confirmation or {}).get("recorded_at"))
         out.append({
             "lead_id": str(lead.id),
@@ -328,10 +350,10 @@ def _gone(session: Session, city: Optional[City], now: datetime,
             "answer_note": (lead.shop_confirmation or {}).get("note"),
             "answered_at": answered_at.isoformat() if answered_at else None,
             "waiting_minutes": _minutes(answered_at, now),
-            "alternatives": (matches or near)[:GONE_ALTERNATIVES],
-            "exact": bool(matches),
+            "alternatives": ranked,
+            "exact": exact,
             "why_now": ("the shop said gone - offer the closest thing we can actually confirm"
-                        if (matches or near) else
+                        if ranked else
                         "the shop said gone and nothing else is priced: this is a shop call"),
         })
     return out
@@ -359,13 +381,13 @@ def _alternatives(session: Session, city: Optional[City], now: datetime,
 
     shop_ids = {lead.assigned_shop_id for lead in leads}
     shops = {shop.id: shop for shop in session.scalars(select(Shop).where(Shop.id.in_(shop_ids)))}
+    turns = recent_turns(session, city.id if city is not None else None, now)
     out = []
     for lead in leads:
         shop = shops.get(lead.assigned_shop_id)
         pool = routing.candidates(session, lead)
         this_shop = str(lead.assigned_shop_id)
-        matches = [c for c in pool.get("matches", []) if c["shop_id"] != this_shop]
-        near = [c for c in pool.get("near_misses", []) if c["shop_id"] != this_shop]
+        ranked, _ = _rank_backups(pool, turns, this_shop)
         answered_at = _aware((lead.shop_confirmation or {}).get("recorded_at"))
         out.append({
             "lead_id": str(lead.id),
@@ -379,7 +401,7 @@ def _alternatives(session: Session, city: Optional[City], now: datetime,
             "answer_note": (lead.shop_confirmation or {}).get("note"),
             "answered_at": answered_at.isoformat() if answered_at else None,
             "waiting_minutes": _minutes(answered_at, now),
-            "alternatives": (matches or near)[:GONE_ALTERNATIVES],
+            "alternatives": ranked,
             "why_now": "the shop offered a different set - quote the option or assign another partner",
         })
     return out
@@ -411,6 +433,7 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
     # that difference is the page loading or not.
     shop_ids = {lead.assigned_shop_id for lead in leads}
     shops = {shop.id: shop for shop in session.scalars(select(Shop).where(Shop.id.in_(shop_ids)))}
+    turns = recent_turns(session, city.id if city is not None else None, now) if leads else {}
     out = []
     for lead in leads:
         shop = shops.get(lead.assigned_shop_id)
@@ -421,9 +444,7 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
         if is_chase:
             pool = routing.candidates(session, lead)
             quiet_id = str(lead.assigned_shop_id)
-            matches = [c for c in pool.get("matches", []) if c["shop_id"] != quiet_id]
-            near = [c for c in pool.get("near_misses", []) if c["shop_id"] != quiet_id]
-            alternatives = (matches or near)[:GONE_ALTERNATIVES]
+            alternatives, _ = _rank_backups(pool, turns, quiet_id)
         out.append({
             "lead_id": str(lead.id),
             "reference": _reference(lead),
@@ -473,6 +494,7 @@ def queue(session: Session, city_slug: Optional[str] = None,
     nudge = _nudge(session, city)
 
     chases = [item for item in awaiting if item["chase"]]
+    escalations = [item for item in chases if item.get("escalate")]
     counts = {
         "recheck": len(recheck),
         "gone": len(gone),
@@ -481,7 +503,7 @@ def queue(session: Session, city_slug: Optional[str] = None,
         "no_offer": len(blocked),
         "awaiting_shop": len(awaiting),
         "chase": len(chases),
-        "escalate": sum(1 for item in chases if item.get("escalate")),
+        "escalate": len(escalations),
         "nudge": len(nudge),
     }
 
@@ -506,6 +528,14 @@ def queue(session: Session, city_slug: Optional[str] = None,
                        + (f" at {first['tire_size']}" if first["tire_size"] else "")
                        + (f" for {first['shop_name']}" if first["shop_name"] else "")
                        + (f": the driver asked {waited} ago." if waited else "."))
+    elif escalations:
+        first = escalations[0]
+        waited = _human_wait(first["waiting_minutes"])
+        backup = first["alternatives"][0]["shop_name"] if first.get("alternatives") else None
+        next_action = (
+            f"Call {first['shop_name']} about {first['reference']} ({waited or '4+ hours'} overdue)"
+            + (f" — or reassign to {backup}." if backup else " — or assign another partner.")
+        )
     elif chases:
         waited = _human_wait(chases[0]["waiting_minutes"])
         next_action = (f"Call {chases[0]['shop_name']} about {chases[0]['reference']}: "

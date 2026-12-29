@@ -150,7 +150,7 @@ def _differences(offer: ShopOffer, lead: Lead, size: str) -> list[str]:
 
 def _booked_today_map(session: Session, shop_ids: set, now: datetime,
                       tz_name: str = "America/Toronto") -> dict[str, int]:
-    """Active booked visits per shop for today's local date, in one query."""
+    """Booked and already-completed visits per shop for today's local date, in one query."""
     if not shop_ids:
         return {}
     import quotes as quote_rules
@@ -164,7 +164,7 @@ def _booked_today_map(session: Session, shop_ids: set, now: datetime,
         .join(Quote, Quote.lead_id == Lead.id)
         .where(
             Lead.assigned_shop_id.in_(shop_ids),
-            Lead.status == "booked",
+            Lead.status.in_(("booked", "completed")),
             Quote.shop_id == Lead.assigned_shop_id,
             Quote.status == "accepted",
             Quote.appointment_at >= day_start,

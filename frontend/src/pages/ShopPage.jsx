@@ -22,6 +22,7 @@ import {
 import { Seo } from "@/components/site/Seo";
 import {
   assignDefaultAngleCaptions,
+  knownAngleLabel,
   nextAngleLabel,
   normalizePhotoEntries,
   OfferAngleQuickAdd,
@@ -983,14 +984,26 @@ function OfferCard({
             </div>
             {preview.photos?.length > 0 && (
               <div className="mt-2.5 flex gap-2 overflow-x-auto">
-                {preview.photos.slice(0, 3).map((ph) => (
-                  <img
-                    key={ph.id}
-                    src={ph.url}
-                    alt={`${preview.brand} ${preview.tire_size}`}
-                    className="h-16 w-20 shrink-0 rounded-lg border object-cover"
-                  />
-                ))}
+                {preview.photos.slice(0, 4).map((ph) => {
+                  const angle = knownAngleLabel(ph.caption);
+                  return (
+                    <div key={ph.id} className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg border">
+                      <img
+                        src={ph.url}
+                        alt={`${preview.brand} ${preview.tire_size}`}
+                        className="h-16 w-20 object-cover"
+                      />
+                      {angle && (
+                        <span
+                          className="absolute bottom-0 left-0 right-0 truncate bg-background/90 px-1 py-0.5 text-[9px] font-medium leading-tight text-foreground"
+                          data-testid={`shop-offer-preview-angle-${offer.id}`}
+                        >
+                          {angle}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
             <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
@@ -1300,6 +1313,7 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
       };
       const result = await addOffer(token, payload);
       let uploaded = 0;
+      let failedPhotos = 0;
       const offerId = result?.offer?.id;
       if (offerId && photos.length > 0) {
         for (const entry of normalizePhotoEntries(photos)) {
@@ -1308,12 +1322,18 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
             uploaded += 1;
           } catch {
             // Keep going so one unreadable photo never blocks the saved offer.
+            failedPhotos += 1;
           }
         }
         setPhotos([]);
       }
       const parts = [result.message || "Added. We’ll check it and put it on the site."];
       if (uploaded > 0) parts.push(`${uploaded} ${uploaded === 1 ? "photo" : "photos"} attached.`);
+      if (failedPhotos > 0) {
+        parts.push(
+          `${failedPhotos} ${failedPhotos === 1 ? "photo" : "photos"} could not be attached — you can retry from the offer card.`
+        );
+      }
       if (result.matching_drivers > 0) {
         parts.push(
           `${result.matching_drivers} local ${result.matching_drivers === 1 ? "driver" : "drivers"} recently asked for this size.`
@@ -1712,6 +1732,7 @@ export default function ShopPage() {
     setBusyId(offer.id);
     setNotice("");
     let uploaded = 0;
+    let failed = 0;
     let lastError = "";
     const entries = normalizePhotoEntries(items);
     try {
@@ -1720,11 +1741,13 @@ export default function ShopPage() {
           await uploadShopOfferPhoto(token, offer.id, entry.file, entry.caption);
           uploaded += 1;
         } catch (error) {
+          failed += 1;
           lastError = shopProblem(error);
         }
       }
       if (uploaded > 0) {
-        setNotice(`Attached ${uploaded} ${uploaded === 1 ? "photo" : "photos"} to ${offer.brand} ${offer.tire_size}.`);
+        const failNote = failed > 0 ? ` (${failed} failed${lastError ? `: ${lastError}` : ""})` : "";
+        setNotice(`Attached ${uploaded} ${uploaded === 1 ? "photo" : "photos"} to ${offer.brand} ${offer.tire_size}.${failNote}`);
         load();
       } else if (lastError) {
         setNotice(lastError);
@@ -1998,6 +2021,23 @@ export default function ShopPage() {
                   {summary.needs_confirmation > 0
                     ? "Nothing is showing to drivers right now, because no price has been confirmed this week. One tap below brings them back."
                     : "Nothing is showing to drivers right now."}
+                </p>
+              )}
+              {view.bay_today && view.bay_today.capacity > 0 && (
+                <p
+                  className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                    view.bay_today.full
+                      ? "border-amber-400 bg-amber-50 text-amber-950"
+                      : "bg-[hsl(var(--t4t-surface-2))] text-foreground"
+                  }`}
+                  data-testid="shop-bay-today"
+                >
+                  <span>
+                    Today&rsquo;s bay:{" "}
+                    {view.bay_today.full
+                      ? `Full (${view.bay_today.booked}/${view.bay_today.capacity} installs)`
+                      : `${view.bay_today.booked} / ${view.bay_today.capacity} installs`}
+                  </span>
                 </p>
               )}
               {capacity && (

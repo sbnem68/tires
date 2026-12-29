@@ -358,3 +358,25 @@ test("a 409 already-booked error reloads the panel so stale state never contradi
   expect(container.querySelector('[data-testid="admin-quote-book"]')).toBeNull();
   expect(container.querySelector('[data-testid="admin-quote-release-delivery"]').textContent).toContain("NOT SENT");
 });
+
+test("displays full-day bay capacity status and sends override_capacity only when explicitly checked", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    current_quote: { ...QUOTE, status: "accepted", accepted_at: "2026-12-08T16:00:00+00:00" },
+    booking_blocked: null,
+    can_book: true,
+    capacity_status: { date: "2026-12-11", booked: 4, capacity: 4, full: true },
+  }));
+  adminBookLead.mockResolvedValue({});
+  await render();
+
+  const cap = container.querySelector('[data-testid="admin-quote-capacity"]');
+  expect(cap.textContent).toContain("4 of 4 booked");
+  expect(cap.textContent).toContain("full for this day");
+
+  await click('[data-testid="admin-quote-override-capacity"]');
+  await click('[data-testid="admin-quote-book"]');
+  expect(adminBookLead).toHaveBeenCalledWith("secret", "lead-1", {
+    appointment_at: "2026-12-11T09:30",
+    override_capacity: true,
+  });
+});

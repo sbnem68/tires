@@ -17,6 +17,28 @@ export const TIRE_PHOTO_ANGLES = [
 ];
 
 export const ANGLE_LABELS = TIRE_PHOTO_ANGLES.map((a) => a.label);
+export const MAX_SHOP_PHOTO_BYTES = 8 * 1024 * 1024;
+
+/** Return the canonical allow-listed angle label for a caption, or "" for anything else. */
+export function knownAngleLabel(caption) {
+  const clean = (caption || "").trim().toLowerCase();
+  if (!clean) return "";
+  return ANGLE_LABELS.find((label) => label.toLowerCase() === clean) || "";
+}
+
+/** Separate valid image files from files that exceed the 8 MB upload cap. */
+export function filterValidPhotoFiles(files, maxBytes = MAX_SHOP_PHOTO_BYTES) {
+  const accepted = [];
+  const rejected = [];
+  for (const file of Array.from(files || [])) {
+    if (file && typeof file.size === "number" && file.size > maxBytes) {
+      rejected.push(file);
+    } else if (file) {
+      accepted.push(file);
+    }
+  }
+  return { accepted, rejected };
+}
 
 export function nextAngleLabel(current) {
   const idx = ANGLE_LABELS.indexOf(current);
@@ -99,18 +121,32 @@ export function ShopPhotoAngleComposer({
   maxPhotos = 11,
   disabled = false,
 }) {
+  const [sizeWarning, setSizeWarning] = useState("");
   const normalized = normalizePhotoEntries(entries);
   const previews = useEntryPreviews(normalized);
   const remaining = Math.max(0, maxPhotos - normalized.length);
   const capturedSet = new Set(
     normalized.map((e) => (e.caption || "").trim().toLowerCase()).filter(Boolean)
   );
+  const nextMissingKey = TIRE_PHOTO_ANGLES.find((a) => !capturedSet.has(a.label.toLowerCase()))?.key || "";
   const strength =
     normalized.length >= 3
       ? "Marketplace-ready — real multi-angle photos earn faster driver replies"
       : normalized.length > 0
         ? `Add ${3 - normalized.length} more ${3 - normalized.length === 1 ? "angle" : "angles"} (tread + sidewall) so drivers say yes fast`
         : "Tap any angle below to open your camera — takes ~20 seconds at the rack";
+
+  const handleIncoming = (files, explicitCaption) => {
+    const { accepted, rejected } = filterValidPhotoFiles(files);
+    if (rejected.length > 0) {
+      const names = rejected.slice(0, 2).map((f) => f.name || "photo").join(", ");
+      const extra = rejected.length > 2 ? ` (+${rejected.length - 2} more)` : "";
+      setSizeWarning(`Skipped ${names}${extra} — over the 8 MB limit. Snap a standard phone photo instead.`);
+    } else {
+      setSizeWarning("");
+    }
+    if (accepted.length > 0) onAddFiles?.(accepted, explicitCaption);
+  };
 
   return (
     <div
@@ -127,23 +163,46 @@ export function ShopPhotoAngleComposer({
       </div>
       <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{strength}</p>
 
+      {/* Subtle 4-segment visual progress bar showing bay-angle coverage at a glance */}
+      <div className="mt-2 grid grid-cols-4 gap-1.5" aria-hidden="true" data-testid="shop-photo-angle-progress">
+        {TIRE_PHOTO_ANGLES.map((angle) => {
+          const done = capturedSet.has(angle.label.toLowerCase());
+          return (
+            <span
+              key={angle.key}
+              className={`h-1 rounded-full transition-colors ${
+                done ? "bg-[hsl(var(--t4t-cta))]" : "bg-[hsl(var(--t4t-hairline))]"
+              }`}
+            />
+          );
+        })}
+      </div>
+
       {/* 4 thumb-friendly camera angle tiles */}
       <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="shop-photo-angle-tiles">
         {TIRE_PHOTO_ANGLES.map((angle) => {
           const done = capturedSet.has(angle.label.toLowerCase());
+          const isNext = !done && angle.key === nextMissingKey && remaining > 0 && !disabled;
           const tileDisabled = disabled || remaining <= 0;
           return (
             <label
               key={angle.key}
-              className={`t4t-focus flex min-h-[76px] flex-col items-center justify-center rounded-xl border px-2 py-2 text-center transition-colors ${
+              className={`t4t-focus relative flex min-h-[76px] flex-col items-center justify-center rounded-xl border px-2 py-2 text-center transition-colors ${
                 tileDisabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
               } ${
                 done
                   ? "border-[hsl(var(--t4t-cta))] bg-card text-foreground shadow-xs"
-                  : "border-[hsl(var(--t4t-hairline))] bg-card/90 text-foreground hover:border-[hsl(var(--t4t-cta))]"
+                  : isNext
+                    ? "border-[hsl(var(--t4t-cta))]/70 bg-card text-foreground ring-1 ring-[hsl(var(--t4t-cta))]/25 hover:border-[hsl(var(--t4t-cta))]"
+                    : "border-[hsl(var(--t4t-hairline))] bg-card/90 text-foreground hover:border-[hsl(var(--t4t-cta))]"
               }`}
               data-testid={`shop-angle-tile-${angle.key}`}
             >
+              {isNext && (
+                <span className="absolute -top-2 rounded-full bg-[hsl(var(--t4t-cta))] px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wide text-white">
+                  Next
+                </span>
+              )}
               <span className="inline-flex items-center gap-1 text-xs font-semibold">
                 {done ? (
                   <Check className="h-3.5 w-3.5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
@@ -163,7 +222,7 @@ export function ShopPhotoAngleComposer({
                 className="sr-only"
                 onChange={(event) => {
                   const files = event.target.files;
-                  if (files && files.length > 0) onAddFiles?.(files, angle.label);
+                  if (files && files.length > 0) handleIncoming(files, angle.label);
                   event.target.value = "";
                 }}
                 data-testid={`shop-angle-input-${angle.key}`}
@@ -195,12 +254,22 @@ export function ShopPhotoAngleComposer({
         disabled={disabled || remaining <= 0}
         onChange={(event) => {
           const files = event.target.files;
-          if (files && files.length > 0) onAddFiles?.(files, "");
+          if (files && files.length > 0) handleIncoming(files, "");
           event.target.value = "";
         }}
         className="sr-only"
         data-testid={inputTestId}
       />
+
+      {sizeWarning && (
+        <p
+          className="mt-2 rounded-lg border border-amber-400/70 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950"
+          role="alert"
+          data-testid="shop-photo-size-warning"
+        >
+          {sizeWarning}
+        </p>
+      )}
 
       <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
@@ -276,6 +345,7 @@ export function ShopPhotoAngleComposer({
  * shot in seconds without opening a form.
  */
 export function OfferAngleQuickAdd({ offer, photos = [], busy = false, onUpload }) {
+  const [warn, setWarn] = useState("");
   if (!onUpload || photos.length >= 11) return null;
   const captured = new Set(
     photos.map((p) => (p.caption || "").trim().toLowerCase()).filter(Boolean)
@@ -284,37 +354,46 @@ export function OfferAngleQuickAdd({ offer, photos = [], busy = false, onUpload 
   if (missing.length === 0) return null;
 
   return (
-    <div
-      className="mt-2.5 flex flex-wrap items-center gap-1.5"
-      data-testid={`shop-offer-quick-angles-${offer.id}`}
-    >
-      <span className="text-[11px] font-medium text-muted-foreground">Quick snap:</span>
-      {missing.map((angle) => (
-        <label
-          key={angle.key}
-          className={`t4t-focus inline-flex min-h-[34px] items-center gap-1 rounded-full border border-dashed border-[hsl(var(--t4t-cta))]/55 bg-[hsl(var(--t4t-wash-1))]/60 px-2.5 text-[11px] font-semibold text-foreground ${
-            busy ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-[hsl(var(--t4t-cta))]"
-          }`}
-          data-testid={`shop-offer-quick-angle-${offer.id}-${angle.key}`}
-        >
-          <Camera className="h-3 w-3 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-          <span>+ {angle.label}</span>
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            disabled={busy}
-            className="sr-only"
-            onChange={(event) => {
-              const files = Array.from(event.target.files || []);
-              event.target.value = "";
-              if (files.length > 0) {
-                onUpload(offer, files.map((file) => ({ file, caption: angle.label })));
-              }
-            }}
-          />
-        </label>
-      ))}
+    <div className="mt-2.5" data-testid={`shop-offer-quick-angles-${offer.id}`}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-medium text-muted-foreground">Quick snap:</span>
+        {missing.map((angle) => (
+          <label
+            key={angle.key}
+            className={`t4t-focus inline-flex min-h-[34px] items-center gap-1 rounded-full border border-dashed border-[hsl(var(--t4t-cta))]/55 bg-[hsl(var(--t4t-wash-1))]/60 px-2.5 text-[11px] font-semibold text-foreground ${
+              busy ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-[hsl(var(--t4t-cta))]"
+            }`}
+            data-testid={`shop-offer-quick-angle-${offer.id}-${angle.key}`}
+          >
+            <Camera className="h-3 w-3 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+            <span>+ {angle.label}</span>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              disabled={busy}
+              className="sr-only"
+              onChange={(event) => {
+                const { accepted, rejected } = filterValidPhotoFiles(event.target.files);
+                event.target.value = "";
+                if (rejected.length > 0) {
+                  setWarn("That photo is over 8 MB — snap a standard phone photo instead.");
+                } else {
+                  setWarn("");
+                }
+                if (accepted.length > 0) {
+                  onUpload(offer, accepted.map((file) => ({ file, caption: angle.label })));
+                }
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      {warn && (
+        <p className="mt-1 text-[11px] font-medium text-amber-900" role="alert">
+          {warn}
+        </p>
+      )}
     </div>
   );
 }

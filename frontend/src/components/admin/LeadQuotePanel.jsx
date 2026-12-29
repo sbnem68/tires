@@ -47,6 +47,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   const [copiedNotice, setCopiedNotice] = useState("");
   const [visit, setVisit] = useState(null);
   const [visitNote, setVisitNote] = useState("");
+  const [overrideCapacity, setOverrideCapacity] = useState(false);
 
   const load = useCallback(async () => {
     if (!token || !leadId) return;
@@ -59,6 +60,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
       ]);
       setState(data);
       setVisit(visitData);
+      setOverrideCapacity(false);
       const confirmation = data?.confirmation || {};
       const current = data?.current_quote;
       const cents = current?.price_all_in_cents || confirmation.price_all_in_cents;
@@ -283,14 +285,54 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
                   type="datetime-local"
                   className={input}
                   value={appointment}
-                  onChange={(e) => setAppointment(e.target.value)}
+                  onChange={(e) => {
+                    setAppointment(e.target.value);
+                    setOverrideCapacity(false);
+                  }}
                   data-testid="admin-quote-appointment"
                 />
               </label>
+              {state?.capacity_status && state.capacity_status.capacity > 0 && (
+                <div
+                  className={`rounded-lg border px-2.5 py-2 text-xs ${
+                    state.capacity_status.full
+                      ? "border-amber-400 bg-amber-50/90 text-amber-950"
+                      : "bg-background text-muted-foreground"
+                  }`}
+                  data-testid="admin-quote-capacity"
+                >
+                  <p className="font-semibold text-foreground">
+                    Bay load on {state.capacity_status.date}:{" "}
+                    {state.capacity_status.booked} of {state.capacity_status.capacity} booked
+                    {state.capacity_status.full ? " — full for this day" : ""}
+                  </p>
+                  {state.capacity_status.full && (
+                    <p className="mt-0.5 text-[11px]">
+                      Pick another day or confirm with the counter before overriding daily bay capacity.
+                    </p>
+                  )}
+                </div>
+              )}
+              {(state?.capacity_status?.full || /override_capacity|capacity/i.test(notice)) && (
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-amber-400/70 bg-amber-50/60 px-2.5 py-2 text-xs font-medium text-amber-950">
+                  <input
+                    type="checkbox"
+                    checked={overrideCapacity}
+                    onChange={(e) => setOverrideCapacity(e.target.checked)}
+                    data-testid="admin-quote-override-capacity"
+                  />
+                  <span>Override bay capacity for this booking (shop confirmed extra slot)</span>
+                </label>
+              )}
               <button
                 type="button"
                 className="t4t-btn-primary t4t-focus disabled:opacity-60"
-                onClick={() => run(() => adminBookLead(token, leadId, appointment ? { appointment_at: appointment } : {}), "book")}
+                onClick={() => {
+                  const payload = {};
+                  if (appointment) payload.appointment_at = appointment;
+                  if (overrideCapacity) payload.override_capacity = true;
+                  run(() => adminBookLead(token, leadId, payload), "book");
+                }}
                 disabled={busy || !state?.can_book}
                 data-testid="admin-quote-book"
               >

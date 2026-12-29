@@ -219,3 +219,50 @@ test("a rejected token is a sentence, not a stack trace", async () => {
   await open();
   expect(container.querySelector('[data-testid="desk-notice"]').textContent).toBe("Admin token rejected.");
 });
+
+test("shows bay-load badges on recommended shops and backup partners on alternatives", async () => {
+  adminDesk.mockResolvedValue({
+    ...DAY,
+    waiting: [
+      {
+        ...DAY.waiting[0],
+        recommended: {
+          ...DAY.waiting[0].recommended,
+          booked_today: 2,
+          install_capacity_per_day: 4,
+          at_capacity_today: false,
+        },
+      },
+    ],
+    alternatives: [
+      {
+        lead_id: "lead-alt",
+        reference: "T4T-4999",
+        city: "Hamilton",
+        tire_size: "225/65R17",
+        shop_id: "shop-9",
+        shop_name: "Barton Tire",
+        answer_note: "Offered Toyo instead.",
+        waiting_minutes: 35,
+        alternatives: [
+          {
+            shop_id: "shop-1",
+            shop_name: "Bayfront Tire and Auto",
+            price_all_in_cents: 61000,
+            brand: "Michelin",
+            booked_today: 4,
+            install_capacity_per_day: 4,
+            at_capacity_today: true,
+          },
+        ],
+      },
+    ],
+  });
+  await render();
+  await open();
+  expect(container.querySelector('[data-testid="desk-waiting"]').textContent).toContain("2/4 today");
+  const alts = container.querySelector('[data-testid="desk-alternatives"]');
+  expect(alts).not.toBeNull();
+  expect(alts.textContent).toContain("Bayfront Tire and Auto");
+  expect(alts.textContent).toContain("Full today (4/4)");
+});
