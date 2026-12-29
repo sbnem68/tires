@@ -11,6 +11,8 @@ names the id it supersedes.
 
 ## Displaced `Updated:` entries (newest first)
 
+Updated: 2026-12-29 04:05 UTC (AG-0274 - **the photo preview render loop that cancelled PR #128's frontend job is fixed on the stacked branch; PR #128 is closed as superseded.** PR #129 now carries both patches and is retargeted at `main`, with all three jobs to confirm. **Next: push, retarget #129, confirm green, then merge on Sam's instruction.**)
+
 Updated: 2026-12-29 03:46 UTC (AG-0273 - **AG-0272's commit reference is corrected to `eee9b94`; the pre-amend `133d574` never left this sandbox.** Everything else in AG-0272 stands. Open: PR #128 (bay-angle photos) and PR #129 (shop hardening, stacked on #128); neither is merged. **Next: merge #128 when its frontend check is green, then retarget #129 at `main`.**)
 
 Updated: 2026-12-29 03:52 UTC (AG-0272 - **the shop hardening slice is on branch `feat/ag0272-shop-hardening`, stacked on the photo slice  and pending PR review; neither is on `main` yet.** It adds the local-day bay-capacity guard with an explicit override, 4h silent-shop escalation with backup partners, per-offer rack-drop links, the payout email wired end to end, security headers, guessed-URL redirects, a top-level crash guard, and private-link controls on the shop history page. Only the complete patch's new `AG-0268` hunks were taken; its `AG-0264`-`AG-0267` equivalents were already on `main` and its log hunks were stale. Tests run in CI only. **Next: merge AG-0271, then this branch.**)

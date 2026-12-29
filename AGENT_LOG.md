@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-29 04:05 by AG-0274 (**the photo preview render loop behind PR #128's cancelled frontend job is fixed on the stacked branch.** The hook now keys off a filename/size/mtime/caption signature instead of a rebuilt array. PR #128 is closed as superseded; PR #129 carries both slices, retargeted at `main`, with all three jobs to confirm. **Next: push, retarget #129, confirm green, then merge on Sam's instruction.**)
+- Updated (UTC): 2026-12-29 04:11 by AG-0275 (**PR #129 is green on all three jobs, run `52446466737`: backend 805 passed and 14 deselected in 1m53s, frontend 454 passed across 45 suites in 1m15s, log 5s.** Both reviewed slices - the bay-angle photo habit with its driver-facing angle label, and the shop trust hardening - sit on one branch against `main`. The first backend run failed on two patch-lineage test names, corrected in the test rather than by adding aliases to the application. **Next: merge PR #129 on Sam's instruction.**)
 
 ## Active Claims
 
@@ -560,4 +560,18 @@ write `none` rather than leaving a field blank.
 - Decisions / approvals: the composer passes `normalizePhotoEntries(entries)`, a fresh array each render, so the hook's `[entries]` dependency fired on every render, created new object URLs, set state and rendered again. Depending on a content signature breaks the cycle while still refreshing when a file or caption changes. PR #128 is closed as superseded because PR #129 is stacked on it and now carries the fix and both slices; the alternative, a second entry numbered after AG-0273 on the photo branch, would have collided with this branch's ids
 - Blockers / risks: the loop only reproduced in a browser-like test environment, so the fix is reasoned from the dependency graph and confirmed by the next CI run rather than by a local reproduction. If the frontend job still stalls, the next suspect is `ShopPage.test.jsx` driving the composer with real timers
 - Next action: push, retarget PR #129 at `main`, confirm all three jobs green, then merge on Sam's instruction
+- Snapshot updated: yes
+
+### AG-0275 — 2026-12-29 04:11 UTC — Both reviewed slices are green on all three jobs
+
+- Agent / session: Perplexity Computer (`/root`), invoked from this Perplexity thread; `git`, `gh`, repository at `/home/user/workspace/tires`
+- Branch / base / HEAD: `feat/ag0272-shop-hardening` against `main`, PR #129; this entry sits on the commit after the test-name fix
+- Checkpoint / authorisation: Sam's instruction in this thread to land both reviewed patches; this entry records the CI result and a test-only correction, no migration, deploy or tag
+- Scope claimed: none new; the change is two string corrections inside the already-claimed hardening test file
+- Files changed: `backend/tests/test_ag0272_hardening_and_relay.py` now sets `TIRES4TODAY_MAILING_ADDRESS` and reads the referrals payload's real `installs` key; `AGENT_LOG.md` gains this entry and replaces the Status Snapshot line; `WORKSPACE_STATE.md` replaces its `Updated:` line, with the displaced lines archived as the rules require
+- Commands run: `gh pr checks 129 --watch`, `gh run view --job 162241787856 --log`, `gh run view --job 162241787513 --log`, `python3 -m py_compile backend/tests/test_ag0272_hardening_and_relay.py`, `python3 scripts/agent_log_check.py`, `git diff --check`
+- Tests: run in CI on PR #129, run `52446466737`, all three jobs green: `backend` 1m53s with **805 passed, 14 deselected** against the recorded 790 before this branch, `frontend` 1m15s with **454 passed across 45 suites** against 451, and `log` 5s. The first run of this branch failed `backend` on two wrong test assumptions from the patch lineage, a `BUSINESS_MAILING_ADDRESS` variable and a `referrals` response key that this repository spells `TIRES4TODAY_MAILING_ADDRESS` and `installs`; both were corrected and the suite passed
+- Decisions / approvals: the fail was in the ported test, not the application, so the test moved to this repository's names rather than the application growing aliases for a caller that does not exist. The frontend job that had hung at 20 minutes now finishes in 1m15s, which confirms AG-0274's diagnosis of the render loop
+- Blockers / risks: nothing outstanding on CI. The capacity guard and the rescue relay still have no manual walk-through against a live desk; their evidence is the new backend tests plus the existing suite
+- Next action: merge PR #129 on Sam's instruction, which lands both slices and closes the review of the attached patches
 - Snapshot updated: yes
