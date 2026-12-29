@@ -74,9 +74,9 @@ Severity is about a shop that is otherwise ready being lost, not about tidiness.
 |---|---|---|---|---|---|
 | G1 | High | `prospects.convert` and `POST /api/admin/prospects/{id}/convert` (`backend/prospects.py`, `backend/admin_api.py`) | Converting a prospect creates the shop but does **not** mint the link or send the welcome. The operator must then send it as a second action. | If the send is missed, the shop has no link. The `first_price_missing` reminder still fires later, but with no token the sentence falls back to "your page" with no URL (`nudges.nudge_text`), so the reminder cannot be acted on. The only recovery is a person noticing. | Mint the intake token inside `convert` (cheap and idempotent), so every later surface can always produce a working link. Then make the convert success panel offer "Send the link now" as the next step, since that is the one moment the shop is still on the phone. **Closed in AG-0269:** `prospects.convert` mints the token, the convert response returns `intake_url` and `start_url`, the prospects page shows a send-now banner, and `backend/tests/test_convert_mints_intake_token.py` holds the reminder and welcome reusing the same link. |
 | G2 | Medium | `frontend/src/App.js` routes | Only `/for-shops` exists. A plausible outside link such as `/partners`, `/join`, `/apply`, `/onboarding` or `/shops` falls through to `/:citySlug` and renders the city page for a city named "partners", not the shop lander. | An ad, a flyer or a partner's link with a guessed path sends an interested shop to a page about a city that does not exist. The visitor most likely to convert is the one who typed the URL wrong. | Add explicit redirects to `/for-shops` for the short list of shop-intent aliases, above the dynamic city route, and one "Are you a shop?" link on the not-found page. Keep the lander canonical so search results do not split. **Closed in AG-0277:** `/shops`, `/partners`, `/list-your-shop` (AG-0268) plus `/join`, `/join-us`, `/apply`, `/onboarding`, `/signup` and `/register` redirect above `/:citySlug`, the not-found page now carries a shop line linking the lander, and `frontend/src/App.test.jsx` pins every alias reaching the lander, a real city route staying with `CityPage`, and the not-found shop link. |
-| G3 | Medium | `frontend/src/pages/AdminShopPage.jsx` | The shop history page is read-only: no send-link, no copy-link, no issue-link. Those actions live on the shops list row (`AdminShopsPage.jsx`) and the desk's stale-price bucket (`AdminDeskPage.jsx`). | An operator who opens a shop from history to fix its onboarding finds the readiness gates explained but no way to act, and has to know to go back to the list. | Put the same link controls on the history page header. Readiness and the action that unblocks it belong on one screen. |
-| G4 | Medium | Not yet proven anywhere | It is unestablished whether a first price in a `planned` (not yet open) city can reach a driver. The existing test proves the start page withholds `driver_link`; it does not prove the public results exclude that shop. | If it can be shown, a shop in an unopened market goes "live" to nobody and concludes the product does not work. If it cannot, that is worth pinning so a future change does not open it. | Write one test: a planned-city shop with address, capacity and a fresh price, then assert `GET /api/public/offers` returns nothing for that city. Fix whichever way it falls. |
-| G5 | Low | `frontend/src/pages/ForShopsPage.test.jsx` | The page's submit and demand-display paths are covered; nothing pins that the hero's primary call to action lands on the form (the `for-shops-jump-form` anchor), or that the confirmation keeps the reference and next step visible. | A lander whose main button does not reach its form is a silent conversion leak, and it would pass every current test. | Add one frontend assertion for the jump anchor and one for the confirmation's reference and next-step copy. |
+| G3 | Medium | `frontend/src/pages/AdminShopPage.jsx` | The shop history page was originally read-only: no send-link, no copy-link, no issue-link. | An operator who opens a shop from history to fix its onboarding had to go back to the list. | **Closed (verified in AG-0278):** `AdminShopPage.jsx` exposes send and resend welcome (`adminSendWelcome`) plus copy controls for `intake_url` and `start_url` beside the readiness gates, and an issue or rotate action, so the screen that explains a gate also opens it. |
+| G4 | Medium | `backend/offers.py`, `backend/intake.py` | It was unestablished whether a first price in an unlisted `planned` city (`public_listing_enabled=False`) could reach a driver through `/api/public/offers` or the offer photo route. It could: the exact-size query had no city gate, so the leak was real. | An unopened market would serve offers and photos before launch, and the shop's own page said "showing to drivers now" while its city stayed hidden. | **Closed in AG-0278:** `offers.public_offers_query`, `offers.unconfirmed_offers_count`, `offers.why_not_public` (which also gates `public_offer_photo`) and `offers.shop_visibility_reason(..., city=city)` now enforce `City.public_listing_enabled`, `intake.add_offer` tells a planned-city shop its price is saved and waits for launch instead of claiming it is showing, and `backend/tests/test_ag0278_ops_capacity_and_planned_city.py` pins the whole flow. |
+| G5 | Low | `frontend/src/pages/ForShopsPage.test.jsx` | The page's submit and demand-display paths were covered, but nothing pinned `for-shops-jump-form` targeting `#shop-apply-form` or the confirmation's reference and next-step copy. | A lander whose main button does not reach its form is a silent conversion leak, and it would pass every current test. | **Closed in AG-0278:** `ForShopsPage.test.jsx` pins `for-shops-jump-form` (`href="#shop-apply-form"`) and asserts the confirmation's reference and next-step copy. |
 
 Recorded elsewhere and still open by design, not re-litigated here: `source=shop_link` billing $0 under
 client-controlled attribution, shop photos that can reveal signage, and staging mail proving only that
@@ -88,20 +88,20 @@ client-controlled attribution, shop photos that can reveal signage, and staging 
    complete, and it costs one call in a function that already has the session. Landed in AG-0269.
 2. **Make "send the link" the next visible step after a yes,** on the convert success panel and on the
    shop history header. The product already believes the send belongs during the call; the interface
-   should make the intended next action the nearest one. The convert panel half landed in AG-0269; the
-   shop history header is still G3.
+   should make the intended next action the nearest one. The convert panel landed in AG-0269; the shop
+   history header is closed and verified in AG-0278.
 3. **Catch the wrong-URL shop.** Redirect the short list of shop-intent aliases to the lander and add a
    shop line to the not-found page. This is the cheapest fix for traffic that arrives with intent and
    the wrong address. Landed in AG-0277.
 4. **Pin planned-city behaviour** with a test before the next market opens, so the answer is a decision
-   rather than an accident.
+   rather than an accident. Enforced on `City.public_listing_enabled` and pinned in
+   `backend/tests/test_ag0278_ops_capacity_and_planned_city.py` in AG-0278.
 5. **Keep the two doors symmetric.** Whenever Door 1 gains a convenience (a prefilled field, an
    automatic email), ask whether Door 2 gets it too, and the reverse. The asymmetry in G1 exists
    because approval and conversion were built in different slices.
 
-UI notes, lower priority: the read-only shop history page is the natural home for the link controls
-(G3), and the lander's jump anchor deserves a test (G5) because it is the one interaction every
-self-serve shop uses.
+UI notes: G3 (`AdminShopPage.jsx`) is verified closed in AG-0278 and G5 (`ForShopsPage.test.jsx`) is
+pinned there, so both of these lower-priority notes are done.
 
 ## 6. Test coverage this audit adds
 
@@ -117,11 +117,13 @@ where the desk looks, re-running never queues a duplicate, and production refuse
 Existing suites still own their ground: `test_shop_journey_end_to_end.py` (the link already in the
 inbox), `test_shop_onboarding_self_and_photos.py` (application and approval endpoints, photos),
 `test_shop_start.py` (the four beats), `test_checkpoint11_shop_onboarding.py` (signed shops visible to
-drivers), and `test_emails.py` (the words of every shop message).
+drivers), `test_emails.py` (the words of every shop message), and
+`test_ag0278_ops_capacity_and_planned_city.py` (planned-city offer and photo gating, same-day bay
+capacity, rescue backup ranking and multi-size Rack Drop links).
 
-What remains unproven, stated plainly: delivery to a real mailbox from staging (`console` only), and
-planned-city public visibility (G4). The alias routing in G2 is now pinned by `frontend/src/App.test.jsx`
-(AG-0277).
+What remains unproven, stated plainly: delivery to a real mailbox from staging (`console` only) and the
+commercial policy choices recorded in `docs/SHOP_VALUE_MAP.md` section 4. The G2 alias routing is pinned
+by `frontend/src/App.test.jsx` (AG-0277) and the G4 planned-city gate by the AG-0278 test.
 
 ## 7. Walking it on staging
 

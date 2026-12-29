@@ -165,3 +165,46 @@ test("for-shops confirmation displays real local driver demand when returned for
   expect(demandBox.textContent).toContain("225/65R17");
   expect(demandBox.textContent).toContain("3 drivers");
 });
+
+test("G5: hero jump CTA targets the application form and confirmation keeps reference and next step visible", async () => {
+  submitShopApplication.mockResolvedValue({
+    application: {
+      id: "22222222-3333-4444-5555-666666666666",
+      reference: "22222222",
+      business_name: "Riverbend Tire",
+      contact_name: "Pat",
+      email: "pat@riverbend.example",
+      city_name: "Ottawa",
+      region: "ON",
+      city_matched: true,
+      city_status: "coming_soon",
+      status: "pending",
+    },
+    local_demand: { days: 30, city: "Ottawa", city_status: "coming_soon", total_asked: 0, sizes: [] },
+    message: "We received your request.",
+  });
+
+  await renderPage();
+  const jump = container.querySelector('[data-testid="for-shops-jump-form"]');
+  expect(jump).not.toBeNull();
+  expect(jump.getAttribute("href")).toBe("#shop-apply-form");
+  expect(container.querySelector("#shop-apply-form")).not.toBeNull();
+
+  await act(async () => {
+    setInput('[data-testid="shop-apply-business"]', "Riverbend Tire");
+    setInput('[data-testid="shop-apply-contact"]', "Pat");
+    setInput('[data-testid="shop-apply-email"]', "pat@riverbend.example");
+    setInput('[data-testid="shop-apply-city"]', "Ottawa");
+    setInput('[data-testid="shop-apply-region"]', "ON");
+  });
+  await act(async () => {
+    container.querySelector('[data-testid="shop-apply-form"]').dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+
+  const success = container.querySelector('[data-testid="shop-apply-success"]');
+  expect(success).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-apply-ref"]').textContent).toContain("22222222");
+  expect(success.textContent).toMatch(/next|private shop link/i);
+});

@@ -695,18 +695,24 @@ def send_rack_drop(
         if session.scalar(select(AudienceCampaignSend.id).where(AudienceCampaignSend.dedupe_key == dedupe_key)):
             skipped += 1
             continue
-        primary_size = matched_offers[0].tire_sizes[0]
+        shown_offers = matched_offers[:4]
+        distinct_sizes: list[str] = []
+        for o in shown_offers:
+            sz = o.tire_sizes[0] if o.tire_sizes else ""
+            if sz and sz not in distinct_sizes:
+                distinct_sizes.append(sz)
+        primary_size = distinct_sizes[0] if distinct_sizes else matched_offers[0].tire_sizes[0]
+        size_summary = primary_size if len(distinct_sizes) <= 1 else " & ".join(distinct_sizes)
         vehicle_hint = next((_vehicle_label(dv) for dv in vehicles if _vehicle_label(dv)), "")
         greeting = f"Hi {sub.first_name}," if sub.first_name else "Hi there,"
-        for_car = f" for your {vehicle_hint}" if vehicle_hint else ""
+        for_car = f" for your {vehicle_hint}" if vehicle_hint and len(distinct_sizes) <= 1 else ""
         lines = [
             greeting,
             "",
-            f"A local partner shop in {city.name} just verified {primary_size} tires{for_car}:",
+            f"A local partner shop in {city.name} just verified {size_summary} tires{for_car}:",
             "",
         ]
         import seo as seo_rules
-        shown_offers = matched_offers[:4]
         for o in shown_offers:
             cond = "Used" if o.condition == "used" else "New"
             pkg = offer_rules.PACKAGE_LABELS.get(o.package_type, o.package_type)
@@ -716,23 +722,27 @@ def send_rack_drop(
             if len(shown_offers) > 1:
                 lines.append(f"  Check availability: {offer_link}")
         link = f"{base}/tire-match?city={city.slug}&offer={shown_offers[0].id}&source=rack_drop"
-        browse_link = f"{base}/{city.slug}/tires/{seo_rules.size_to_slug(primary_size)}"
         unsub = unsubscribe_url(sub.unsubscribe_token)
-        cta_line = (
-            f"Compare all {primary_size} options in {city.name}: {browse_link}"
-            if len(shown_offers) > 1
-            else f"Check availability on this match: {link}"
-        )
+        if len(distinct_sizes) > 1:
+            cta_lines = [
+                f"Compare all {sz} options in {city.name}: {base}/{city.slug}/tires/{seo_rules.size_to_slug(sz)}"
+                for sz in distinct_sizes
+            ]
+        elif len(shown_offers) > 1:
+            browse_link = f"{base}/{city.slug}/tires/{seo_rules.size_to_slug(primary_size)}"
+            cta_lines = [f"Compare all {primary_size} options in {city.name}: {browse_link}"]
+        else:
+            cta_lines = [f"Check availability on this match: {link}"]
         lines += [
             "",
-            cta_line,
+            *cta_lines,
             "Shop name & street address are sent with your Arrival Code once booked. Pay at install — nothing paid online.",
             "",
             "---",
             footer,
             f"Unsubscribe in one click: {unsub}",
         ]
-        subject = f"Just verified in {city.name}: {primary_size} tires{for_car}"
+        subject = f"Just verified in {city.name}: {size_summary} tires{for_car}"
         import emails as email_rules
 
         outcome = email_rules.send(

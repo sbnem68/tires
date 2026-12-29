@@ -102,3 +102,27 @@ test("a refused token is reported rather than swallowed", async () => {
   await render();
   expect(id("admin-photos-error").textContent).toBe("Admin token rejected.");
 });
+
+test("shows 4-angle review checklist, 1-tap angle presets, and enlarges a picture for signage review", async () => {
+  api.adminListOfferPhotos.mockResolvedValue({
+    photos: [
+      { id: "p1", url: "/api/public/offers/o1/photos/p1", width: 1600, height: 1200, caption: "Full set" },
+      { id: "p2", url: "/api/public/offers/o1/photos/p2", width: 1600, height: 1200, caption: "Tread depth" },
+    ],
+    coverage: coverage(2),
+  });
+  await render();
+  expect(id("admin-photo-angles").textContent).toContain("✓ Full set");
+  expect(id("admin-photo-angles").textContent).toContain("✓ Tread depth");
+  expect(all("admin-photo-caption-badge")[0].textContent).toBe("Full set");
+
+  await act(async () => { id("admin-photo-preset-sidewall").click(); });
+  expect(id("admin-photo-caption").value).toBe("Sidewall size");
+
+  await act(async () => { all("admin-photo-inspect")[0].click(); });
+  const viewer = document.querySelector('[data-testid="admin-photos-viewer"]');
+  expect(viewer).not.toBeNull();
+  expect(document.querySelector('[data-testid="admin-photos-viewer-label"]').textContent).toBe("Full set");
+  await act(async () => { document.querySelector('[data-testid="admin-photos-viewer-close"]').click(); });
+  expect(document.querySelector('[data-testid="admin-photos-viewer"]')).toBeNull();
+});

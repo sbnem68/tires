@@ -197,6 +197,25 @@ export default function AdminDeskPage() {
     }
   };
 
+  const assignAndAskAlternative = async (item, choice) => {
+    if (!choice?.shop_id || typeof adminAssignLead !== "function" || typeof adminAskShop !== "function") return;
+    setRowBusy(`alt-ask-${item.lead_id}-${choice.shop_id}`);
+    setNotice("");
+    try {
+      await adminAssignLead(token, item.lead_id, {
+        shop_id: choice.shop_id,
+        offer_id: choice.offer_id,
+      });
+      await adminAskShop(token, item.lead_id, {});
+      await load();
+      setNotice(`Reassigned and sent availability check to ${choice.shop_name} for ${item.reference}.`);
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setRowBusy("");
+    }
+  };
+
   const sendShopLink = async (shop) => {
     if (typeof adminSendWelcome !== "function") return;
     setRowBusy(`nudge-${shop.shop_id}`);
@@ -594,24 +613,53 @@ export default function AdminDeskPage() {
                           </Link>
                         </div>
                         {item.alternatives?.length > 0 && (
-                          <ul className="mt-2.5 space-y-1 border-t border-destructive/20 pt-2 text-xs" data-testid="desk-chase-alternatives">
+                          <ul className="mt-2.5 space-y-1.5 border-t border-destructive/20 pt-2 text-xs" data-testid="desk-chase-alternatives">
                             {item.alternatives.map((choice) => (
                               <li key={choice.shop_id} className="flex flex-wrap items-center justify-between gap-2">
-                                <span>
-                                  Backup: <span className="font-semibold">{choice.shop_name}</span>{" "}
-                                  {money(choice.price_all_in_cents)} all-in
-                                  {choice.brand ? ` · ${choice.brand}` : ""}
+                                <span className="flex flex-wrap items-center gap-1.5">
+                                  <span>
+                                    Backup: <span className="font-semibold">{choice.shop_name}</span>{" "}
+                                    {money(choice.price_all_in_cents)} all-in
+                                    {choice.brand ? ` · ${choice.brand}` : ""}
+                                  </span>
+                                  {choice.install_capacity_per_day > 0 && (
+                                    <span
+                                      className={`rounded-full border px-1.5 py-0.2 text-[10px] font-medium ${
+                                        choice.at_capacity_today
+                                          ? "border-amber-400 bg-amber-50 text-amber-900"
+                                          : "bg-background text-muted-foreground"
+                                      }`}
+                                      data-testid="desk-bay-load"
+                                    >
+                                      {choice.at_capacity_today
+                                        ? `Full today (${choice.booked_today ?? 0}/${choice.install_capacity_per_day})`
+                                        : `${choice.booked_today ?? 0}/${choice.install_capacity_per_day} today`}
+                                    </span>
+                                  )}
                                 </span>
                                 {typeof adminAssignLead === "function" && (
-                                  <button
-                                    type="button"
-                                    disabled={rowBusy === `alt-${item.lead_id}-${choice.shop_id}`}
-                                    onClick={() => assignAlternative(item, choice)}
-                                    className="t4t-focus rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium hover:border-foreground"
-                                    data-testid="desk-chase-reassign"
-                                  >
-                                    Reassign next
-                                  </button>
+                                  <span className="inline-flex items-center gap-1.5">
+                                    {typeof adminAskShop === "function" && (
+                                      <button
+                                        type="button"
+                                        disabled={rowBusy === `alt-ask-${item.lead_id}-${choice.shop_id}`}
+                                        onClick={() => assignAndAskAlternative(item, choice)}
+                                        className="t4t-focus rounded-md bg-foreground px-2 py-0.5 text-[11px] font-medium text-background disabled:opacity-50"
+                                        data-testid="desk-chase-reassign-ask"
+                                      >
+                                        {rowBusy === `alt-ask-${item.lead_id}-${choice.shop_id}` ? "Sending…" : "Reassign & ask"}
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={rowBusy === `alt-${item.lead_id}-${choice.shop_id}`}
+                                      onClick={() => assignAlternative(item, choice)}
+                                      className="t4t-focus rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium hover:border-foreground"
+                                      data-testid="desk-chase-reassign"
+                                    >
+                                      Reassign next
+                                    </button>
+                                  </span>
                                 )}
                               </li>
                             ))}
@@ -652,25 +700,54 @@ export default function AdminDeskPage() {
                         <ul className="mt-2 space-y-1.5 text-xs">
                           {item.alternatives.map((choice) => (
                             <li key={choice.shop_id} className="flex flex-wrap items-center justify-between gap-2">
-                              <span>
-                                <span className="font-semibold">{choice.shop_name}</span>{" "}
-                                {money(choice.price_all_in_cents)} all-in
-                                {choice.brand ? ` · ${choice.brand}` : ""}
-                                {choice.matches ? (
-                                  <span className="text-muted-foreground"> · exact size</span>
-                                ) : choice.differences?.length ? (
-                                  <span className="text-muted-foreground"> · {choice.differences.join(" ")}</span>
-                                ) : null}
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <span>
+                                  <span className="font-semibold">{choice.shop_name}</span>{" "}
+                                  {money(choice.price_all_in_cents)} all-in
+                                  {choice.brand ? ` · ${choice.brand}` : ""}
+                                  {choice.matches ? (
+                                    <span className="text-muted-foreground"> · exact size</span>
+                                  ) : choice.differences?.length ? (
+                                    <span className="text-muted-foreground"> · {choice.differences.join(" ")}</span>
+                                  ) : null}
+                                </span>
+                                {choice.install_capacity_per_day > 0 && (
+                                  <span
+                                    className={`rounded-full border px-1.5 py-0.2 text-[10px] font-medium ${
+                                      choice.at_capacity_today
+                                        ? "border-amber-400 bg-amber-50 text-amber-900"
+                                        : "bg-background text-muted-foreground"
+                                    }`}
+                                    data-testid="desk-bay-load"
+                                  >
+                                    {choice.at_capacity_today
+                                      ? `Full today (${choice.booked_today ?? 0}/${choice.install_capacity_per_day})`
+                                      : `${choice.booked_today ?? 0}/${choice.install_capacity_per_day} today`}
+                                  </span>
+                                )}
                               </span>
                               {typeof adminAssignLead === "function" && (
-                                <button
-                                  type="button"
-                                  disabled={rowBusy === `alt-${item.lead_id}-${choice.shop_id}`}
-                                  onClick={() => assignAlternative(item, choice)}
-                                  className="t4t-focus rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium hover:border-foreground"
-                                >
-                                  Assign next
-                                </button>
+                                <span className="inline-flex items-center gap-1.5">
+                                  {typeof adminAskShop === "function" && (
+                                    <button
+                                      type="button"
+                                      disabled={rowBusy === `alt-ask-${item.lead_id}-${choice.shop_id}`}
+                                      onClick={() => assignAndAskAlternative(item, choice)}
+                                      className="t4t-focus rounded-md bg-foreground px-2 py-0.5 text-[11px] font-medium text-background disabled:opacity-50"
+                                      data-testid="desk-gone-reassign-ask"
+                                    >
+                                      {rowBusy === `alt-ask-${item.lead_id}-${choice.shop_id}` ? "Sending…" : "Reassign & ask"}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={rowBusy === `alt-${item.lead_id}-${choice.shop_id}`}
+                                    onClick={() => assignAlternative(item, choice)}
+                                    className="t4t-focus rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium hover:border-foreground"
+                                  >
+                                    Assign next
+                                  </button>
+                                </span>
                               )}
                             </li>
                           ))}
@@ -707,6 +784,57 @@ export default function AdminDeskPage() {
                       {item.answer_note ? (
                         <p className="mt-1 text-xs text-muted-foreground">{item.answer_note}</p>
                       ) : null}
+                      {item.alternatives?.length > 0 && (
+                        <ul className="mt-2 space-y-1.5 border-t border-amber-500/20 pt-2 text-xs" data-testid="desk-alternatives-backups">
+                          {item.alternatives.map((choice) => (
+                            <li key={choice.shop_id} className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <span>
+                                  Backup: <span className="font-semibold">{choice.shop_name}</span>{" "}
+                                  {money(choice.price_all_in_cents)} all-in
+                                  {choice.brand ? ` · ${choice.brand}` : ""}
+                                </span>
+                                {choice.install_capacity_per_day > 0 && (
+                                  <span
+                                    className={`rounded-full border px-1.5 py-0.2 text-[10px] font-medium ${
+                                      choice.at_capacity_today
+                                        ? "border-amber-400 bg-amber-50 text-amber-900"
+                                        : "bg-background text-muted-foreground"
+                                    }`}
+                                    data-testid="desk-bay-load"
+                                  >
+                                    {choice.at_capacity_today
+                                      ? `Full today (${choice.booked_today ?? 0}/${choice.install_capacity_per_day})`
+                                      : `${choice.booked_today ?? 0}/${choice.install_capacity_per_day} today`}
+                                  </span>
+                                )}
+                              </span>
+                              {typeof adminAssignLead === "function" && (
+                                <span className="inline-flex items-center gap-1.5">
+                                  {typeof adminAskShop === "function" && (
+                                    <button
+                                      type="button"
+                                      disabled={rowBusy === `alt-ask-${item.lead_id}-${choice.shop_id}`}
+                                      onClick={() => assignAndAskAlternative(item, choice)}
+                                      className="t4t-focus rounded-md bg-foreground px-2 py-0.5 text-[11px] font-medium text-background disabled:opacity-50"
+                                    >
+                                      {rowBusy === `alt-ask-${item.lead_id}-${choice.shop_id}` ? "Sending…" : "Reassign & ask"}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={rowBusy === `alt-${item.lead_id}-${choice.shop_id}`}
+                                    onClick={() => assignAlternative(item, choice)}
+                                    className="t4t-focus rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium hover:border-foreground"
+                                  >
+                                    Assign next
+                                  </button>
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       <div className="mt-2 flex flex-wrap gap-3 text-xs font-medium">
                         <Link className="underline" to={`/admin/leads?lead=${item.lead_id}`}>
                           Review &amp; quote
@@ -740,14 +868,30 @@ export default function AdminDeskPage() {
                           {[item.budget_label, item.urgency_label, item.city].filter(Boolean).join(" · ")}
                         </p>
                         {item.recommended ? (
-                          <p className="mt-1.5 text-xs">
-                            <span className="font-semibold">{item.recommended.shop_name}</span>{" "}
-                            {money(item.recommended.price_all_in_cents)} all-in
-                            {item.recommended.brand ? ` · ${item.recommended.brand}` : ""}
-                            {typeof item.recommended.turn_count === "number"
-                              ? ` · asked ${item.recommended.turn_count} time${item.recommended.turn_count === 1 ? "" : "s"} this week`
-                              : ""}
-                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                            <p>
+                              <span className="font-semibold">{item.recommended.shop_name}</span>{" "}
+                              {money(item.recommended.price_all_in_cents)} all-in
+                              {item.recommended.brand ? ` · ${item.recommended.brand}` : ""}
+                              {typeof item.recommended.turn_count === "number"
+                                ? ` · asked ${item.recommended.turn_count} time${item.recommended.turn_count === 1 ? "" : "s"} this week`
+                                : ""}
+                            </p>
+                            {item.recommended.install_capacity_per_day > 0 && (
+                              <span
+                                className={`rounded-full border px-1.5 py-0.2 text-[10px] font-medium ${
+                                  item.recommended.at_capacity_today
+                                    ? "border-amber-400 bg-amber-50 text-amber-900"
+                                    : "bg-background text-muted-foreground"
+                                }`}
+                                data-testid="desk-bay-load"
+                              >
+                                {item.recommended.at_capacity_today
+                                  ? `Full today (${item.recommended.booked_today ?? 0}/${item.recommended.install_capacity_per_day})`
+                                  : `${item.recommended.booked_today ?? 0}/${item.recommended.install_capacity_per_day} today`}
+                              </span>
+                            )}
+                          </div>
                         ) : null}
                         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium">
                           {item.recommended?.shop_id && typeof adminAssignLead === "function" && (

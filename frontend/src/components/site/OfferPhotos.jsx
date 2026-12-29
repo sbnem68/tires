@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ANGLE_LABELS } from "@/components/site/ShopPhotoAngles";
+import { knownAngleLabel } from "@/components/site/ShopPhotoAngles";
 import PhotoViewer from "@/components/site/PhotoViewer";
 
 /**
@@ -20,11 +20,7 @@ import PhotoViewer from "@/components/site/PhotoViewer";
  * is not a known angle stays private and is left to the picture itself.
  */
 export default function OfferPhotos({ photos, alt, testId = "offer-photos", className = "" }) {
-  const angleOf = (photo) => {
-    const caption = (photo.caption || "").trim().toLowerCase();
-    if (!caption) return "";
-    return ANGLE_LABELS.find((label) => label.toLowerCase() === caption) || "";
-  };
+  const angleOf = (photo) => knownAngleLabel(photo?.caption);
   const [failed, setFailed] = useState([]);
   const list = (photos || []).filter((photo) => photo && photo.url && !failed.includes(photo.url));
   const [openAt, setOpenAt] = useState(null);
@@ -89,6 +85,7 @@ export default function OfferPhotos({ photos, alt, testId = "offer-photos", clas
           testId={testId}
           onClose={close}
           onStep={step}
+          getLabel={angleOf}
         />
       )}
     </div>

@@ -1,3 +1,7 @@
+Updated: 2026-12-29 04:35 UTC (AG-0277 - **`main` is at `c8d9369` with both reviewed patches and their merge record, and branch `fix/shop-intent-aliases` closes audit gap G2.** Nine shop-intent paths redirect to `/for-shops`, the not-found page offers a shop its lander, and the pre-commit log guard parses again; PR #131 is green on all three jobs in run `52450186502` (backend 805 passed and 14 deselected, frontend 468 across 47 suites, log 5s). **Next: merge PR #131 on Sam's instruction, then take G4 to Sam.**)
+- Current state (2026-12-29, AG-0277): `main` at `c8d9369` carries both reviewed patches and the record of their merge. Branch `fix/shop-intent-aliases` adds six shop-intent redirects, a shop line on the not-found page, two Jest files and the one-line `.githooks/pre-commit` fix, and awaits PR review. Audit gap G2 is closed; G4 is the last one open. Schema is unchanged at `0026`: no migration landed, and no agent deployed by hand
+- Test state (2026-12-29, AG-0277): PR #131 run `52450186502` is green on all three jobs, backend **805 passed, 14 deselected** and frontend **468 passed across 47 suites** in 1m12s, up from 454 across 45 at `d368f44`. The first run of this branch, `52449948960`, failed one frontend assertion and is recorded in AG-0277 rather than erased
+
 # Workspace State history
 
 `WORKSPACE_STATE.md` keeps one current `Updated:` line and the environment facts that are still true.

@@ -624,3 +624,40 @@ test("upcoming confirmed visits render on the shop page with arrival code and ze
   expect(text()).not.toMatch(/reserved|is booked|has been charged|checkout|add to cart/i);
 });
 
+test("shows today's bay load pill and allow-listed angle badges inside the driver card preview", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      bay_today: { date: "2026-12-29", booked: 2, capacity: 6, full: false },
+      offers: [
+        offer({
+          id: "o1",
+          photos: [
+            { id: "p1", url: "/api/shop/t/offers/o1/photos/p1", caption: "Tread depth" },
+            { id: "p2", url: "/api/shop/t/offers/o1/photos/p2", caption: "Private shop sign" },
+          ],
+          driver_preview: {
+            tire_size: "205/55R16",
+            condition: "new",
+            package_label: "Set of 4",
+            brand: "Michelin",
+            shop_name: "Verified Partner · Ottawa (K1B)",
+            price_all_in_cents: 68000,
+            includes: ["4 tires", "Mounting", "Balancing", "Disposal", "Taxes"],
+            photos: [
+              { id: "p1", url: "/api/shop/t/offers/o1/photos/p1", caption: "Tread depth" },
+              { id: "p2", url: "/api/shop/t/offers/o1/photos/p2", caption: "Private shop sign" },
+            ],
+          },
+        }),
+      ],
+    }),
+  });
+  await render();
+
+  expect(container.querySelector('[data-testid="shop-bay-today"]').textContent).toContain("2 / 6 installs");
+  expect(text()).not.toMatch(/reserved|is booked|has been charged|checkout|add to cart/i);
+
+  await click("shop-offer-preview-toggle-o1");
+  const badges = [...container.querySelectorAll('[data-testid="shop-offer-preview-angle-o1"]')].map((el) => el.textContent);
+  expect(badges).toEqual(["Tread depth"]);
+});

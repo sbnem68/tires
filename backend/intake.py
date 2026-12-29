@@ -721,8 +721,8 @@ def start_view(session: Session, shop: Shop) -> dict:
         "preview": preview,
         "capacity": slot_capacity(session, shop),
         "visibility": {
-            "showing": offer_rules.shop_visibility_reason(shop) is None,
-            "reason": offer_rules.shop_visibility_reason(shop),
+            "showing": offer_rules.shop_visibility_reason(shop, city=city) is None,
+            "reason": offer_rules.shop_visibility_reason(shop, city=city),
         },
         "driver_link": driver_url(shop, city),
         "terms": _terms(shop),
@@ -733,15 +733,19 @@ def start_view(session: Session, shop: Shop) -> dict:
 
 def shop_view(session: Session, shop: Shop) -> dict:
     """Everything the shop's page needs in one response, so the phone makes one request, not five."""
+    import quotes as quote_rules
+
     now = datetime.now(timezone.utc)
     city = session.get(City, shop.city_id)
     city_name = city.name if city else ""
+    tz_name = (city.timezone if city and city.timezone else "America/Toronto")
     rows = [
         serialize_offer(o, session=session, shop_token=shop.intake_token, shop=shop, city_name=city_name)
         for o in shop_offers(session, shop)
     ]
     live = [r for r in rows if r["state"] in ("live", "expiring")]
     needing = [r for r in rows if r["needs_confirmation"]]
+    vis_reason = offer_rules.shop_visibility_reason(shop, city=city)
     return {
         "shop": {
             "name": shop.name,
@@ -769,8 +773,8 @@ def shop_view(session: Session, shop: Shop) -> dict:
         # nothing, because its own freshness and the public gates are different questions. Same
         # sentence the operator screen uses, from offers.shop_visibility_reason - never a second wording.
         "visibility": {
-            "showing": offer_rules.shop_visibility_reason(shop) is None,
-            "reason": offer_rules.shop_visibility_reason(shop),
+            "showing": vis_reason is None,
+            "reason": vis_reason,
             "went_live_at": shop.went_live_at.isoformat() if shop.went_live_at else None,
         },
         "summary": {
@@ -784,6 +788,7 @@ def shop_view(session: Session, shop: Shop) -> dict:
         },
         "offers": rows,
         "capacity": slot_capacity(session, shop),
+        "bay_today": quote_rules.capacity_for_appointment(session, shop, now, tz_name),
         # What the listing did for the shop recently. Two numbers, not a dashboard: this is the reason
         # to keep answering, and the shop should not have to wait for an email to see it.
         "week": receipt.week_numbers(session, shop),
@@ -1088,11 +1093,21 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
     if shop.onboarding_step < 3:
         shop.onboarding_step = 3
     session.flush()
+    city = session.get(City, shop.city_id)
+    city_public = bool(city and city.public_listing_enabled)
+    if went_live and city_public:
+        opening_msg = "That is your first price, and it is showing to drivers now."
+    elif went_live and not city_public:
+        opening_msg = (
+            f"That is your first price, and it is saved. We will put it live as soon as "
+            f"{city.name if city else 'your city'} opens to drivers."
+        )
+    else:
+        opening_msg = "That is your first price, and it is saved."
     return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
             "went_live": went_live,
             "matching_drivers": matching,
-            "message": "That is your first price, and it is showing to drivers now."
-                       if went_live else "That is your first price, and it is saved."}
+            "message": opening_msg}
 
 
 def answer_shop_request(session: Session, shop: Shop, request_id, body: dict) -> dict:

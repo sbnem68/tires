@@ -19,6 +19,7 @@ const msg = (error) => {
 };
 
 const statusLabel = (s) => (s === "inactive" ? "paused" : s);
+const packageLabel = (p) => (p === "pair" ? "Pair" : p === "set_of_4" ? "Set of 4" : p || "");
 
 // Columns the operator can sort by. Each one returns a comparable value for an offer.
 const SORTS = {
@@ -43,7 +44,7 @@ const matchesStatus = (o, f) => {
 const matchesQuery = (o, q) => {
   const needle = q.trim().toLowerCase();
   if (!needle) return true;
-  return [o.shop, o.city, o.brand, o.package_type, (o.tire_sizes || []).join(" "), o.condition]
+  return [o.shop, o.city, o.brand, o.package_type, packageLabel(o.package_type), (o.tire_sizes || []).join(" "), o.condition]
     .join(" ").toLowerCase().includes(needle);
 };
 
@@ -73,10 +74,12 @@ export default function AdminOffersPage() {
   const [open, setOpen] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [statusNotice, setStatusNotice] = useState("");
   const [busyId, setBusyId] = useState("");
 
   const run = async (fn, id = "") => {
     setNotice("");
+    setStatusNotice("");
     setBusyId(id);
     try {
       await fn();
@@ -117,7 +120,7 @@ export default function AdminOffersPage() {
   const act = (fn, id, successMessage = "") => run(async () => {
     await fn(token, id);
     await loadOffers();
-    if (successMessage) setNotice(successMessage);
+    if (successMessage) setStatusNotice(successMessage);
   }, id);
 
   const counts = useMemo(() => summarise(offers), [offers]);
@@ -245,6 +248,15 @@ export default function AdminOffersPage() {
       </div>
 
       {notice && <p className="mt-3 text-sm font-medium text-destructive" role="alert">{notice}</p>}
+      {statusNotice && (
+        <p
+          className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900"
+          role="status"
+          data-testid="admin-offers-status"
+        >
+          {statusNotice}
+        </p>
+      )}
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="admin-offer-summary">
         {stat("Live", counts.live, "admin-count-live", "active")}
@@ -473,10 +485,17 @@ export default function AdminOffersPage() {
                       const isOpen = open === o.id;
                       const photoCount = o.photos?.count ?? 0;
                       const needsConfirm = o.status === "active" && o.is_fresh === false;
+                      const offerLabel = `${o.brand} ${(o.tire_sizes || []).join(", ")}`.trim();
                       return (
                         <Fragment key={o.id}>
                           <tr
-                            className={`border-b align-middle ${isOpen ? "bg-secondary/30" : "hover:bg-muted/20"}`}
+                            className={`border-b align-middle ${
+                              isOpen
+                                ? "bg-secondary/30"
+                                : o.status === "draft"
+                                  ? "bg-amber-50/35 hover:bg-amber-50/60"
+                                  : "hover:bg-muted/20"
+                            }`}
                             data-testid="admin-offer"
                           >
                             <td className="py-1.5 pl-3 pr-3">
@@ -487,12 +506,12 @@ export default function AdminOffersPage() {
                                 onClick={() => setOpen(isOpen ? null : o.id)}
                                 data-testid="admin-offer-toggle"
                               >
-                                {grouped ? `${o.brand} · ${o.package_type === "pair" ? "Pair" : "Set of 4"}` : o.shop}
+                                {grouped ? `${o.brand} · ${packageLabel(o.package_type)}` : o.shop}
                               </button>
                               {!grouped && <span className="block text-[11px] text-muted-foreground">{o.city}</span>}
                             </td>
                             <td className="py-1.5 pr-3 font-medium tabular-nums">{o.tire_sizes.join(", ")}</td>
-                            <td className="hidden py-1.5 pr-3 md:table-cell">{o.package_type}</td>
+                            <td className="hidden py-1.5 pr-3 md:table-cell">{packageLabel(o.package_type)}</td>
                             <td className="hidden py-1.5 pr-3 md:table-cell">{o.brand}</td>
                             <td className="hidden py-1.5 pr-3 lg:table-cell">{o.condition}</td>
                             <td className="t4t-price py-1.5 pr-3 font-semibold">{formatPrice(o.price_all_in_cents)}</td>
@@ -501,6 +520,11 @@ export default function AdminOffersPage() {
                               {needsConfirm && (
                                 <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
                                   stale
+                                </span>
+                              )}
+                              {photoCount === 0 && (
+                                <span className="ml-1.5 rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive sm:hidden">
+                                  no photo
                                 </span>
                               )}
                             </td>
@@ -514,7 +538,7 @@ export default function AdminOffersPage() {
                                   <button
                                     type="button"
                                     disabled={busyId === o.id}
-                                    onClick={() => act(adminConfirmOffer, o.id)}
+                                    onClick={() => act(adminConfirmOffer, o.id, `Confirmed ${offerLabel} for this week.`)}
                                     className="t4t-focus rounded-md border border-emerald-400/60 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900 disabled:opacity-50"
                                   >
                                     Confirm
@@ -524,7 +548,7 @@ export default function AdminOffersPage() {
                                   <button
                                     type="button"
                                     disabled={busyId === o.id}
-                                    onClick={() => act(adminPublishOffer, o.id)}
+                                    onClick={() => act(adminPublishOffer, o.id, `Published ${offerLabel}.`)}
                                     className="t4t-focus rounded-md border px-2 py-0.5 text-[11px] font-medium hover:border-foreground disabled:opacity-50"
                                   >
                                     Publish
@@ -533,7 +557,7 @@ export default function AdminOffersPage() {
                                   <button
                                     type="button"
                                     disabled={busyId === o.id}
-                                    onClick={() => act(adminPauseOffer, o.id)}
+                                    onClick={() => act(adminPauseOffer, o.id, `Paused ${offerLabel}.`)}
                                     className="t4t-focus rounded-md border px-2 py-0.5 text-[11px] text-muted-foreground hover:border-foreground hover:text-foreground disabled:opacity-50"
                                   >
                                     Pause
@@ -546,7 +570,7 @@ export default function AdminOffersPage() {
                             <tr className="border-b bg-secondary/30" data-testid="admin-offer-detail">
                               <td colSpan={10} className="px-3 py-3">
                                 <p className="text-sm text-muted-foreground">
-                                  {o.shop} · {o.city} — {o.package_type} {o.tire_sizes.join(", ")} {o.brand}{" "}
+                                  {o.shop} · {o.city} — {packageLabel(o.package_type)} {o.tire_sizes.join(", ")} {o.brand}{" "}
                                   {formatPrice(o.price_all_in_cents)}, {o.condition}, {o.brand_tier} · valid until {o.valid_until}
                                 </p>
                                 {o.why_not_public.length > 0 ? (
@@ -562,7 +586,7 @@ export default function AdminOffersPage() {
                                     <button
                                       type="button"
                                       className="t4t-btn-primary t4t-focus min-h-10 px-4"
-                                      onClick={() => act(adminPublishOffer, o.id)}
+                                      onClick={() => act(adminPublishOffer, o.id, `Published ${offerLabel}.`)}
                                       data-testid="admin-publish"
                                     >
                                       Publish
@@ -572,7 +596,7 @@ export default function AdminOffersPage() {
                                     <button
                                       type="button"
                                       className="t4t-btn-primary t4t-focus min-h-10 px-4"
-                                      onClick={() => act(adminConfirmOffer, o.id)}
+                                      onClick={() => act(adminConfirmOffer, o.id, `Confirmed ${offerLabel} for this week.`)}
                                       data-testid="admin-confirm"
                                     >
                                       Confirm for this week
@@ -582,7 +606,7 @@ export default function AdminOffersPage() {
                                     <button
                                       type="button"
                                       className="t4t-btn-secondary t4t-focus min-h-10 px-4"
-                                      onClick={() => act(adminPauseOffer, o.id)}
+                                      onClick={() => act(adminPauseOffer, o.id, `Paused ${offerLabel}.`)}
                                       data-testid="admin-pause"
                                     >
                                       Pause

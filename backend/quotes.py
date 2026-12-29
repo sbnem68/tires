@@ -413,7 +413,7 @@ def _tz(tz_name: str = "America/Toronto"):
 def booked_count_for_day(session: Session, shop_id, target_dt: datetime,
                          tz_name: str = "America/Toronto",
                          exclude_lead_id=None) -> int:
-    """How many active booked visits this shop already holds on the appointment's local calendar day."""
+    """How many booked or already-completed visits this shop holds on the appointment's local calendar day."""
     zone = _tz(tz_name)
     local_day = _aware(target_dt).astimezone(zone).date()
     day_start = datetime(local_day.year, local_day.month, local_day.day, tzinfo=zone).astimezone(timezone.utc)
@@ -424,7 +424,7 @@ def booked_count_for_day(session: Session, shop_id, target_dt: datetime,
         .join(Quote, Quote.lead_id == Lead.id)
         .where(
             Lead.assigned_shop_id == shop_id,
-            Lead.status == "booked",
+            Lead.status.in_(("booked", "completed")),
             Quote.shop_id == shop_id,
             Quote.status == "accepted",
             Quote.appointment_at >= day_start,

@@ -241,6 +241,7 @@ export default function ShopStartPage() {
         price_all_in: form.price_all_in.trim(),
       });
       let uploaded = 0;
+      let failedPhotos = 0;
       const offerId = result?.offer?.id;
       if (offerId && selectedPhotos.length > 0) {
         for (const entry of normalizePhotoEntries(selectedPhotos)) {
@@ -249,6 +250,7 @@ export default function ShopStartPage() {
             uploaded += 1;
           } catch {
             // Keep going so one unreadable image never blocks the saved offer.
+            failedPhotos += 1;
           }
         }
         setSelectedPhotos([]);
@@ -257,6 +259,11 @@ export default function ShopStartPage() {
       setView(refreshed);
       const parts = [result.message || ""];
       if (uploaded > 0) parts.push(`${uploaded} ${uploaded === 1 ? "photo" : "photos"} attached.`);
+      if (failedPhotos > 0) {
+        parts.push(
+          `${failedPhotos} ${failedPhotos === 1 ? "photo" : "photos"} could not be attached — you can retry from your offer card.`
+        );
+      }
       if (result.matching_drivers > 0) {
         parts.push(
           `${result.matching_drivers} local ${result.matching_drivers === 1 ? "driver" : "drivers"} recently asked for this exact size.`
