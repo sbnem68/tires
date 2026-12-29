@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| C-1 | Perplexity Computer (`/root`) | AG-0269: mint the intake link at conversion (gap G1), the convert response and prospects-page send-now panel, `backend/prospects.py`, `backend/admin_api.py`, `frontend/src/pages/AdminProspectsPage.jsx`, `backend/tests/test_convert_mints_intake_token.py`, the three affected shop-onboarding assertions, `docs/SHOP_CONVERSION_AUDIT.md`, and the log documents | `fix/ag0269-convert-mints-link` | 2026-12-29 02:01 | active |
 
 ## Entries
 
