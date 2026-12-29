@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| C-1 | Perplexity (shop hardening slice) | Shop trust and conversion: port the complete patch's new `AG-0268` slice only - capacity guard, rescue relay, rack-drop links, payment email, security headers, upload limits, guessed-URL redirects, shop history link controls - while excluding content already landed from `AG-0264`-`AG-0267` | `feat/ag0272-shop-hardening` | 2026-12-29 03:45 | active |
 
 ## Entries
 

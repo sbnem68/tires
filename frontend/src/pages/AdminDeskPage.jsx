@@ -103,6 +103,7 @@ export default function AdminDeskPage() {
   const [copied, setCopied] = useState("");
   const [receiptResult, setReceiptResult] = useState(null);
   const [nudgePreview, setNudgePreview] = useState(null);
+  const [showPlaybook, setShowPlaybook] = useState(false);
 
   const load = useCallback(async (demoOverride = includeDemo) => {
     if (!token) {
@@ -336,6 +337,15 @@ export default function AdminDeskPage() {
           </label>
           <button
             type="button"
+            onClick={() => setShowPlaybook((v) => !v)}
+            className="t4t-focus min-h-10 rounded-lg border bg-background px-3 text-xs font-medium hover:border-foreground"
+            aria-expanded={showPlaybook}
+            data-testid="desk-playbook-toggle"
+          >
+            {showPlaybook ? "Hide playbook" : "Desk playbook"}
+          </button>
+          <button
+            type="button"
             onClick={() => load()}
             disabled={busy}
             className="t4t-focus min-h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
@@ -344,6 +354,33 @@ export default function AdminDeskPage() {
           </button>
         </div>
       </div>
+
+      {showPlaybook && (
+        <section
+          className="mt-3 rounded-2xl border border-[hsl(var(--t4t-cta))]/30 bg-[hsl(var(--t4t-wash-1))] p-4 text-xs"
+          data-testid="desk-playbook"
+        >
+          <p className="font-bold text-foreground">Daily relay rhythm (top to bottom)</p>
+          <ol className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <li className="rounded-xl border bg-background p-2.5">
+              <span className="font-semibold text-foreground">1. Fresh checks &amp; Calls now</span>
+              <p className="mt-0.5 text-muted-foreground">Warmest revenue first. Call quiet shops after 90m; after 4h rescue to a backup partner in one click.</p>
+            </li>
+            <li className="rounded-xl border bg-background p-2.5">
+              <span className="font-semibold text-foreground">2. Gone &amp; Alternatives</span>
+              <p className="mt-0.5 text-muted-foreground">Reassign sold-out sets immediately or send the shop’s counter-offer before the driver leaves.</p>
+            </li>
+            <li className="rounded-xl border bg-background p-2.5">
+              <span className="font-semibold text-foreground">3. To send (bay-aware)</span>
+              <p className="mt-0.5 text-muted-foreground">Open-bay shops with fewest turns lead automatically. Send the blind ask; never share driver contact pre-booking.</p>
+            </li>
+            <li className="rounded-xl border bg-background p-2.5">
+              <span className="font-semibold text-foreground">4. Supply &amp; Receipts</span>
+              <p className="mt-0.5 text-muted-foreground">Onboard new shops on the call (Send the link now), nudge fading prices weekly, and send Monday receipts.</p>
+            </li>
+          </ol>
+        </section>
+      )}
 
       {/* Compact health strip so delivery issues and inbound shops never hide at the bottom of the page */}
       {briefing && (
@@ -523,7 +560,15 @@ export default function AdminDeskPage() {
                           <p className="text-sm font-semibold">
                             {item.shop_name} &middot; {item.reference}
                           </p>
-                          <span className="text-xs font-medium text-destructive">
+                          <span className="flex items-center gap-1.5 text-xs font-medium text-destructive">
+                            {item.escalate && (
+                              <span
+                                className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-destructive-foreground"
+                                data-testid="desk-chase-escalate"
+                              >
+                                4h+ rescue
+                              </span>
+                            )}
                             asked {clock(item.waiting_minutes)} ago
                           </span>
                         </div>
@@ -548,6 +593,30 @@ export default function AdminDeskPage() {
                             Record the answer
                           </Link>
                         </div>
+                        {item.alternatives?.length > 0 && (
+                          <ul className="mt-2.5 space-y-1 border-t border-destructive/20 pt-2 text-xs" data-testid="desk-chase-alternatives">
+                            {item.alternatives.map((choice) => (
+                              <li key={choice.shop_id} className="flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                  Backup: <span className="font-semibold">{choice.shop_name}</span>{" "}
+                                  {money(choice.price_all_in_cents)} all-in
+                                  {choice.brand ? ` · ${choice.brand}` : ""}
+                                </span>
+                                {typeof adminAssignLead === "function" && (
+                                  <button
+                                    type="button"
+                                    disabled={rowBusy === `alt-${item.lead_id}-${choice.shop_id}`}
+                                    onClick={() => assignAlternative(item, choice)}
+                                    className="t4t-focus rounded-md border bg-background px-2 py-0.5 text-[11px] font-medium hover:border-foreground"
+                                    data-testid="desk-chase-reassign"
+                                  >
+                                    Reassign next
+                                  </button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     ))
                   )}

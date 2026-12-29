@@ -21,9 +21,10 @@ from __future__ import annotations
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import offers as offer_rules
@@ -402,6 +403,58 @@ def _quote_or_404(session: Session, lead: Lead, quote_id) -> Quote:
     return quote
 
 
+def _tz(tz_name: str = "America/Toronto"):
+    try:
+        return ZoneInfo(tz_name or "America/Toronto")
+    except ZoneInfoNotFoundError:
+        return timezone.utc
+
+
+def booked_count_for_day(session: Session, shop_id, target_dt: datetime,
+                         tz_name: str = "America/Toronto",
+                         exclude_lead_id=None) -> int:
+    """How many active booked visits this shop already holds on the appointment's local calendar day."""
+    zone = _tz(tz_name)
+    local_day = _aware(target_dt).astimezone(zone).date()
+    day_start = datetime(local_day.year, local_day.month, local_day.day, tzinfo=zone).astimezone(timezone.utc)
+    day_end = day_start + timedelta(days=1)
+    stmt = (
+        select(func.count(func.distinct(Lead.id)))
+        .select_from(Lead)
+        .join(Quote, Quote.lead_id == Lead.id)
+        .where(
+            Lead.assigned_shop_id == shop_id,
+            Lead.status == "booked",
+            Quote.shop_id == shop_id,
+            Quote.status == "accepted",
+            Quote.appointment_at >= day_start,
+            Quote.appointment_at < day_end,
+        )
+    )
+    if exclude_lead_id is not None:
+        stmt = stmt.where(Lead.id != exclude_lead_id)
+    return int(session.scalar(stmt) or 0)
+
+
+def capacity_for_appointment(session: Session, shop: Optional[Shop],
+                             appointment: Optional[datetime],
+                             tz_name: str = "America/Toronto",
+                             exclude_lead_id=None) -> Optional[dict]:
+    """Bay-load snapshot for one shop and appointment day."""
+    if shop is None or appointment is None:
+        return None
+    cap = int(shop.install_capacity_per_day or 0)
+    zone = _tz(tz_name)
+    local_day = _aware(appointment).astimezone(zone).date()
+    booked = booked_count_for_day(session, shop.id, appointment, tz_name, exclude_lead_id=exclude_lead_id)
+    return {
+        "date": local_day.isoformat(),
+        "booked": booked,
+        "capacity": cap,
+        "full": bool(cap > 0 and booked >= cap),
+    }
+
+
 def booking_blocked_reason(session: Session, lead: Lead) -> Optional[str]:
     """The confirmation gate first, then the quote gate. Never bypassed by the screen alone."""
     if lead.status == "booked":
@@ -441,6 +494,18 @@ def book(session: Session, lead: Lead, body: Optional[dict] = None,
         raise QuoteError("That appointment is in the past. Confirm a new time with the shop first.",
                          409)
 
+    shop = session.get(Shop, quote.shop_id)
+    city = session.get(City, lead.requested_city_id)
+    tz_name = city.timezone if city and city.timezone else "America/Toronto"
+    cap_info = capacity_for_appointment(session, shop, appointment, tz_name, exclude_lead_id=lead.id)
+    if cap_info and cap_info["full"] and not body.get("override_capacity"):
+        raise QuoteError(
+            f"{shop.name} already has {cap_info['booked']}/{cap_info['capacity']} installs booked on "
+            f"{cap_info['date']}. Confirm another time with the shop or pass override_capacity=true.",
+            409,
+        )
+
+    quote.appointment_at = appointment
     lead.status = "booked"
     _event(session, lead, "booking_confirmed", actor=actor,
            notes=(str(body.get("note") or "").strip()[:500] or None),
@@ -621,6 +686,16 @@ def state(session: Session, lead: Lead) -> dict:
         "quote_ttl_hours": QUOTE_TTL_HOURS,
         # The desk's copy of the driver's one-tap request: when they last asked for a fresh check.
         "recheck": recheck_state(session, current, lead) if current else None,
+        "capacity_status": (
+            capacity_for_appointment(
+                session,
+                session.get(Shop, current.shop_id),
+                current.appointment_at,
+                (city.timezone if (city := session.get(City, lead.requested_city_id)) and city.timezone else "America/Toronto"),
+                exclude_lead_id=lead.id,
+            )
+            if current and current.appointment_at else None
+        ),
     }
 
 

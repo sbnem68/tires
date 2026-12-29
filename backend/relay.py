@@ -38,6 +38,9 @@ from models import City, Lead, Quote, Shop, ShopOffer
 # still deciding, long enough not to nag a counter that is serving somebody.
 CHASE_AFTER_MINUTES = 90
 
+# After four hours with no shop reply, surface backup partners so the desk can rescue the driver in one click.
+ESCALATE_AFTER_MINUTES = 240
+
 # How far back "given a turn" looks. A week is the price week, so the rotation resets with the prices.
 ROTATION_DAYS = 7
 
@@ -118,7 +121,8 @@ def _rank(pool: dict, lead: Lead, turns: dict) -> list[dict]:
     def key(candidate: dict) -> tuple:
         linked = 0 if lead.shop_link_shop_id and candidate["shop_id"] == str(lead.shop_link_shop_id) else 1
         selected = 0 if lead.selected_offer_id and candidate["offer_id"] == str(lead.selected_offer_id) else 1
-        return (linked, selected, turns.get(candidate["shop_id"], 0), candidate["price_all_in_cents"])
+        full_today = 1 if candidate.get("at_capacity_today") else 0
+        return (linked, selected, full_today, turns.get(candidate["shop_id"], 0), candidate["price_all_in_cents"])
 
     ordered = sorted(rows, key=key)
     for index, candidate in enumerate(ordered):
@@ -158,6 +162,9 @@ def _lead_brief(lead: Lead, city_name: Optional[str], pool: dict, ordered: list[
                 "brand": candidate["brand"],
                 "turn_count": candidate["turn_count"],
                 "first_choice": candidate["first_choice"],
+                "booked_today": candidate.get("booked_today", 0),
+                "install_capacity_per_day": candidate.get("install_capacity_per_day", 0),
+                "at_capacity_today": bool(candidate.get("at_capacity_today")),
             }
             for candidate in ordered[:3]
         ],
@@ -408,6 +415,15 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
     for lead in leads:
         shop = shops.get(lead.assigned_shop_id)
         waiting_minutes = _minutes(lead.shop_alert_sent_at, now)
+        is_chase = waiting_minutes is not None and waiting_minutes >= CHASE_AFTER_MINUTES
+        is_escalate = waiting_minutes is not None and waiting_minutes >= ESCALATE_AFTER_MINUTES
+        alternatives = []
+        if is_chase:
+            pool = routing.candidates(session, lead)
+            quiet_id = str(lead.assigned_shop_id)
+            matches = [c for c in pool.get("matches", []) if c["shop_id"] != quiet_id]
+            near = [c for c in pool.get("near_misses", []) if c["shop_id"] != quiet_id]
+            alternatives = (matches or near)[:GONE_ALTERNATIVES]
         out.append({
             "lead_id": str(lead.id),
             "reference": _reference(lead),
@@ -418,10 +434,13 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
             "shop_email": shop.email if shop else None,
             "asked_at": lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else None,
             "waiting_minutes": waiting_minutes,
-            "chase": waiting_minutes is not None and waiting_minutes >= CHASE_AFTER_MINUTES,
+            "chase": is_chase,
+            "escalate": is_escalate,
+            "alternatives": alternatives,
             "tire_size": lead.tire_size,
             "need": lead.need_type,
-            "why_now": ("asked, no answer yet - a call beats a second email" if waiting_minutes is not None
+            "why_now": ("4h+ with no shop answer - call or reassign to a backup partner" if is_escalate
+                        else "asked, no answer yet - a call beats a second email" if waiting_minutes is not None
                         else "assigned but never asked: send the request or record the call"),
         })
     return out
@@ -462,6 +481,7 @@ def queue(session: Session, city_slug: Optional[str] = None,
         "no_offer": len(blocked),
         "awaiting_shop": len(awaiting),
         "chase": len(chases),
+        "escalate": sum(1 for item in chases if item.get("escalate")),
         "nudge": len(nudge),
     }
 

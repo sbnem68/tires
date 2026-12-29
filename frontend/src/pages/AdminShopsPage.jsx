@@ -109,6 +109,7 @@ function ShopEditor({ shop, token, onChanged }) {
       : String(shop.install_capacity_per_day)
   );
   const [email, setEmail] = useState(shop.email || "");
+  const [paymentEmail, setPaymentEmail] = useState(shop.payment_email || "");
   const [phone, setPhone] = useState(shop.phone || "");
   const [address, setAddress] = useState(shop.address || "");
   const [contactName, setContactName] = useState(shop.contact_name || "");
@@ -125,6 +126,7 @@ function ShopEditor({ shop, token, onChanged }) {
         : String(shop.install_capacity_per_day)
     );
     setEmail(shop.email || "");
+    setPaymentEmail(shop.payment_email || "");
     setPhone(shop.phone || "");
     setAddress(shop.address || "");
     setContactName(shop.contact_name || "");
@@ -133,6 +135,7 @@ function ShopEditor({ shop, token, onChanged }) {
   }, [
     shop.install_capacity_per_day,
     shop.email,
+    shop.payment_email,
     shop.phone,
     shop.address,
     shop.contact_name,
@@ -159,6 +162,7 @@ function ShopEditor({ shop, token, onChanged }) {
       install_capacity_per_day: capacity === "" ? 0 : Number(capacity),
       email,
     };
+    if (paymentEmail.trim() !== (shop.payment_email || "").trim()) payload.payment_email = paymentEmail.trim();
     if (phone.trim() !== (shop.phone || "").trim()) payload.phone = phone.trim();
     if (address.trim() !== (shop.address || "").trim()) payload.address = address.trim();
     if (contactName.trim() !== (shop.contact_name || "").trim()) payload.contact_name = contactName.trim();
@@ -402,6 +406,17 @@ function ShopEditor({ shop, token, onChanged }) {
               Save
             </button>
           </div>
+        </label>
+        <label className="block text-xs font-medium text-muted-foreground sm:col-span-2">
+          Payment / e-transfer email <span className="font-normal">(optional)</span>
+          <input
+            className={`${input} mt-1`}
+            type="email"
+            value={paymentEmail}
+            onChange={(event) => setPaymentEmail(event.target.value)}
+            placeholder="billing@shop.ca (if different from receipt email)"
+            data-testid="admin-shop-payment-email"
+          />
         </label>
         <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
           <input
