@@ -165,12 +165,20 @@ def test_taking_the_capacity_away_says_so_instead_of_failing_silently(client, se
 # --------------------------------------------------------------------------- the link itself
 
 def test_the_operator_can_read_a_signed_shops_link_without_rotating_it(client, session):
+    """Signing mints the link, so reading it again must hand back the same one, never a replacement."""
     prospect = make_prospect(session)
-    shop_id = sign(client, prospect).json()["shop"]["id"]
+    signed = sign(client, prospect).json()["shop"]
+    shop_id = signed["id"]
+    minted = signed["intake_url"].rsplit("/", 1)[-1]
     before = row_for(client, shop_id)
-    assert before["has_intake_link"] is False and before["intake_url"] is None
+    assert before["has_intake_link"] is True and before["intake_url"].endswith(minted)
+
+    # Reading the row again is how the desk looks at a link it already sent; looking must not rotate it.
+    again = row_for(client, shop_id)
+    assert again["intake_url"].endswith(minted)
 
     issued = client.post(f"/api/admin/shops/{shop_id}/intake-link", headers=ADMIN).json()
+    assert issued["intake_token"] != minted  # an explicit re-issue is the only thing that rotates
     after = row_for(client, shop_id)
     assert after["intake_url"].endswith(issued["intake_token"])  # the same link, not a new one
     assert client.get(f"/api/shop/{issued['intake_token']}").status_code == 200
@@ -202,9 +210,19 @@ def _signed_shop(client, session, name):
     return sign(client, make_prospect(session, name=name)).json()["shop"]["id"]
 
 
+def _shop_signed_before_links(client, session, name):
+    """A shop signed before AG-0269, when conversion minted no link: the desk still has to issue one."""
+    shop_id = _signed_shop(client, session, name)
+    shop = session.get(Shop, uuid.UUID(shop_id))
+    shop.intake_token = None
+    shop.intake_issued_at = None
+    session.flush()
+    return shop_id
+
+
 def test_the_operator_can_see_who_has_no_link_without_writing_anything(client, session):
     """342 shops need a link; before issuing any, the desk must be able to read the list and count."""
-    bare = _signed_shop(client, session, "Alpha Tire")
+    bare = _shop_signed_before_links(client, session, "Alpha Tire")
     linked = _signed_shop(client, session, "Beta Tire")
     existing = client.post(f"/api/admin/shops/{linked}/intake-link", headers=ADMIN).json()["intake_token"]
 
@@ -220,7 +238,7 @@ def test_the_operator_can_see_who_has_no_link_without_writing_anything(client, s
 
 
 def test_issuing_links_gives_each_bare_shop_a_page_and_never_rotates_an_existing_one(client, session):
-    bare = _signed_shop(client, session, "Gamma Tire")
+    bare = _shop_signed_before_links(client, session, "Gamma Tire")
     linked = _signed_shop(client, session, "Delta Tire")
     kept = client.post(f"/api/admin/shops/{linked}/intake-link", headers=ADMIN).json()["intake_token"]
 
