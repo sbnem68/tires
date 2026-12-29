@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| C-1 | Perplexity Computer (`/root`) | AG-0270: record PR #126's squash-merge in the log only - `AGENT_LOG.md`, `agent_log/STATUS_SNAPSHOT_HISTORY.md`, `WORKSPACE_STATE.md`; no application, test, seed or migration file | `log/ag0270-record-merge` | 2026-12-29 02:15 | active |
 
 ## Entries
 
