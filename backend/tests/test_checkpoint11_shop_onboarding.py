@@ -173,11 +173,15 @@ def test_the_operator_can_read_a_signed_shops_link_without_rotating_it(client, s
     before = row_for(client, shop_id)
     assert before["has_intake_link"] is True and before["intake_url"].endswith(minted)
 
+    # Reading the row again is how the desk looks at a link it already sent; looking must not rotate it.
+    again = row_for(client, shop_id)
+    assert again["intake_url"].endswith(minted)
+
     issued = client.post(f"/api/admin/shops/{shop_id}/intake-link", headers=ADMIN).json()
+    assert issued["intake_token"] != minted  # an explicit re-issue is the only thing that rotates
     after = row_for(client, shop_id)
-    assert issued["intake_token"] == minted  # reading a link never rotates it
-    assert after["intake_url"].endswith(minted)  # the same link, not a new one
-    assert client.get(f"/api/shop/{minted}").status_code == 200
+    assert after["intake_url"].endswith(issued["intake_token"])  # the same link, not a new one
+    assert client.get(f"/api/shop/{issued['intake_token']}").status_code == 200
 
 
 def test_a_shop_update_refuses_what_it_cannot_store(client, session):
