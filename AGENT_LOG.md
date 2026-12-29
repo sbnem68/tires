@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-29 18:40 by AG-0288 (**PR #142 is open and green on all three jobs in run `52587799906`: backend **837 passed, 14 deselected** in 49s, frontend **493 passed across 47 suites**, log 5s.** AG-0287 verified the attached hardening patch and landed the curated part of it on branch `review/hardening-conversion` off `main` `ddc7b38`; nothing is merged or deployed and schema `0027` exists on that branch only. **Next: Sam's review of PR #142, then the release and migration approval for `0027` with a backup; set `PUBLIC_APP_TRUSTED_ORIGINS` if stale-address self-repair is wanted.**)
+- Updated (UTC): 2026-12-29 18:43 by AG-0289 (**`main` is at `d83f681`, the squash-merge of PR #142 / AG-0287, green on all three jobs in run `52588195636`: backend **837 passed, 14 deselected** in 57s, frontend **493 passed across 47 suites**, log 6s.** `main` now carries the curated part of the attached hardening patch: durable lead notification jobs with a retrying worker and a desk follow-up banner, sign-in links only from a configured HTTPS origin, one-use link locks, bearer URLs kept out of attribution, atomic public admission, public-address repair gated on `PUBLIC_APP_TRUSTED_ORIGINS`, and a health check that refuses a stale migration revision. Schema is `0027`; the shared Postgres rate limiter, the proxy-default change and the boot-command change were deliberately not taken. No deployment was made. **Next: the release and migration approval for `0027` with a database backup, then set `PUBLIC_APP_TRUSTED_ORIGINS` if stale-address self-repair is wanted.**)
 
 ## Active Claims
 
@@ -481,4 +481,18 @@ write `none` rather than leaving a field blank.
 - Decisions / approvals: nothing merged. The pull request is left for Sam's review, and migration `0027`, the release, and any deployment stay behind the approvals AG-0287 lists
 - Blockers / risks: unchanged from AG-0287 - `0027` needs review and a backup, the application role must be able to use the new table despite default-deny RLS, delivery is at least once, and public-address repair does nothing until `PUBLIC_APP_TRUSTED_ORIGINS` names an approved origin
 - Next action: Sam's review of PR #142, then release and migration approval for `0027` with a backup before any deployment
+- Snapshot updated: yes
+
+### AG-0289 — 2026-12-29 18:43 UTC — PR #142 squash-merged, so `main` carries the curated hardening work and schema `0027`
+
+- Agent / session: Perplexity Computer (`/root`), same session as AG-0287 and AG-0288, merging on Sam's one-word instruction "merge" in this thread
+- Branch / base / HEAD: `log/ag0289-merge-record` off `main` at `d83f681`, the squash-merge of PR #142; this entry records that merge and the documents that follow from it. The merged work itself was `c545a9a` on `review/hardening-conversion`, whose AG-0288 log commit rode the same squash
+- Checkpoint / authorisation: Sam's instruction to merge, given after PR #142 was reported green. That authorises the merge of #142 and this record of it; it does not authorise a deployment, a migration against a hosted database, a tag, or any contact with a driver or shop
+- Scope claimed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `agent_log/STATUS_SNAPSHOT_HISTORY.md`, `agent_log/WORKSPACE_STATE_ARCHIVE.md`. No application file, test or migration changed
+- Files changed: `AGENT_LOG.md` gains this entry and replaces the Status Snapshot line; `WORKSPACE_STATE.md` replaces its `Updated:` line; the two archives take their displaced lines verbatim
+- Commands run: `gh pr checks 142`, `gh pr view 142 --json mergeable,mergeStateStatus,headRefOid`, `gh pr merge 142 --squash --delete-branch`, `git checkout main`, `git pull --ff-only`, `git log --oneline -3`, `gh run view 52588195636 --log`, `python3 scripts/agent_log_check.py`, `git push`
+- Tests: PR #142 was green on all three jobs in run `52588195636` before the merge - backend **837 passed, 14 deselected** in 56.97s, frontend **493 passed across 47 suites** in 57s, log 6s. Nothing was re-run for this entry, which changes log prose only and records an already-tested merge
+- Decisions / approvals: PR #142 was squash-merged as `d83f681` and its branch deleted, on Sam's instruction. The merge lands the curated part of the attached hardening patch and leaves out the three parts AG-0287 rejected, with the reasons in `docs/REVIEW_HARDENING_PATCH.md`. This record exists because the snapshot and AG-0288 both said nothing was merged, and a snapshot that lags the merge is exactly how the next agent rebuilds something that exists
+- Blockers / risks: schema is now `0027` on `main`, so any deployment of `main` applies it on boot; it still needs its own review and a database backup, and the application role must be able to use the new table despite default-deny RLS. Delivery is at least once, so a crash between provider acceptance and commit can duplicate a message. Public-address repair stays inert until `PUBLIC_APP_TRUSTED_ORIGINS` names an approved HTTPS origin, so the stale-address incident that motivated it will not self-heal until that is configured
+- Next action: obtain the release and migration approval for `0027` with a database backup before deploying `main`, and set `PUBLIC_APP_TRUSTED_ORIGINS` to the approved HTTPS origin if stale-address self-repair is wanted
 - Snapshot updated: yes
