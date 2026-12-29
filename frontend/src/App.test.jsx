@@ -31,7 +31,13 @@ beforeEach(() => {
       return Promise.resolve({ data: { preview_enabled: false, site_indexing_enabled: false } });
     }
     if (url.endsWith("/public/locations")) {
-      return Promise.resolve({ data: { cities: [] } });
+      return Promise.resolve({
+        data: {
+          cities: [
+            { slug: "hamilton", name: "Hamilton", province_code: "ON", launch_status: "live", indexable: false, subareas: [] },
+          ],
+        },
+      });
     }
     return Promise.resolve({ data: {} });
   });
