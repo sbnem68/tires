@@ -62,7 +62,7 @@ def client(session, monkeypatch):
     monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
     monkeypatch.setenv("PUBLIC_APP_URL", "https://tires4today.test")
     monkeypatch.setenv("OPERATOR_ALERT_EMAIL", "desk@tires4today.test")
-    monkeypatch.setenv("CASL_MAILING_ADDRESS", "Tires4Today, Ottawa, ON")
+    monkeypatch.setenv("TIRES4TODAY_MAILING_ADDRESS", "100 Main St W, Hamilton, ON L8P 1H6")
     notifications.reset_outbox()
     server.app.dependency_overrides[get_session] = lambda: session
     try:
@@ -141,6 +141,9 @@ def _book_visit(session: Session, city: City, shop: Shop, offer: ShopOffer, appt
         arrival_reference=f"T4T-{uuid.uuid4().hex[:6].upper()}",
         idempotency_key=uuid.uuid4().hex,
         email="driver@example.com",
+        consent_given=True,
+        consent_text="I agree to be contacted about my tire request.",
+        consent_at=datetime.now(timezone.utc),
     )
     session.add(lead)
     session.flush()
@@ -279,6 +282,9 @@ def test_rescue_backups_deprioritize_full_today_shop_and_escalate_leads_next_act
         status="matched",
         shop_alert_sent_at=now - timedelta(hours=5),
         idempotency_key=uuid.uuid4().hex,
+        consent_given=True,
+        consent_text="I agree to be contacted about my tire request.",
+        consent_at=datetime.now(timezone.utc),
     )
     session.add(lead)
     session.flush()
