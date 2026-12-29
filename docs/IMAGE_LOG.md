@@ -102,7 +102,7 @@ Reviewed 2026-12-26 (AG-0191).
 | `docs/recovery-screenshots` | KEEP (evidence screenshots) | 8 | [log](recovery-screenshots/IMAGE_LOG.md) |
 | `frontend` | NO IMAGE FILES | 0 | this file |
 | `frontend/plugins/health-check` | NO IMAGE FILES | 0 | this file |
-| `frontend/public` | REAL PHOTOS under `examples/` and shop lander illustrations under `images/for-shops/` | 0 | this file |
+| `frontend/public` | REAL PHOTOS under `examples/`, and editorial illustrations under `images/for-shops/`, `images/driver/` and `images/shops/` | 0 | this file |
 | `frontend/public/images/driver` | EDITORIAL ILLUSTRATIONS (driver flow, supplied by Sam) | 3 | [log](../frontend/public/images/driver/IMAGE_LOG.md) |
 | `frontend/public/images/for-shops` | EDITORIAL ILLUSTRATIONS (`/for-shops`, approved by Sam) | 2 | [log](../frontend/public/images/for-shops/IMAGE_LOG.md) |
 | `frontend/public/images/shops` | EDITORIAL ILLUSTRATIONS (`/for-shops` loop and counter card, supplied by Sam) | 2 | [log](../frontend/public/images/shops/IMAGE_LOG.md) |

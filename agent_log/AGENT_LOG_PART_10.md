@@ -1,6 +1,6 @@
-# Agent log — Part 10 of 10
+# Agent log — Part 10 of 11
 
-Archived entries AG-0246 to AG-0253, 2026-12-28 13:34 UTC to 2026-12-28 19:25 UTC. Continues in `AGENT_LOG.md`, which holds the newest entries. Part 09 holds AG-0222 to AG-0245, the part before this one.
+Archived entries AG-0246 to AG-0253, 2026-12-28 13:34 UTC to 2026-12-28 19:25 UTC. Continues in `AGENT_LOG_PART_11.md`, and after it `AGENT_LOG.md`, which holds the newest entries. Part 09 holds AG-0222 to AG-0245, the part before this one.
 
 `AGENT_LOG.md` is the live file: rules, current snapshot, claims board, and the newest entries. Read it first, then read every part here in order, 01 upward. Nothing in this part repeats an earlier one, and no entry in it has been edited since it was pushed.
 
