@@ -134,7 +134,7 @@ test("offers from two shops are presented as blind offers, not as a choice of sh
   expect(c.querySelector('[data-testid="results-list"]').textContent).not.toMatch(/choose a shop|pick a shop|shops near you/i);
   const shops = [...c.querySelectorAll('[data-testid="offer-shop"]')].map((el) => el.textContent);
   expect(shops[0]).toContain("Verified Partner · Ottawa (K1A)");
-  expect(shops[0]).toContain("gave us this price");
+  expect(shops[0]).toContain("Verified price");
 });
 
 test("the price is the headline and the cheapest offer is badged", async () => {

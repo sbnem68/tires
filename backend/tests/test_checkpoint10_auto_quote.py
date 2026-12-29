@@ -181,7 +181,7 @@ def test_the_quote_itemses_what_all_in_covers_and_says_who_checked(client, sessi
     body = driver_emails(lead, before)[0]["body"]
     assert "What the $520.00 all-in price covers:" in body
     assert "Taxes: yes" in body
-    assert "confirmed this at" in body
+    assert "Confirmed by the shop at" in body
 
 
 def test_a_price_that_leaves_something_out_says_so():
