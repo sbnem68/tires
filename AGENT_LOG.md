@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-29 04:11 by AG-0275 (**PR #129 is green on all three jobs, run `52446466737`: backend 805 passed and 14 deselected in 1m53s, frontend 454 passed across 45 suites in 1m15s, log 5s.** Both reviewed slices - the bay-angle photo habit with its driver-facing angle label, and the shop trust hardening - sit on one branch against `main`. The first backend run failed on two patch-lineage test names, corrected in the test rather than by adding aliases to the application. **Next: merge PR #129 on Sam's instruction.**)
+- Updated (UTC): 2026-12-29 04:19 by AG-0276 (**both reviewed patches are on `main` as `d368f44` (PR #129), squash-merged on Sam's instruction and green on all three jobs in run `52446790391`: backend 1m53s, frontend 56s, log 8s.** The bay-angle photo habit and the shop trust hardening landed together with the driver-facing angle label and the adjacent-win protocol step. No code changed in this entry; it records the merge so the log matches `main`. **Next: take the audit's remaining gaps G2-G5 and section 5 of `docs/SHOP_VALUE_MAP.md` to Sam, and walk the capacity guard and rescue relay against a live desk when one is available.**)
 
 ## Active Claims
 
@@ -574,4 +574,18 @@ write `none` rather than leaving a field blank.
 - Decisions / approvals: the fail was in the ported test, not the application, so the test moved to this repository's names rather than the application growing aliases for a caller that does not exist. The frontend job that had hung at 20 minutes now finishes in 1m15s, which confirms AG-0274's diagnosis of the render loop
 - Blockers / risks: nothing outstanding on CI. The capacity guard and the rescue relay still have no manual walk-through against a live desk; their evidence is the new backend tests plus the existing suite
 - Next action: merge PR #129 on Sam's instruction, which lands both slices and closes the review of the attached patches
+- Snapshot updated: yes
+
+### AG-0276 — 2026-12-29 04:19 UTC — Both reviewed patches are merged into `main` as `d368f44`
+
+- Agent / session: Perplexity Computer (`/root`), invoked from this Perplexity thread; `git`, `gh`, repository at `/home/user/workspace/tires`
+- Branch / base / HEAD: `log/ag0276-record-merge` off `main` at `d368f44`, the squash-merge of PR #129; this entry records that merge and changes no application code
+- Checkpoint / authorisation: Sam's instruction in this thread, answered "Squash-merge now" against PR #129; no migration, deploy or tag
+- Scope claimed: none new; the change is this record entry, the two snapshot lines and the two archive lines they displace
+- Files changed: `AGENT_LOG.md` gains this entry and replaces the Status Snapshot line; `WORKSPACE_STATE.md` replaces its `Updated:` line; `agent_log/STATUS_SNAPSHOT_HISTORY.md` and `agent_log/WORKSPACE_STATE_ARCHIVE.md` each take one displaced line verbatim. No application file changed
+- Commands run: `gh pr merge 129 --squash --delete-branch`, `git fetch origin main`, `git log origin/main -1`, `python3 scripts/agent_log_check.py`, `git diff --check`
+- Tests: not run here, and none were needed: this entry changes only log prose, and the commit that carries the code is the already-tested merge commit. PR #129's last run before the merge was `52446790391`, green on all three jobs: `backend` 1m53s, `frontend` 56s, `log` 8s, against 805 passed and 14 deselected on the backend and 454 passed across 45 suites on the frontend in the preceding run `52446466737`
+- Decisions / approvals: PR #129 was squash-merged rather than merged with a merge commit, matching every prior landing in this repository, and its branch was deleted. The two slices landed as one commit because they had been reviewed, tested and logged together after PR #128 was closed as superseded; splitting them now would have produced two commits whose joint test evidence was recorded once
+- Blockers / risks: the capacity guard and the rescue relay still have no manual walk-through against a live desk, so their evidence remains the new backend tests plus the existing suite; the merge does not change that. `agent_log/STATUS_SNAPSHOT_HISTORY.md` currently opens with four displaced snapshot lines sitting above its own title, left by earlier pushes this session; this entry adds its line at the top in the same newest-first order and touches none of those four, because the file's rule is that nothing in it is edited
+- Next action: take the audit's remaining gaps G2-G5 and section 5 of `docs/SHOP_VALUE_MAP.md` to Sam, and walk the capacity guard and the rescue relay against a live desk when one is available
 - Snapshot updated: yes
