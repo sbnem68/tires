@@ -1125,7 +1125,7 @@ def _shop_row(session: Session, shop: Shop, now: datetime,
         "id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
         "city": shop.city.name if shop.city else None,
         "city_slug": shop.city.slug if shop.city else None,
-        "email": shop.email, "phone": shop.phone,
+        "email": shop.email, "payment_email": shop.payment_email, "phone": shop.phone,
         "address": shop.address,
         # The column is `counter_contact_name`; the API keeps calling it `contact_name` for the screens.
         "contact_name": shop.counter_contact_name,
@@ -1234,6 +1234,13 @@ async def update_shop(shop_id: UUID, request: Request, session: Session = Depend
         shop.email = email or None
         changed.append("email")
 
+    if "payment_email" in body:
+        payment_email = str(body.get("payment_email") or "").strip()
+        if payment_email and ("@" not in payment_email or " " in payment_email or len(payment_email) > 200):
+            raise HTTPException(status_code=422, detail="That does not look like a payment email address.")
+        shop.payment_email = payment_email or None
+        changed.append("payment_email")
+
     if "phone" in body:
         phone = str(body.get("phone") or "").strip()
         if len(phone) > 32:
@@ -1280,7 +1287,7 @@ async def update_shop(shop_id: UUID, request: Request, session: Session = Depend
     if not changed:
         raise HTTPException(
             status_code=422,
-            detail="Send install_capacity_per_day, status, email, phone, address, contact_name, "
+            detail="Send install_capacity_per_day, status, email, payment_email, phone, address, contact_name, "
                    "sells_used_tires, founding_partner, referral_fee_set_cents or "
                    "referral_fee_pair_cents.",
         )

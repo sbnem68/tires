@@ -6,11 +6,12 @@ routes (/api/admin). A shop link therefore leaks exactly one shop's own prices, 
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 import intake
 import photos as photo_rules
+import throttle
 from db import get_session
 
 router = APIRouter(prefix="/api/shop", tags=["shop"])
@@ -25,6 +26,18 @@ def _shop(token: str, session: Session):
 
 def _fail(exc: "intake.IntakeError"):
     raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+def _limit(request: Request, shop, scope: str, counter: throttle.Attempts) -> None:
+    key = f"{scope}:{shop.id}:{throttle.caller_key(request.headers, request.client)}"
+    wait = counter.wait_for(key)
+    if wait > 0:
+        raise HTTPException(
+            status_code=429,
+            headers={"Retry-After": str(int(wait) + 1)},
+            detail="Too many requests in a short time. Wait a few minutes and try again.",
+        )
+    counter.fail(key)
 
 
 def _wrap(fn, *args, **kwargs):
@@ -55,10 +68,11 @@ def start(token: str, session: Session = Depends(get_session)):
 
 
 @router.post("/{token}/profile")
-def profile(token: str, body: Optional[dict] = Body(default=None),
+def profile(token: str, request: Request, body: Optional[dict] = Body(default=None),
             session: Session = Depends(get_session)):
     """The four lines the shop checks on the way in. Pre-filled from the call; only edits are sent."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     body = body if isinstance(body, dict) else {}
     result = _wrap(intake.save_profile, session, shop, body)
     session.commit()
@@ -66,10 +80,11 @@ def profile(token: str, body: Optional[dict] = Body(default=None),
 
 
 @router.post("/{token}/numbers")
-def numbers(token: str, body: Optional[dict] = Body(default=None),
+def numbers(token: str, request: Request, body: Optional[dict] = Body(default=None),
             session: Session = Depends(get_session)):
     """Beat 1: their own two numbers. Both optional; skipping costs nothing."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     body = body if isinstance(body, dict) else {}
     result = _wrap(intake.save_numbers, session, shop, body.get("avg_set"),
                    body.get("wanted_sets_week"))
@@ -78,10 +93,11 @@ def numbers(token: str, body: Optional[dict] = Body(default=None),
 
 
 @router.post("/{token}/step")
-def step(token: str, body: Optional[dict] = Body(default=None),
+def step(token: str, request: Request, body: Optional[dict] = Body(default=None),
          session: Session = Depends(get_session)):
     """Resume where they stopped. Monotonic, so a reopened link never goes backwards."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     body = body if isinstance(body, dict) else {}
     result = _wrap(intake.set_step, session, shop, body.get("step", 0))
     session.commit()
@@ -89,27 +105,30 @@ def step(token: str, body: Optional[dict] = Body(default=None),
 
 
 @router.post("/{token}/offers", status_code=201)
-def add_offer(token: str, body: dict = Body(...), session: Session = Depends(get_session)):
+def add_offer(token: str, request: Request, body: dict = Body(...), session: Session = Depends(get_session)):
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     result = _wrap(intake.add_offer, session, shop, body)
     session.commit()
     return result
 
 
 @router.patch("/{token}/offers/{offer_id}")
-def update_draft_offer(token: str, offer_id: str, body: dict = Body(...),
+def update_draft_offer(token: str, offer_id: str, request: Request, body: dict = Body(...),
                        session: Session = Depends(get_session)):
     """Edit a draft (or reopen a paused offer into draft) freely while waiting for desk publish."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     result = _wrap(intake.update_draft_offer, session, shop, offer_id, body)
     session.commit()
     return result
 
 
 @router.delete("/{token}/offers/{offer_id}")
-def withdraw_draft_offer(token: str, offer_id: str, session: Session = Depends(get_session)):
+def withdraw_draft_offer(token: str, offer_id: str, request: Request, session: Session = Depends(get_session)):
     """Withdraw an unpublished draft offer immediately and free its rack slot."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     result = _wrap(intake.delete_draft_offer, session, shop, offer_id)
     session.commit()
     return result
@@ -146,61 +165,67 @@ def get_offer_photo(token: str, offer_id: str, photo_id: UUID,
 
 
 @router.post("/{token}/offers/{offer_id}/photos", status_code=201)
-async def upload_offer_photo(token: str, offer_id: str, file: UploadFile = File(...),
+async def upload_offer_photo(token: str, offer_id: str, request: Request, file: UploadFile = File(...),
                              caption: str = Form(default=""),
                              session: Session = Depends(get_session)):
     """Attach one phone photo directly from the shop's bay. Strips EXIF/GPS and resizes automatically."""
     shop = _shop(token, session)
-    raw = await file.read()
+    _limit(request, shop, "shop_upload", throttle.shop_uploads)
+    raw = await file.read(photo_rules.MAX_UPLOAD_BYTES + 1)
     result = _wrap(intake.add_offer_photo, session, shop, offer_id, raw, caption)
     session.commit()
     return result
 
 
 @router.delete("/{token}/offers/{offer_id}/photos/{photo_id}")
-def delete_offer_photo(token: str, offer_id: str, photo_id: UUID,
+def delete_offer_photo(token: str, offer_id: str, photo_id: UUID, request: Request,
                        session: Session = Depends(get_session)):
     """Remove one photo from one of this shop's own offers."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     result = _wrap(intake.remove_offer_photo, session, shop, offer_id, photo_id)
     session.commit()
     return result
 
 
 @router.post("/{token}/offers/{offer_id}/confirm")
-def confirm_offer(token: str, offer_id: str, body: Optional[dict] = Body(default=None),
+def confirm_offer(token: str, offer_id: str, request: Request, body: Optional[dict] = Body(default=None),
                   session: Session = Depends(get_session)):
     """'Still this price this week.' Optionally with a new price, which then needs publishing."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     result = _wrap(intake.confirm_offer, session, shop, offer_id, body or {})
     session.commit()
     return result
 
 
 @router.post("/{token}/offers/{offer_id}/pause")
-def pause_offer(token: str, offer_id: str, body: Optional[dict] = Body(default=None),
+def pause_offer(token: str, offer_id: str, request: Request, body: Optional[dict] = Body(default=None),
                 session: Session = Depends(get_session)):
     """'Gone.' Removed from the site immediately; the shop's own history keeps the record."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     result = _wrap(intake.pause_offer, session, shop, offer_id, (body or {}).get("reason"))
     session.commit()
     return result
 
 
 @router.post("/{token}/offers/confirm-all")
-def confirm_all_offers(token: str, session: Session = Depends(get_session)):
+def confirm_all_offers(token: str, request: Request, session: Session = Depends(get_session)):
     """The weekly ritual in one tap: every active price that needs a tap, confirmed at once."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     result = _wrap(intake.confirm_all, session, shop)
     session.commit()
     return result
 
 
 @router.post("/{token}/quiet")
-def set_quiet(token: str, body: Optional[dict] = Body(default=None),
+def set_quiet(token: str, request: Request, body: Optional[dict] = Body(default=None),
               session: Session = Depends(get_session)):
     """The one-tap reminder switch, from the page and from every email's footer link."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     body = body if isinstance(body, dict) else {}
     opt_in = body.get("opt_in")
     if opt_in is None:
@@ -211,10 +236,11 @@ def set_quiet(token: str, body: Optional[dict] = Body(default=None),
 
 
 @router.post("/{token}/requests/{request_id}/answer")
-def answer_request(token: str, request_id: str, body: dict = Body(...),
+def answer_request(token: str, request_id: str, request: Request, body: dict = Body(...),
                    session: Session = Depends(get_session)):
     """Answer an open driver inquiry assigned to this shop directly from `/shop/{token}`."""
     shop = _shop(token, session)
+    _limit(request, shop, "shop_write", throttle.shop_writes)
     result = _wrap(intake.answer_shop_request, session, shop, request_id, body)
     session.commit()
     return result

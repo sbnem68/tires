@@ -22,13 +22,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 import emails as email_rules
 import notifications
 import offers as offer_rules
-from models import City, Lead, LeadEvent, Shop, ShopOffer
+from models import City, Lead, LeadEvent, Quote, Shop, ShopOffer
 
 # A signed shop may agree offers before it launches publicly; the public query still requires `active`.
 PARTNER_STATUSES = ("onboarding", "active")
@@ -148,7 +148,34 @@ def _differences(offer: ShopOffer, lead: Lead, size: str) -> list[str]:
     return reasons
 
 
-def _candidate(offer: ShopOffer, lead: Lead, size: str) -> dict:
+def _booked_today_map(session: Session, shop_ids: set, now: datetime,
+                      tz_name: str = "America/Toronto") -> dict[str, int]:
+    """Active booked visits per shop for today's local date, in one query."""
+    if not shop_ids:
+        return {}
+    import quotes as quote_rules
+    zone = quote_rules._tz(tz_name)
+    local_day = now.astimezone(zone).date()
+    day_start = datetime(local_day.year, local_day.month, local_day.day, tzinfo=zone).astimezone(timezone.utc)
+    day_end = day_start + timedelta(days=1)
+    rows = session.execute(
+        select(Lead.assigned_shop_id, func.count(func.distinct(Lead.id)))
+        .select_from(Lead)
+        .join(Quote, Quote.lead_id == Lead.id)
+        .where(
+            Lead.assigned_shop_id.in_(shop_ids),
+            Lead.status == "booked",
+            Quote.shop_id == Lead.assigned_shop_id,
+            Quote.status == "accepted",
+            Quote.appointment_at >= day_start,
+            Quote.appointment_at < day_end,
+        )
+        .group_by(Lead.assigned_shop_id)
+    ).all()
+    return {str(sid): int(cnt) for sid, cnt in rows}
+
+
+def _candidate(offer: ShopOffer, lead: Lead, size: str, booked_today: int = 0) -> dict:
     diffs = _differences(offer, lead, size)
     now = _now()
     fresh = offer_rules.is_fresh(offer, now)
@@ -174,6 +201,12 @@ def _candidate(offer: ShopOffer, lead: Lead, size: str) -> dict:
         "is_fresh": fresh,
         "confirmed_at": stamp.isoformat() if stamp else None,
         "stale_days": stale_days,
+        "install_capacity_per_day": int(offer.shop.install_capacity_per_day or 0),
+        "booked_today": int(booked_today),
+        "at_capacity_today": bool(
+            int(offer.shop.install_capacity_per_day or 0) > 0
+            and int(booked_today) >= int(offer.shop.install_capacity_per_day or 0)
+        ),
         "matches": not diffs,
         "differences": diffs,
     }
@@ -212,9 +245,11 @@ def candidates(session: Session, lead: Lead) -> dict:
 
     matches.sort(key=rank)
     near.sort(key=rank)
+    tz_name = city.timezone if city and city.timezone else "America/Toronto"
+    booked_map = _booked_today_map(session, {o.shop_id for o in rows}, _now(), tz_name=tz_name)
     base.update({
-        "matches": [_candidate(o, lead, size) for o in matches],
-        "near_misses": [_candidate(o, lead, size) for o in near],
+        "matches": [_candidate(o, lead, size, booked_today=booked_map.get(str(o.shop_id), 0)) for o in matches],
+        "near_misses": [_candidate(o, lead, size, booked_today=booked_map.get(str(o.shop_id), 0)) for o in near],
         "count": len(matches),
     })
     if not matches and not near:

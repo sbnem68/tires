@@ -96,3 +96,15 @@ test("every picture carries the offer and its place in the set as its descriptio
     "Kumho Set of 4 at Demo Hamilton Tire South — picture 2 of 2",
   );
 });
+
+test("shows a known bay-angle label so a driver can see what the picture proves", () => {
+  render({ photos: [{ ...photos(1)[0], caption: "Tread depth" }] });
+  const badge = byTestId("offer-photos-angle");
+  expect(badge).not.toBeNull();
+  expect(badge.textContent).toBe("Tread depth");
+});
+
+test("never shows a caption that is not one of the known angles", () => {
+  render({ photos: [{ ...photos(1)[0], caption: "Joe's Tire Hamilton side door" }] });
+  expect(byTestId("offer-photos-angle")).toBeNull();
+});

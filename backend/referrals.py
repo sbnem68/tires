@@ -68,7 +68,7 @@ def serialize(session: Session, install: Install, shop: Optional[Shop] = None,
     label, tires = _package(install.package_type)
     return {
         "id": str(install.id),
-        "shop": {"id": str(shop.id), "name": shop.name} if shop else None,
+        "shop": {"id": str(shop.id), "name": shop.name, "payment_email": shop.payment_email} if shop else None,
         "city": city.name if city else None,
         "package_label": label,
         "tire_count": tires,

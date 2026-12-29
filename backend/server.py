@@ -130,13 +130,28 @@ app.include_router(shop_router)
 app.include_router(admin_router)
 app.include_router(seo.router)
 
+_cors_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()] or ["*"]
+_cors_allow_credentials = "*" not in _cors_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+    allow_credentials=_cors_allow_credentials,
+    allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def _security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "").split(",")[0].strip().lower()
+    if proto == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 
 # ---- Canonical host 301 redirect (optional, query-string preserving) ------------------------------
@@ -293,6 +308,7 @@ def mount_site(target, root: str) -> None:
                 headers={"Cache-Control": _HTML_CACHE, **_NO_SNIFF},
             )
         except Exception:
+            logger.warning("SEO HTML hydration failed for %s; serving static index.html", request.url.path, exc_info=True)
             return FileResponse(
                 index_file,
                 media_type="text/html; charset=utf-8",

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
-import { adminGetShop } from "@/lib/shopsApi";
+import { adminGetShop, adminIssueIntakeLink, adminSendWelcome } from "@/lib/shopsApi";
 import { readiness } from "@/lib/shopReadiness";
 import { readAdminToken } from "@/lib/adminSession";
 
@@ -49,6 +49,7 @@ export default function AdminShopPage() {
   const [token] = useState(readAdminToken);
   const [shop, setShop] = useState(null);
   const [notice, setNotice] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -69,6 +70,46 @@ export default function AdminShopPage() {
   }, [token, shopId]);
 
   useEffect(() => { if (token) load(); /* eslint-disable-next-line */ }, [token, shopId]);
+
+  const copyShopLink = async (url, label) => {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice(`Copied ${label}.`);
+    } catch {
+      setNotice(`Could not copy ${label} automatically — copy it from the box below.`);
+    }
+  };
+
+  const emailShopLink = async () => {
+    if (!shop?.id || typeof adminSendWelcome !== "function") return;
+    setLinkBusy(true);
+    setNotice("");
+    try {
+      const sent = await adminSendWelcome(token, shop.id);
+      await load();
+      setNotice(`Sent link to ${sent?.to || shop.email}.`);
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const rotateShopLink = async () => {
+    if (!shop?.id || typeof adminIssueIntakeLink !== "function") return;
+    setLinkBusy(true);
+    setNotice("");
+    try {
+      await adminIssueIntakeLink(token, shop.id);
+      await load();
+      setNotice(shop.intake_url ? "New link issued. The old one stopped working." : "Link issued.");
+    } catch (error) {
+      setNotice(msg(error));
+    } finally {
+      setLinkBusy(false);
+    }
+  };
 
   const history = shop?.history;
   const counts = history?.counts || {};
@@ -120,6 +161,62 @@ export default function AdminShopPage() {
           {shop.not_showing_reason ? (
             <p className="mt-1 text-sm font-medium text-amber-700">{shop.not_showing_reason}</p>
           ) : null}
+
+          <div
+            className="mt-4 flex flex-col gap-2 rounded-2xl border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between"
+            data-testid="shop-history-link-controls"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Private shop link</p>
+              <p className="mt-0.5 truncate font-mono text-xs text-foreground" data-testid="shop-history-link-url">
+                {shop.intake_url || "No link issued yet"}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {shop.intake_url && (
+                <button
+                  type="button"
+                  onClick={() => copyShopLink(shop.intake_url, "shop link")}
+                  className="t4t-btn-secondary t4t-focus min-h-9 px-2.5 text-xs"
+                  data-testid="shop-history-copy-link"
+                >
+                  Copy link
+                </button>
+              )}
+              {shop.start_url && (
+                <button
+                  type="button"
+                  onClick={() => copyShopLink(shop.start_url, "setup link (/start)")}
+                  className="t4t-focus min-h-9 rounded-lg border bg-background px-2.5 font-medium hover:border-foreground"
+                  data-testid="shop-history-copy-start"
+                >
+                  Copy /start
+                </button>
+              )}
+              {shop.email && typeof adminSendWelcome === "function" && (
+                <button
+                  type="button"
+                  disabled={linkBusy}
+                  onClick={emailShopLink}
+                  className="t4t-btn-primary t4t-focus min-h-9 px-2.5 text-xs disabled:opacity-50"
+                  data-testid="shop-history-send-link"
+                >
+                  {linkBusy ? "Sending…" : "Email link"}
+                </button>
+              )}
+              {typeof adminIssueIntakeLink === "function" && (
+                <button
+                  type="button"
+                  disabled={linkBusy}
+                  onClick={rotateShopLink}
+                  className="t4t-focus min-h-9 rounded-lg border bg-background px-2.5 font-medium hover:border-foreground disabled:opacity-50"
+                  data-testid="shop-history-issue-link"
+                >
+                  {shop.intake_url ? "New link" : "Issue link"}
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <Count value={counts.open_requests || 0} label="Open requests" />

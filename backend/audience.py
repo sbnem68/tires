@@ -705,16 +705,27 @@ def send_rack_drop(
             f"A local partner shop in {city.name} just verified {primary_size} tires{for_car}:",
             "",
         ]
-        for o in matched_offers[:4]:
+        import seo as seo_rules
+        shown_offers = matched_offers[:4]
+        for o in shown_offers:
             cond = "Used" if o.condition == "used" else "New"
             pkg = offer_rules.PACKAGE_LABELS.get(o.package_type, o.package_type)
             price = f"${o.price_all_in_cents / 100:,.0f}"
+            offer_link = f"{base}/tire-match?city={city.slug}&offer={o.id}&source=rack_drop"
             lines.append(f"- {pkg} {o.tire_sizes[0]} {o.brand} ({cond}) — {price} all-in installed")
-        link = f"{base}/tire-match?city={city.slug}&offer={matched_offers[0].id}&source=rack_drop"
+            if len(shown_offers) > 1:
+                lines.append(f"  Check availability: {offer_link}")
+        link = f"{base}/tire-match?city={city.slug}&offer={shown_offers[0].id}&source=rack_drop"
+        browse_link = f"{base}/{city.slug}/tires/{seo_rules.size_to_slug(primary_size)}"
         unsub = unsubscribe_url(sub.unsubscribe_token)
+        cta_line = (
+            f"Compare all {primary_size} options in {city.name}: {browse_link}"
+            if len(shown_offers) > 1
+            else f"Check availability on this match: {link}"
+        )
         lines += [
             "",
-            f"Lock in a quick shop check on this match: {link}",
+            cta_line,
             "Shop name & street address are sent with your Arrival Code once booked. Pay at install — nothing paid online.",
             "",
             "---",

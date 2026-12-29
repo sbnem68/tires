@@ -1,9 +1,10 @@
 import "@/App.css";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { SiteProvider } from "@/context/SiteContext";
 import { captureAttribution } from "@/lib/attribution";
 import AccessPage from "@/pages/AccessPage";
 import AdminGate from "@/components/admin/AdminGate";
+import ErrorBoundary from "@/components/site/ErrorBoundary";
 import AdminAccountsPage from "@/pages/AdminAccountsPage";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import AdminMissedDemandPage from "@/pages/AdminMissedDemandPage";
@@ -37,6 +38,7 @@ captureAttribution();
 
 function App() {
   return (
+    <ErrorBoundary>
     <BrowserRouter>
       <SiteProvider>
         <Routes>
@@ -72,6 +74,17 @@ function App() {
           <Route path="/shop/:token/start" element={<ShopStartPage />} />
           {/* The shop's reply to an ask, opened from the email. Same credential model, same place. */}
           <Route path="/r/:token" element={<ShopReplyPage />} />
+          {/* Intuitive redirects for common guessed URLs so drivers and shops never hit a dead 404 */}
+          <Route path="/admin" element={<Navigate to="/admin/desk" replace />} />
+          <Route path="/shops" element={<Navigate to="/for-shops" replace />} />
+          <Route path="/partners" element={<Navigate to="/for-shops" replace />} />
+          <Route path="/list-your-shop" element={<Navigate to="/for-shops" replace />} />
+          <Route path="/login" element={<Navigate to="/access" replace />} />
+          <Route path="/signin" element={<Navigate to="/access" replace />} />
+          <Route path="/sign-in" element={<Navigate to="/access" replace />} />
+          <Route path="/match" element={<Navigate to="/tire-match" replace />} />
+          <Route path="/quote" element={<Navigate to="/tire-match" replace />} />
+          <Route path="/quotes" element={<Navigate to="/tire-match" replace />} />
           {/* Indexable public shop showcase and city+size SEO landing pages */}
           <Route path="/:citySlug/shops/:shopSlug" element={<PublicShopPage />} />
           <Route path="/:citySlug/tires/:sizeSlug" element={<CityPage />} />
@@ -80,6 +93,7 @@ function App() {
         </Routes>
       </SiteProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 
