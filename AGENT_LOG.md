@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0277 shop-intent URL aliases | Perplexity Computer (`/root`) | `frontend/src/App.js` shop-intent alias routes, `frontend/src/pages/NotFoundPage.jsx` shop line, new `frontend/src/App.test.jsx` and `frontend/src/pages/NotFoundPage.test.jsx`, the one-line `.githooks/pre-commit` fix that lets the log guard run at all, `docs/SHOP_CONVERSION_AUDIT.md` G2 closure, and the log documents | `fix/shop-intent-aliases` | 2026-12-29 04:35 | held |
 
 ## Entries
 
