@@ -53,6 +53,7 @@ test("the credit is small plain text, not a link, and the frame's own credit str
 test("blocks clicks on the results area and guides the driver to type the size in the box below", () => {
   expect(host.querySelector('[data-testid="tire-size-lookup-guide"]').textContent).toContain("type the result in the required box below");
   expect(host.querySelector('[data-testid="tire-size-lookup-handoff"]').textContent).toContain("Type it in the box below to continue");
+  expect(host.querySelector('[data-testid="tire-size-lookup-handoff"]').textContent).toContain("Check it against your tire sidewall");
   expect(host.querySelector('[data-testid="tire-size-lookup-jump"]')).toBeNull();
 
   const shield = host.querySelector('[data-testid="tire-size-lookup-result-shield"]');

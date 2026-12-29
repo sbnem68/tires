@@ -414,6 +414,33 @@ export default function ContactStep({
           </p>
         )}
 
+        <div className="mt-5 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4 lg:hidden" data-testid="after-submit-mobile">
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
+          <ol className="mt-3 space-y-2.5">
+            {[
+              "A real person checks stock and confirms the exact all-in price with a local partner.",
+              "You receive your confirmed all-in quote and install time in one message.",
+              "You accept if it suits you — then we send the shop name, street address, phone, and Arrival Code. You pay at the shop.",
+            ].map((line, index) => (
+              <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-card text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">
+                  {index + 1}
+                </span>
+                {line}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 text-[13px] font-medium text-foreground">
+            Nothing is booked until you approve, and the shop confirms a time.
+          </p>
+        </div>
+
+        {selectedOffer && (
+          <p className="mt-5 text-sm leading-relaxed text-[hsl(var(--t4t-slate))] lg:hidden" data-testid="request-submit-recap">
+            Your request: {tireCount ? `${tireCount} tires` : "tires"}{tireSize ? ` · ${tireSize}` : ""} · {formatPrice(selectedOffer.price_all_in_cents)} all-in, subject to confirmation.
+          </p>
+        )}
+
         <div className="mt-5 flex flex-col gap-3">
           <button
             type="submit"
@@ -436,23 +463,7 @@ export default function ContactStep({
           </p>
         </div>
 
-        <div className="mt-5 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-4 lg:hidden" data-testid="after-submit-mobile">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[hsl(var(--t4t-slate))]">What happens next</p>
-          <ol className="mt-3 space-y-2.5">
-            {[
-              "A real person checks stock and confirms the exact all-in price with a local partner.",
-              "You receive your confirmed all-in quote and install time in one message.",
-              "You accept if it suits you — then we send the shop name, street address, phone, and Arrival Code. You pay at the shop.",
-            ].map((line, index) => (
-              <li key={line} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[hsl(var(--t4t-slate))]">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-card text-[11px] font-bold text-[hsl(var(--t4t-cta))] ring-1 ring-[hsl(var(--t4t-hairline))]">
-                  {index + 1}
-                </span>
-                {line}
-              </li>
-            ))}
-          </ol>
-        </div>
+
       </form>
       </div>
     </section>
