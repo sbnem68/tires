@@ -75,8 +75,11 @@ def _indexable_live_cities(session: Session) -> list[City]:
     )
 
 
-def _live_city_offers(session: Session, city_slug: str, shop_slug: Optional[str] = None) -> list:
-    q = offer_rules.city_offers_query(city_slug, shop_slug=shop_slug, limit=offer_rules.MAX_CITY_OFFERS)
+def _live_city_offers(session: Session, city_slug: str, shop_slug: Optional[str] = None,
+                      size: Optional[str] = None) -> list:
+    q = offer_rules.city_offers_query(
+        city_slug, size=size, shop_slug=shop_slug, limit=offer_rules.MAX_CITY_OFFERS,
+    )
     if q is None:
         return []
     rows = list(session.scalars(q).unique().all())
@@ -333,12 +336,11 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
         active_size = slug_to_size(parts[2])
         if not active_size:
             return default
-        rows = _live_city_offers(session, city.slug)
-        matching = [
-            offer_rules.serialize_city_offer(r, blind=True)
-            for r in rows
-            if active_size in (r.tire_sizes or [])
-        ]
+        rows = _live_city_offers(session, city.slug, size=active_size)
+        matching = offer_rules.differentiate_public_offers(
+            [offer_rules.serialize_public_offer(r, active_size, blind=True) for r in rows],
+            rows,
+        )
         canonical_path = f"/{city.slug}/tires/{size_to_slug(active_size)}"
         first_photo = next((o["photos"][0]["url"] for o in matching if o.get("photos")), None)
         og_image = f"{base}{first_photo}" if first_photo else None
@@ -365,7 +367,10 @@ def metadata_for_path(session: Optional[Session], raw_path: str) -> dict:
     # 3. City Hub Page: /{city} (strictly blind — links to city+size pages, never to a shop)
     if len(parts) == 1:
         rows = _live_city_offers(session, city.slug)
-        serialized = [offer_rules.serialize_city_offer(r, blind=True) for r in rows]
+        serialized = offer_rules.differentiate_public_offers(
+            [offer_rules.serialize_city_offer(r, blind=True) for r in rows],
+            rows,
+        )
         canonical_path = f"/{city.slug}"
         first_photo = next((o["photos"][0]["url"] for o in serialized if o.get("photos")), None)
         og_image = f"{base}{first_photo}" if first_photo else None

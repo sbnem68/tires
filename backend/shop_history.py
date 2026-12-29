@@ -37,10 +37,10 @@ from models import Install, Lead, LeadEvent, Quote
 # absent: a shop's page is a record of what happened between us and them, not a copy of the driver's file.
 SHOP_EVENTS = (
     "shop_assigned", "shop_alert_sent", "shop_alert_failed", "shop_asked_by_operator",
-    "shop_availability_confirmed", "shop_availability_gone",
+    "shop_availability_confirmed", "shop_alternative_offered", "shop_availability_gone",
     "quote_sent", "quote_accepted", "quote_expired", "quote_superseded",
     "booking_confirmed", "driver_released", "release_notified",
-    "install_recorded", "no_show", "recheck_requested",
+    "install_recorded", "driver_no_show", "no_show", "recheck_requested",
 )
 
 EVENT_LABELS = {
@@ -49,6 +49,7 @@ EVENT_LABELS = {
     "shop_alert_failed": "Ask could not be sent",
     "shop_asked_by_operator": "Asked by hand",
     "shop_availability_confirmed": "Shop said yes",
+    "shop_alternative_offered": "Offered a different set",
     "shop_availability_gone": "Shop said gone",
     "quote_sent": "Price sent to the driver",
     "quote_accepted": "Driver accepted",
@@ -58,6 +59,7 @@ EVENT_LABELS = {
     "driver_released": "Directions released",
     "release_notified": "Directions email recorded",
     "install_recorded": "Came in",
+    "driver_no_show": "Did not come",
     "no_show": "Did not come",
     "recheck_requested": "Driver asked for a fresh check",
 }

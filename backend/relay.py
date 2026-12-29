@@ -85,20 +85,21 @@ def _aware(value) -> Optional[datetime]:
     return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
 
 
-def recent_turns(session: Session, city_id, now: Optional[datetime] = None) -> dict:
-    """How many leads each shop in this city has been asked to answer in the last week.
+def recent_turns(session: Session, city_id=None, now: Optional[datetime] = None) -> dict:
+    """How many leads each shop (in this city, or across all cities) has been asked to answer in the last week.
 
     Counted from the leads themselves rather than the event log: one query, no JSON parsing, and it
     cannot drift from what the operator sees.
     """
     now = now or _now()
     since = now - timedelta(days=ROTATION_DAYS)
-    rows = session.execute(
+    stmt = (
         select(Lead.assigned_shop_id, func.count(Lead.id))
-        .where(Lead.requested_city_id == city_id, Lead.assigned_shop_id.is_not(None),
-               Lead.created_at >= since)
-        .group_by(Lead.assigned_shop_id)
-    ).all()
+        .where(Lead.assigned_shop_id.is_not(None), Lead.created_at >= since)
+    )
+    if city_id is not None:
+        stmt = stmt.where(Lead.requested_city_id == city_id)
+    rows = session.execute(stmt.group_by(Lead.assigned_shop_id)).all()
     # Keyed by string because that is how `routing.candidates` reports a shop, and a UUID that does
     # not compare equal to its own string is the kind of bug that silently disables fairness.
     return {str(shop_id): count for shop_id, count in rows}
@@ -180,7 +181,7 @@ def _waiting(session: Session, city: Optional[City], now: datetime,
         q = q.where(Lead.is_demo.is_(False))
     leads = list(session.scalars(q).unique().all())
 
-    turns = recent_turns(session, city.id, now) if city is not None else {}
+    turns = recent_turns(session, city.id if city is not None else None, now)
     workable, blocked = [], []
     for lead in leads:
         pool = routing.candidates(session, lead)
@@ -329,6 +330,54 @@ def _gone(session: Session, city: Optional[City], now: datetime,
     return out
 
 
+def _alternatives(session: Session, city: Optional[City], now: datetime,
+                  include_demo: bool = True) -> list[dict]:
+    """A shop offered a different set instead of the exact one asked about."""
+    q = (
+        select(Lead)
+        .options(joinedload(Lead.requested_city))
+        .where(Lead.assigned_shop_id.is_not(None), Lead.shop_confirmed_at.is_(None),
+               Lead.status.in_(("new", "matched")))
+        .order_by(Lead.created_at)
+        .limit(MAX_ITEMS)
+    )
+    if city is not None:
+        q = q.where(Lead.requested_city_id == city.id)
+    if not include_demo:
+        q = q.where(Lead.is_demo.is_(False))
+    leads = [lead for lead in session.scalars(q).unique().all()
+             if (lead.shop_confirmation or {}).get("outcome") == "alternative"]
+    if not leads:
+        return []
+
+    shop_ids = {lead.assigned_shop_id for lead in leads}
+    shops = {shop.id: shop for shop in session.scalars(select(Shop).where(Shop.id.in_(shop_ids)))}
+    out = []
+    for lead in leads:
+        shop = shops.get(lead.assigned_shop_id)
+        pool = routing.candidates(session, lead)
+        this_shop = str(lead.assigned_shop_id)
+        matches = [c for c in pool.get("matches", []) if c["shop_id"] != this_shop]
+        near = [c for c in pool.get("near_misses", []) if c["shop_id"] != this_shop]
+        answered_at = _aware((lead.shop_confirmation or {}).get("recorded_at"))
+        out.append({
+            "lead_id": str(lead.id),
+            "reference": _reference(lead),
+            "city": lead.requested_city.name if lead.requested_city else None,
+            "tire_size": pool.get("tire_size") or lead.tire_size,
+            "need": lead.need_type,
+            "need_label": pool.get("need_label"),
+            "shop_id": this_shop,
+            "shop_name": shop.name if shop else None,
+            "answer_note": (lead.shop_confirmation or {}).get("note"),
+            "answered_at": answered_at.isoformat() if answered_at else None,
+            "waiting_minutes": _minutes(answered_at, now),
+            "alternatives": (matches or near)[:GONE_ALTERNATIVES],
+            "why_now": "the shop offered a different set - quote the option or assign another partner",
+        })
+    return out
+
+
 def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
                    skip: set = frozenset(), include_demo: bool = True) -> list[dict]:
     """Asked, not answered. The chase list - and the reason a driver waits instead of leaving."""
@@ -344,9 +393,13 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
         q = q.where(Lead.requested_city_id == city.id)
     if not include_demo:
         q = q.where(Lead.is_demo.is_(False))
-    # A lead whose shop already answered "gone" is not waiting on anybody: it left this list the moment
-    # the answer came in, which is what stops the desk chasing a shop that has said no.
-    leads = [lead for lead in session.scalars(q).unique().all() if lead.id not in skip]
+    # A lead whose shop already answered "gone" or "alternative" is not waiting on anybody: it left
+    # this list the moment the answer came in, which stops the desk chasing a shop that answered.
+    leads = [
+        lead for lead in session.scalars(q).unique().all()
+        if lead.id not in skip
+        and (lead.shop_confirmation or {}).get("outcome") not in ("unavailable", "alternative")
+    ]
     # One query for the shops rather than one per lead: at three hundred shops and a day of requests
     # that difference is the page loading or not.
     shop_ids = {lead.assigned_shop_id for lead in leads}
@@ -394,8 +447,9 @@ def queue(session: Session, city_slug: Optional[str] = None,
     waiting, blocked = _waiting(session, city, now, include_demo=show_demo)
     recheck = _recheck(session, city, now, include_demo=show_demo)
     gone = _gone(session, city, now, include_demo=show_demo)
+    alternatives = _alternatives(session, city, now, include_demo=show_demo)
     awaiting = _awaiting_shop(session, city, now,
-                              skip={uuid.UUID(item["lead_id"]) for item in gone},
+                              skip={uuid.UUID(item["lead_id"]) for item in (gone + alternatives)},
                               include_demo=show_demo)
     nudge = _nudge(session, city)
 
@@ -403,6 +457,7 @@ def queue(session: Session, city_slug: Optional[str] = None,
     counts = {
         "recheck": len(recheck),
         "gone": len(gone),
+        "alternatives": len(alternatives),
         "waiting": len(waiting),
         "no_offer": len(blocked),
         "awaiting_shop": len(awaiting),
@@ -446,6 +501,9 @@ def queue(session: Session, city_slug: Optional[str] = None,
         alternative = first["alternatives"][0]["shop_name"] if first["alternatives"] else None
         next_action = (f"{first['gone_shop_name'] or 'The shop'} cannot do {first['reference']}"
                        + (f". Offer {alternative}." if alternative else ". Nothing else is priced - call a shop."))
+    elif alternatives:
+        first = alternatives[0]
+        next_action = f"{first['shop_name'] or 'The shop'} offered a different set for {first['reference']}."
     elif awaiting:
         next_action = "Everything asked is still fresh. Nothing to chase yet."
     elif nudge:
@@ -465,6 +523,7 @@ def queue(session: Session, city_slug: Optional[str] = None,
         "next_action": next_action,
         "recheck": recheck,
         "gone": gone,
+        "alternatives": alternatives,
         "waiting": waiting,
         "no_offer": blocked,
         "awaiting_shop": awaiting,

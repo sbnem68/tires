@@ -1,0 +1,82 @@
+# The 24-hour post-visit driver check-in run: closes the circumvention & price-integrity blind spot.
+#
+# Calls POST /api/admin/checkins/run via the narrow `scheduler` role (`SCHEDULER_TOKEN`), matching
+# `monday-receipts.yml` and `shop-nudges.yml`. Safe to run every 6 hours because `send_due_checkins`
+# stamps `leads.checkin_sent_at` and caps lookback at `CHECKIN_MAX_AGE_DAYS` (14 days).
+name: Post-visit check-ins
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Actually send. Leave false to preview who is due."
+        type: boolean
+        default: false
+      hours_after:
+        description: "Minimum hours after release/appointment before sending check-in."
+        type: string
+        default: "24"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: post-visit-checkins
+  cancel-in-progress: false
+
+jobs:
+  checkins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: ${{ secrets.ADMIN_BASE_URL }}
+      TOKEN: ${{ secrets.SCHEDULER_TOKEN }}
+    steps:
+      - name: Check the run is armed
+        run: |
+          set -eu
+          missing=""
+          [ -n "${BASE_URL}" ] || missing="${missing} ADMIN_BASE_URL"
+          [ -n "${TOKEN}" ] || missing="${missing} SCHEDULER_TOKEN"
+          if [ -n "${missing}" ]; then
+            echo "::error::The post-visit check-in run is not armed: missing repository secret(s):${missing}"
+            echo "Store the scheduler token in SCHEDULER_TOKEN and app URL in ADMIN_BASE_URL." >&2
+            exit 1
+          fi
+          echo "BASE_URL=${BASE_URL%/}" >> "$GITHUB_ENV"
+
+      - name: Preview or send 24h check-ins
+        run: |
+          set -eu
+          confirm="true"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.confirm }}" != "true" ]; then
+            confirm="false"
+          fi
+          hours="${{ inputs.hours_after || '24' }}"
+          code=$(curl -sS -o checkins.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/checkins/run?confirm=${confirm}&hours_after=${hours}" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::Post-visit check-in run refused (HTTP ${code})."
+            cat checkins.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os, sys
+          body = json.load(open("checkins.json"))
+          due = body.get("due", 0)
+          sent = body.get("sent", 0)
+          failed = body.get("failed", 0)
+          print(f"Confirm={body.get('confirm')} Due={due} Sent={sent} Failed={failed}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(
+                  f"## Post-visit driver check-ins\n\n"
+                  f"- Confirm: **{body.get('confirm')}**\n"
+                  f"- Due: **{due}**, Sent: **{sent}**, Failed: **{failed}**\n"
+              )
+          if failed:
+              sys.exit(1)
+          PY

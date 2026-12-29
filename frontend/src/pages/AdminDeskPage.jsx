@@ -617,6 +617,37 @@ export default function AdminDeskPage() {
                 </Section>
               ) : null}
 
+              {(day.alternatives?.length || 0) > 0 && focus === "all" ? (
+                <Section
+                  title="Shop offered a different set"
+                  testId="desk-alternatives"
+                  badge={`${day.alternatives.length} to review`}
+                  note="The shop answered with another tire option instead of the one requested. Review and quote or assign another partner."
+                >
+                  {day.alternatives.map((item) => (
+                    <div key={item.lead_id} className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <p className="text-sm font-semibold">
+                          {item.reference}
+                          {item.tire_size ? ` · ${item.tire_size}` : ""}
+                        </p>
+                        <span className="text-xs text-muted-foreground">
+                          {item.shop_name} offered alternative{item.waiting_minutes ? ` · ${clock(item.waiting_minutes)} ago` : ""}
+                        </span>
+                      </div>
+                      {item.answer_note ? (
+                        <p className="mt-1 text-xs text-muted-foreground">{item.answer_note}</p>
+                      ) : null}
+                      <div className="mt-2 flex flex-wrap gap-3 text-xs font-medium">
+                        <Link className="underline" to={`/admin/leads?lead=${item.lead_id}`}>
+                          Review &amp; quote
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+                </Section>
+              ) : null}
+
               {showBucket("waiting") && (
                 <Section
                   title="One message away"

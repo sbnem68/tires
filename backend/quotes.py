@@ -347,7 +347,7 @@ def create(session: Session, lead: Lead, body: Optional[dict] = None,
         counter_contact_name=(str(body.get("counter_contact_name") or "").strip()[:120] or None),
         sent_at=now,
         expires_at=now + timedelta(hours=QUOTE_TTL_HOURS),
-        is_demo=bool(lead.is_demo),
+        is_demo=bool(lead.is_demo or shop.is_demo),
     )
     session.add(quote)
     if lead.status in ("new", "matched"):

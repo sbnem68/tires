@@ -317,6 +317,25 @@ def record_checkin(
             logger.warning("install discrepancy alert not delivered for lead %s: %s",
                            lead.id, outcome.get("error"))
     elif choice == "price_changed":
+        discrepancy_flagged = True
+        msg = (
+            f"Driver reported a counter price change for arrival code "
+            f"{lead.arrival_reference or str(lead.id)[:8].upper()} at {shop_name}."
+        )
+        session.add(
+            LeadEvent(
+                lead_id=lead.id,
+                event_type="driver_reported_price_discrepancy",
+                actor="driver",
+                notes=msg,
+                payload={
+                    "response": choice,
+                    "lead_status": lead.status,
+                    "shop_id": str(lead.assigned_shop_id) if lead.assigned_shop_id else None,
+                    "arrival_reference": lead.arrival_reference,
+                },
+            )
+        )
         alert_subject = f"Counter price-change reported — {shop_name} ({lead.arrival_reference or str(lead.id)[:8].upper()})"
         alert_body = "\n".join([
             f"A driver reported that the counter price changed at {shop_name}.",
@@ -326,12 +345,18 @@ def record_checkin(
         ])
         recipients = email_rules.admin_recipients(session)
         if recipients:
-            for addr in recipients:
+            results = [
                 email_rules.send(session, "admin_checkin_alert", to=addr, shop=shop, lead_id=lead.id,
                                  subject=alert_subject, body=alert_body)
+                for addr in recipients
+            ]
+            outcome = {"ok": any(r["ok"] for r in results), "error": results[0].get("error")}
         else:
-            email_rules.send(session, "admin_checkin_alert", shop=shop, lead_id=lead.id,
-                             subject=alert_subject, body=alert_body)
+            outcome = email_rules.send(session, "admin_checkin_alert", shop=shop, lead_id=lead.id,
+                                       subject=alert_subject, body=alert_body)
+        if not outcome.get("ok"):
+            logger.warning("price-change discrepancy alert not delivered for lead %s: %s",
+                           lead.id, outcome.get("error"))
 
     session.flush()
     return {

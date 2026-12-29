@@ -185,7 +185,7 @@ def record(session: Session, lead: Lead, came: bool, body: Optional[dict] = None
             package_type=quote.package_type, tire_size=quote.tire_size,
             install_value_cents=value, referral_fee_cents=fee,
             completed_at=_now(), statement_week_start=_monday(_now().date()),
-            payment_status="pending", is_demo=bool(lead.is_demo), notes=note or None,
+            payment_status="pending", is_demo=bool(lead.is_demo or shop.is_demo), notes=note or None,
             founding_free_install=founding_free_install,
         )
         session.add(install)
