@@ -383,6 +383,9 @@ def convert(session: Session, prospect: Prospect, payload: dict) -> Shop:
     )
     session.add(shop)
     session.flush()
+    # The link exists the moment the shop does. Minting stays intake's job, so the rule lives in one place.
+    import intake as intake_rules
+    intake_rules.issue_token(session, shop)
     prospect.converted_shop_id = shop.id
     prospect.contact_status = "converted"
     prospect.last_contacted_at = datetime.now(timezone.utc)

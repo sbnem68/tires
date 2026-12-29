@@ -8,6 +8,7 @@ import {
   adminListProspects,
   adminUpdateProspect,
 } from "@/lib/prospectsApi";
+import { adminSendWelcome } from "@/lib/shopsApi";
 // The token now lives in the tab's session rather than in a box on each screen, so a test signs in
 // the way the gate does: once, before the screen mounts.
 const signIn = (token = "secret") =>
@@ -22,6 +23,10 @@ jest.mock("@/lib/prospectsApi", () => ({
   adminImportProspects: jest.fn(),
   adminListProspects: jest.fn(),
   adminUpdateProspect: jest.fn(),
+}));
+
+jest.mock("@/lib/shopsApi", () => ({
+  adminSendWelcome: jest.fn(),
 }));
 
 const CITIES = [
@@ -217,6 +222,33 @@ test("marking a shop signed creates the partner and takes it off the call contro
 
   expect(adminConvertProspect).toHaveBeenCalledWith("secret", "p1");
   expect(adminListProspects).toHaveBeenCalledTimes(2);
+});
+
+test("a signed shop shows its link and can send it without leaving the call", async () => {
+  adminConvertProspect.mockResolvedValueOnce({
+    shop: {
+      id: "s1",
+      name: "Bytown Commercial Tires",
+      status: "onboarding",
+      email: "hello@bytowntires.com",
+      intake_url: "/shop/tok",
+      start_url: "/shop/tok/start",
+    },
+  });
+  adminSendWelcome.mockResolvedValue({ to: "hello@bytowntires.com", intake_url: "/shop/tok" });
+  await render();
+
+  await click('[data-testid="admin-prospect-sign"]');
+
+  expect(container.querySelector('[data-testid="admin-prospect-converted-banner"]')).toBeTruthy();
+  expect(container.querySelector('[data-testid="admin-prospect-converted-url"]').textContent)
+    .toContain("/shop/tok/start");
+
+  await click('[data-testid="admin-prospect-send-link-now"]');
+
+  expect(adminSendWelcome).toHaveBeenCalledWith("secret", "s1");
+  expect(container.querySelector('[data-testid="admin-prospect-send-link-notice"]').textContent)
+    .toContain("hello@bytowntires.com");
 });
 
 test("a refused status shows the server's own reason", async () => {

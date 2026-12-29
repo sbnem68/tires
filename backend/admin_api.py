@@ -345,7 +345,11 @@ async def convert_prospect(prospect_id: UUID, request: Request,
         raise HTTPException(status_code=422, detail=str(exc))
     session.commit()
     return {"shop": {"id": str(shop.id), "name": shop.name, "slug": shop.slug, "status": shop.status,
+                     "email": shop.email,
                      "install_capacity_per_day": shop.install_capacity_per_day,
+                     "has_intake_link": bool(shop.intake_token),
+                     "intake_url": intake.intake_url(shop) if shop.intake_token else None,
+                     "start_url": intake.intake_url(shop, "/start") if shop.intake_token else None,
                      "city": (session.get(City, shop.city_id).name if shop.city_id else None)},
             "prospect": prospect_rules.serialize(prospect, session.get(City, prospect.city_id))}
 

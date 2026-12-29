@@ -13,6 +13,7 @@ import {
   adminUpdateProspect,
 } from "@/lib/prospectsApi";
 import { readAdminToken } from "@/lib/adminSession";
+import { adminSendWelcome } from "@/lib/shopsApi";
 
 const msg = (error) => {
   const detail = error?.response?.data?.detail;
@@ -59,6 +60,9 @@ export default function AdminProspectsPage() {
   const [limit, setLimit] = useState(PAGE);
   const [showEmpty, setShowEmpty] = useState(false);
   const [notice, setNotice] = useState("");
+  const [convertedShop, setConvertedShop] = useState(null);
+  const [sendLinkBusy, setSendLinkBusy] = useState(false);
+  const [sendLinkNotice, setSendLinkNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [pitchKit, setPitchKit] = useState(null);
   const [pitchBusy, setPitchBusy] = useState(false);
@@ -225,13 +229,45 @@ export default function AdminProspectsPage() {
   const signShop = async (row) => {
     setBusy(true);
     setNotice("");
+    setSendLinkNotice("");
     try {
-      await adminConvertProspect(token, row.id);
+      const res = await adminConvertProspect(token, row.id);
+      setConvertedShop(res?.shop || null);
       await load();
     } catch (error) {
       setNotice(msg(error));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const sendConvertedWelcome = async () => {
+    if (!convertedShop?.id || typeof adminSendWelcome !== "function") return;
+    setSendLinkBusy(true);
+    setSendLinkNotice("");
+    try {
+      const sent = await adminSendWelcome(token, convertedShop.id);
+      const url = sent?.intake_url || convertedShop.start_url || convertedShop.intake_url;
+      setConvertedShop((current) =>
+        current ? { ...current, intake_url: sent?.intake_url || current.intake_url, sent_to: sent?.to } : current
+      );
+      setSendLinkNotice(
+        `Sent to ${sent?.to || convertedShop.email}. Keep them on the phone while they open it${url ? ` (${url})` : ""}.`
+      );
+    } catch (error) {
+      setSendLinkNotice(msg(error));
+    } finally {
+      setSendLinkBusy(false);
+    }
+  };
+
+  const copyConvertedLink = async (url) => {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setSendLinkNotice("Copied onboarding link.");
+    } catch {
+      setSendLinkNotice("Could not copy automatically — select and copy the link above.");
     }
   };
 
@@ -248,6 +284,83 @@ export default function AdminProspectsPage() {
         <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm font-medium text-destructive" role="alert" data-testid="admin-prospects-error">
           {notice}
         </p>
+      )}
+
+      {convertedShop && (
+        <div
+          className="mt-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-4"
+          role="status"
+          data-testid="admin-prospect-converted-banner"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold text-foreground">
+                {convertedShop.name} is signed — send the link now while you are on the call
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Their onboarding link is ready immediately. Sending now uses this exact same URL.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setConvertedShop(null);
+                setSendLinkNotice("");
+              }}
+              className="t4t-focus rounded-lg border px-2.5 py-1 text-xs font-medium"
+              data-testid="admin-prospect-converted-dismiss"
+            >
+              Dismiss
+            </button>
+          </div>
+          {(convertedShop.start_url || convertedShop.intake_url) && (
+            <p
+              className="mt-2 break-all rounded-lg border bg-background px-3 py-1.5 font-mono text-xs"
+              data-testid="admin-prospect-converted-url"
+            >
+              {convertedShop.start_url || convertedShop.intake_url}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {convertedShop.email && typeof adminSendWelcome === "function" ? (
+              <button
+                type="button"
+                className="t4t-btn-primary t4t-focus min-h-9 px-3 text-xs"
+                disabled={sendLinkBusy}
+                onClick={sendConvertedWelcome}
+                data-testid="admin-prospect-send-link-now"
+              >
+                {sendLinkBusy ? "Sending…" : convertedShop.sent_to ? "Resend link" : "Send the link now"}
+              </button>
+            ) : (
+              <span className="text-xs font-medium text-amber-800" data-testid="admin-prospect-no-email-note">
+                No email on file yet — add one on the shop page to email it, or copy the link below.
+              </span>
+            )}
+            {(convertedShop.start_url || convertedShop.intake_url) && (
+              <button
+                type="button"
+                className="t4t-btn-secondary t4t-focus min-h-9 px-3 text-xs"
+                onClick={() => copyConvertedLink(convertedShop.start_url || convertedShop.intake_url)}
+                data-testid="admin-prospect-copy-link"
+              >
+                Copy link
+              </button>
+            )}
+            <Link
+              className="t4t-focus inline-flex min-h-9 items-center rounded-lg border bg-background px-3 text-xs font-medium hover:border-foreground"
+              to={`/admin/shops?shop=${convertedShop.id}`}
+              data-testid="admin-prospect-converted-open-shop"
+            >
+              Open shop
+            </Link>
+          </div>
+          {sendLinkNotice && (
+            <p className="mt-2 text-xs font-medium text-foreground" role="status" data-testid="admin-prospect-send-link-notice">
+              {sendLinkNotice}
+            </p>
+          )}
+        </div>
       )}
 
       {applications.length > 0 && (
