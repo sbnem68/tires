@@ -489,7 +489,10 @@ class Lead(Base, Timestamps):
     # the cooldown that stops the same quote ringing the bell every hour.
     recheck_requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     shop_confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    shop_confirmation: Mapped[Optional[dict]] = mapped_column(JSONB)
+    # `none_as_null` because this column is cleared on a cross-shop reassignment: without it a SQL
+    # None would be stored as JSON `null`, and the `IS NULL` filters that decide what reaches the
+    # shop's counter page would read a cleared answer as still recorded.
+    shop_confirmation: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
     lost_reason: Mapped[Optional[str]] = mapped_column(String(200))
 
     # Release. Set once, by the desk, at the moment the visit is booked: it is what turns a quote

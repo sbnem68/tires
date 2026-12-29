@@ -182,11 +182,10 @@ def test_reassigning_after_gone_resets_token_and_lets_second_shop_reply_and_see_
     new_token = lead.ask_reply_token
     assert new_token and new_token != old_token
 
-    session.refresh(lead)
+    # The cleared answer must be SQL NULL, not JSON null, or the counter page's `IS NULL` filter
+    # reads a reset lead as already answered and never shows it.
     portal_b = client.get(f"/api/shop/{token_b}").json()
-    assert len(portal_b["pending_requests"]) == 1, (
-        lead.status, lead.shop_alert_sent_at, lead.shop_confirmed_at, lead.shop_confirmation,
-        lead.ask_reply_token, portal_b)
+    assert len(portal_b["pending_requests"]) == 1
     assert portal_b["pending_requests"][0]["id"] == str(lead.id)
 
     reply_state = client.get(f"/api/public/shop-reply/{new_token}").json()
