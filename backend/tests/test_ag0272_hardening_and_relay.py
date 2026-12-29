@@ -57,7 +57,7 @@ def client(session, monkeypatch):
     monkeypatch.setenv("APP_ENV", "staging")
     monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
     monkeypatch.setenv("PUBLIC_APP_URL", "https://tires4today.test")
-    monkeypatch.setenv("BUSINESS_MAILING_ADDRESS", "100 Main St W, Hamilton, ON L8P 1H6")
+    monkeypatch.setenv("TIRES4TODAY_MAILING_ADDRESS", "100 Main St W, Hamilton, ON L8P 1H6")
     notifications.reset_outbox()
     throttle.shop_writes.reset()
     throttle.shop_uploads.reset()
@@ -304,6 +304,6 @@ def test_payment_email_wired_through_shop_update_and_referrals(client, session):
     assert book_res.status_code == 200
     assert client.post(f"/api/admin/leads/{lead.id}/visit", headers=ADMIN, json={"came": True}).status_code == 200
 
-    refs = client.get("/api/admin/referrals", headers=ADMIN).json()["referrals"]
+    refs = client.get("/api/admin/referrals", headers=ADMIN).json()["installs"]
     match = next(r for r in refs if r["shop"]["id"] == str(shop.id))
     assert match["shop"]["payment_email"] == "ap@billing-shop.test"
