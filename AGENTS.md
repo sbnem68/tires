@@ -24,6 +24,10 @@ below in order. Do not skip step 1 and do not skip step 6.
    - `docs/SHOP_VALUE_MAP.md` — the shop's economics, the relay's blind-and-release rules, and where value
      can be added at each surface of the shop journey. Read it before changing anything a shop sees, pays,
      or is trusted with, and before proposing a pricing, outreach or identity change.
+   - `docs/SHOP_CONVERSION_AUDIT.md` — the two doors a shop comes through (an outside link that lands on
+     the lander, and a call that ends in a yes), the gaps verified between them, and the five-question
+     conversion micro-check. Read it before changing any shop-facing screen, email, seed or onboarding
+     endpoint; small leaks there are how a ready shop is lost.
    - `git log --oneline -15` and `git status` — what actually landed.
 2. **Check for collisions.** If an Active Claim covers the same files or checkpoint as your task, stop
    and ask Sam rather than doing it twice. Overlapping work is the failure mode this repository has
@@ -128,6 +132,7 @@ Exact environment setup is in `WORKSPACE_STATE.md`.
 | `agent_log/` | The archived entries, split into numbered parts with an index in each, plus the snapshot history. Read in order; never edited after a part closes |
 | `docs/IMAGE_LOG.md` | Image work folder by folder; read before touching any picture, and check with `python3 scripts/image_log_check.py` |
 | `docs/SHOP_VALUE_MAP.md` | Where a shop's value is created, what the code charges, which leaks are recorded rather than fixed, and what would add value next |
+| `docs/SHOP_CONVERSION_AUDIT.md` | Both shop onboarding journeys end to end, the verified gaps between them with advice, the demo seeds for walking them, and the conversion micro-check every shop-facing change should pass |
 | `WORKSPACE_STATE.md` | Current snapshot: branch, environment, approvals, blockers |
 | `AGENT_PROGRESS.md` | Narrative history of completed work |
 | `CHECKPOINTS.md` | Checkpoint scope and acceptance |

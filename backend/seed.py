@@ -548,6 +548,75 @@ def seed_test_shop(session: Session) -> dict:
     return {"shop": TEST_SHOP["slug"], "token_minted": minted}
 
 
+# A pending self-serve application, so the desk's approve -> shop-link -> first-price walk can be
+# rehearsed on staging without asking someone to fill in `/for-shops` first. It is an admin-queue row
+# only: nothing here is public, and the staging/development guard below keeps it out of production.
+DEMO_SHOP_APPLICATION = {
+    "business_name": "Barton Street Tire (demo)",
+    "contact_name": "Dee",
+    "email": "demo-shop-application@tires4today.test",
+    "phone": "905 555 0199",
+    "address": "100 Barton St E",
+    "city_slug": "hamilton",
+    "region": "ON",
+    "sells_used_tires": True,
+    "install_capacity_per_day": 4,
+    "sample_inventory": "Two sets of four and a pair on the rack (demo).",
+    "notes": "Seeded demo application: walk Admin -> Prospects -> approve -> the shop's private link -> "
+             "first price -> live for installs. Not a real shop, never visible to drivers, staging only.",
+}
+
+
+def seed_shop_application_demo(session: Session) -> dict:
+    """One pending self-serve application in the desk queue, staging/development only and idempotent.
+
+    The application is what a shop sends from `/for-shops`; seeding it means an operator can rehearse
+    approving a request, reading the welcome mail it triggers, and following the minted link to the four
+    beats without manufacturing a request by hand. Idempotent by email: re-running never queues a second
+    copy for the desk to decline. Nothing is created but the application itself - no Shop, no offer, no
+    public row - because approval is the step being demonstrated.
+    """
+    import settings
+
+    if settings.is_production():
+        raise RuntimeError("Refusing to seed a demo shop application outside staging or development.")
+
+    from models import ShopApplication
+
+    city = session.scalars(select(City).where(City.slug == DEMO_SHOP_APPLICATION["city_slug"])).one_or_none()
+    if city is None:
+        raise RuntimeError("The demo application's city is not seeded; run the location seed first.")
+
+    existing = session.scalar(
+        select(ShopApplication)
+        .where(func.lower(ShopApplication.email) == DEMO_SHOP_APPLICATION["email"].lower())
+        .where(ShopApplication.status.in_(("pending", "approved")))
+        .order_by(ShopApplication.created_at.desc())
+        .limit(1)
+    )
+    if existing is not None:
+        return {"application": str(existing.id), "created": False, "status": existing.status}
+
+    application = ShopApplication(
+        city_id=city.id,
+        business_name=DEMO_SHOP_APPLICATION["business_name"],
+        contact_name=DEMO_SHOP_APPLICATION["contact_name"],
+        email=DEMO_SHOP_APPLICATION["email"],
+        phone=DEMO_SHOP_APPLICATION["phone"],
+        address=DEMO_SHOP_APPLICATION["address"],
+        city_name=city.name,
+        region=DEMO_SHOP_APPLICATION["region"],
+        sells_used_tires=DEMO_SHOP_APPLICATION["sells_used_tires"],
+        install_capacity_per_day=DEMO_SHOP_APPLICATION["install_capacity_per_day"],
+        sample_inventory=DEMO_SHOP_APPLICATION["sample_inventory"],
+        status="pending",
+        notes=DEMO_SHOP_APPLICATION["notes"],
+    )
+    session.add(application)
+    session.flush()
+    return {"application": str(application.id), "created": True, "status": "pending"}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed the location directory.")
     parser.add_argument(
@@ -570,6 +639,11 @@ def main() -> None:
         action="store_true",
         help="Also seed 3 additional Ottawa demo locations alongside ABC Auto (4 total) for multi-shop testing.",
     )
+    parser.add_argument(
+        "--with-shop-application-demo",
+        action="store_true",
+        help="Also seed one pending /for-shops application in the desk queue (staging/development only).",
+    )
     args = parser.parse_args()
 
     from db import SessionLocal
@@ -582,6 +656,7 @@ def main() -> None:
         demo = seed_demo_offers(s) if args.with_demo_offers else None
         multi_demo = seed_multi_shop_demo(s) if args.with_multi_shop_demo else None
         test_shop = seed_test_shop(s) if args.with_test_shop else None
+        demo_application = seed_shop_application_demo(s) if args.with_shop_application_demo else None
         s.commit()
     if args.review_cities_only:
         print("Restricted preview city seed complete.")
@@ -594,6 +669,9 @@ def main() -> None:
     if test_shop:
         print("Walkthrough shop seeded:", test_shop)
         print("Its link is on Admin -> Shops; it stays blank on email until the shop fills it in there.")
+    if demo_application:
+        print("Demo shop application seeded:", demo_application)
+        print("Approve it on Admin -> Prospects, then follow the link in the welcome mail it sends.")
 
 
 if __name__ == "__main__":

@@ -100,6 +100,10 @@ rest stand as written:
 - Make a promise in copy only after the billing path that keeps it exists.
 - Prefer a change that shortens a shop's path to a live, priced offer, or a driver's path to a
   confirmed visit. Those two are the only levers that grow the business.
+- Ask the conversion micro-check in `docs/SHOP_CONVERSION_AUDIT.md` section 8 before finishing any
+  shop-facing change: a working link wherever we ask a shop to act, the action on the screen that
+  explains the problem, a guessed outside URL that still reaches the lander, symmetry between the
+  self-serve and called doors, and a public result proving any "live now" promise.
 - Add analytics, tracking, cookies or session recording nowhere.
 - Drivers never sign in, and no driver contact detail is collected earlier than the approved flow.
 
