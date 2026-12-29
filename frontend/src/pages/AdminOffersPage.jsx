@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import OfferPhotoPanel from "@/components/admin/OfferPhotoPanel";
+import StatusPill from "@/components/admin/StatusPill";
+import AttentionStrip from "@/components/admin/AttentionStrip";
 import {
   adminConfirmOffer,
   adminImportCsv,
@@ -128,6 +130,37 @@ export default function AdminOffersPage() {
     () => offers.filter((o) => o.status === "active" && o.is_fresh === false).length,
     [offers]
   );
+  // The actionable subset, separate from the summary totals: the three things a person should do
+  // today, in one strip, instead of a stale button sitting alone next to the heading.
+  const attentionItems = [
+    {
+      key: "stale",
+      value: staleCount,
+      label: staleCount === 1 ? "active price needs its weekly confirm" : "active prices need their weekly confirm",
+      tone: "attention",
+      onSelect: () => setFilter((current) => (current === "stale" ? "" : "stale")),
+      selected: filter === "stale",
+      testId: "admin-count-stale",
+    },
+    {
+      key: "nophoto",
+      value: counts.noPhoto,
+      label: counts.noPhoto === 1 ? "offer has no photo" : "offers have no photo",
+      tone: "danger",
+      onSelect: () => setFilter((current) => (current === "nophoto" ? "" : "nophoto")),
+      selected: filter === "nophoto",
+      testId: "admin-attention-nophoto",
+    },
+    {
+      key: "draft",
+      value: counts.draft,
+      label: counts.draft === 1 ? "draft price to publish" : "draft prices to publish",
+      tone: "attention",
+      onSelect: () => setFilter((current) => (current === "draft" ? "" : "draft")),
+      selected: filter === "draft",
+      testId: "admin-attention-draft",
+    },
+  ];
   const shops = useMemo(() => [...new Set(offers.map((o) => o.shop))].sort(), [offers]);
   const shopCounts = useMemo(() => {
     const m = {};
@@ -231,21 +264,13 @@ export default function AdminOffersPage() {
             Publish drafts, confirm verbal price checks, or pause sold sets. CSV imports stay draft until published.
           </p>
         </div>
-        {staleCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setFilter(filter === "stale" ? "" : "stale")}
-            className={`t4t-focus rounded-full border px-3 py-1 text-xs font-semibold ${
-              filter === "stale"
-                ? "border-amber-600 bg-amber-600 text-white"
-                : "border-amber-300 bg-amber-50 text-amber-900"
-            }`}
-            data-testid="admin-count-stale"
-          >
-            {staleCount} active need weekly confirm
-          </button>
-        )}
       </div>
+
+      <AttentionStrip
+        title="Needs attention"
+        items={attentionItems}
+        testId="admin-offers-attention-strip"
+      />
 
       {notice && <p className="mt-3 text-sm font-medium text-destructive" role="alert">{notice}</p>}
       {statusNotice && (
@@ -516,17 +541,17 @@ export default function AdminOffersPage() {
                             <td className="hidden py-1.5 pr-3 lg:table-cell">{o.condition}</td>
                             <td className="t4t-price py-1.5 pr-3 font-semibold">{formatPrice(o.price_all_in_cents)}</td>
                             <td className="py-1.5 pr-3" data-testid="admin-offer-status">
-                              <span className="font-semibold">{statusLabel(o.status)}</span>
-                              {needsConfirm && (
-                                <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                                  stale
-                                </span>
-                              )}
-                              {photoCount === 0 && (
-                                <span className="ml-1.5 rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive sm:hidden">
-                                  no photo
-                                </span>
-                              )}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <StatusPill status={o.status} label={statusLabel(o.status)} />
+                                {needsConfirm && (
+                                  <StatusPill status="stale" label="stale" testId="admin-offer-stale-pill" />
+                                )}
+                                {photoCount === 0 && (
+                                  <span className="inline-flex rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive sm:hidden">
+                                    no photo
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className={`hidden py-1.5 pr-3 sm:table-cell ${photoCount === 0 ? "font-semibold text-destructive" : ""}`}>
                               {photoCount === 0 ? "None" : photoCount}

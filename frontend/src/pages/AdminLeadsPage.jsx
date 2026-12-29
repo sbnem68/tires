@@ -6,6 +6,7 @@ import { adminListInterest } from "@/lib/interestApi";
 import LeadAvailabilityPanel from "@/components/admin/LeadAvailabilityPanel";
 import LeadQuotePanel from "@/components/admin/LeadQuotePanel";
 import { readAdminToken } from "@/lib/adminSession";
+import StatusPill from "@/components/admin/StatusPill";
 
 const msg = (error) => {
   const d = error?.response?.data?.detail;
@@ -245,7 +246,7 @@ export default function AdminLeadsPage() {
                   <td className="px-3 py-2 whitespace-nowrap font-medium tabular-nums">{lead.vehicle.tire_size || "—"}</td>
                   <td className="px-3 py-2">{lead.need_label || lead.need}</td>
                   <td className="px-3 py-2">
-                    <span className="rounded-full border px-2 py-0.5 text-xs font-medium">{lead.status}</span>
+                    <StatusPill status={lead.status} />
                     {lead.is_demo && <span className="ml-1 text-xs text-muted-foreground">(demo)</span>}
                   </td>
                   <td className="px-3 py-2 text-right">

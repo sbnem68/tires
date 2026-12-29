@@ -19,7 +19,7 @@ const BADGE_STRONG = "inline-flex items-center gap-1 rounded-full bg-[hsl(var(--
  * the title on every card, so five offers can be compared by scanning one edge of the deck instead of
  * reading five paragraphs.
  */
-function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differentiator = null, onRequest, index, four }) {
+function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differentiator = null, onRequest, index, four, budgetCapCents = null }) {
   const tireCount = tireCountFor(offer.package_type);
   const word = packageWord(offer.package_type);
   const freshness = freshnessLine(offer);
@@ -70,6 +70,33 @@ function OfferCard({ offer, showLowestBadge, badgeLabel = "Best match", differen
           </p>
         </div>
       </div>
+
+      {/* The driver's own cap, answered on the card it applies to. Only ever a real price against a
+          stated limit, so the deck never invents a ceiling. Said in words rather than drawn as a
+          filled track: the useful fact is the room left, and a bar makes "near the cap" look like
+          trouble when the offer is simply still inside the budget. Placed directly under the price
+          so the answer sits against the number it qualifies. */}
+      {typeof budgetCapCents === "number" && budgetCapCents > 0 && offer.price_all_in_cents <= budgetCapCents && (
+        <p
+          className="mt-2.5 flex items-start gap-1.5 text-[12px] font-medium leading-snug text-[hsl(var(--t4t-slate))]"
+          data-testid="offer-budget-line"
+        >
+          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
+          {offer.price_all_in_cents < budgetCapCents ? (
+            <span>
+              <span className="font-semibold text-foreground">
+                {formatPrice(budgetCapCents - offer.price_all_in_cents)} under
+              </span>{" "}
+              your {formatPrice(budgetCapCents)} budget
+            </span>
+          ) : (
+            <span>
+              <span className="font-semibold text-foreground">Right at</span> your{" "}
+              {formatPrice(budgetCapCents)} budget cap
+            </span>
+          )}
+        </p>
+      )}
 
       {hasPhotos && (
         <div className="mt-4 border-t border-[hsl(var(--t4t-hairline))] pt-3">
@@ -516,6 +543,7 @@ export default function OffersResults({
             badgeLabel={primaryBadge}
             onRequest={onRequestOffer}
             four={fourForLine(primaryOffer, fourSets)}
+            budgetCapCents={showOverBudget ? null : maxPriceCents}
           />
 
           {secondaryOffers.length > 0 && (
@@ -545,6 +573,7 @@ export default function OffersResults({
                       differentiator={secondaryDifferentiator(offer, primaryOffer, driverFsa)}
                       onRequest={onRequestOffer}
                       four={fourForLine(offer, fourSets)}
+                      budgetCapCents={showOverBudget ? null : maxPriceCents}
                     />
                   ))}
                   {hiddenSecondaryCount > 0 && (
