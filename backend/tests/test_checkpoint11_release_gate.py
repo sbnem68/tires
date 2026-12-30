@@ -266,7 +266,13 @@ def test_a_second_booking_cannot_change_the_reference(client, session):
 
 
 def test_booking_records_both_release_emails_in_email_messages_and_surfaces_failure(client, session, monkeypatch):
-    """Booking never pretends a failed release email was sent, and both sides land in email_messages."""
+    """Booking never pretends a release email was sent, and both sides land in email_messages.
+
+    Since the transactional outbox (AG-0319) the release queues both messages inside the booking's own
+    transaction, so the response reports `queued` rather than a delivery result: claiming "sent" before
+    a provider has been called is exactly the pretence this test exists to prevent. The failure still
+    surfaces where it matters - the message rows carry it, and the queue keeps retrying.
+    """
     from models import EmailMessage
 
     lead, shop, _ = booked_lead(client, session)
@@ -281,14 +287,15 @@ def test_booking_records_both_release_emails_in_email_messages_and_surfaces_fail
     body = res.json()
     assert body["lead_status"] == "booked"
     assert body["arrival_reference"].startswith("T4T-")
-    assert body["release_delivery"]["driver"]["ok"] is False
-    assert body["release_delivery"]["driver"]["status"] == "failed"
-    assert body["release_delivery"]["driver"]["error"] == "OSError"
-    assert body["release_delivery"]["shop"]["ok"] is False
-    assert body["release_delivery"]["shop"]["status"] == "failed"
+    assert body["release_delivery"]["driver"]["status"] == "queued"
+    assert body["release_delivery"]["shop"]["status"] == "queued"
 
     rows = session.query(EmailMessage).filter_by(lead_id=lead.id).all()
     kinds = {r.kind: r for r in rows}
     assert "driver_release" in kinds and kinds["driver_release"].audience == "driver"
     assert "shop_booking" in kinds and kinds["shop_booking"].audience == "shop"
+    # The post-commit dispatch tried once inside the request; the provider refused, and the row says so
+    # rather than the queue pretending the message left.
     assert kinds["driver_release"].status == "failed"
+    assert kinds["shop_booking"].status == "failed"
+    assert kinds["driver_release"].error == "OSError"

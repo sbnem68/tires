@@ -129,3 +129,54 @@ send still respects the token's lifetime.
 It does not change `emails.send` itself in phase 1. Rewriting the shared sender first would move every
 email at once, which is the risk the phasing exists to avoid. The queue helper and worker are additive;
 call sites move one audience at a time.
+
+## Phase 1 as built (AG-0319, 2026-12-31)
+
+Phase 1 is implemented. The five decisions this plan left to the owner are settled below, with the
+reason each way was chosen, so the next agent inherits reasoning rather than a guess.
+
+Built: `models.EmailOutbox` + migration `0032_email_outbox`, `backend/email_outbox.py`
+(`queue_many`, `queue`, `due_ids`, `process_one`, `drain`), the booking-release call site in
+`backend/quotes.py` now queues instead of sending, and `POST /api/admin/leads/{id}/booking` drains the
+queue immediately after the booking commits. Tests are `backend/tests/test_email_outbox.py`.
+
+1. **Who owns the `email_messages` row - the request writes `queued`, the worker updates it.**
+   The desk's email log reads `email_messages`; if the worker created the row, a message that was
+   queued for an hour would be invisible on the screen for that hour. So `queue_many` writes one row
+   with the new `queued` status and the outbox row carries its `email_message_id`; the worker updates
+   that same row and never writes a second one. One record, two writers, no disagreement to reconcile.
+   This is why `0032` widens `ck_email_messages_status` to include `queued`.
+2. **Retry budget - five retries, then terminal.** Backoff `1, 5, 15, 60` minutes and then six hours;
+   terminal after the sixth failed attempt (`MAX_ATTEMPTS`). About seven hours of trying, which spans
+   a real provider outage and still leaves the desk most of a business day to ring the shop. The
+   terminal failure writes a `lead_events` row (`email_not_delivered`) so it appears against the
+   booking the desk is already looking at, not only in a log.
+3. **Duplication is accepted and stated, never papered over.** Delivery is at-least-once: a crash after
+   the provider accepted a message but before the row was marked complete re-sends it. That is the
+   honest trade for never losing a driver's directions, and no document or screen may claim
+   exactly-once. Nothing waits on a provider idempotency key in phase 1.
+4. **Send inside the row lock.** `SELECT ... FOR UPDATE SKIP LOCKED`, one row at a time, send while
+   holding the lock. Two workers cannot both send one row by construction rather than by timing; the
+   cost is one bounded network timeout per lock. Revisit only with evidence of queue depth.
+5. **"Sent" means the provider accepted the message.** Never that a person read it, never inbox
+   delivery. `held` (no mailbox configured) completes a queue entry rather than retrying forever: the
+   words are kept for the day a mailbox exists, which is what `held` already meant.
+
+Deliberate consequence worth knowing: the booking response now reports `queued`, because the state it
+returns is read before the post-commit dispatch. Claiming "sent" before a provider has been called is
+the pretence the product avoids, and the desk copy says queued rather than NOT SENT while the worker
+owns the message.
+
+### What remains (phases 2-4, not started)
+
+- **Phase 2**: shop welcome (`emails.py:478`) and decline (`emails.py:566`, from `shop_apply.py:464`).
+  The decline carries an open question about the admin response copy, unchanged by phase 1.
+- **Phase 3-4**: everything else in audience slices. Access and sign-in links are security-sensitive
+  because of expiry, so they go last and with their own review.
+- **A scheduled drain.** Phase 1 dispatches immediately after the committing request, which is what
+  keeps the driver experience unchanged. Anything still queued after that needs a periodic run:
+  `email_outbox.drain(session)` is the whole trigger, and the missing piece is a scheduler credential
+  permitted on an outbox route - the `scheduler` role is refused on every route except the receipt and
+  nudge endpoints today. That is a credential-scope decision for Sam, not an engineering gap to paper
+  over, and until it exists a provider outage retries only when an operator books again or a human runs
+  the drain. Do not describe the queue as self-healing until that workflow exists.

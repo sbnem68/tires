@@ -617,7 +617,7 @@ def release_visit(session: Session, lead: Lead, quote: Quote, appointment: datet
                "released_at": _aware(lead.released_at).isoformat(),
            })
 
-    import emails as email_rules
+    import email_outbox
 
     driver_result = {"ok": False, "status": "skipped", "error": "no shop"}
     shop_result = {"ok": False, "status": "skipped", "error": "no shop"}
@@ -639,10 +639,11 @@ def release_visit(session: Session, lead: Lead, quote: Quote, appointment: datet
         shop_body = notifications.shop_booking_text(
             lead, quote, city_name, lead.arrival_reference or "", appointment, tz_name,
         )
-        # Flush booking + arrival code before touching the network, then send both messages
-        # concurrently so worst-case latency is one bounded timeout instead of two stacked ones.
+        # The booking and the intention to notify it commit together: these rows are written here, in
+        # this transaction, and the worker owns delivery. A provider timeout can no longer cost the
+        # driver their directions, and a retried booking cannot send a second set with a different code.
         session.flush()
-        driver_result, shop_result = email_rules.send_many_concurrent(
+        driver_result, shop_result = email_outbox.queue_many(
             session,
             [
                 {
@@ -664,11 +665,12 @@ def release_visit(session: Session, lead: Lead, quote: Quote, appointment: datet
             ],
         )
 
-    # A failed email never reverses a booking: the desk still sees the release, the exact failure
-    # reason for each side, and can read the shop details + Arrival Code down the phone.
+    # A queued or failed email never reverses a booking: the desk still sees the release, the state of
+    # each message, and can read the shop details + Arrival Code down the phone. The final word on a
+    # queued message is on its email_messages row and, if it never lands, an email_not_delivered event.
     _event(session, lead, "release_notified", actor=actor,
-           notes=None if driver_result.get("ok") else "driver message not delivered",
-           payload={"driver": driver_result, "shop": shop_result})
+           notes=None if driver_result.get("ok") else "driver message not queued",
+           payload={"driver": driver_result, "shop": shop_result, "dispatch": "queued"})
     return {"released_at": _aware(lead.released_at).isoformat(),
             "arrival_reference": lead.arrival_reference,
             "driver_message": driver_result, "shop_message": shop_result}

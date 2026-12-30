@@ -549,6 +549,45 @@ class LeadEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class EmailOutbox(Base):
+    """A message that must still leave when the caller, the process or the provider has a bad minute.
+
+    The row is written in the same transaction as the fact it reports - a booking release - so the
+    booking and the intention to tell the driver cannot disagree. Nothing is composed here: subject and
+    body arrive finished, so the worker never needs the request that created them. Delivery is
+    at-least-once by construction; see docs/TRANSACTIONAL_OUTBOX_PLAN.md for what that admits.
+    """
+    __tablename__ = "email_outbox"
+    __table_args__ = (
+        Index("ix_email_outbox_due", "next_attempt_at",
+              postgresql_where=text("completed_at IS NULL AND failed_at IS NULL")),
+        Index("ix_email_outbox_lead_id", "lead_id"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    kind: Mapped[str] = mapped_column(String(40))
+    audience: Mapped[str] = mapped_column(String(10))
+    to_address: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    subject: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="", server_default="")
+    dedupe_key: Mapped[Optional[str]] = mapped_column(String(200))
+    lead_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("leads.id", ondelete="CASCADE"))
+    shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("shops.id", ondelete="SET NULL"))
+    # The one email_messages row this queue entry owns. The worker updates it; it never writes a
+    # second row for the same message, so the desk log cannot show two versions of one send.
+    email_message_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("email_messages.id", ondelete="SET NULL"))
+    payload: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_error: Mapped[Optional[str]] = mapped_column(String(200))
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    failed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class LeadNotificationJob(Base):
     """Durable handoff for a newly captured lead; one row per lead."""
     __tablename__ = "lead_notification_jobs"
@@ -617,7 +656,9 @@ class Quote(Base, Timestamps):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
-EMAIL_STATUSES = ("sent", "failed", "held", "skipped", "suppressed")
+EMAIL_STATUSES = ("queued", "sent", "failed", "held", "skipped", "suppressed")
+# `queued` is the only status a machine may hold for a while: the message is committed and waiting for
+# the outbox worker, which is the difference between "we intend to send this" and "we tried". See 0032.
 # The nudges with a trigger in the database. `price_not_showing` was added for the shop that posts a
 # price but never activates: nothing surfaced that its price was invisible. One more - "you never opened
 # your welcome email and it is tomorrow" - is deliberately absent: the welcome message already carries the

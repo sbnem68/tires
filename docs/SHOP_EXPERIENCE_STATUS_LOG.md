@@ -42,7 +42,9 @@ Resolved after the merge: 19 outreach suppression enforcement and operator regis
 
 Advanced after the merge: 17 long request and visit lists - the chase and alternative queues now filter before they trim, and every bounded desk section reports whether it is hiding rows; real paging and sorting or filtering by appointment remain open (see below).
 
-Open, untouched: 7 transactional outbox, 20 private-link lifecycle.
+Open, untouched: 20 private-link lifecycle.
+
+Phase 1 of 7 transactional outbox is built (AG-0319): booking release queues both messages in the booking's own transaction, a worker owns delivery with retries and a desk-visible terminal failure, and the response says `queued` rather than claiming a send. Phases 2-4 and the scheduled drain remain open; see `docs/TRANSACTIONAL_OUTBOX_PLAN.md`.
 
 ## Findings closed after the merge (14, 15)
 
@@ -99,7 +101,7 @@ Tests: `backend/tests/test_outreach_suppression.py` (10 tests) covers all four o
 - Booking is now a contract change. Any admin client that books a full, zero or unknown-capacity shop without the three override fields will receive 409. Coordinate deployment.
 - A shop activated while its market is closed receives no email. This is the one remaining "hears nothing" case introduced by a fix rather than left by omission.
 - Capacity bookkeeping now has real two-session concurrency coverage: `test_concurrent_booking_last_slot.py` for the booking bay and the slot-race test above for offers. Any future change that removes the `FOR UPDATE` on the shop row in `quotes.book()` or `intake._check_capacity` breaks those tests, by design.
-- Email delivery, bounces and provider behaviour are not exercised anywhere in this suite. The phased transactional-outbox plan for finding #7 is `docs/TRANSACTIONAL_OUTBOX_PLAN.md`; it is a plan only, and its first phase moves driver release and the shop booking notice together.
+- Email delivery, bounces and provider behaviour are still not exercised end to end: the new `test_email_outbox.py` proves queue, retry, lock and terminal behaviour against a stubbed sender, not against a real provider. The release path no longer sends inside the request, so a provider outage leaves rows queued and retried rather than losing the directions; until a scheduled drain exists, a queued message after the immediate post-booking attempt waits for the next booking or a manual run. Phases 2-4 of `docs/TRANSACTIONAL_OUTBOX_PLAN.md` remain open.
 - Photo upload retries now treat an identical sha256 as success and return the existing photo. Any client that relied on the old 409 to detect a duplicate must read `already_attached` instead. The twelfth-photo limit still refuses.
 - The submission key is client-generated. A client that reuses one key for two genuinely different prices will receive the first price back with `already_saved: true`; the composer regenerates the key after each successful save for this reason.
 
@@ -125,6 +127,6 @@ Written so the next agent does not start the same thing twice. Nothing here is d
 | #19 verified addresses | Not built | Counsel and product: how ownership is proven, and who may view the suppression list. The registry is admin-only today. |
 | #19 counsel review | Not started | Counsel: the legal definition of STOP, alias policy, list visibility, verified addresses. No engineering work changes this. |
 | #17 real paging and appointment sort/filter | Not built | Nothing external; it is the next slice of this finding. `relay._visits_to_reconcile`'s filter order is the part most likely to be hiding real work. |
-| #7 transactional outbox | Plan only, `docs/TRANSACTIONAL_OUTBOX_PLAN.md` | Its own documented decision: whether the worker owns `email_messages` creation or the request path keeps a `queued` row. Phase 1 is driver release and booking together. Sam placed this after the shop-experience slices. |
+| #7 transactional outbox | Phase 1 built (AG-0319); phases 2-4 and a scheduled drain open | `docs/TRANSACTIONAL_OUTBOX_PLAN.md` now records the five settled decisions and exactly what remains. The open dependency is a scheduler credential permitted on an outbox route, which is Sam's call. |
 | #20 private-link lifecycle | Not built | Policy first: staff-change and compromise workflow, rotation cadence, identity verification through an established channel. Treat the management URL as a bearer credential. |
 | Hosted release | Not done | Sam's approval. Migrations `0029_price_not_showing_nudge`, `0030_offer_submission_key` and `0031_outreach_suppressions` must run before the matching code deploys, in that order relative to their code. The booking capacity contract change also needs coordinated client deployment. |
