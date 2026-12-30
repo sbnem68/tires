@@ -87,6 +87,8 @@ def _run():
     while not _stop.is_set():
         try:
             run_due()
+            import driver_followups
+            driver_followups.run_due()
         except Exception:
             logger.exception("Lead notification worker could not query jobs")
         _stop.wait(60)

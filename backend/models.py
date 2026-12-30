@@ -482,6 +482,8 @@ class Lead(Base, Timestamps):
     selected_offer_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("shop_offers.id", ondelete="SET NULL"))
     selected_offer_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB)
     assigned_shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))
+    # The desk's actual choice, distinct from the driver's original selection.
+    assigned_offer_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("shop_offers.id", ondelete="SET NULL"))
     routing_reason: Mapped[Optional[str]] = mapped_column(String(40))
     shop_alert_sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     # The shop's own reply link: minted when the ask is sent, and reaching exactly this lead. No
@@ -552,6 +554,27 @@ class LeadNotificationJob(Base):
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"), default=0)
+    last_error: Mapped[Optional[str]] = mapped_column(String(200))
+
+
+class DriverFollowup(Base):
+    """Committed outbox + durable human-contact task for one unavailable answer."""
+    __tablename__ = "driver_followups"
+    __table_args__ = (Index("ix_driver_followups_pending", "next_attempt_at",
+                            postgresql_where=text("resolved_at IS NULL")),)
+
+    id: Mapped[uuid.UUID] = pk()
+    lead_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"))
+    shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))
+    was_booked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    asked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    resolution: Mapped[Optional[str]] = mapped_column(String(30))
+    resolved_by: Mapped[Optional[str]] = mapped_column(String(120))
+    resolution_note: Mapped[Optional[str]] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     last_error: Mapped[Optional[str]] = mapped_column(String(200))
 
 

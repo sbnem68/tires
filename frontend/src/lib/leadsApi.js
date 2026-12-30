@@ -46,6 +46,9 @@ export const adminGetAvailability = (token, id) =>
 export const adminAssignLead = (token, id, body = {}) =>
   axios.post(`${API}/admin/leads/${id}/assign`, body, admin(token)).then((r) => r.data);
 
+export const adminVerifyLegacyOffer = (token, id, offerId) =>
+  axios.post(`${API}/admin/leads/${id}/verify-legacy-offer`, { offer_id: offerId, verified: true }, admin(token)).then((r) => r.data);
+
 export const adminAskShop = (token, id, body = {}) =>
   axios.post(`${API}/admin/leads/${id}/ask`, body, admin(token)).then((r) => r.data);
 

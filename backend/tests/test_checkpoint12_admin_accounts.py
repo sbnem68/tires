@@ -214,7 +214,7 @@ def sent_quote_lead(session):
 def test_a_recorded_visit_names_the_person_who_recorded_it(client, session):
     _, token = make_account(client, name="Dana", role="owner")
     lead = booked_lead(session)
-    response = client.post(f"/api/admin/leads/{lead.id}/visit", json={"came": True},
+    response = client.post(f"/api/admin/leads/{lead.id}/visit", json={"came": True, "early_override": True, "note": "Test: driver arrived early"},
                            headers=bearer(token))
     assert response.status_code == 200, response.text
     event = session.scalars(

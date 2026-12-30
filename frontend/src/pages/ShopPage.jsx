@@ -102,6 +102,29 @@ const TIRE_TYPE_OPTIONS = [
   { value: "unknown", label: "Not sure" },
 ];
 
+function RetractionCard({ item, busy, onAnswer }) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="mt-3 rounded-xl border p-3" data-testid={`shop-retract-${item.id}`}>
+      <p className="text-sm font-semibold">{item.reference} · {item.offer?.label || item.request?.tire_size || "Request"}</p>
+      {item.driver_notified && (
+        <p className="mt-1 text-xs font-semibold text-destructive">A driver already has this price — tell us right away.</p>
+      )}
+      {!confirming ? (
+        <button type="button" className="t4t-btn-secondary mt-2" onClick={() => setConfirming(true)}>This set is gone</button>
+      ) : (
+        <div className="mt-2 text-sm">
+          <p role="alert">Withdraw your earlier confirmation? We will notify the desk and follow up with the driver.</p>
+          <button type="button" className="t4t-btn-primary mt-2 mr-2" disabled={busy}
+            onClick={() => onAnswer(item, { outcome: "unavailable", retract_confirmed: true },
+              "Withdrawal recorded. The desk has been alerted and will contact the driver.")}>Yes, withdraw confirmation</button>
+          <button type="button" className="t4t-btn-secondary mt-2" disabled={busy} onClick={() => setConfirming(false)}>Keep it confirmed</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PendingRequestCard({ item, busy, onAnswer }) {
   const [mode, setMode] = useState("");
   const [note, setNote] = useState("");
@@ -223,9 +246,9 @@ function PendingRequestCard({ item, busy, onAnswer }) {
   );
 }
 
-function formatVisitWhen(iso) {
+function formatVisitWhen(iso, zone) {
   if (!iso) return "Time confirmed with the desk";
-  return formatInstant(iso);
+  return formatInstant(iso, zone);
 }
 
 /**
@@ -299,7 +322,7 @@ function UpcomingVisitsSection({ visits }) {
                 )}
               </div>
               <span className="text-xs font-semibold text-foreground">
-                {formatVisitWhen(visit.appointment_at)}
+                {formatVisitWhen(visit.appointment_at, visit.timezone)}
               </span>
             </div>
 
@@ -1883,12 +1906,12 @@ export default function ShopPage() {
     }
   };
 
-  const answerPending = async (item, body) => {
+  const answerPending = async (item, body, successMessage) => {
     setBusyId(`req-${item.id}`);
     setNotice("");
     try {
       const result = await answerShopRequest(token, item.id, body);
-      setNotice(result.message || "Reply recorded. Thank you.");
+      setNotice(successMessage || result.message || "Reply recorded. Thank you.");
       load();
     } catch (error) {
       setNotice(shopProblem(error));
@@ -1903,6 +1926,7 @@ export default function ShopPage() {
   const week = view?.week;
   const offers = view?.offers || [];
   const pendingRequests = view?.pending_requests || [];
+  const retractableRequests = view?.retractable_requests || [];
   const needing = offers.filter((offer) => offer.needs_confirmation);
   const live = offers.filter((offer) => !offer.needs_confirmation && offer.state === "live");
   const drafts = offers.filter((offer) => offer.state === "draft");
@@ -2157,6 +2181,16 @@ export default function ShopPage() {
                     />
                   ))}
                 </div>
+              </section>
+            )}
+
+            {retractableRequests.length > 0 && (
+              <section className="mt-6 rounded-2xl border p-4" aria-label="Requests no longer available">
+                <h2 className="font-heading text-lg font-semibold">No longer available? Tell us right away</h2>
+                <p className="mt-1 text-xs text-muted-foreground">If a set sold or is no longer in stock, tell us immediately so the driver does not travel for it.</p>
+                {retractableRequests.map((item) => (
+                  <RetractionCard key={item.id} item={item} busy={busyId === `req-${item.id}`} onAnswer={answerPending} />
+                ))}
               </section>
             )}
 

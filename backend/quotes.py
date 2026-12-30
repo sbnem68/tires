@@ -115,17 +115,9 @@ def _shop(session: Session, lead: Lead) -> Shop:
 
 
 def _offer(session: Session, lead: Lead) -> Optional[ShopOffer]:
-    """The offer this quote is drawn from: the driver's pick, else the shop's cheapest agreed set."""
-    if lead.selected_offer_id:
-        selected = session.get(ShopOffer, lead.selected_offer_id)
-        if selected is not None and selected.shop_id == lead.assigned_shop_id:
-            return selected
-    package = routing.package_for(lead)
-    if not package:
-        return None
-    rows = [o for o in routing._active_offers(session, lead, package)
-            if o.shop_id == lead.assigned_shop_id]
-    return rows[0] if rows else None
+    """Use the assigned set, never a different set from the same shop."""
+    shop = session.get(Shop, lead.assigned_shop_id) if lead.assigned_shop_id else None
+    return routing._assigned_offer(session, lead, shop) if shop else None
 
 
 def quote_blocked_reason(lead: Lead) -> Optional[str]:
@@ -230,8 +222,8 @@ def mask_email(address: Optional[str]) -> str:
     return f"{local[0]}•••@{domain}" if domain else ""
 
 
-def _last_quote_email(session: Session, quote: Quote) -> Optional[LeadEvent]:
-    """The most recent send of *this* quote's link, so the page can say what actually happened to it
+def _quote_email_attempts(session: Session, quote: Quote) -> list[LeadEvent]:
+    """Sends of *this* quote's link, newest first, so the page can report attempts separately
     rather than assuming the message arrived because we asked for it.
 
     A lead can carry more than one quote - a re-quote after the shop changed its price is ordinary -
@@ -244,14 +236,16 @@ def _last_quote_email(session: Session, quote: Quote) -> Optional[LeadEvent]:
                LeadEvent.event_type.in_(("quote_sent", "quote_resent")))
         .order_by(LeadEvent.created_at.desc(), LeadEvent.id.desc())
     ).all()
-    for row in rows:
-        payload = row.payload or {}
-        # Quote creation also emits ``quote_sent`` but is not a delivery attempt. Both events
-        # can share a transaction timestamp, so their UUID ordering cannot establish delivery.
-        if (str(payload.get("quote_id")) == str(quote.id)
-                and "delivered" in payload and "transport" in payload):
-            return row
-    return None
+    # Creation is also named quote_sent, but has no delivery result.
+    attempts = [row for row in rows if str((row.payload or {}).get("quote_id")) == str(quote.id)
+                and "delivered" in (row.payload or {}) and "transport" in (row.payload or {})]
+    def attempted(row):
+        value = (row.payload or {}).get("attempted_at")
+        try:
+            return _aware(datetime.fromisoformat(value)) if value else _aware(row.created_at)
+        except (ValueError, TypeError):
+            return _aware(row.created_at)
+    return sorted(attempts, key=lambda row: (attempted(row), str(row.id)), reverse=True)
 
 
 def _emailed(payload: dict) -> bool:
@@ -271,8 +265,10 @@ def email_state(session: Session, quote: Quote, lead: Optional[Lead]) -> dict:
     """What the driver is told about the email: whether we have an address, what left, and whether
     they can ask for it again. The token holder may read this and nothing more about the contact."""
     address = (lead.email or "").strip() if lead is not None else ""
-    last = _last_quote_email(session, quote) if lead is not None else None
+    attempts = _quote_email_attempts(session, quote) if lead is not None else []
+    last = attempts[0] if attempts else None
     payload = (last.payload or {}) if last is not None else {}
+    previously_accepted = any(_emailed(row.payload or {}) for row in attempts)
     attempted_at = None
     if last is not None:
         attempted_at = _aware(last.created_at)
@@ -286,6 +282,7 @@ def email_state(session: Session, quote: Quote, lead: Optional[Lead]) -> dict:
         # True only when a message left through SMTP. On the console transport this stays false,
         # because a log line is not an email and the driver would be waiting for nothing.
         "emailed": _emailed(payload),
+        "ever_provider_accepted": previously_accepted,
         "delivery_status": ("provider_accepted" if _emailed(payload) else
                             "failed" if last is not None else "unknown"),
         "sent_at": attempted_at.isoformat() if attempted_at else None,
@@ -309,7 +306,16 @@ def create(session: Session, lead: Lead, body: Optional[dict] = None,
     shop = _shop(session, lead)
     confirmation = lead.shop_confirmation or {}
     offer = _offer(session, lead)
-    package = (offer.package_type if offer else None) or routing.package_for(lead)
+    if offer is None:
+        raise QuoteError("Select the shop's actual offer before creating a quote.", 409)
+    requested_size = offer_rules.normalize_size(lead.tire_size or "")
+    # A size we cannot parse (a flotation listing, a load index) is unknown, not "different": an
+    # empty string in this set used to block every metric quote against such a listing.
+    listed_sizes = {normalized for normalized in
+                    (offer_rules.normalize_size(size) for size in (offer.tire_sizes or [])) if normalized}
+    if requested_size and listed_sizes and requested_size not in listed_sizes:
+        raise QuoteError("The selected offer is a different size. Review fitment and confirm the driver's size before quoting.", 409)
+    package = offer.package_type or routing.package_for(lead)
     if package not in ("pair", "set_of_4"):
         raise QuoteError("A quote is for a pair or a set of four; this request is not.", 409)
 
@@ -541,7 +547,10 @@ def _arrival_reference(session: Session) -> str:
     alphabet = "ACDEFGHJKLMNPQRSTUVWXYZ23456789"
     for _ in range(8):
         code = "T4T-" + "".join(secrets.choice(alphabet) for _ in range(6))
-        if session.scalar(select(Lead.id).where(Lead.arrival_reference == code)) is None:
+        current = session.scalar(select(Lead.id).where(Lead.arrival_reference == code))
+        historic = session.scalar(select(LeadEvent.id).where(
+            LeadEvent.event_type == "driver_released", LeadEvent.payload["arrival_reference"].astext == code))
+        if current is None and historic is None:
             return code
     raise QuoteError("Could not mint an arrival reference. Try booking again.", 409)
 
@@ -820,7 +829,8 @@ def send_link(session: Session, quote: Quote, actor: str = "operator") -> dict:
     quote.sent_at = quote.sent_at or _now()
     _event(session, lead, "quote_sent", actor=actor, payload={
         "quote_id": str(quote.id), "channel": "email", "transport": delivery.get("transport"),
-        "delivered": bool(delivery.get("ok")), "error": delivery.get("error")})
+        "delivered": bool(delivery.get("ok")), "error": delivery.get("error"),
+        "attempted_at": _now().isoformat()})
     session.flush()
     return {"quote": serialize(quote), "link": notifications.quote_link(quote),
             "delivery": {k: delivery.get(k) for k in ("to", "subject", "transport", "ok", "error")}}
@@ -853,7 +863,8 @@ def resend_link(session: Session, token: str) -> dict:
     delivery = _deliver_link(session, quote, lead)
     _event(session, lead, "quote_resent", actor="driver", payload={
         "quote_id": str(quote.id), "channel": "email", "transport": delivery.get("transport"),
-        "delivered": bool(delivery.get("ok")), "error": delivery.get("error")})
+        "delivered": bool(delivery.get("ok")), "error": delivery.get("error"),
+        "attempted_at": _now().isoformat()})
     session.flush()
     # The address itself is deliberately absent: the token holder gets the masked form and the
     # outcome, which is all the page prints.
@@ -1097,7 +1108,9 @@ def public_state(session: Session, quote: Quote) -> dict:
     expires_at = _aware(quote.expires_at)
     seconds_left = int((expires_at - _now()).total_seconds()) if expires_at else None
     live = quote.status == "sent" and (seconds_left is None or seconds_left > 0)
-    is_released = released(lead)
+    # A later rebooking must not unlock the old, superseded quote's shop or old directions.
+    is_released = bool(released(lead) and quote.status == "accepted"
+                       and lead.assigned_shop_id == quote.shop_id)
     return {
         "status": quote.status,
         "timezone": city.timezone if city else "America/Toronto",

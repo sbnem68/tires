@@ -280,8 +280,12 @@ test("a visit whose appointment is still ahead asks before it records and bills"
   expect(adminRecordVisit).not.toHaveBeenCalled();
   expect(container.querySelector('[data-testid="admin-visit-confirm"]')).not.toBeNull();
 
+  expect(container.querySelector('[data-testid="admin-visit-confirm-yes"]').disabled).toBe(true);
+  await setValue('[data-testid="admin-visit-note"]', "Driver arrived early and was fitted");
   await click('[data-testid="admin-visit-confirm-yes"]');
-  expect(adminRecordVisit).toHaveBeenCalledWith("secret", "lead-1", { came: true, note: "" });
+  expect(adminRecordVisit).toHaveBeenCalledWith("secret", "lead-1", {
+    came: true, note: "Driver arrived early and was fitted", early_override: true,
+  });
 });
 
 test("declining the early confirmation records nothing at all", async () => {

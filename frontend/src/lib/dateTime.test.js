@@ -1,4 +1,8 @@
-import { formatInstant, instantToLocalInput } from "./dateTime";
+import { formatCalendarDate, formatInstant, instantToLocalInput } from "./dateTime";
+
+test("calendar dates are not shifted as UTC instants", () => {
+  expect(formatCalendarDate("2026-12-31")).toMatch(/Dec 31, 2026/);
+});
 
 test("market time and input agree for Toronto in winter and summer", () => {
   expect(instantToLocalInput("2026-12-31T14:00:00Z", "America/Toronto")).toBe("2026-12-31T09:00");

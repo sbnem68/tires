@@ -361,7 +361,9 @@ def test_admin_lead_detail_and_filters(client, session):
     assert client.get(f"/api/admin/leads/{uuid.uuid4()}", headers=headers).status_code == 404
 
 
-RECORDING_ROUTES = {"/api/admin/leads/{lead_id}/assign", "/api/admin/leads/{lead_id}/ask",
+RECORDING_ROUTES = {"/api/admin/leads/{lead_id}/verify-legacy-offer",
+                    "/api/admin/leads/{lead_id}/withdrawn-booking/recover",
+                    "/api/admin/leads/{lead_id}/assign", "/api/admin/leads/{lead_id}/ask",
                     "/api/admin/leads/{lead_id}/availability",
                     # Checkpoint 8, fourth slice: the quote drawn from the answer, and the booking
                     # that follows the driver accepting it.

@@ -1,3 +1,4 @@
+import { formatCalendarDate } from "@/lib/dateTime";
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/admin/AdminNav";
 import {
@@ -23,12 +24,7 @@ const STATUSES = [
   { value: "disputed", label: "Disputed" },
 ];
 
-const day = (value) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
-};
+const day = formatCalendarDate;
 
 // What a shop owes for the installs we sent, and what has arrived. Read from installs only: a request,
 // a quote or a booking is not money. The fee is the term recorded when the driver came, so nothing on

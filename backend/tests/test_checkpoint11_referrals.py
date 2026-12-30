@@ -98,7 +98,7 @@ def make_quote(session, lead, shop, package_type="set_of_4", tire_count=4, cents
                   package_type=package_type, tire_count=tire_count, brand="Michelin",
                   condition="new", tire_size=SIZE, price_all_in_cents=cents, sent_at=now,
                   expires_at=now + timedelta(hours=72), accepted_at=now,
-                  appointment_at=now + timedelta(hours=20))
+                  appointment_at=now - timedelta(hours=1))
     session.add(quote)
     session.flush()
     lead.assigned_shop_id = shop.id

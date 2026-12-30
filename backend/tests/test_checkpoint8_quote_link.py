@@ -158,6 +158,7 @@ def test_before_the_release_the_link_shows_the_set_the_blind_area_and_no_shop(cl
 def test_after_the_release_the_link_names_the_shop_and_the_arrival_reference(client, session):
     lead, shop = make_confirmed_lead(session)
     quote = make_quote(session, lead, shop)
+    quote.status = "accepted"  # release follows acceptance
     lead.released_at = datetime.now(timezone.utc)
     lead.arrival_reference = "T4T-ABC234"
     session.flush()

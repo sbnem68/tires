@@ -1,6 +1,6 @@
 import { formatInstant } from "@/lib/dateTime";
 import { useCallback, useEffect, useState } from "react";
-import { adminAssignLead, adminAskShop, adminGetAvailability, adminRecordAnswer } from "@/lib/leadsApi";
+import { adminAssignLead, adminAskShop, adminGetAvailability, adminRecordAnswer, adminVerifyLegacyOffer } from "@/lib/leadsApi";
 import { adminConfirmOffer } from "@/lib/offersApi";
 
 const msg = (error) => {
@@ -111,6 +111,7 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
   const [price, setPrice] = useState("");
   const [appointment, setAppointment] = useState("");
   const [note, setNote] = useState("");
+  const [legacyOffer, setLegacyOffer] = useState("");
 
   const load = useCallback(async () => {
     if (!token || !leadId) return;
@@ -122,7 +123,7 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
       setOutcome(data?.confirmation?.outcome || "");
       setAnswerChanged(false);
       const candidates = [...(data?.candidates?.matches || []), ...(data?.candidates?.near_misses || [])];
-      const suggested = candidates.find((candidate) => candidate.shop_id === data?.assigned_shop?.id)?.price_all_in_cents;
+      const suggested = candidates.find((candidate) => candidate.offer_id === data?.assigned_offer_id)?.price_all_in_cents;
       setPrice(suggested ? (suggested / 100).toFixed(2) : "");
     } catch (error) {
       setNotice(msg(error));
@@ -247,6 +248,31 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
               Mark asked by phone
             </button>
           </div>
+        </div>
+      )}
+
+      {state?.assigned_shop && state?.confirmed_at && !state?.assigned_offer_id && (
+        <div className="mt-3 rounded-lg border p-3 text-sm" data-testid="admin-legacy-offer-repair">
+          <p className="font-semibold">Verify the set this shop confirmed</p>
+          <p className="mt-1 text-muted-foreground">The historical assignment is unclear. Check the shop's answer before choosing; this will not send a quote.</p>
+          {(state?.legacy_offers || []).length > 0 ? (
+            <>
+              <select className={input} value={legacyOffer} onChange={(event) => setLegacyOffer(event.target.value)} aria-label="Verified confirmed offer">
+                <option value="">Choose the verified set</option>
+                {(state?.legacy_offers || []).filter((offer) => offer.shop_id === state.assigned_shop.id).map((offer) => (
+                  <option key={offer.offer_id} value={offer.offer_id}>{offer.brand} · {(offer.tire_sizes || []).join(", ")} · {money(offer.price_all_in_cents)}</option>
+                ))}
+              </select>
+              <button type="button" className="t4t-btn-secondary mt-2" disabled={busy || !legacyOffer}
+                onClick={() => { if (window.confirm("Did you verify this is the exact set the shop confirmed?")) run(() => adminVerifyLegacyOffer(token, leadId, legacyOffer)); }}>
+                Record verified set
+              </button>
+            </>
+          ) : (
+            <p className="mt-2 text-muted-foreground" data-testid="admin-legacy-offer-empty">
+              No offer is on record for this shop. Check the shop&apos;s original answer in the email trail, then import or confirm the set before repairing.
+            </p>
+          )}
         </div>
       )}
 

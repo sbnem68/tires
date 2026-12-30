@@ -33,6 +33,7 @@ const state = (over = {}) => ({
   lead_id: "lead-1",
   lead_status: "new",
   assigned_shop: null,
+  assigned_offer_id: "offer-1",
   routing_reason: null,
   routing_reason_label: null,
   asked_at: null,

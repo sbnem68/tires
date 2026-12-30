@@ -79,11 +79,9 @@ def blocked_reason(session: Session, lead: Lead) -> Optional[str]:
 def appointment_schedule(session: Session, lead: Lead) -> dict:
     """When the visit is due, and whether that moment has not arrived yet.
 
-    The screen needs this because nothing in the database stops an operator recording a visit the day
-    a future appointment is booked - the install would then be stamped with today's date and the shop
-    billed for a visit that had not happened. `record` still allows an early record on purpose: a
-    driver genuinely can turn up early, and a hard time gate would refuse a real install. So the fact
-    is reported here and the desk asks for a second, explicit confirmation before it is written.
+    The desk displays this state, and the server requires an explicit override and a
+    non-empty audit note for both early arrivals and early no-shows. A genuine early
+    arrival remains possible; the business must approve this policy before release.
     """
     quote = quote_rules.current_quote(session, lead)
     appointment = quote.appointment_at if quote is not None else None
@@ -174,6 +172,12 @@ def record(session: Session, lead: Lead, came: bool, body: Optional[dict] = None
         raise VisitError("This lead is not with a shop, so there is nothing to record.", 409)
 
     note = (str(body.get("note") or "").strip())[:500]
+    schedule = appointment_schedule(session, lead)
+    if schedule["appointment_in_future"]:
+        if body.get("early_override") is not True or not note:
+            raise VisitError("The appointment is in the future. Confirm the early record and explain what happened.", 409)
+        _event(session, lead, "early_visit_override", actor=actor, notes=note,
+               payload={"came": came, "appointment_at": schedule["appointment_at"]})
     appointment = quote.appointment_at.isoformat() if quote.appointment_at else None
 
     if came:

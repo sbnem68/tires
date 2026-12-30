@@ -8,6 +8,15 @@ const API = BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
 const admin = (token) => ({ headers: { Authorization: `Bearer ${token}` } });
 const cityParam = (city) => (city ? { city } : {});
 
+export const adminRecoverWithdrawnBooking = (token, id, note, { driverContacted = true, shopContacted = true } = {}) =>
+  axios.post(`${API}/admin/leads/${encodeURIComponent(id)}/withdrawn-booking/recover`,
+    { driver_contacted: driverContacted, shop_contacted: shopContacted, note },
+    { headers: { Authorization: `Bearer ${token}` } }).then((response) => response.data);
+
+export const adminResolveDriverFollowup = (token, id, note) =>
+  axios.post(`${API}/admin/driver-followups/${encodeURIComponent(id)}/resolve`, { note },
+    { headers: { Authorization: `Bearer ${token}` } }).then((response) => response.data);
+
 export const adminDesk = (token, city = "", includeDemo = null) =>
   axios.get(`${API}/admin/desk`, {
     ...admin(token),

@@ -278,6 +278,16 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
             if quote_id:
                 quote.status = "superseded"
             lead.shop_confirmed_at = None
+            # A withdrawn yes is not a release: the quote link stops naming this shop and no
+            # check-in may go out for a visit that no longer exists.
+            withdrawn_visit = {
+                "old_released_at": lead.released_at.isoformat() if lead.released_at else None,
+                "old_arrival_reference": lead.arrival_reference,
+                "checkin_sent_at": lead.checkin_sent_at.isoformat() if lead.checkin_sent_at else None,
+            }
+            lead.released_at = None
+            lead.arrival_reference = None
+            lead.checkin_token = None
             lead.shop_confirmation = {
                 "outcome": "unavailable", "shop_id": str(shop.id), "shop_name": shop.name,
                 "recorded_at": _now().isoformat(), "via": "shop" if actor == "shop" else "operator",
@@ -287,7 +297,7 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
                 lead.status = "matched"
             routing._event(session, lead, "shop_availability_retracted", actor=actor,
                            payload={"shop_id": str(shop.id), "quote_id": quote_id,
-                                    "was_booked": lead.status == "booked"})
+                                    "was_booked": lead.status == "booked", **withdrawn_visit})
             session.flush()
             routing.notify_unavailable(session, lead)
             return public_state(session, lead)

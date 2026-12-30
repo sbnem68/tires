@@ -56,7 +56,10 @@ def api_routes():
 def test_every_api_route_is_read_only():
     routes = api_routes()
     assert routes, "expected the API to expose at least the health and public routes"
-    allowed_write_routes = {"/api/admin/offers/import", "/api/admin/offers/{offer_id}/publish",
+    allowed_write_routes = {"/api/admin/leads/{lead_id}/verify-legacy-offer",
+                            "/api/admin/driver-followups/{followup_id}/resolve",
+                            "/api/admin/leads/{lead_id}/withdrawn-booking/recover",
+                            "/api/admin/offers/import", "/api/admin/offers/{offer_id}/publish",
                             "/api/admin/offers/{offer_id}/pause", "/api/admin/prospects/import",
                             "/api/admin/prospects/{prospect_id}", "/api/admin/prospects/{prospect_id}/convert",
                             # Checkpoint 8: the availability conversation. Token-gated, and it records
@@ -304,8 +307,10 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
         # PR 3 (AG-0255): the desk closing a lead as lost, one recorded reason and nothing else.
         "/api/admin/leads/{lead_id}/close",
         "/api/admin/leads/{lead_id}/quote",
+        "/api/admin/leads/{lead_id}/verify-legacy-offer",
         # Checkpoint 10: came or did not come, recorded once after the booking.
-        "/api/admin/leads/{lead_id}/visit", "/api/admin/quotes/{quote_id}/accept",
+        "/api/admin/leads/{lead_id}/visit", "/api/admin/leads/{lead_id}/withdrawn-booking/recover",
+        "/api/admin/quotes/{quote_id}/accept",
         # PR 1 (AG-0252): the desk recording a hand-delivered quote link, one event, no token.
         "/api/admin/quotes/{quote_id}/copied", "/api/admin/quotes/{quote_id}/send",
         # Every bare shop's link in one pass (AG-0163). It writes a token onto shops that have none
@@ -317,7 +322,9 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
     # The admin lead routes that write are the ones that record a conversation: ask, the answer,
     # the quote drawn from it, the driver's acceptance, and the booking. All sit behind the token.
     # Reading a lead stays read-only.
-    recording = {"/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
+    recording = {"/api/admin/leads/{lead_id}/verify-legacy-offer",
+                 "/api/admin/leads/{lead_id}/withdrawn-booking/recover",
+                 "/api/admin/leads/{lead_id}/ask", "/api/admin/leads/{lead_id}/assign",
                  "/api/admin/leads/{lead_id}/availability", "/api/admin/leads/{lead_id}/quote",
                  "/api/admin/quotes/{quote_id}/accept", "/api/admin/quotes/{quote_id}/send",
                  # PR 1 (AG-0252): recording that a link was copied by hand, one event only.

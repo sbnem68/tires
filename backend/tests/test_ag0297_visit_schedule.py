@@ -141,9 +141,11 @@ def test_recording_early_is_still_possible_so_a_real_early_arrival_is_never_refu
     # and the driver's trust to satisfy a rule about a clock.
     _, lead = booked(session, datetime.now(timezone.utc) + timedelta(days=2))
 
+    refused = client.post(f"/api/admin/leads/{lead.id}/visit", json={"came": True}, headers=ADMIN)
+    assert refused.status_code == 409
     body = client.post(f"/api/admin/leads/{lead.id}/visit",
-                       json={"came": True, "note": "Driver arrived two days early, fitted on the spot"},
-                       headers=ADMIN)
+                       json={"came": True, "early_override": True,
+                             "note": "Driver arrived two days early, fitted on the spot"}, headers=ADMIN)
 
     assert body.status_code == 200
     assert body.json()["recorded"]["came"] is True

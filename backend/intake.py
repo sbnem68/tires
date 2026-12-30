@@ -423,6 +423,15 @@ def pending_requests_for_shop(session: Session, shop: Shop, limit: int = 20) -> 
     return items
 
 
+def retractable_requests_for_shop(session: Session, shop: Shop, limit: int = 20) -> list[dict]:
+    rows = session.scalars(select(Lead).where(
+        Lead.assigned_shop_id == shop.id, Lead.shop_alert_sent_at.is_not(None),
+        Lead.shop_confirmed_at.is_not(None), Lead.status.notin_(("completed", "lost")),
+    ).order_by(Lead.shop_confirmed_at.desc()).limit(limit)).all()
+    return [{"id": str(lead.id), **shop_reply.public_state(session, lead)}
+            for lead in rows if shop_reply.public_state(session, lead).get("can_retract")]
+
+
 def upcoming_visits_for_shop(session: Session, shop: Shop, limit: int = 20,
                              now: Optional[datetime] = None) -> list[dict]:
     """Booked, released visits coming to this shop's bay, strictly PII-free.
@@ -455,6 +464,8 @@ def upcoming_visits_for_shop(session: Session, shop: Shop, limit: int = 20,
 
     items = []
     for lead in leads:
+        if (lead.shop_confirmation or {}).get("outcome") == "unavailable":
+            continue  # withdrawn bookings are not confirmed upcoming visits
         quote = session.scalar(
             select(Quote)
             .where(Quote.lead_id == lead.id, Quote.shop_id == shop.id, Quote.status == "accepted")
@@ -484,6 +495,7 @@ def upcoming_visits_for_shop(session: Session, shop: Shop, limit: int = 20,
             "lead_reference": str(lead.id)[:8].upper(),
             "arrival_reference": lead.arrival_reference,
             "appointment_at": appt.isoformat() if appt is not None else None,
+            "timezone": getattr(shop_zone, "key", "UTC"),
             "released_at": released.isoformat() if released is not None else None,
             "vehicle": notifications.vehicle_summary(lead) or None,
             "tire_size": (quote.tire_size if quote is not None else lead.tire_size) or "",
@@ -801,6 +813,7 @@ def shop_view(session: Session, shop: Shop) -> dict:
         "week": receipt.week_numbers(session, shop),
         "upcoming_visits": upcoming_visits_for_shop(session, shop, now=now),
         "pending_requests": pending_requests_for_shop(session, shop),
+        "retractable_requests": retractable_requests_for_shop(session, shop),
         "driver_link": driver_url(shop, city),
         "terms": _terms(shop),
         "local_demand": local_demand_for_city(session, city),
@@ -1141,6 +1154,7 @@ def answer_shop_request(session: Session, shop: Shop, request_id, body: dict) ->
             price_all_in_cents=body.get("price_all_in_cents"),
             window=body.get("window"),
             reason_code=body.get("reason_code"),
+            retract_confirmed=body.get("retract_confirmed") is True,
         )
     except shop_reply.ShopReplyError as exc:
         raise IntakeError(exc.message, exc.status_code) from exc

@@ -321,7 +321,7 @@ def test_demo_shop_propagates_is_demo_through_leads_quotes_and_visits(client, se
 
     assert client.post(f"/api/admin/quotes/{quote_id}/accept", headers=ADMIN, json={}).status_code == 200
     assert client.post(f"/api/admin/leads/{plain_lead.id}/booking", headers=ADMIN, json={}).status_code == 200
-    assert client.post(f"/api/admin/leads/{plain_lead.id}/visit", headers=ADMIN, json={"came": True}).status_code == 200
+    assert client.post(f"/api/admin/leads/{plain_lead.id}/visit", headers=ADMIN, json={"came": True, "early_override": True, "note": "Test: driver arrived early"}).status_code == 200
     install = session.scalar(select(Install).where(Install.lead_id == plain_lead.id))
     assert install is not None and install.is_demo is True
 

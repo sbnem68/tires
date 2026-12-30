@@ -302,7 +302,7 @@ def test_payment_email_wired_through_shop_update_and_referrals(client, session):
 
     lead, book_res = _book_lead(client, session, shop, offer, _appt(2))
     assert book_res.status_code == 200
-    assert client.post(f"/api/admin/leads/{lead.id}/visit", headers=ADMIN, json={"came": True}).status_code == 200
+    assert client.post(f"/api/admin/leads/{lead.id}/visit", headers=ADMIN, json={"came": True, "early_override": True, "note": "Test: driver arrived early"}).status_code == 200
 
     refs = client.get("/api/admin/referrals", headers=ADMIN).json()["installs"]
     match = next(r for r in refs if r["shop"]["id"] == str(shop.id))

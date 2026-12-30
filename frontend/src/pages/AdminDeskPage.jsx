@@ -6,6 +6,8 @@ import {
   adminAskMessage,
   adminDesk,
   adminRunNudges,
+  adminResolveDriverFollowup,
+  adminRecoverWithdrawnBooking,
   adminRunReceipts,
   adminSendReceipt,
 } from "@/lib/deskApi";
@@ -35,6 +37,23 @@ const clock = (minutes) => {
 };
 
 const shortTime = (iso) => formatInstant(iso);
+
+// The worker writes short, technical reasons. An operator needs the next action, not the log line.
+const FOLLOWUP_ACTIONS = {
+  "Request changed; contact driver manually.":
+    "The request changed before this could send — call the driver with the current status.",
+  "Driver prefers phone/text or has no email; contact manually.":
+    "This driver asked for a call or text — contact them that way.",
+  "Real email transport is not configured; contact manually.":
+    "Email isn’t set up to send — call the driver.",
+  "Email attempt failed; see server logs.":
+    "The update email didn’t send — call the driver.",
+  "Provider did not accept the update; follow up manually.":
+    "The email service refused the update — call the driver.",
+  "Historical update: verify driver contact manually.":
+    "From before this queue existed — confirm the driver was told.",
+};
+const followupAction = (error) => FOLLOWUP_ACTIONS[error] || (error ? "Contact the driver." : "Waiting for the update to send.");
 
 const input = "t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
 
@@ -96,6 +115,10 @@ export default function AdminDeskPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [rowBusy, setRowBusy] = useState("");
+  const [recovering, setRecovering] = useState("");
+  const [recoverDriver, setRecoverDriver] = useState(false);
+  const [recoverShop, setRecoverShop] = useState(false);
+  const [recoverNote, setRecoverNote] = useState("");
   const [copied, setCopied] = useState("");
   const [receiptResult, setReceiptResult] = useState(null);
   const [nudgePreview, setNudgePreview] = useState(null);
@@ -210,6 +233,47 @@ export default function AdminDeskPage() {
     } finally {
       setRowBusy("");
     }
+  };
+
+  const startRecovery = (leadId) => {
+    setRecovering(leadId);
+    setRecoverDriver(false);
+    setRecoverShop(false);
+    setRecoverNote("");
+  };
+  const cancelRecovery = () => {
+    setRecovering("");
+    setRecoverNote("");
+  };
+
+  const recoverBooking = async (item) => {
+    const note = recoverNote.trim();
+    if (!recoverDriver || !recoverShop || !note) return;
+    setRowBusy(`recover-${item.lead_id}`);
+    try {
+      await adminRecoverWithdrawnBooking(token, item.lead_id, note,
+        { driverContacted: recoverDriver, shopContacted: recoverShop });
+      await load();
+      setNotice("Previous booking reconciled. You can now select another option.");
+      cancelRecovery();
+    } catch (error) { setNotice(msg(error)); }
+    finally { setRowBusy(""); }
+  };
+
+  const resolveFollowup = async (item) => {
+    const note = window.prompt("How and when did you contact the driver? Record the outcome.");
+    if (note === null) return;
+    if (!note.trim()) {
+      setNotice("A note about the driver contact is required before this follow-up can close.");
+      return;
+    }
+    setRowBusy(`followup-${item.id}`);
+    try {
+      await adminResolveDriverFollowup(token, item.id, note.trim());
+      await load();
+      setNotice(`Contact recorded for ${item.reference}.`);
+    } catch (error) { setNotice(msg(error)); }
+    finally { setRowBusy(""); }
   };
 
   const sendShopLink = async (shop) => {
@@ -475,6 +539,31 @@ export default function AdminDeskPage() {
               <Link className="underline" key={item.lead_id} to={`/admin/leads?lead=${item.lead_id}`}>Open {item.reference}</Link>
             ))}
           </div>
+        </section>
+      )}
+
+      {day?.unquoted_confirmations?.length > 0 && (
+        <section className="mt-3 rounded-lg border bg-background p-3 text-sm" data-testid="desk-unquoted-confirmations">
+          <p className="font-semibold">Shop confirmed; the driver still needs a quote</p>
+          <p className="mt-1 text-muted-foreground">Review the confirmed set and fitment before sending a price.</p>
+          {day.unquoted_confirmations.map((item) => (
+            <Link className="mr-3 underline" key={item.lead_id} to={`/admin/leads?lead=${item.lead_id}`}>Open {item.reference}</Link>
+          ))}
+        </section>
+      )}
+
+      {day?.driver_followups?.length > 0 && (
+        <section className="mt-3 rounded-lg border border-destructive/40 bg-background p-3 text-sm" data-testid="desk-driver-followups">
+          <h2 className="font-semibold">Driver updates requiring follow-up</h2>
+          <p className="mt-1 text-muted-foreground">These remain here after reassignment until the provider accepts the update or you record contact.</p>
+          {day.driver_followups.map((item) => (
+            <div key={item.id} className="mt-2 flex flex-wrap items-center gap-3">
+              <Link className="underline" to={`/admin/leads?lead=${item.lead_id}`}>Open {item.reference}</Link>
+              <span title={item.last_error || undefined}>{item.was_booked ? "Previously booked · " : ""}{item.contact_method || "email"} · {followupAction(item.last_error)}</span>
+              <button type="button" className="t4t-btn-secondary" disabled={rowBusy === `followup-${item.id}`}
+                onClick={() => resolveFollowup(item)}>Record driver contact</button>
+            </div>
+          ))}
         </section>
       )}
 
@@ -822,10 +911,45 @@ export default function AdminDeskPage() {
                         <p className="mt-1 text-xs text-muted-foreground">{item.answer_note}</p>
                       ) : null}
                       {item.was_booked && (
-                        <p className="mt-2 font-semibold text-destructive" role="alert">
-                          Previously booked: contact the driver and shop urgently. Check the email trail;
-                          a failed or console message did not reach the driver.
-                        </p>
+                        <div className="mt-2">
+                          <p className="font-semibold text-destructive" role="alert">
+                            Previously booked: contact the driver and shop urgently. Check the email trail;
+                            a failed or console message did not reach the driver.
+                          </p>
+                          {recovering === item.lead_id ? (
+                            <div className="mt-2 rounded-lg border p-3 text-sm" data-testid="desk-recover-panel">
+                              <p className="font-semibold">Reconcile the old appointment before finding another option</p>
+                              <label className="mt-2 flex items-start gap-2">
+                                <input type="checkbox" checked={recoverDriver} data-testid="desk-recover-driver"
+                                  onChange={(event) => setRecoverDriver(event.target.checked)} />
+                                <span>I told the driver this booking cannot proceed.</span>
+                              </label>
+                              <label className="mt-1 flex items-start gap-2">
+                                <input type="checkbox" checked={recoverShop} data-testid="desk-recover-shop"
+                                  onChange={(event) => setRecoverShop(event.target.checked)} />
+                                <span>I told the shop the old appointment is cancelled.</span>
+                              </label>
+                              <textarea className={`${input} mt-2 min-h-[64px] py-2`} value={recoverNote}
+                                onChange={(event) => setRecoverNote(event.target.value)}
+                                placeholder="What did the driver and shop agree?" aria-label="What the driver and shop agreed"
+                                data-testid="desk-recover-note" />
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                <button type="button" className="t4t-btn-primary t4t-focus"
+                                  disabled={rowBusy === `recover-${item.lead_id}` || !recoverDriver || !recoverShop || !recoverNote.trim()}
+                                  onClick={() => recoverBooking(item)} data-testid="desk-recover-confirm">
+                                  Record reconciliation
+                                </button>
+                                <button type="button" className="t4t-btn-secondary t4t-focus"
+                                  onClick={cancelRecovery}>Cancel</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button type="button" className="t4t-btn-secondary mt-2"
+                              disabled={rowBusy === `recover-${item.lead_id}`}
+                              onClick={() => startRecovery(item.lead_id)}
+                              data-testid="desk-recover-start">Reconcile previous booking</button>
+                          )}
+                        </div>
                       )}
                       {item.manual_contact_needed && (
                         <p className="mt-2 text-sm font-semibold" data-testid="desk-gone-contact-driver">

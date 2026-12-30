@@ -201,7 +201,7 @@ def test_a_lead_with_no_email_says_so_and_cannot_resend(client, session):
     lead, shop = make_confirmed_lead(session, email=None)
     quote = make_quote(session, lead, shop)
     email = view(client, quote).json()["email"]
-    assert email == {"on_file": False, "masked_to": "", "emailed": False, "delivery_status": "unknown",
+    assert email == {"on_file": False, "masked_to": "", "emailed": False, "ever_provider_accepted": False, "delivery_status": "unknown",
                      "sent_at": email["sent_at"], "can_resend": False}
     response = resend(client, quote)
     assert response.status_code == 409
