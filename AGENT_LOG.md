@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0302 — journey recovery patch | Perplexity Computer (`/root`), same thread | Landing the attached journey-recovery patch as the fix slice for AG-0301's seven findings: `docs/JOURNEY_RECOVERY_PLAN.md`, the patch's own files, and the log and state documents. No deployment, migration or hosted write | `review/ag0299-relay-and-availability-notes` | 2026-12-30 16:20 | claimed |
 
 ## Entries
 
