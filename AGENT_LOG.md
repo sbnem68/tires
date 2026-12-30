@@ -111,6 +111,8 @@ the board is empty and a new claim claims nothing already held.
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
 
+| Desk truncation honesty (finding #17 counts) | /root (Perplexity Computer) | `backend/relay.py`, `backend/desk.py`, `backend/tests/test_desk_truncation_honesty.py`, `docs/SHOP_EXPERIENCE_STATUS_LOG.md`, `AGENT_LOG.md` | `feat/ag0317-desk-truncation-honesty` | 2026-12-30 22:30 | In progress |
+
 ## Entries
 
 Entries AG-0001 to AG-0281 are archived in `agent_log/`, 11 parts read in order. This file holds the newest entries, AG-0283 onward, because the live end of the log is what a session needs in full. Read the part index of each archive before you claim work, and open any part whose entries touch your scope.
