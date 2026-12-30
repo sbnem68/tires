@@ -450,3 +450,22 @@ test("changing the appointment date refreshes bay load and clears the full-day w
   expect(container.querySelector('[data-testid="admin-quote-capacity"]').textContent).toContain("0 of 4 booked");
   expect(container.querySelector('[data-testid="admin-quote-override-capacity"]')).toBeNull();
 });
+
+test("a queued release message reads as queued, never as NOT SENT", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    lead_status: "booked",
+    current_quote: { ...QUOTE, status: "accepted" },
+    booking_blocked: "This lead is booked.",
+    can_book: false,
+    released_at: "2026-12-10T18:00:00+00:00",
+    arrival_reference: "T4T-ABC234",
+    release_delivery: {
+      driver: { ok: true, status: "queued", to: "dana@example.com" },
+      shop: { ok: true, status: "queued", to: "shop@example.com" },
+    },
+  }));
+  await render();
+  const box = container.querySelector('[data-testid="admin-quote-release-delivery"]');
+  expect(box.textContent).toContain("queued — sending now");
+  expect(box.textContent).not.toContain("NOT SENT");
+});

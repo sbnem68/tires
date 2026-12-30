@@ -184,6 +184,10 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   const effectiveQuoteDelivery = delivery || state?.last_quote_delivery || null;
   const quoteMailFailed = Boolean(effectiveQuoteDelivery && !effectiveQuoteDelivery.ok);
   const releaseDelivery = state?.release_delivery || null;
+  // A queued release message has not failed: the queue owns it and the worker retries it. Only a
+  // message that actually did not leave is an amber warning to the desk.
+  const releaseWaiting = (side) => side?.status === "queued";
+  const releaseProblem = (side) => Boolean(side) && !side.ok && !releaseWaiting(side);
 
   return (
     <section className="mt-5 rounded-xl border p-4" data-testid="admin-quote">
@@ -462,7 +466,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
       {booked && releaseDelivery && (
         <div
           className={`mt-3 rounded-lg border p-3 text-xs ${
-            (!releaseDelivery.driver?.ok || !releaseDelivery.shop?.ok)
+            (releaseProblem(releaseDelivery.driver) || releaseProblem(releaseDelivery.shop))
               ? "border-amber-400 bg-amber-50/80 text-amber-950"
               : "bg-secondary/40 text-muted-foreground"
           }`}
@@ -473,21 +477,25 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
             {releaseDelivery.driver && (
               <li>
                 <strong>Driver directions:</strong>{" "}
-                {releaseDelivery.driver.ok
-                  ? (releaseDelivery.driver.delivered
-                      ? `sent to ${releaseDelivery.driver.to}`
-                      : `recorded only (${releaseDelivery.driver.transport || "console"} — did not leave server)`)
-                  : `NOT SENT (${releaseDelivery.driver.error || releaseDelivery.driver.status}) — relay shop address & Arrival Code ${state?.arrival_reference || ""} directly`}
+                {releaseWaiting(releaseDelivery.driver)
+                  ? "queued — sending now, retried automatically if the provider fails"
+                  : releaseDelivery.driver.ok
+                    ? (releaseDelivery.driver.delivered
+                        ? `sent to ${releaseDelivery.driver.to}`
+                        : `recorded only (${releaseDelivery.driver.transport || "console"} — did not leave server)`)
+                    : `NOT SENT (${releaseDelivery.driver.error || releaseDelivery.driver.status}) — relay shop address & Arrival Code ${state?.arrival_reference || ""} directly`}
               </li>
             )}
             {releaseDelivery.shop && (
               <li>
                 <strong>Shop booking notice:</strong>{" "}
-                {releaseDelivery.shop.ok
-                  ? (releaseDelivery.shop.delivered
-                      ? `sent to ${releaseDelivery.shop.to}`
-                      : `recorded only (${releaseDelivery.shop.transport || "console"} — did not leave server)`)
-                  : `NOT SENT (${releaseDelivery.shop.error || releaseDelivery.shop.status}) — confirm with shop counter directly`}
+                {releaseWaiting(releaseDelivery.shop)
+                  ? "queued — sending now, retried automatically if the provider fails"
+                  : releaseDelivery.shop.ok
+                    ? (releaseDelivery.shop.delivered
+                        ? `sent to ${releaseDelivery.shop.to}`
+                        : `recorded only (${releaseDelivery.shop.transport || "console"} — did not leave server)`)
+                    : `NOT SENT (${releaseDelivery.shop.error || releaseDelivery.shop.status}) — confirm with shop counter directly`}
               </li>
             )}
           </ul>

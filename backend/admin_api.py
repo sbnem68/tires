@@ -32,6 +32,10 @@ import notifications
 import missed_demand as missed_demand_rules
 import pipeline as pipeline_rules
 import desk as desk_rules
+import email_outbox
+import logging
+
+log = logging.getLogger(__name__)
 import email_settings
 import emails as email_rules
 import relay
@@ -815,6 +819,14 @@ async def book_lead(lead_id: UUID, request: Request, session: Session = Depends(
     except quote_rules.QuoteError as exc:
         _quote_error(exc)
     session.commit()
+    # The queue is the guarantee; this is the fast path, so the driver's directions still leave during
+    # the booking rather than on a schedule. A failure here leaves committed rows for the next drain and
+    # must never fail a booking that has already been committed.
+    try:
+        email_outbox.drain(session, limit=4)
+    except Exception:  # noqa: BLE001 - delivery trouble is not booking trouble
+        log.exception("email outbox drain after booking failed")
+        session.rollback()
     return state
 
 
