@@ -272,15 +272,20 @@ def candidates(session: Session, lead: Lead) -> dict:
     return base
 
 
+def _assigned_offer(session: Session, lead: Lead, shop: Shop) -> Optional[ShopOffer]:
+    """The set actually selected by the desk, including an offer since paused."""
+    assigned = session.get(ShopOffer, lead.assigned_offer_id) if lead.assigned_offer_id else None
+    return assigned if assigned is not None and assigned.shop_id == shop.id else None
+
+
 def _lead_offer(session: Session, lead: Lead, shop: Shop) -> Optional[ShopOffer]:
-    """The offer this shop should be asked about: the driver's pick, else its cheapest agreed offer."""
-    if lead.selected_offer_id:
-        selected = session.get(ShopOffer, lead.selected_offer_id)
-        if selected is not None and selected.shop_id == shop.id:
-            return selected
+    """The assigned offer only while its recorded price is still eligible to be asked."""
+    assigned = _assigned_offer(session, lead, shop)
     package = package_for(lead)
-    rows = [o for o in _active_offers(session, lead, package) if o.shop_id == shop.id] if package else []
-    return rows[0] if rows else None
+    if assigned and package and any(o.id == assigned.id for o in _active_offers(session, lead, package)):
+        return assigned
+    # Historical assignments that cannot be reconstructed must be reviewed, never guessed.
+    return None
 
 
 def _event(session: Session, lead: Lead, event_type: str, actor: str = "operator",
@@ -322,11 +327,20 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
         if shop.status not in PARTNER_STATUSES:
             raise RoutingError(f"{shop.name} has not signed yet, so there is nothing to check.", 409)
         if offer_id:
-            chosen_offer = session.get(ShopOffer, uuid.UUID(str(offer_id)))
+            try:
+                offer_uuid = uuid.UUID(str(offer_id))
+            except (ValueError, AttributeError, TypeError):
+                raise RoutingError("That is not an offer id.")
+            chosen_offer = session.get(ShopOffer, offer_uuid)
             if chosen_offer is None or chosen_offer.shop_id != shop.id:
                 raise RoutingError("That offer does not belong to this shop.", 409)
+            if not any(c["offer_id"] == str(offer_uuid) for c in choices):
+                raise RoutingError("That offer is not a candidate for this request.", 409)
         else:
             chosen_offer = _lead_offer(session, lead, shop)
+            if chosen_offer is None:
+                matching = [c for c in choices if c["shop_id"] == str(shop.id)]
+                chosen_offer = session.get(ShopOffer, uuid.UUID(matching[0]["offer_id"])) if matching else None
         if chosen_offer is None or chosen_offer.status != "active":
             raise RoutingError(
                 f"{shop.name} has no agreed offer to check. Import its prices first, or ask it for a "
@@ -350,8 +364,10 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
         reason = "best_match"
 
     previous_shop_id = lead.assigned_shop_id
+    previous_offer_id = lead.assigned_offer_id
     reassigned = previous_shop_id is not None and previous_shop_id != shop.id
-    if reassigned:
+    changed_offer = previous_shop_id is not None and previous_offer_id != chosen_offer.id
+    if reassigned or changed_offer:
         # Moving to another shop invalidates any previous shop's ask/answer/reply token so the old
         # shop loses reply access and the new shop receives a fresh link and clean counter state.
         lead.shop_confirmation = None
@@ -359,6 +375,7 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
         lead.ask_reply_token = None
 
     lead.assigned_shop_id = shop.id
+    lead.assigned_offer_id = chosen_offer.id
     lead.routing_reason = reason
     if lead.status == "new":
         lead.status = "matched"
@@ -511,6 +528,12 @@ def send_alert(session: Session, lead: Lead, actor: str = "operator") -> dict:
             "\"asked by phone\".", 409)
 
     offer = _lead_offer(session, lead, shop)
+    # Only a desk-selected offer that has since lapsed is a reason to stop: asking a shop with no
+    # offer on file is the long-standing "please price this request" path, and blocking it would
+    # leave the operator with no way to ask at all.
+    if lead.assigned_offer_id and offer is None:
+        raise RoutingError("This shop's assigned offer is no longer active. Re-assign an active "
+                           "offer before asking.", 409)
     city = session.get(City, lead.requested_city_id)
     # The token is minted only when the message is actually being sent, so a lead nobody asked about
     # has no link that could answer it. Imported here to keep shop_reply → routing one-way.
@@ -661,43 +684,19 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
 
 
 def notify_unavailable(session: Session, lead: Lead) -> dict:
-    """Send an honest transactional update, or leave an explicit manual-contact task.
+    """Enqueue in the answer transaction. Never send before this transaction commits."""
+    from models import DriverFollowup
 
-    A listing is not a confirmed alternative. The desk must still check another shop. A phone/text
-    preference is not silently converted to email; a failed, skipped or console send is visible.
-    """
-    import emails
-    import notifications
-
-    ref = str(lead.id)[:8].upper()
-    is_booked = lead.status == "booked"
-    subject = f"Update on your tire request {ref}"
-    body = (
-        "The tires you asked about are no longer available. "
-        + ("Please do not travel for the previously offered tires until you hear from us. "
-           if is_booked else "")
-        + "We will review other options and follow up. No alternative price or appointment is confirmed. "
-        + "Reply to this message if you have questions."
-    )
-    address = lead.email if (lead.preferred_contact_method or "email") == "email" else None
-    # A notification failure must never undo the shop's answer or revive an old quote.
-    # The savepoint also lets the outer transaction recover from a database error in send().
-    asked = lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else "unknown"
-    try:
-        with session.begin_nested():
-            result = emails.send(session, "driver_unavailable", to=address, lead_id=lead.id,
-                                 subject=subject, body=body,
-                                 dedupe_key=f"gone-{lead.id}-{lead.assigned_shop_id}-{asked}")
-    except Exception:
-        result = {"ok": False, "status": "error", "transport": None}
-    actually_sent = bool(result.get("ok")) and result.get("transport") in notifications.REAL_TRANSPORTS
-    _event(session, lead, "driver_unavailable_notice", actor="system", payload={
-        "status": result.get("status"), "transport": result.get("transport"),
-        "sent": actually_sent, "manual_contact_needed": not actually_sent,
-        "shop_id": str(lead.assigned_shop_id), "asked_at": asked,
-    })
+    task = DriverFollowup(lead_id=lead.id, shop_id=lead.assigned_shop_id,
+                          was_booked=lead.status == "booked", asked_at=lead.shop_alert_sent_at)
+    session.add(task)
     session.flush()
-    return {"sent": actually_sent, "manual_contact_needed": not actually_sent}
+    _event(session, lead, "driver_unavailable_queued", actor="system", payload={
+        "followup_id": str(task.id), "shop_id": str(lead.assigned_shop_id),
+        "was_booked": task.was_booked,
+    })
+    return {"sent": False, "queued": True, "manual_contact_needed": True,
+            "followup_id": str(task.id)}
 
 
 def booking_blocked_reason(lead: Lead) -> Optional[str]:
@@ -725,6 +724,16 @@ def availability_state(session: Session, lead: Lead) -> dict:
     shop = session.get(Shop, lead.assigned_shop_id) if lead.assigned_shop_id else None
     city = session.get(City, lead.requested_city_id)
     blocked = booking_blocked_reason(lead)
+    # Historical repairs must be able to name the set a shop actually answered, even when that offer
+    # has since been paused or expired: a dead dropdown is how a verified answer stays unrecorded.
+    legacy_offers = []
+    if shop is not None:
+        size = offer_rules.normalize_size(lead.tire_size or "")
+        rows = session.scalars(
+            select(ShopOffer).where(ShopOffer.shop_id == shop.id)
+            .order_by(ShopOffer.created_at.desc()).limit(25)
+        ).all()
+        legacy_offers = [_candidate(offer, lead, size) for offer in rows]
     return {
         "lead_id": str(lead.id),
         "lead_status": lead.status,
@@ -733,6 +742,7 @@ def availability_state(session: Session, lead: Lead) -> dict:
             "id": str(shop.id), "name": shop.name, "status": shop.status,
             "has_email": bool(shop.email),
         },
+        "assigned_offer_id": str(lead.assigned_offer_id) if lead.assigned_offer_id else None,
         "routing_reason": lead.routing_reason,
         "routing_reason_label": ROUTING_REASONS.get(lead.routing_reason or "", None),
         "asked_at": lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else None,
@@ -741,5 +751,6 @@ def availability_state(session: Session, lead: Lead) -> dict:
         "booking_blocked": blocked,
         "can_book": blocked is None,
         "candidates": candidates(session, lead),
+        "legacy_offers": legacy_offers,
         "events": serialize_events(session, lead),
     }

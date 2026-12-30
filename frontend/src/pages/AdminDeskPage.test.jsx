@@ -17,9 +17,12 @@ jest.mock("@/lib/deskApi", () => ({
   adminAskMessage: jest.fn(),
   adminRunReceipts: jest.fn(),
   adminSendReceipt: jest.fn(),
+  adminRecoverWithdrawnBooking: jest.fn(),
+  adminResolveDriverFollowup: jest.fn(),
 }));
 
-const { adminAskMessage, adminDesk, adminMetrics, adminRunReceipts, adminSendReceipt } = require("@/lib/deskApi");
+const { adminAskMessage, adminDesk, adminMetrics, adminRunReceipts, adminSendReceipt,
+  adminRecoverWithdrawnBooking } = require("@/lib/deskApi");
 
 const DAY = {
   city: "Hamilton",
@@ -308,4 +311,34 @@ test("shows saved requests needing email attention with a direct follow-up link"
   expect(warning.textContent).toContain("1 saved request needs email attention");
   expect(warning.textContent).toContain("Check the email log and retry worker");
   expect(warning.querySelector('a[href="/admin/leads?lead=lead-retry"]')).not.toBeNull();
+});
+
+test("a withdrawn booking is reconciled inline, and the confirmation stays disabled until both contacts are recorded", async () => {
+  adminDesk.mockResolvedValue({ ...DAY, gone: [{ ...DAY.gone[0], was_booked: true }],
+    driver_followups: [{ id: "fu-1", lead_id: "lead-gone", reference: "T4T-4880", contact_method: "email",
+      was_booked: true, attempts: 2, last_error: "Email attempt failed; see server logs." }] });
+  await render();
+  await open();
+
+  // The worker's technical string is translated into the operator's next action.
+  const followups = container.querySelector('[data-testid="desk-driver-followups"]');
+  expect(followups.textContent).toContain("The update email didn’t send — call the driver.");
+
+  const start = container.querySelector('[data-testid="desk-recover-start"]');
+  expect(start).not.toBeNull();
+  await act(async () => { start.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+
+  const confirm = container.querySelector('[data-testid="desk-recover-confirm"]');
+  expect(container.querySelector('[data-testid="desk-recover-panel"]')).not.toBeNull();
+  expect(confirm.disabled).toBe(true);
+  await act(async () => { container.querySelector('[data-testid="desk-recover-driver"]').click(); });
+  expect(confirm.disabled).toBe(true);
+  await act(async () => { container.querySelector('[data-testid="desk-recover-shop"]').click(); });
+  expect(confirm.disabled).toBe(true); // the note is still empty
+
+  const cancel = [...container.querySelectorAll('[data-testid="desk-recover-panel"] button')]
+    .find((b) => /cancel/i.test(b.textContent));
+  await act(async () => { cancel.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  expect(container.querySelector('[data-testid="desk-recover-panel"]')).toBeNull();
+  expect(adminRecoverWithdrawnBooking).not.toHaveBeenCalled();
 });

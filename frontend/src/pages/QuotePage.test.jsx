@@ -354,7 +354,7 @@ test("says we emailed the quote, with the address masked", async () => {
   axios.get.mockResolvedValueOnce({ data: quote({ email: emailed() }) });
   await render();
   const line = container.querySelector('[data-testid="quote-email-line"]');
-  expect(line.textContent).toContain("We emailed this quote to d•••@example.com");
+  expect(line.textContent).toContain("We sent this quote to d•••@example.com");
   expect(text()).not.toContain("dana@example.com");
   expect(container.querySelector('[data-testid="quote-resend"]').textContent)
     .toBe("Email it to me again");
@@ -397,7 +397,7 @@ test("a resend that still does not leave says so instead of pretending", async (
   await act(async () => { await Promise.resolve(); });
 
   const note = container.querySelector('[data-testid="quote-resend-note"]').textContent;
-  expect(note).toContain("still hasn’t gone out");
+  expect(note).toContain("latest send did not go out");
   expect(note).toContain("This page is your copy");
 });
 

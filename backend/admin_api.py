@@ -585,6 +585,32 @@ async def assign_lead(lead_id: UUID, request: Request, session: Session = Depend
     return result
 
 
+@router.post("/leads/{lead_id}/verify-legacy-offer")
+async def verify_legacy_offer(lead_id: UUID, request: Request, session: Session = Depends(get_session),
+                              who: adminauth.Who = Depends(require_admin)):
+    """Repair only a missing historical assignment after an operator verifies the original set."""
+    lead = _lead_or_404(session, lead_id, for_update=True)
+    body = await _body(request)
+    if lead.assigned_offer_id is not None or not lead.assigned_shop_id or not lead.shop_confirmed_at:
+        raise HTTPException(status_code=409, detail="This lead does not need a legacy offer repair.")
+    if body.get("verified") is not True:
+        raise HTTPException(status_code=422, detail="Confirm you verified the set the shop actually answered.")
+    try:
+        offer_id = UUID(str(body.get("offer_id") or ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Choose an offer.") from exc
+    from models import ShopOffer
+    offer = session.get(ShopOffer, offer_id)
+    if offer is None or offer.shop_id != lead.assigned_shop_id:
+        raise HTTPException(status_code=409, detail="That offer does not belong to the assigned shop.")
+    lead.assigned_offer_id = offer.id
+    routing._event(session, lead, "legacy_offer_verified", actor=who.name,
+                   notes="Operator verified the originally confirmed offer; no quote was sent.",
+                   payload={"offer_id": str(offer.id), "shop_id": str(lead.assigned_shop_id)})
+    session.commit()
+    return {"verified": True, "offer_id": str(offer.id)}
+
+
 @router.post("/leads/{lead_id}/ask")
 async def ask_shop(lead_id: UUID, request: Request, session: Session = Depends(get_session),
                    who: adminauth.Who = Depends(require_admin)):
@@ -1575,6 +1601,49 @@ def send_desk_digest(dry_run: bool = False, session: Session = Depends(get_sessi
     if not result.get("sent") and not dry_run and not result.get("deduped"):
         raise HTTPException(status_code=502,
                             detail="The digest did not send. Check the email transport settings.")
+    session.commit()
+    return result
+
+
+@router.post("/leads/{lead_id}/withdrawn-booking/recover")
+async def recover_withdrawn_booking(lead_id: UUID, request: Request,
+                                    session: Session = Depends(get_session),
+                                    who: adminauth.Who = Depends(require_admin)):
+    lead = _lead_or_404(session, lead_id, for_update=True)
+    body = await _body(request)
+    if lead.status != "booked" or (lead.shop_confirmation or {}).get("outcome") != "unavailable":
+        raise HTTPException(status_code=409, detail="Only a withdrawn booking can be recovered here.")
+    if body.get("driver_contacted") is not True or body.get("shop_contacted") is not True:
+        raise HTTPException(status_code=409, detail="Contact both the driver and shop before recovery.")
+    note = str(body.get("note") or "").strip()[:500]
+    if not note:
+        raise HTTPException(status_code=422, detail="Record what the driver and shop agreed.")
+    if lead.checkin_sent_at is not None or lead.checkin_response is not None:
+        raise HTTPException(status_code=409, detail="A check-in already exists; reconcile this visit manually.")
+    routing._event(session, lead, "withdrawn_booking_recovered", actor=who.name, notes=note, payload={
+        "old_shop_id": str(lead.assigned_shop_id), "old_arrival_reference": lead.arrival_reference,
+        "old_released_at": lead.released_at.isoformat() if lead.released_at else None,
+        "withdrawn_quote_id": (lead.shop_confirmation or {}).get("withdrawn_quote_id"),
+        "driver_contacted": True, "shop_contacted": True,
+    })
+    lead.status = "matched"
+    lead.released_at = None
+    lead.arrival_reference = None
+    lead.checkin_token = None
+    session.commit()
+    return {"recovered": True, "message": "Previous booking reconciled. Select and confirm another offer."}
+
+
+@router.post("/driver-followups/{followup_id}/resolve")
+async def resolve_driver_followup(followup_id: UUID, request: Request,
+                                  session: Session = Depends(get_session),
+                                  who: adminauth.Who = Depends(require_admin)):
+    import driver_followups
+    body = await _body(request)
+    try:
+        result = driver_followups.resolve_manual(session, followup_id, who.name, body.get("note"))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     session.commit()
     return result
 

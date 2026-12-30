@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session, joinedload
 
 import intake
 import routing
-from models import City, Install, Lead, LeadEvent, Quote, Shop, ShopOffer
+from models import City, DriverFollowup, Install, Lead, LeadEvent, Quote, Shop, ShopOffer
 
 # A shop that has not answered in this long is worth a second nudge. Short enough that the driver is
 # still deciding, long enough not to nag a counter that is serving somebody.
@@ -332,15 +332,9 @@ def _gone(session: Session, city: Optional[City], now: datetime,
     out = []
     for lead in leads:
         shop = shops.get(lead.assigned_shop_id)
-        notices = session.scalars(
-            select(LeadEvent).where(LeadEvent.lead_id == lead.id,
-                                    LeadEvent.event_type == "driver_unavailable_notice")
-            .order_by(LeadEvent.created_at.desc(), LeadEvent.id.desc())
-        ).all()
-        asked = lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else "unknown"
-        notice = next((event for event in notices
-                       if (event.payload or {}).get("shop_id") == str(lead.assigned_shop_id)
-                       and (event.payload or {}).get("asked_at") == asked), None)
+        notice = session.scalar(select(DriverFollowup).where(
+            DriverFollowup.lead_id == lead.id, DriverFollowup.shop_id == lead.assigned_shop_id
+        ).order_by(DriverFollowup.created_at.desc(), DriverFollowup.id.desc()).limit(1))
         pool = routing.candidates(session, lead)
         said_no = str(lead.assigned_shop_id)
         # The shop that just said no is not an alternative. Exact matches first, then near misses,
@@ -362,7 +356,7 @@ def _gone(session: Session, city: Optional[City], now: datetime,
             "alternatives": ranked,
             "exact": exact,
             "was_booked": lead.status == "booked",
-            "manual_contact_needed": not bool(notice and (notice.payload or {}).get("sent")),
+            "manual_contact_needed": not bool(notice and notice.resolved_at is not None),
             "why_now": ("the shop said gone - offer the closest thing we can actually confirm"
                         if ranked else
                         "the shop said gone and nothing else is priced: this is a shop call"),

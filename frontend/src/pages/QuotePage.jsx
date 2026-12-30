@@ -146,7 +146,9 @@ function EmailLine({ email, sending, note, problem, onResend, zone }) {
         <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span>
           {email.emailed
-            ? endSentence(`We emailed this quote to ${email.masked_to}${sent ? ` ${sent}` : ""}`)
+            ? endSentence(`We sent this quote to ${email.masked_to}${sent ? ` ${sent}` : ""}`)
+            : email.ever_provider_accepted
+              ? `The latest send didn’t go out, but an earlier copy went to ${email.masked_to}. This page is always your copy.`
             : email.delivery_status === "unknown"
               ? `We can’t verify whether this quote was emailed to ${email.masked_to}. This page is your copy.`
             : `We couldn’t email this quote to ${email.masked_to} yet, so this page is your copy.`}
@@ -252,7 +254,7 @@ export default function QuotePage() {
         setQuote((previous) => (previous ? { ...previous, email: data.email } : previous));
         setResendNote(data?.email?.emailed
           ? `Sent again to ${data.email.masked_to}.`
-          : "It still hasn’t gone out. This page is your copy — try again in a few minutes.");
+          : "The latest send did not go out. This page is your copy — try again in a few minutes.");
       })
       .catch((error) => setResendProblem(quoteProblem(error)))
       .finally(() => setResending(false));
@@ -293,9 +295,12 @@ export default function QuotePage() {
 
         {!loading && quote?.status === "superseded" && (
           <div className="rounded-2xl border bg-card p-6" data-testid="quote-superseded">
-            <h1 className="font-heading text-2xl font-bold">This quote is no longer current</h1>
-            <p className="mt-2 text-sm">Please do not travel based on this quote. Contact the desk for an update.</p>
-            <Link className="mt-4 inline-block underline" to="/contact">Contact the desk</Link>
+            <h1 className="font-heading text-2xl font-bold">This price is no longer current</h1>
+            <p className="mt-2 text-sm">
+              Please don’t travel based on this quote. Your request is still open — reply to our message
+              and we’ll send you the latest price a shop has confirmed.
+            </p>
+            <Link className="mt-4 inline-block underline" to="/contact">Questions? Contact the desk</Link>
           </div>
         )}
 

@@ -138,7 +138,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
     setConfirmingVisit("");
     const note = visitNote.trim();
     return run(async () => {
-      await adminRecordVisit(token, leadId, { came, note });
+      await adminRecordVisit(token, leadId, { came, note, ...(visit?.appointment_in_future ? { early_override: true } : {}) });
       setVisitNote("");
     });
   };
@@ -514,7 +514,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
                 className={input}
                 value={visitNote}
                 onChange={(e) => setVisitNote(e.target.value)}
-                placeholder="Optional: what happened"
+                placeholder={visit.appointment_in_future ? "Required: explain the early record" : "Optional: what happened"}
                 data-testid="admin-visit-note"
               />
               {confirmingVisit ? (
@@ -529,7 +529,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
                       type="button"
                       className="t4t-btn-primary t4t-focus"
                       onClick={() => recordVisit(confirmingVisit === "came")}
-                      disabled={busy}
+                      disabled={busy || !visitNote.trim()}
                       data-testid="admin-visit-confirm-yes"
                     >
                       {confirmingVisit === "came" ? "Yes, record the install" : "Yes, mark no-show"}

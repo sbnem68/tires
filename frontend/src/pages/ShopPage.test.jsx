@@ -686,3 +686,39 @@ test("shows today's bay load pill and allow-listed angle badges inside the drive
   const badges = [...container.querySelectorAll('[data-testid="shop-offer-preview-angle-o1"]')].map((el) => el.textContent);
   expect(badges).toEqual(["Tread depth"]);
 });
+
+test("a sold set can be withdrawn from the shop page and the shop is told the desk was alerted", async () => {
+  axios.get.mockResolvedValueOnce({
+    data: view({
+      retractable_requests: [
+        {
+          id: "req-2",
+          reference: "REQ67890",
+          driver_notified: true,
+          request: { tire_size: "225/65R17" },
+          offer: { label: "Set of 4 · Michelin" },
+        },
+      ],
+    }),
+  });
+  await render();
+
+  expect(text()).toContain("No longer available? Tell us right away");
+  const card = container.querySelector('[data-testid="shop-retract-req-2"]');
+  expect(card.textContent).toContain("A driver already has this price — tell us right away.");
+
+  const gone = [...card.querySelectorAll("button")].find((b) => /this set is gone/i.test(b.textContent));
+  await act(async () => { gone.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+
+  axios.post.mockResolvedValueOnce({ data: {} });
+  axios.get.mockResolvedValueOnce({ data: view({ retractable_requests: [] }) });
+  const withdraw = [...card.querySelectorAll("button")].find((b) => /yes, withdraw confirmation/i.test(b.textContent));
+  await act(async () => { withdraw.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await act(async () => { await Promise.resolve(); });
+
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/requests/req-2/answer`, {
+    outcome: "unavailable", retract_confirmed: true,
+  });
+  expect(container.querySelector('[data-testid="shop-notice"]').textContent)
+    .toContain("Withdrawal recorded. The desk has been alerted and will contact the driver.");
+});

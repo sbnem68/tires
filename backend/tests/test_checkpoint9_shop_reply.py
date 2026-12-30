@@ -406,10 +406,10 @@ def test_withdrawal_requires_explicit_confirmation_and_invalidates_quote(client,
         quotes.accept_from_link(session, quote.public_token)
     # A repeated tap does not send a second update.
     assert client.post(url, json={"outcome": "unavailable", "retract_confirmed": True}).status_code == 200
-    events = session.scalars(select(LeadEvent).where(
-        LeadEvent.lead_id == lead.id, LeadEvent.event_type == "driver_unavailable_notice")).all()
-    assert len(events) == 1
-    assert events[0].payload["manual_contact_needed"] is True  # console is not a delivered message
+    from models import DriverFollowup
+    tasks = session.scalars(select(DriverFollowup).where(DriverFollowup.lead_id == lead.id)).all()
+    assert len(tasks) == 1
+    assert tasks[0].resolved_at is None  # the worker has not accepted a real message
 
 
 def test_failed_driver_notification_does_not_erase_shop_answer(client, session, monkeypatch):
@@ -424,9 +424,14 @@ def test_failed_driver_notification_does_not_erase_shop_answer(client, session, 
     assert response.status_code == 200, response.text
     session.refresh(lead)
     assert lead.shop_confirmation["outcome"] == "unavailable"
-    event = session.scalars(select(LeadEvent).where(
-        LeadEvent.lead_id == lead.id, LeadEvent.event_type == "driver_unavailable_notice")).one()
-    assert event.payload["status"] == "error"
+    from models import DriverFollowup
+    import driver_followups
+    task = session.scalars(select(DriverFollowup).where(DriverFollowup.lead_id == lead.id)).one()
+    monkeypatch.setattr(notifications, "transport_name", lambda: "smtp")
+    driver_followups.process_one(session, task.id)
+    session.refresh(task)
+    assert task.resolved_at is None
+    assert task.attempts == 1
     rows = relay._gone(session, city(session), datetime.now(timezone.utc))
     row = next(item for item in rows if item["lead_id"] == str(lead.id))
     assert row["manual_contact_needed"] is True

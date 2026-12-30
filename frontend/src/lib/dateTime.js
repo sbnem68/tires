@@ -8,6 +8,14 @@ const asDate = (value) => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
+export function formatCalendarDate(value) {
+  if (!value) return "—";
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(dateOnly ? `${value}T12:00:00Z` : value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric", ...(dateOnly ? { timeZone: "UTC" } : {}) });
+}
+
 export function formatInstant(value, timeZone) {
   const date = asDate(value);
   if (!date) return value || "";

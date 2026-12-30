@@ -228,10 +228,10 @@ def test_a_gone_answer_draws_no_quote(client, session):
     response = answer_as_shop(client, lead, outcome="unavailable", price=None)
     assert response.status_code == 200, response.text
     assert quote_rows(session, lead) == []
-    messages = driver_emails(lead, before)
-    assert len(messages) == 1
-    assert "no longer available" in messages[0]["body"]
-    assert "No alternative price or appointment is confirmed" in messages[0]["body"]
+    from models import DriverFollowup
+    assert driver_emails(lead, before) == []  # not sent before the transaction commits
+    task = session.scalar(select(DriverFollowup).where(DriverFollowup.lead_id == lead.id))
+    assert task and task.resolved_at is None
     assert response.json()["driver_notified"] is False
 
 

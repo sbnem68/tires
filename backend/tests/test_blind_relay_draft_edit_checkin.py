@@ -178,6 +178,7 @@ def test_double_blind_relay_hides_shop_until_booking_release_while_keeping_admin
     assert "Verified Partner · Hamilton (L8E)" in notifications.OUTBOX[-1]["body"]
 
     # After release, real shop name, street address, phone, and arrival_reference unlock.
+    quote.status = "accepted"  # release follows acceptance
     lead.released_at = now
     lead.arrival_reference = "T4T-7742"
     session.flush()

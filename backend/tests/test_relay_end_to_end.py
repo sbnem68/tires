@@ -238,7 +238,7 @@ def test_the_whole_relay_from_the_drivers_ask_to_the_shops_referral(client, sess
     assert booked.json()["arrival_reference"] in release_mail[-1]["body"]
 
     # 11. The driver came. That is the only moment a referral is owed.
-    visit = client.post(f"/api/admin/leads/{lead_id}/visit", json={"came": True}, headers=ADMIN)
+    visit = client.post(f"/api/admin/leads/{lead_id}/visit", json={"came": True, "early_override": True, "note": "Test: driver arrived early"}, headers=ADMIN)
     assert visit.status_code == 200, visit.text
     assert lead.status == "completed"
     install = session.query(Install).filter_by(lead_id=lead.id).one()
