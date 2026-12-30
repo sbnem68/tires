@@ -19,13 +19,39 @@ Everything below is either observed in a tool result or read from the code at
 
 ## 1. What could and could not be tested in real time
 
-**The staging app does not exist.** `https://t4.up.railway.app/api/health` answers
-`{"status":"error","code":404,"message":"Application not found"}`, which is Railway's
-"no service here" page, not the app's own 404. `https://tires4today.ca/api/health`
-answers 200. So there is no hosted non-production environment to run a relay test in,
-and the production site carries real drivers and real partner shops. Putting a test
-lead through production would create a real request for a real shop's counter, which
-is not a thing to do to prove a point.
+**The host this session first reached for is retired, and the live app is the staging
+environment.** `t4.up.railway.app` answers Railway's "Application not found" because that
+host was deleted on 2026-12-19, as `.github/workflows/uptime.yml` records. Both
+`tires4today.ca` and `tires4today.com` answer `/api/health` with 200, and what they report
+changes the picture this document was first written on:
+
+```
+{"status":"ok","database":"connected","migration_revision":"0027",
+ "environment":"staging","email":{"transport":"resend","configured":true,"delivers":true}}
+```
+
+That is one staging deployment on schema `0027`, and its mail goes out through Resend with
+delivery configured and reported as delivering. So the relay is not untestable here for
+want of a mail transport, and this document's first draft was wrong to conclude that no
+staging environment existed: it existed all along under the domain name, and only the old
+Railway pointer was dead.
+
+**Two things still stop a full relay run from this session.** The first is the inboxes:
+there is no mail connector here and no credentials for `tech@tires4today.com`,
+`sam@tires4today.com`, `sbtheg01@gmail.com` or `sbtheg17@gmail.com`, so nothing can be
+read back from any of them. The second is the desk: a driver request creates the lead and
+its confirmation, but the shop is only asked when an operator acts — `relay.py` is explicit
+that "the queue proposes, the operator acts" — and the desk and shop routes need an
+authenticated session this session does not have. So the driver half could be exercised and
+the shop half could not, and the emails that matter most on the shop side are the half
+behind that door.
+
+**The stale pointer is itself a finding.** `monday-receipts.yml` and `shop-nudges.yml`
+still offer `https://t4.up.railway.app` as the example value for `ADMIN_BASE_URL`, and
+`ROADMAP.md` still describes that host as live in three places. An operator who follows
+either example sets a scheduler secret pointing at a deleted host, and the Monday receipts
+and shop nudges then fail against nothing while the workflow reports an error nobody is
+watching. Any runbook that still names `t4` sends a human to a dead end.
 
 **The inboxes cannot be read from here.** This session has GitHub access through
 `gh`/`git` and a browser; it has no mail connector and no credentials for
@@ -45,10 +71,11 @@ verbatim below in section 2. That is the closest honest substitute for an inbox
 screenshot, and it is labelled as generated, not received.
 
 **What this means for the shop-side gauge.** The "no shop-facing email is proven to
-arrive" blocker recorded in `docs/LAUNCH_AUDIT_RESPONSE.md` section 6 is not merely
-unproven — it is now also untestable in the current environment, because the only
-environment that could prove it (staging) is not deployed. That is a stronger and more
-actionable statement than "unproven".
+arrive" blocker recorded in `docs/LAUNCH_AUDIT_RESPONSE.md` section 6 is now narrower and
+more useful than "unproven": the environment reports Resend configured and delivering, so
+the transport is no longer the suspect. What remains unproven is that a specific message
+reaches a specific inbox and is legible there, which only a send plus a look at the inbox
+can settle — and that needs the desk session and the mailboxes, not code.
 
 ---
 
@@ -294,12 +321,17 @@ In priority order, with the reasoning:
 
 ## 6. What is still blocked, honestly
 
-- No inbox screenshot exists in this document because no mailbox is reachable and
-  staging is not deployed. The email text above is generated from the code; that is
-  stated where it appears rather than implied to be received mail.
-- Nothing about delivery was tested. Whether a shop receives anything at all is still
-  the largest open question on the shop side, and it now needs a deployed staging
-  environment or a real send to answer.
+- No inbox screenshot exists in this document because no mailbox is reachable from
+  here. The email text above is generated from the code; that is stated where it appears
+  rather than implied to be received mail.
+- No send was made. The environment reports Resend configured and delivering, so the
+  transport is no longer the open question; whether a given message arrives and reads well
+  in the shop's inbox needs a real send and a look at that inbox, which needs the desk
+  session and the mailboxes.
+- The relay was not advanced past the driver's request, because asking a shop is an
+  operator action and the desk needs an authenticated session this session does not have.
+  With that session, the run is: submit one request as `tech@tires4today.com`, assign the
+  Hamilton demo shop from the desk, and read the result in `sbtheg01@gmail.com`.
 - The three demo shop records named in the request (`sbtheg01@gmail.com`,
   `sbtheg17@gmail.com`, and the north/south demo pair) were not exercised, because
   doing so requires either the staging database or a production write. That test is
