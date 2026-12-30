@@ -1279,6 +1279,12 @@ function DetailsCard({ token, profile, onSaved }) {
   );
 }
 
+const newSubmissionKey = () =>
+  globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : `sub-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+
 /**
  * Marketplace-style Photo-First Offer Composer.
  * Designed for a busy counter phone: photos at the top (like Kijiji / FB Marketplace),
@@ -1300,6 +1306,11 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
   });
   const [tierManual, setTierManual] = useState(false);
   const [photos, setPhotos] = useState([]);
+  // One key per submission: a save retried after a lost response returns the price already saved.
+  const submissionKey = useRef(newSubmissionKey());
+  // A saved price with photos still to attach. Kept separately from `problem`, because the price
+  // itself succeeded and only the pictures did not.
+  const [pendingPhotos, setPendingPhotos] = useState([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [added, setAdded] = useState("");
@@ -1363,6 +1374,22 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
 
   const noteChips = QUICK_NOTE_CHIPS[form.condition === "used" ? "used" : "new"] || QUICK_NOTE_CHIPS.new;
 
+  const retryPhoto = async (entry) => {
+    setPendingPhotos((current) =>
+      current.map((item) => (item.id === entry.id ? { ...item, busy: true, error: "" } : item))
+    );
+    try {
+      await uploadShopOfferPhoto(token, entry.offerId, entry.file, entry.caption);
+      setPendingPhotos((current) => current.filter((item) => item.id !== entry.id));
+    } catch (error) {
+      setPendingPhotos((current) =>
+        current.map((item) =>
+          item.id === entry.id ? { ...item, busy: false, error: shopProblem(error) } : item
+        )
+      );
+    }
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     if (!form.condition) {
@@ -1378,28 +1405,41 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
         ...form,
         tire_size: formattedSize,
         brand_tier: tierManual ? form.brand_tier : inferBrandTier(form.brand),
+        submission_key: submissionKey.current,
       };
       const result = await addOffer(token, payload);
+      // The price exists now, so the next distinct submission gets its own key even if photos fail.
+      submissionKey.current = newSubmissionKey();
       let uploaded = 0;
-      let failedPhotos = 0;
+      const failed = [];
       const offerId = result?.offer?.id;
       if (offerId && photos.length > 0) {
-        for (const entry of normalizePhotoEntries(photos)) {
+        for (const [index, entry] of normalizePhotoEntries(photos).entries()) {
           try {
             await uploadShopOfferPhoto(token, offerId, entry.file, entry.caption);
             uploaded += 1;
-          } catch {
-            // Keep going so one unreadable photo never blocks the saved offer.
-            failedPhotos += 1;
+          } catch (error) {
+            // Keep going so one unreadable photo never blocks the saved offer, and keep the file so
+            // the shop can retry it without re-entering the price.
+            failed.push({
+              id: `${Date.now()}-${index}`,
+              offerId,
+              file: entry.file,
+              caption: entry.caption,
+              error: shopProblem(error),
+              busy: false,
+            });
           }
         }
         setPhotos([]);
       }
+      if (failed.length > 0) setPendingPhotos((current) => [...current, ...failed]);
+      const failedPhotos = failed.length;
       const parts = [result.message || "Added. We’ll check it and put it on the site."];
       if (uploaded > 0) parts.push(`${uploaded} ${uploaded === 1 ? "photo" : "photos"} attached.`);
       if (failedPhotos > 0) {
         parts.push(
-          `${failedPhotos} ${failedPhotos === 1 ? "photo" : "photos"} could not be attached — you can retry from the offer card.`
+          `Price saved. ${failedPhotos} ${failedPhotos === 1 ? "photo is" : "photos are"} still pending — retry ${failedPhotos === 1 ? "it" : "them"} below.`
         );
       }
       if (result.matching_drivers > 0) {
@@ -1726,6 +1766,35 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
         <p className="mt-3 text-sm font-medium text-red-600" role="alert" data-testid="shop-add-problem">{problem}</p>
       )}
       {added && <p className="mt-3 text-sm font-medium text-[hsl(var(--t4t-cta))]" data-testid="shop-add-added">{added}</p>}
+      {pendingPhotos.length > 0 && (
+        <div className="mt-3 rounded-xl border border-amber-400/60 bg-amber-50/70 p-3" data-testid="shop-photo-pending">
+          <p className="text-xs font-semibold text-foreground">
+            Your price is saved. These photos are still pending — retry each one here.
+          </p>
+          <ul className="mt-2 space-y-2">
+            {pendingPhotos.map((entry, index) => (
+              <li key={entry.id} className="flex flex-wrap items-center gap-2 text-xs" data-testid={`shop-photo-pending-${index}`}>
+                <span className="min-w-0 flex-1 truncate font-medium">{entry.file?.name || "Photo"}</span>
+                <button
+                  type="button"
+                  onClick={() => retryPhoto(entry)}
+                  disabled={entry.busy}
+                  className="t4t-focus inline-flex min-h-9 items-center gap-1 rounded-lg border bg-card px-2.5 font-semibold disabled:opacity-60"
+                  data-testid={`shop-photo-retry-${index}`}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {entry.busy ? "Retrying…" : "Retry"}
+                </button>
+                {entry.error && (
+                  <span className="w-full text-[11px] text-red-600" role="alert" data-testid={`shop-photo-pending-error-${index}`}>
+                    {entry.error}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <button type="submit" disabled={busy} className="t4t-btn-primary t4t-focus min-h-12 px-5 text-sm font-semibold disabled:opacity-60" data-testid="shop-add-submit">
@@ -1749,14 +1818,14 @@ export default function ShopPage() {
   const [addPrefill, setAddPrefill] = useState(null);
   const addSectionRef = useRef(null);
 
-  const load = useCallback(() => {
+  const load = useCallback((quiet = false) => {
     let live = true;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setProblem("");
     getShop(token)
       .then((data) => { if (live) setView(data); })
       .catch((error) => { if (live) setProblem(shopProblem(error)); })
-      .finally(() => { if (live) setLoading(false); });
+      .finally(() => { if (live && !quiet) setLoading(false); });
     return () => { live = false; };
   }, [token]);
 
@@ -2220,7 +2289,7 @@ export default function ShopPage() {
                 terms={view.terms}
                 localDemand={view.local_demand}
                 prefill={addPrefill}
-                onAdded={load}
+                onAdded={() => load(true)}
               />
             </section>
 

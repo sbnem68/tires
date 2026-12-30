@@ -152,14 +152,16 @@ def test_an_offer_holds_at_most_eleven_pictures(session):
     assert "maximum" in exc.value.message
 
 
-def test_the_same_picture_cannot_be_added_twice(session):
+def test_sending_the_same_picture_again_returns_the_picture_already_there(session):
+    # A retried upload after a dropped connection must not fail and must not make a second copy:
+    # the shop is told the picture is already attached so it can stop retrying.
     offer = make_offer(session, make_shop(session))
     raw = photo_bytes(color=(10, 200, 10))
-    photo_rules.add(session, offer, raw)
-    with pytest.raises(photo_rules.PhotoError) as exc:
-        photo_rules.add(session, offer, raw)
-    assert exc.value.status_code == 409
-    assert "already" in exc.value.message
+    first = photo_rules.add(session, offer, raw)
+    again = photo_rules.add(session, offer, raw)
+    assert again["already_attached"] is True
+    assert again["photo"]["id"] == first["photo"]["id"]
+    assert photo_rules.coverage(session, offer)["count"] == 1
 
 
 def test_fewer_than_three_is_allowed_but_reported_as_needing_more(session):
