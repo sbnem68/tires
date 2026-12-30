@@ -1,6 +1,6 @@
 # Shop experience: status log for the next agent
 
-Last updated: 2026-12-30. Base commit `1dfdb2b` (merge of PR #165); the three findings below were closed after `6f6fae3`. This file records what is implemented, what was deliberately left open, and which decisions a reviewer has already made, so the next change does not reopen settled ground or mistake a partial fix for a complete one.
+Last updated: 2026-12-30. Base commit `0f7b62f` (merge of PR #166); the findings below were closed after `6f6fae3`. This file records what is implemented, what was deliberately left open, and which decisions a reviewer has already made, so the next change does not reopen settled ground or mistake a partial fix for a complete one.
 
 Read alongside `docs/SHOP_EXPERIENCE_REVIEW_PATCH.md`, which carries the safeguards review's acceptance criteria for the open items. This log supersedes that document's status table where the two disagree, because this log reflects the merged state of both audit responses.
 
@@ -38,7 +38,9 @@ Partial: 1 sold stock, 2 zero/unknown capacity, 3 DST and last-slot racing, 4 pr
 
 Resolved after the merge: 14 expired rack slot, 15 explicit tire condition, 16 saved offer and photo retry (see the decision record below).
 
-Open, untouched: 7 transactional outbox, 19 outreach suppression, 20 private-link lifecycle.
+Resolved after the merge: 19 outreach suppression enforcement and operator registry (see below); ingestion, alias review and counsel policy remain open.
+
+Open, untouched: 7 transactional outbox, 20 private-link lifecycle.
 
 ## Findings closed after the merge (14, 15)
 
@@ -65,15 +67,30 @@ Tests: `backend/tests/test_offer_condition_and_expired_slots.py` (7 tests) cover
 - Bug found while testing: saving triggered the page's full loading state, which unmounted the composer and erased the "saved, photo pending" message and retry panel. `load` now takes a `quiet` flag and the add flow refreshes without the full-page skeleton, so the confirmation survives the refresh. This is a conversion fix, not only a test fix: the shop would otherwise never see the retry it was just told about.
 - Tests: `backend/tests/test_offer_submission_retry.py` (3 tests) covers the same key returning the same offer, different keys creating two offers, and a retried photo returning the same photo id. `test_checkpoint8_offer_photos.py` updates the duplicate-picture test to assert the existing photo is returned once. Frontend adds a ShopPage test for a saved price with one failed photo and a per-photo retry that sends exactly one more request.
 
+## Finding closed after the merge (19, enforcement slice)
+
+**#19 outreach suppression.** An address that asks us to stop outreach is now recorded once, with the source of the request, and every outreach sender checks that record before a message leaves.
+
+- `backend/outreach.py` owns the registry. `suppress` normalizes the address to trimmed lowercase, requires a known reason and source, and returns the existing active row with `already_suppressed: true` rather than creating a duplicate. `release` stamps `released_at`, `released_by` and `release_note`; it never deletes the original request, so the history still answers who asked, when, and who later released it.
+- Migration `0031_outreach_suppressions` adds the table, a partial unique index on `email WHERE released_at IS NULL`, and row level security. It also widens `ck_email_messages_status` to include `suppressed`; the downgrade deletes suppressed email rows before narrowing the constraint, because otherwise the constraint change would fail.
+- Enforcement is at `emails.send`, the single choke point every current sender uses. `emails.KINDS` marks the outreach kinds - `shop_request`, `shop_nudge`, `driver_rack_drop`, `prospect_pitch` - with `outreach: True`. A suppressed recipient gets an `EmailMessage` row with status `suppressed` and no transport call, so the desk can see that the send was deliberately stopped rather than failed. The callers that keep their own record also distinguish it: the nudge run counts a `suppressed` outcome apart from failures, the rack-drop campaign counts it as skipped, the prospect pitch does not mark the prospect contacted, and a shop request raises a clear 409 instead of a transport-style 502.
+- Transactional kinds remain sendable to the same address. A person who opts out of a pitch has not asked to lose the directions to a booking they made or the receipt for their own listing. `shop_welcome` is the test case: it still sends to a suppressed address. `send_many_concurrent` is used only at booking release for the driver and shop transactional pair, so it does not need a separate suppression branch today; any future outreach caller there must add one.
+- Admin routes `GET/POST /api/admin/outreach-suppressions` and `POST /api/admin/outreach-suppressions/{id}/release` list, record and release. The operator panel sits on the shop onboarding page behind a closed-by-default "Do not contact" control, loads only when opened, and requires a note before release. `test_checkpoint2_no_writes.py` names both write routes.
+
+**What this slice does not claim.** It does not ingest a STOP reply automatically, does not review aliases, and does not decide the legal definition of STOP, the alias policy, or who may view the list. Those remain counsel and product decisions. The acceptance criterion's "verified addresses" and "counsel review" are therefore not satisfied by this slice; it makes the enforcement and audit record real so those decisions have somewhere to land.
+
+Tests: `backend/tests/test_outreach_suppression.py` (10 tests) covers all four outreach kinds stopping at a normalized address, transactional `shop_welcome` still sending, idempotent suppression keeping the first source, release restoring outreach while keeping one history row, the admin record/list/release flow, refusal of an invalid address or unknown reason, and refusal to release without a recorded note. Frontend adds two panel tests: the list loads only when opened and a release sends the recorded note, and an operator can add an address without leaving the call list.
+
 ## Verification performed
 
-- Merged tree on the CI dataset (`seed.py --review-cities-only --with-demo-offers`): 911 backend tests passed, 14 deselected known failures. The 14 are exactly the node IDs `.github/workflows/tests.yml` deselects as known failures; they are not caused by this change set, but they are also not proven healthy. Do not describe them as environmental: they are tests the project's CI suppresses. Reproduced node-for-node on a fresh database.
+- Current branch on the CI dataset (`seed.py --review-cities-only --with-demo-offers`): 920 backend tests passed, 14 deselected known failures. The 14 are exactly the node IDs `.github/workflows/tests.yml` deselects as known failures; they are not caused by this change set, but they are also not proven healthy. Do not describe them as environmental: they are tests the project's CI suppresses. Reproduced node-for-node on a fresh database.
 - A fully seeded directory (`seed.py` with no flags) is the wrong dataset for this suite: it makes 90 tests fail, because most suites assert the three review cities. Use the CI seed. Some of the 14 known failures pass under a full seed while others begin failing, which is why a full seed cannot confirm them.
 - Both patches' targeted suites together: 100 passed.
-- Frontend: 533 tests passed across 51 suites; ShopPage 38 passed; production build compiled.
+- Frontend: 535 tests passed across 52 suites, including the two new suppression-panel tests; ShopPage 38 passed; production build compiled.
 - `git apply --check` against a pristine archive of `0b3010a`: clean.
 - Migration `0029_price_not_showing_nudge` was applied to the test database. It must run before the nudge code deploys; its downgrade deletes `price_not_showing` rows before narrowing the constraint.
 - Migration `0030_offer_submission_key` was applied to `tires_ci` and `tires_test`. It must run before the intake code deploys; without the column and partial unique index, saves carrying `submission_key` fail. Its downgrade drops the index and the column.
+- Migration `0031_outreach_suppressions` was applied to `tires_ci` and `tires_test`, including row level security. It must run before the outreach code deploys; without the table, every outreach send raises on the suppression lookup. Its downgrade deletes `suppressed` email rows before narrowing the status constraint, then drops the table.
 
 ## Known risks for the next agent
 

@@ -552,6 +552,12 @@ def send_alert(session: Session, lead: Lead, actor: str = "operator") -> dict:
     result = email_rules.send(session, "shop_request", shop=shop, lead_id=lead.id,
                               subject=subject, body=body)
 
+    if result.get("status") == "suppressed":
+        _event(session, lead, "shop_alert_suppressed", actor=actor, notes=result.get("error"), payload={
+            "shop_id": str(shop.id), "to": result["to"]})
+        session.flush()
+        raise RoutingError(
+            f"{shop.name} asked us not to contact this address. No request was sent.", 409)
     if result["ok"]:
         lead.shop_alert_sent_at = _now()
         _event(session, lead, "shop_alert_sent", actor=actor, payload={

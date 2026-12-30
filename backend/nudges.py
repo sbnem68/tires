@@ -429,7 +429,7 @@ def run_nudges(session: Session, confirm: bool = False, now: Optional[datetime] 
     if not confirm:
         return {**plan, "confirmed": False, "sent": [], "failed": []}
 
-    sent, failed = [], []
+    sent, failed, suppressed = [], [], []
     for item in plan["due"]:
         shop = session.get(Shop, item["shop_id"])
         if shop is None:
@@ -440,7 +440,9 @@ def run_nudges(session: Session, confirm: bool = False, now: Optional[datetime] 
                                   dedupe_key=f"nudge:{shop.id}:{item['kind']}:"
                                              f"{(item['payload'].get('lead_id') or offer_rules.week_start(now).isoformat())}",
                                   now=now)
-        outcome = "sent" if result["ok"] else ("held" if result.get("status") == "held" else "failed")
+        outcome = ("sent" if result["ok"] else
+                   "suppressed" if result.get("status") == "suppressed" else
+                   "held" if result.get("status") == "held" else "failed")
         session.add(ShopNudge(shop_id=shop.id, kind=item["kind"], outcome=outcome,
                               reason=None,
                               subject=words["subject"],
@@ -450,11 +452,14 @@ def run_nudges(session: Session, confirm: bool = False, now: Optional[datetime] 
         entry = {**item, "transport": result.get("transport"), "status": result.get("status")}
         if result["ok"]:
             sent.append(entry)
+        elif outcome == "suppressed":
+            suppressed.append({**entry, "error": result.get("error")})
         else:
             failed.append({**entry, "error": result.get("error")})
     session.flush()
-    return {**plan, "confirmed": True, "sent": sent, "failed": failed,
-            "sent_count": len(sent), "failed_count": len(failed)}
+    return {**plan, "confirmed": True, "sent": sent, "failed": failed, "suppressed": suppressed,
+            "sent_count": len(sent), "failed_count": len(failed),
+            "suppressed_count": len(suppressed)}
 
 
 def suppress(session: Session, shop: Shop, reason: str = "asked to stop",

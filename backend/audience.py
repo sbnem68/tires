@@ -759,7 +759,9 @@ def send_rack_drop(
             },
             now=moment,
         )
-        status = "sent" if outcome["ok"] else ("held" if outcome["transport"] == "none" else "failed")
+        status = ("suppressed" if outcome.get("status") == "suppressed" else
+                  "sent" if outcome["ok"] else
+                  "held" if outcome["transport"] == "none" else "failed")
         session.add(
             AudienceCampaignSend(
                 kind="rack_drop",
@@ -778,7 +780,7 @@ def send_rack_drop(
             sub.last_emailed_at = moment
             sub.last_campaign_key = dedupe_key
             sent += 1
-        elif status == "held":
+        elif status in ("held", "suppressed"):
             skipped += 1
         else:
             failed += 1

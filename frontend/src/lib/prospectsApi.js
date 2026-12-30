@@ -62,6 +62,27 @@ export const adminSendProspectPitch = (token, id, days = 30) =>
     .post(`${API}/admin/prospects/${id}/send-pitch`, {}, { headers: admin(token), params: { days } })
     .then((response) => response.data);
 
+/** Addresses that asked us to stop outreach, with where each request came from. */
+export const adminListOutreachSuppressions = (token, includeReleased = false) =>
+  axios
+    .get(`${API}/admin/outreach-suppressions`, {
+      headers: admin(token),
+      params: includeReleased ? { include_released: true } : {},
+    })
+    .then((response) => response.data);
+
+/** Record a do-not-contact request an operator took by phone, mail, or reply. */
+export const adminAddOutreachSuppression = (token, body) =>
+  axios
+    .post(`${API}/admin/outreach-suppressions`, body, { headers: admin(token) })
+    .then((response) => response.data);
+
+/** Release an address with a recorded reason; the original request stays in the history. */
+export const adminReleaseOutreachSuppression = (token, id, note = "") =>
+  axios
+    .post(`${API}/admin/outreach-suppressions/${id}/release`, { note }, { headers: admin(token) })
+    .then((response) => response.data);
+
 /** Aggregate, zero-PII CASL-opted-in audience cohorts for recruiting and sponsor pitches. */
 export const adminGetAudienceSegments = (token, { city = "", days = 365 } = {}) =>
   axios
