@@ -47,6 +47,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   const [copiedNotice, setCopiedNotice] = useState("");
   const [visit, setVisit] = useState(null);
   const [visitNote, setVisitNote] = useState("");
+  const [confirmingVisit, setConfirmingVisit] = useState("");
   const [overrideCapacity, setOverrideCapacity] = useState(false);
   const [capacityPreview, setCapacityPreview] = useState(null);
 
@@ -124,11 +125,26 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   });
 
   // The last thing that happens to a lead, and the only thing that makes the receipt worth reading.
-  const recordVisit = (came) => run(async () => {
+  //
+  // A visit whose appointment has not arrived is recorded behind a second, differently worded
+  // confirmation. The audit of 2026-12-29 found one click on "They came" was enough the moment a
+  // future appointment was booked - the install was stamped with today's date and the shop was billed
+  // for a visit that had not happened. Blocking outright would refuse a genuine early arrival, which
+  // is why the API still allows it; asking the operator to say yes twice is the safeguard that costs
+  // a real installation nothing.
+  const recordVisit = (came) => {
+    const key = came ? "came" : "no_show";
+    if (visit?.appointment_in_future && confirmingVisit !== key) {
+      setConfirmingVisit(key);
+      return undefined;
+    }
+    setConfirmingVisit("");
     const note = visitNote.trim();
-    await adminRecordVisit(token, leadId, { came, note });
-    setVisitNote("");
-  });
+    return run(async () => {
+      await adminRecordVisit(token, leadId, { came, note });
+      setVisitNote("");
+    });
+  };
 
   const sendLink = () => run(async () => {
     const result = await adminSendQuoteLink(token, current.id);
@@ -487,6 +503,16 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
                 for. Did not come closes the lead honestly and counts as a no-show on the shop&apos;s
                 receipt - the shop is never told who or why.
               </p>
+              {visit.appointment_in_future && (
+                <p
+                  className="mt-2 rounded-lg border border-[hsl(var(--t4t-warning-border))] bg-[hsl(var(--t4t-warning-bg))] px-3 py-2 text-xs"
+                  data-testid="admin-visit-early-warning"
+                >
+                  Scheduled for {when(visit.appointment_at)}, which has not arrived yet. Recording now
+                  dates the install today and bills the shop for it, so only do this if the driver
+                  really did turn up early.
+                </p>
+              )}
               <input
                 className={input}
                 value={visitNote}
@@ -494,26 +520,56 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
                 placeholder="Optional: what happened"
                 data-testid="admin-visit-note"
               />
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="t4t-btn-primary t4t-focus"
-                  onClick={() => recordVisit(true)}
-                  disabled={busy}
-                  data-testid="admin-visit-came"
-                >
-                  They came
-                </button>
-                <button
-                  type="button"
-                  className="t4t-focus rounded-lg border px-3 py-2 text-sm"
-                  onClick={() => recordVisit(false)}
-                  disabled={busy}
-                  data-testid="admin-visit-no-show"
-                >
-                  They did not come
-                </button>
-              </div>
+              {confirmingVisit ? (
+                <div className="mt-2 rounded-lg border p-3" data-testid="admin-visit-confirm">
+                  <p className="text-xs">
+                    This appointment is still ahead. {confirmingVisit === "came"
+                      ? "Confirming records the install now and bills the shop for it."
+                      : "Confirming closes the lead as a no-show now, and the shop's receipt counts it."}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="t4t-btn-primary t4t-focus"
+                      onClick={() => recordVisit(confirmingVisit === "came")}
+                      disabled={busy}
+                      data-testid="admin-visit-confirm-yes"
+                    >
+                      {confirmingVisit === "came" ? "Yes, record the install" : "Yes, mark no-show"}
+                    </button>
+                    <button
+                      type="button"
+                      className="t4t-focus rounded-lg border px-3 py-2 text-sm"
+                      onClick={() => setConfirmingVisit("")}
+                      disabled={busy}
+                      data-testid="admin-visit-confirm-cancel"
+                    >
+                      Wait until the appointment
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="t4t-btn-primary t4t-focus"
+                    onClick={() => recordVisit(true)}
+                    disabled={busy}
+                    data-testid="admin-visit-came"
+                  >
+                    They came
+                  </button>
+                  <button
+                    type="button"
+                    className="t4t-focus rounded-lg border px-3 py-2 text-sm"
+                    onClick={() => recordVisit(false)}
+                    disabled={busy}
+                    data-testid="admin-visit-no-show"
+                  >
+                    They did not come
+                  </button>
+                </div>
+              )}
               {visit.blocked && (
                 <p className="mt-1 text-xs text-muted-foreground" data-testid="admin-visit-blocked">
                   {visit.blocked}

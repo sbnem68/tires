@@ -101,6 +101,25 @@ test("does not repeat or invent a partner area", async () => {
   expect(c.querySelector('[data-testid="offer-area"]')).toBeNull();
 });
 
+test("the availability line reads as English for every package sold", async () => {
+  // Before this, a four-tire result read "We verify this a set of four is still available" - the
+  // sentence supplies its own article, so the noun it interpolates must not carry one.
+  fetchPublicOffers.mockResolvedValue([
+    { ...setForm("set_of_4"), shop_identity_hidden: true, shop_name: "Verified Partner · Ottawa (K1G)" },
+  ]);
+  const set = await render({ need: "buy_4_tires", onRequestOffer: () => {} });
+  const setNote = set.querySelector('[data-testid="offer-ask-note"]').textContent;
+  expect(setNote).toBe("We verify this set of four is still available — shop name & address follow when booked.");
+
+  fetchPublicOffers.mockResolvedValue([
+    { ...setForm("pair"), shop_identity_hidden: true, shop_name: "Verified Partner · Ottawa (K1G)" },
+  ]);
+  const pair = await render({ need: "buy_2_tires", onRequestOffer: () => {} });
+  const pairNote = pair.querySelector('[data-testid="offer-ask-note"]').textContent;
+  expect(pairNote).toBe("We verify this pair is still available — shop name & address follow when booked.");
+  expect(setNote + pairNote).not.toContain("this a ");
+});
+
 test("does not invent an area when none is provided", async () => {
   fetchPublicOffers.mockResolvedValue([setForm("set_of_4")]);
   const c = await render({ need: "buy_4_tires" });

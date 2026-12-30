@@ -36,6 +36,11 @@ export const freshnessLine = (offer) => {
 export const PACKAGE_TIRES = { pair: 2, set_of_4: 4 };
 export const PACKAGE_WORD = { pair: "a pair", set_of_4: "a set of four" };
 
+// The same words without the article, for a sentence that already carries one - "this a set of four"
+// is not English, and it reached a driver on every four-tire result before this existed. The count
+// still travels with the noun, so the reason PACKAGE_WORD carries it is kept.
+export const PACKAGE_NOUN = { pair: "pair", set_of_4: "set of four" };
+
 export const tireCountFor = (packageType) => PACKAGE_TIRES[packageType] || null;
 
 /** "2 tires" / "4 tires", for chips, receipts and headings. */
@@ -46,6 +51,9 @@ export const tireCountLabel = (packageType) => {
 
 /** "a pair" / "a set of four" — the word, for sentences that already carry the number. */
 export const packageWord = (packageType) => PACKAGE_WORD[packageType] || null;
+
+/** "pair" / "set of four" — the noun alone, for sentences built around "this" or "the". */
+export const packageNoun = (packageType) => PACKAGE_NOUN[packageType] || null;
 
 /**
  * When a driver is looking at a pair and the same shop also lists a set of four for the same brand,

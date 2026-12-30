@@ -261,6 +261,45 @@ test("a booked visit offers came and did not come, and sends exactly one of them
   expect(adminRecordVisit).toHaveBeenCalledWith("secret", "lead-1", { came: true, note: "" });
 });
 
+test("a visit whose appointment is still ahead asks before it records and bills", async () => {
+  // The audit of 2026-12-29 found one click was enough on the day a future appointment was booked:
+  // the install was dated today and the shop was billed for a visit that had not happened.
+  adminGetQuote.mockResolvedValue(state({
+    lead_status: "booked",
+    current_quote: { ...QUOTE, status: "accepted" },
+    booking_blocked: "This lead is booked.", can_book: false,
+  }));
+  adminGetVisit.mockResolvedValue({ lead_status: "booked", can_record: true, blocked: null,
+    recorded: null, appointment_at: "2026-12-31T15:00:00+00:00", appointment_in_future: true });
+  await render();
+  expect(container.querySelector('[data-testid="admin-visit-early-warning"]').textContent)
+    .toContain("has not arrived yet");
+
+  await click('[data-testid="admin-visit-came"]');
+  expect(adminRecordVisit).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-testid="admin-visit-confirm"]')).not.toBeNull();
+
+  await click('[data-testid="admin-visit-confirm-yes"]');
+  expect(adminRecordVisit).toHaveBeenCalledWith("secret", "lead-1", { came: true, note: "" });
+});
+
+test("declining the early confirmation records nothing at all", async () => {
+  adminGetQuote.mockResolvedValue(state({
+    lead_status: "booked",
+    current_quote: { ...QUOTE, status: "accepted" },
+    booking_blocked: "This lead is booked.", can_book: false,
+  }));
+  adminGetVisit.mockResolvedValue({ lead_status: "booked", can_record: true, blocked: null,
+    recorded: null, appointment_at: "2026-12-31T15:00:00+00:00", appointment_in_future: true });
+  await render();
+  await click('[data-testid="admin-visit-no-show"]');
+  expect(adminRecordVisit).not.toHaveBeenCalled();
+  await click('[data-testid="admin-visit-confirm-cancel"]');
+  expect(adminRecordVisit).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-testid="admin-visit-confirm"]')).toBeNull();
+  expect(container.querySelector('[data-testid="admin-visit-came"]')).not.toBeNull();
+});
+
 test("a recorded no-show is shown in its own words and cannot be recorded again", async () => {
   adminGetQuote.mockResolvedValue(state({
     lead_status: "lost",
