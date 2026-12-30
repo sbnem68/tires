@@ -1126,6 +1126,22 @@ def delete_draft_offer(session: Session, shop: Shop, offer_id) -> dict:
     }
 
 
+def _repeat_offer(session: Session, shop: Shop, offer: ShopOffer) -> dict:
+    """The answer to a retried save: the price already on file, not a second copy of it.
+
+    `already_saved` lets the composer tell "we have it" from "we created it" without treating the
+    retry as a failure. Photos still upload against the returned offer id, so the rest of the
+    submission continues exactly as if this had been the first response.
+    """
+    return {
+        "offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
+        "went_live": offer.status == "active",
+        "matching_drivers": matching_demand_count(session, shop, offer.tire_sizes[0]),
+        "already_saved": True,
+        "message": "That price is already saved. Nothing was submitted twice.",
+    }
+
+
 def add_offer(session: Session, shop: Shop, body: dict) -> dict:
     """A shop's first price goes live; every later one still waits for the operator.
 
@@ -1135,6 +1151,14 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
     checking it costs the shop nothing and catches the decimal point. Both paths run the same
     `_validate`, so nothing can be saved that the operator would have had to fix.
     """
+    submission_key = _clean(body.get("submission_key"), 64) or None
+    if submission_key:
+        # The composer owns one key per submission. A retry after a lost response must land on the
+        # price it already created, not create a second one the shop then has to sort out.
+        repeated = session.scalar(select(ShopOffer).where(
+            ShopOffer.shop_id == shop.id, ShopOffer.submission_key == submission_key))
+        if repeated is not None:
+            return _repeat_offer(session, shop, repeated)
     raw_condition = _clean(body.get("condition"), 10).lower()
     if raw_condition not in ("new", "used"):
         # New or used changes what the price means to a driver, so it is a question, never a default.
@@ -1160,6 +1184,7 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
         brand=values["brand"], brand_tier=values["brand_tier"], tire_type=values["tire_type"],
         condition=values["condition"], tire_sizes=[values["tire_size"]],
         price_all_in_cents=values["price_all_in_cents"], availability_note=values["availability_note"],
+        submission_key=submission_key,
         status="active" if opening else "draft",
         valid_from=offer_rules.start_of_day(values["valid_from_date"]),
         valid_until=offer_rules.end_of_day(values["valid_until_date"]),
@@ -1170,6 +1195,12 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
         with session.begin_nested():
             session.flush()
     except IntegrityError as exc:
+        if submission_key:
+            # Two identical submissions raced; the loser returns the winner's price.
+            repeated = session.scalar(select(ShopOffer).where(
+                ShopOffer.shop_id == shop.id, ShopOffer.submission_key == submission_key))
+            if repeated is not None:
+                return _repeat_offer(session, shop, repeated)
         raise IntakeError(
             "You already have an active offer for this size, package, tier and condition.", 409) from exc
     matching = matching_demand_count(session, shop, values["tire_size"])

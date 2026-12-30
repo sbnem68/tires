@@ -117,13 +117,19 @@ def coverage(session: Session, offer: models.ShopOffer) -> dict:
 
 def add(session: Session, offer: models.ShopOffer, raw: bytes,
         caption: Optional[str] = None, shop_token: Optional[str] = None) -> dict:
-    """Attach one picture to an offer. Refuses a twelfth, and refuses the same picture twice."""
+    """Attach one picture to an offer. Refuses a twelfth; the same picture returns the one attached.
+
+    Returning the existing row rather than a conflict makes a retry after a lost response succeed:
+    the picture is already on the offer, which is exactly what the caller wanted.
+    """
     existing = photos_of(session, offer.id)
     if len(existing) >= MAX_PHOTOS:
         raise PhotoError(f"This offer already has {MAX_PHOTOS} pictures, which is the maximum.", 409)
     prepared = prepare(raw)
-    if any(p.sha256 == prepared["sha256"] for p in existing):
-        raise PhotoError("That picture is already on this offer.", 409)
+    same = next((p for p in existing if p.sha256 == prepared["sha256"]), None)
+    if same is not None:
+        return {"photo": serialize(same, shop_token=shop_token), "coverage": coverage(session, offer),
+                "already_attached": True}
     position = max((p.position for p in existing), default=0) + 1
     photo = models.OfferPhoto(
         offer_id=offer.id, position=position, caption=(caption or "").strip()[:120] or None,

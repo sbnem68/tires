@@ -514,6 +514,61 @@ test("a new price is not sent until the shop says new or used", async () => {
   expect(container.querySelector('[data-testid="shop-add-condition"]').value).toBe("used");
 });
 
+test("a saved price with a failed photo says saved and retries only that photo", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  await click("shop-add-open");
+  const input = (testId, value) => {
+    const el = container.querySelector(`[data-testid="${testId}"]`);
+    const setter = Object.getOwnPropertyDescriptor(
+      el.tagName === "SELECT" ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype,
+      "value",
+    ).set;
+    setter.call(el, value);
+    el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+  };
+  await click("shop-add-cond-pill-new");
+  await act(async () => {
+    input("shop-add-size", "205/55R16");
+    input("shop-add-brand", "Michelin");
+    input("shop-add-price", "520");
+  });
+
+  const fileInput = container.querySelector('[data-testid="shop-add-photos"]');
+  const file = new File(["front-photo"], "front.jpg", { type: "image/jpeg" });
+  Object.defineProperty(fileInput, "files", { value: [file], configurable: true });
+  await act(async () => { fileInput.dispatchEvent(new Event("change", { bubbles: true })); });
+
+  axios.post.mockResolvedValueOnce({
+    data: { offer: { id: "o-new" }, message: "Added. We’ll check it and put it on the site.", matching_drivers: 0 },
+  });
+  // The saved price refreshes the page quietly so this confirmation stays on screen.
+  axios.get.mockResolvedValueOnce({ data: view() });
+  axios.post.mockRejectedValueOnce({ response: { status: 500, data: { detail: "Upload failed." } } });
+
+  await act(async () => {
+    container.querySelector('[data-testid="shop-add-form"]').dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  // The price saved, so this is not an error: it is an explicit pending-photo state.
+  expect(container.querySelector('[data-testid="shop-add-problem"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shop-add-added"]').textContent).toContain("Price saved");
+  expect(container.querySelector('[data-testid="shop-photo-pending"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-photo-pending-error-0"]').textContent).toContain("Upload failed");
+  expect(axios.post.mock.calls[0][1].submission_key).toBeTruthy();
+
+  axios.post.mockResolvedValueOnce({ data: { photo: { id: "p1" } } });
+  await click("shop-photo-retry-0");
+
+  expect(container.querySelector('[data-testid="shop-photo-pending"]')).toBeNull();
+  expect(axios.post).toHaveBeenCalledTimes(3);
+});
+
 test("shows the shop's free customer link and plain commercial terms without developer field lists", async () => {
   axios.get.mockResolvedValueOnce({
     data: view({

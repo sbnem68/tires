@@ -281,6 +281,10 @@ class ShopOffer(Base, Timestamps):
         # Race-proof duplicate protection (migration 0003): one active offer per combination.
         Index("uq_shop_offers_active_combo", "shop_id", text("(tire_sizes[1])"), "package_type", "brand_tier",
               "condition", unique=True, postgresql_where=text("status = 'active'")),
+        # A shop's composer owns one key per submission, so a save retried after a lost response
+        # returns the price it already created instead of creating a second one.
+        Index("uq_shop_offers_submission_key", "shop_id", "submission_key", unique=True,
+              postgresql_where=text("submission_key IS NOT NULL")),
     )
 
     id: Mapped[uuid.UUID] = pk()
@@ -300,6 +304,8 @@ class ShopOffer(Base, Timestamps):
     includes_disposal: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     includes_taxes: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     availability_note: Mapped[Optional[str]] = mapped_column(String(200))
+    # Client-generated for the shop composer's one submission; null for CSV, admin and migrated rows.
+    submission_key: Mapped[Optional[str]] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
     valid_from: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     valid_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
