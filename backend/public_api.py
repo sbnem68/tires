@@ -96,9 +96,8 @@ def public_config():
 def public_offer_photo(offer_id: UUID, photo_id: UUID, session: Session = Depends(get_session)):
     """One photograph a shop sent with an offer.
 
-    Served only while the offer behind it is visible to drivers at all, so pausing an offer takes its
-    pictures out of reach in the same moment. A picture is immutable once stored, so it is cached hard:
-    the ETag is the digest of the bytes and the URL never changes.
+    Served only while the offer behind it is visible. New responses are not cached, so a subsequent
+    request checks visibility again. This cannot revoke bytes already downloaded or previously cached.
     """
     photo = session.get(OfferPhoto, photo_id)
     if photo is None or photo.offer_id != offer_id:
@@ -112,7 +111,7 @@ def public_offer_photo(offer_id: UUID, photo_id: UUID, session: Session = Depend
         content=photo.data,
         media_type=photo.content_type,
         headers={
-            "Cache-Control": "public, max-age=31536000, immutable",
+            "Cache-Control": "no-store",
             "ETag": f'"{photo.sha256}"',
             "Content-Security-Policy": "default-src 'none'; sandbox",
         },

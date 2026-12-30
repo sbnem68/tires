@@ -364,7 +364,7 @@ def driver_release_text(lead, quote, shop_name: str, city_name: str, address: Op
         lines += ["", f"Map: https://maps.google.com/?q={quote_plus(query)}"]
     lines += [
         "",
-        f"Say the arrival reference at the counter. Pay {shop_name} when you're there - nothing has "
+        f"At the counter, say you booked through Tires4Today and share your arrival reference. Pay {shop_name} when you're there - nothing has "
         "been charged and nothing is paid online.",
         "",
         "— Sam, Tires4Today",
@@ -406,7 +406,7 @@ def shop_booking_text(lead, quote, city_name: str, arrival_reference: str, appoi
         f"- Set: {quote.tire_count} tires, {quote.brand}, {quote.tire_size}, {quote.condition}",
         f"- Price agreed: {price} all in",
         "",
-        "The driver will give the arrival reference at the counter. Payment is taken in person, as "
+        "The arrival reference helps your counter match the visit booked through Tires4Today. Payment is taken in person, as "
         "usual. We have not passed on any contact details.",
         "",
         "— Tires4Today",

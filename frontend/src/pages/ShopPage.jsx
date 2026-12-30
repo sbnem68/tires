@@ -963,6 +963,7 @@ function OfferCard({
                 className="t4t-focus min-h-11 w-full rounded-xl border bg-background px-3 text-sm"
                 data-testid={`shop-offer-edit-note-${offer.id}`}
               />
+              <p className="mt-1 text-xs text-muted-foreground">Only quick-note choices can appear to drivers; other notes stay with your shop and the desk.</p>
             </div>
           </div>
           {draftKeepMath && (
@@ -1676,6 +1677,7 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
             placeholder={form.condition === "used" ? 'e.g. 8/32" tread, matched set' : "e.g. In stock, same-day mount"}
             className="t4t-focus min-h-12 w-full rounded-xl border bg-background px-3.5 text-sm"
           />
+          <p className="mt-1 text-xs text-muted-foreground">Only the quick-note choices below can appear to drivers. Other notes stay with your shop and the desk.</p>
           <div className="mt-1.5 flex flex-wrap gap-1">
             {noteChips.map((chip) => (
               <button

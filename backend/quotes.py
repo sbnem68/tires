@@ -19,6 +19,7 @@ Two rules are enforced in code rather than in the screen:
 from __future__ import annotations
 
 import secrets
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -208,6 +209,19 @@ def checked(session: Session, lead: Lead) -> dict:
         # A time the shop named, already resolved to a date. Absent when the shop did not say.
         "window": confirmation.get("window_label"),
     }
+
+
+def public_checked(session: Session, lead: Lead) -> dict:
+    """Expose only known-format operational details, never a free-form shop note."""
+    values = checked(session, lead)
+    window = values.get("window") or ""
+    if not re.fullmatch(r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) [0-3][0-9] "
+                        r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec), "
+                        r"(?:morning|afternoon)", window):
+        window = None
+    return {"confirmed_at": values["confirmed_at"],
+            "confirmed_by": values["confirmed_by"] if values["confirmed_by"] in ("shop", "operator") else "operator",
+            "window": window}
 
 
 def mask_email(address: Optional[str]) -> str:
@@ -742,7 +756,8 @@ def _deliver_link(session: Session, quote: Quote, lead: Lead) -> dict:
     city = session.get(City, lead.requested_city_id)
     city_name = city.name if city else ""
     tz_name = city.timezone if city and city.timezone else "America/Toronto"
-    is_released = released(lead)
+    is_released = bool(released(lead) and quote.status == "accepted"
+                       and lead.assigned_shop_id == quote.shop_id)
     display_shop = (
         shop.name if (shop and is_released)
         else offer_rules.partner_area_label(shop, city_name)
@@ -1087,15 +1102,9 @@ def _vehicle_label(lead: Optional[Lead]) -> Optional[str]:
 
 
 def public_state(session: Session, quote: Quote) -> dict:
-    """What the driver sees. No lead contact details, no other shops, no pipeline state.
+    """Driver view: identity and directions unlock only for this booked, released quote.
 
-    The shop is named. The street, the postal code, the phone, the person at the counter and the
-    arrival reference are not: those arrive when the desk books the visit. That is the product model
-    in `ROADMAP.md` section 1a, and the line is drawn at location rather than identity on purpose.
-    The driver reached this quote from an offer card that already carried the shop's name, so a page
-    that answered "which shop?" with "a shop" would be a worse product without being a safer one -
-    and it would take the one trust signal away at the moment the driver decides. What actually
-    protects the shop is that nobody learns the street before the shop expects a visit.
+    A share-only shop flyer is a separate named entry point; public links are not a secrecy guarantee.
     """
     import offers as offer_rules
 
@@ -1164,11 +1173,14 @@ def public_state(session: Session, quote: Quote) -> dict:
         "area": area_of(shop),
         "city": city.name if city else None,
         # The shop's pictures of the set, so the driver sees what they are agreeing to.
-        "photos": photo_rules.photo_strip(session, quote.offer_id) if quote.offer_id else [],
+        "photos": photo_rules.photo_strip(session, quote.offer_id, public_safe=True) if quote.offer_id else [],
         # What "all in" actually covers, and who confirmed it. Both answer the objection a cold shop
         # website creates: a number with no parts and no person behind it.
         "inclusions": inclusions(session.get(ShopOffer, quote.offer_id) if quote.offer_id else None),
-        "checked": checked(session, lead) if lead is not None else {},
+        "checked": (public_checked(session, lead)
+                    if lead is not None and lead.assigned_shop_id == quote.shop_id
+                    and (lead.assigned_offer_id is None or lead.assigned_offer_id == quote.offer_id)
+                    else {}),
         # One tap to ask us to confirm a price that has aged, so interest does not have to become a
         # phone call the driver will not make.
         "recheck": recheck_state(session, quote, lead),

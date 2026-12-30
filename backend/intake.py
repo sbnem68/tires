@@ -212,8 +212,10 @@ def _driver_preview(offer: ShopOffer, photos: list[dict], shop: Optional[Shop] =
         "condition": offer.condition,
         "price_all_in_cents": offer.price_all_in_cents,
         "includes": [f"{n} tires", "Mounting", "Balancing", "Disposal", "Taxes"],
-        "availability_note": offer.availability_note,
-        "photos": photos,
+        "availability_note": offer_rules.public_availability_note(offer.availability_note),
+        # Use shop-only image URLs for draft previews, with driver-safe captions.
+        "photos": [{**photo, "caption": photo_rules.public_caption(photo.get("caption"))}
+                   for photo in photos],
     }
 
 
@@ -719,7 +721,8 @@ def start_view(session: Session, shop: Shop) -> dict:
     preview = None
     if shown is not None and shown.tire_sizes:
         preview = offer_rules.serialize_public_offer(shown, shown.tire_sizes[0])
-        preview["photos"] = photo_rules.photo_strip(session, shown.id, shop_token=shop.intake_token)
+        preview["photos"] = photo_rules.photo_strip(session, shown.id, shop_token=shop.intake_token,
+                                                    public_safe=True)
         preview["is_preview"] = True
     return {
         "shop": {

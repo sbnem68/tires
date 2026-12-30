@@ -115,7 +115,7 @@ test("shows what the all-in price covers and who checked it", async () => {
   const checked = container.querySelector('[data-testid="quote-checked"]');
   expect(checked.textContent).toContain("Checked with Bytown Commercial Tires");
   expect(checked.textContent).toContain("our desk");
-  expect(checked.textContent).toContain("Four left, first come.");
+  expect(checked.textContent).not.toContain("Four left, first come."); // Free-form shop notes are private.
 });
 
 test("shows the window the shop named, with the date pinned to it", async () => {
