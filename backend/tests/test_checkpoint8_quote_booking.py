@@ -12,6 +12,7 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -298,7 +299,8 @@ def test_the_booking_carries_the_appointment_and_the_price(client, session):
     booking = [e for e in events if e["type"] == "booking_confirmed"]
     assert booking, [e["type"] for e in events]
     assert booking[0]["payload"]["price_all_in_cents"] == 56500
-    assert booking[0]["payload"]["appointment_at"].startswith(APPOINTMENT[:16])
+    booked_at = datetime.fromisoformat(booking[0]["payload"]["appointment_at"])
+    assert booked_at.astimezone(ZoneInfo("America/Toronto")).strftime("%Y-%m-%dT%H:%M") == APPOINTMENT[:16]
     assert body["lead_status"] == "booked"
 
 

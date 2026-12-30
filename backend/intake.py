@@ -1124,7 +1124,7 @@ def answer_shop_request(session: Session, shop: Shop, request_id, body: dict) ->
         lid = _uuid.UUID(str(request_id))
     except (ValueError, AttributeError, TypeError):
         raise IntakeError("That request reference is not valid.", 404)
-    lead = session.get(Lead, lid)
+    lead = session.get(Lead, lid, with_for_update=True)
     if lead is None or lead.assigned_shop_id != shop.id or lead.shop_alert_sent_at is None:
         # Cross-shop isolation: never confirm whether another shop holds a request.
         raise IntakeError("That request is not on your list.", 404)

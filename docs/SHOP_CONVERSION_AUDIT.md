@@ -137,7 +137,7 @@ by `frontend/src/App.test.jsx` (AG-0277) and the G4 planned-city gate by the AG-
 - Staging email is `transport: "console"`: every message is recorded and readable in the admin record,
   but no mailbox receives it. Do not treat a console "sent" as proof of arrival.
 - Live desk, rescue-ranking, capacity-preview, and mail readiness check (read-only by default):
-  `BASE_URL="https://t4.up.railway.app" ADMIN_TOKEN="..." python3 backend/scripts/verify_live_desk_and_mail.py`
+  `BASE_URL="<approved-current-origin>" ADMIN_TOKEN="..." python3 backend/scripts/verify_live_desk_and_mail.py`
   (pass `--lead-id <uuid> --appointment-at YYYY-MM-DDTHH:MM` to check bay load for a picked day, and
   `--send-test-email you@example.com --require-live-mail` only when you intentionally want to send one
   owner test message through `/api/admin/settings/email/test`).

@@ -187,7 +187,7 @@ test("shows what the all-in price covers, so nothing is argued at the counter", 
   expect(line).toContain("taxes");
 });
 
-test("tells the shop the driver already has its price", async () => {
+test("does not claim delivery merely because a quote exists", async () => {
   axios.get.mockResolvedValueOnce({ data: ask() });
   await render(`/r/${token}?choice=yes`);
   axios.post.mockResolvedValueOnce({
@@ -198,8 +198,8 @@ test("tells the shop the driver already has its price", async () => {
     }),
   });
   await submit();
-  expect(text()).toContain("The driver already has your price");
-  expect(text()).not.toContain("We’ll pass this to the driver");
+  expect(text()).toContain("Your answer is recorded");
+  expect(text()).not.toContain("The driver already has your price");
 });
 
 test("a different set will not send without a sentence", async () => {
@@ -275,4 +275,18 @@ test("the page stores nothing in the browser and sets no cookie", async () => {
   await render();
   expect(Object.keys(window.localStorage).filter((key) => key.includes("reply"))).toEqual([]);
   expect(document.cookie).toBe("");
+});
+
+test("a shop must explicitly withdraw its earlier yes", async () => {
+  axios.get.mockResolvedValueOnce({ data: ask({ state: "answered", can_answer: false, can_retract: true,
+    answer: { outcome: "confirmed", label: "Still available", counts_as_confirmation: true } }) });
+  axios.post.mockResolvedValueOnce({ data: ask({ state: "answered", can_answer: false, can_retract: false,
+    answer: { outcome: "unavailable", label: "Gone", counts_as_confirmation: false } }) });
+  await render();
+  await click("reply-retract");
+  expect(axios.post).not.toHaveBeenCalled();
+  await click("reply-retract-confirm");
+  expect(axios.post).toHaveBeenCalledWith(`/api/public/shop-reply/${token}/answer`,
+    { outcome: "unavailable", retract_confirmed: true });
+  expect(text()).toContain("The desk will review other options and follow up");
 });

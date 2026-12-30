@@ -158,6 +158,7 @@ test("a confirmation records the price and opens the booking gate", async () => 
   }));
   adminRecordAnswer.mockResolvedValue(state({ can_book: true }));
   await render();
+  await setValue('[data-testid="admin-availability-outcome"]', "confirmed");
   expect(container.querySelector('[data-testid="admin-availability-price"]').value).toBe("520.00");
   await setValue('[data-testid="admin-availability-price"]', "535.50");
   await setValue('[data-testid="admin-availability-appointment"]', "2026-12-11T09:30");
@@ -201,4 +202,36 @@ test("no token means no panel, so nothing can be recorded by accident", async ()
   await render({ token: "" });
   expect(container.querySelector('[data-testid="admin-availability"]')).toBeNull();
   expect(adminGetAvailability).not.toHaveBeenCalled();
+});
+
+test("a gone answer is preserved and cannot become a yes without an explicit change", async () => {
+  adminGetAvailability.mockResolvedValue(state({
+    assigned_shop: { id: "shop-1", name: "Bytown", status: "active" },
+    asked_at: "2026-12-08T15:00:00Z",
+    confirmation: { outcome: "unavailable" },
+  }));
+  adminRecordAnswer.mockResolvedValue(state());
+  await render();
+  expect(container.querySelector('[data-testid="admin-availability-outcome"]').value).toBe("unavailable");
+  expect(container.querySelector('[data-testid="admin-availability-price"]')).toBeNull();
+  expect(container.querySelector('[data-testid="admin-availability-record"]').disabled).toBe(true);
+  await setValue('[data-testid="admin-availability-outcome"]', "confirmed");
+  await click('[data-testid="admin-availability-record"]');
+  expect(adminRecordAnswer.mock.calls[0][2]).toMatchObject({ outcome: "confirmed", previous_outcome: "unavailable" });
+});
+
+test("the desk must explicitly confirm withdrawal of an earlier yes", async () => {
+  adminGetAvailability.mockResolvedValue(state({
+    assigned_shop: { id: "shop-1", name: "Bytown", status: "active" },
+    asked_at: "2026-12-08T15:00:00Z", confirmed_at: "2026-12-08T15:40:00Z",
+    confirmation: { outcome: "confirmed" }, can_book: true,
+  }));
+  adminRecordAnswer.mockResolvedValue(state());
+  await render();
+  await click('[data-testid="admin-availability-retract"]');
+  expect(adminRecordAnswer).not.toHaveBeenCalled();
+  await click('[data-testid="admin-availability-retract-confirm"]');
+  expect(adminRecordAnswer).toHaveBeenCalledWith("secret", "lead-1", {
+    outcome: "unavailable", previous_outcome: "confirmed", retract_confirmed: true,
+  });
 });

@@ -1,3 +1,4 @@
+import { formatInstant } from "@/lib/dateTime";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CalendarPlus, CheckCircle2, Clock, ExternalLink, Mail, MapPin, Phone, RefreshCw, X } from "lucide-react";
@@ -15,14 +16,7 @@ import { formatPhone } from "@/lib/contact";
  * paid. The driver pays the shop, in person, and the shop is the one who fits the tires.
  */
 
-const when = (iso) => {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("en-CA", {
-    weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
-  });
-};
+const when = (iso, zone) => formatInstant(iso, zone);
 
 const hoursLeft = (seconds) => {
   if (typeof seconds !== "number") return "";
@@ -126,12 +120,12 @@ function endSentence(text) {
  * Who confirmed the price and when. This is the line a listing site cannot print, and the reason a
  * driver trusts the number: a person at the shop said it, at a time we can name.
  */
-function CheckedLine({ checked, shopName }) {
+function CheckedLine({ checked, shopName, zone }) {
   if (!checked || !checked.confirmed_at) return null;
   const by = checked.confirmed_by === "shop" ? "the shop" : "our desk";
   return (
     <p className="mt-4 rounded-xl bg-muted p-3 text-xs text-muted-foreground" data-testid="quote-checked">
-      {endSentence(`Checked with ${shopName || "the shop"} (${by}) ${when(checked.confirmed_at)}`)}
+      {endSentence(`Checked with ${shopName || "the shop"} (${by}) ${when(checked.confirmed_at, zone)}`)}
       {checked.window ? ` ${endSentence(`They can take it ${checked.window}`)}` : ""}
       {checked.note ? ` Their words: “${checked.note}”` : ""}
     </p>
@@ -143,9 +137,9 @@ function CheckedLine({ checked, shopName }) {
  * did not, and it always leaves the driver a way back to the price. A quote whose mail was filtered
  * used to be a phone call; now it is one tap.
  */
-function EmailLine({ email, sending, note, problem, onResend }) {
+function EmailLine({ email, sending, note, problem, onResend, zone }) {
   if (!email?.on_file) return null;
-  const sent = email.sent_at ? when(email.sent_at) : "";
+  const sent = email.sent_at ? when(email.sent_at, zone) : "";
   return (
     <div className="mt-6 rounded-2xl border bg-muted/40 p-4" data-testid="quote-email">
       <p className="flex items-start gap-2 text-sm" data-testid="quote-email-line">
@@ -153,6 +147,8 @@ function EmailLine({ email, sending, note, problem, onResend }) {
         <span>
           {email.emailed
             ? endSentence(`We emailed this quote to ${email.masked_to}${sent ? ` ${sent}` : ""}`)
+            : email.delivery_status === "unknown"
+              ? `We can’t verify whether this quote was emailed to ${email.masked_to}. This page is your copy.`
             : `We couldn’t email this quote to ${email.masked_to} yet, so this page is your copy.`}
         </span>
       </p>
@@ -295,7 +291,15 @@ export default function QuotePage() {
           </div>
         )}
 
-        {!loading && quote && (
+        {!loading && quote?.status === "superseded" && (
+          <div className="rounded-2xl border bg-card p-6" data-testid="quote-superseded">
+            <h1 className="font-heading text-2xl font-bold">This quote is no longer current</h1>
+            <p className="mt-2 text-sm">Please do not travel based on this quote. Contact the desk for an update.</p>
+            <Link className="mt-4 inline-block underline" to="/contact">Contact the desk</Link>
+          </div>
+        )}
+
+        {!loading && quote && quote.status !== "superseded" && (
           <>
             <h1 className="font-heading text-3xl font-bold tracking-tight" data-testid="quote-heading">
               {quote.accepted ? "You’re all set — quote accepted" : "Your confirmed quote"}
@@ -311,6 +315,7 @@ export default function QuotePage() {
             </p>
 
             <EmailLine
+              zone={quote.timezone}
               email={quote.email}
               sending={resending}
               note={resendNote}
@@ -339,7 +344,7 @@ export default function QuotePage() {
                 <span className="text-sm text-muted-foreground">all-in, installed</span>
               </p>
               <Inclusions items={quote.inclusions} testId="quote-inclusions" />
-              <CheckedLine checked={quote.checked} shopName={shopIdentityHidden ? "our local partner" : shop?.name} />
+              <CheckedLine zone={quote.timezone} checked={quote.checked} shopName={shopIdentityHidden ? "our local partner" : shop?.name} />
             </section>
 
             <section className="mt-4 rounded-2xl border bg-card p-6" aria-labelledby="quote-where">
@@ -421,7 +426,7 @@ export default function QuotePage() {
                   </p>
                 </>
               )}
-              <Row label="Offered install time" value={when(quote.appointment_at)} testId="quote-appointment" />
+              <Row label="Offered install time" value={when(quote.appointment_at, quote.timezone)} testId="quote-appointment" />
               {/* Only while the shop has not named a time. The sentence is the backend's, so the
                   intake confirmation and this page can never disagree about the notice we assume. */}
               {!quote.appointment_at && quote.earliest_notice?.line && (
@@ -467,7 +472,7 @@ export default function QuotePage() {
               <div className="mt-4 rounded-2xl border border-[hsl(var(--t4t-cta))] bg-card p-6" data-testid="quote-accepted">
                 <p className="flex items-center gap-2 font-semibold">
                   <CheckCircle2 className="h-5 w-5 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
-                  Accepted{quote.accepted_at ? ` ${when(quote.accepted_at)}` : ""}
+                  Accepted{quote.accepted_at ? ` ${when(quote.accepted_at, quote.timezone)}` : ""}
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {quote.released
@@ -491,7 +496,7 @@ export default function QuotePage() {
                 <p className="text-sm text-muted-foreground" data-testid="quote-expiry">
                   <Clock className="mr-1 inline h-4 w-4" aria-hidden="true" />
                   {endSentence(
-                    `This price holds until ${when(quote.expires_at)}${hoursLeft(quote.expires_in_seconds) ? ` — ${hoursLeft(quote.expires_in_seconds)}` : ""}`
+                    `This price holds until ${when(quote.expires_at, quote.timezone)}${hoursLeft(quote.expires_in_seconds) ? ` — ${hoursLeft(quote.expires_in_seconds)}` : ""}`
                   )}
                 </p>
                 <div className="mt-4" data-testid="quote-timing-prefs">
