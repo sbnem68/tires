@@ -486,11 +486,32 @@ test("a used offer carries a Used badge and Add a size explains how to mark used
   expect(container.querySelector('[data-testid="shop-offer-used-u1"]').textContent).toBe("Used");
   await click("shop-add-open");
   const select = container.querySelector('[data-testid="shop-add-condition"]');
-  expect(select.value).toBe("new");
+  // New-vs-used has no default: an unselected form is the shop being asked, not us guessing "new".
+  expect(select.value).toBe("");
+  expect(container.querySelector('[data-testid="shop-add-cond-pill-new"]').className).not.toContain("t4t-cta");
   expect(container.querySelector('[data-testid="shop-add-condition-help"]').textContent).toContain("Mark Used");
 
   await click("shop-details-toggle");
   expect(container.querySelector('[data-testid="shop-details-used"]')).not.toBeNull();
+});
+
+test("a new price is not sent until the shop says new or used", async () => {
+  axios.get.mockResolvedValueOnce({ data: view() });
+  await render();
+
+  await click("shop-add-open");
+  await act(async () => {
+    container.querySelector('[data-testid="shop-add-form"]').dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+  await act(async () => { await Promise.resolve(); });
+
+  expect(container.querySelector('[data-testid="shop-add-problem"]').textContent).toContain("new or used");
+  expect(axios.post).not.toHaveBeenCalled();
+
+  await click("shop-add-cond-pill-used");
+  expect(container.querySelector('[data-testid="shop-add-condition"]').value).toBe("used");
 });
 
 test("shows the shop's free customer link and plain commercial terms without developer field lists", async () => {

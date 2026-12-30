@@ -1293,7 +1293,8 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
     brand: "",
     brand_tier: "well_known",
     tire_type: "all_season",
-    condition: "new",
+    // No default: new-vs-used changes what the price means, so the shop has to say which it is.
+    condition: "",
     price_all_in: "",
     availability_note: "",
   });
@@ -1364,6 +1365,10 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
 
   const submit = async (event) => {
     event.preventDefault();
+    if (!form.condition) {
+      setProblem("Choose whether the tires are new or used.");
+      return;
+    }
     setBusy(true);
     setProblem("");
     setAdded("");
@@ -1507,7 +1512,9 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
         </div>
 
         <div>
-          <label htmlFor="add-condition" className="mb-1.5 block text-xs font-semibold">New or used</label>
+          <label htmlFor="add-condition" className="mb-1.5 block text-xs font-semibold">
+            New or used <span className="font-normal text-muted-foreground">(required)</span>
+          </label>
           <div className="grid grid-cols-2 gap-2">
             {[
               { value: "new", label: "New" },
@@ -1536,7 +1543,8 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
             className="sr-only"
             aria-label="New or used"
           >
-            <option value="new">New (default)</option>
+            <option value="">Choose new or used</option>
+            <option value="new">New</option>
             <option value="used">Used</option>
           </select>
           <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground" data-testid="shop-add-condition-help">
