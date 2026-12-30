@@ -488,10 +488,10 @@ def capacity_for_appointment(session: Session, shop: Optional[Shop],
         "date": local_day.isoformat(),
         "booked": booked,
         "capacity": cap,
-        # Zero and unknown are not the same instruction. NULL means the shop never told us its daily
-        # capacity; an explicit 0 means it can take no installs. Only the explicit zero should stop a
-        # booking, because the operator booking is itself the shop-confirmed signal for an unset value.
-        "capacity_known": shop.install_capacity_per_day is not None,
+        # Zero and unknown capacity are both refusals at booking time. NULL means the shop never told
+        # us its daily capacity; an explicit 0 means it can take no installs. Neither is permission to
+        # book, so `book()` requires a noted, shop-confirmed override for both. `full` only covers a
+        # positive capacity that is used up, because 0 is already caught by the unknown/zero branch.
         "full": bool(cap > 0 and booked >= cap),
     }
 
