@@ -16,7 +16,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import emails as email_rules
@@ -109,6 +109,32 @@ def queue_many(session: Session, messages: list[dict], now: Optional[datetime] =
 def queue(session: Session, **item) -> dict:
     """Commit one message for delivery. The single-message form of `queue_many`."""
     return queue_many(session, [item])[0]
+
+
+def summary(session: Session, now: Optional[datetime] = None) -> dict:
+    """How much mail is waiting, how much is due, and how much has been given up on.
+
+    A scheduled drain needs to report what it found as well as what it did. `due` is what a drain will
+    attempt now; `pending` counts everything still owed a delivery inside its retry budget; `gave_up`
+    is the terminal set a person must act on. `oldest_due_at` is the age signal: a due row that has sat
+    for hours is a worker that is not running, which is exactly the gap this schedule closes.
+    """
+    moment = now or _now()
+    waiting = (EmailOutbox.completed_at.is_(None), EmailOutbox.failed_at.is_(None))
+    due = session.scalar(
+        select(func.count()).select_from(EmailOutbox).where(*waiting, EmailOutbox.next_attempt_at <= moment)
+    ) or 0
+    pending = session.scalar(
+        select(func.count()).select_from(EmailOutbox).where(*waiting)
+    ) or 0
+    gave_up = session.scalar(
+        select(func.count()).select_from(EmailOutbox).where(EmailOutbox.failed_at.is_not(None))
+    ) or 0
+    oldest = session.scalar(
+        select(func.min(EmailOutbox.next_attempt_at)).where(*waiting)
+    )
+    return {"due": int(due), "pending": int(pending), "gave_up": int(gave_up),
+            "oldest_due_at": oldest.isoformat() if oldest else None}
 
 
 def due_ids(session: Session, now: Optional[datetime] = None, limit: int = 10) -> list:

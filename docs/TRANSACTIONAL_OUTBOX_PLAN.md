@@ -1,9 +1,9 @@
 # Transactional outbox: phased plan
 
-Status: **plan only, nothing built.** This document exists because the transactional outbox is the
+Status: **phase 1 built and merged (PR #170), including its scheduled drain (AG-0320); phases 2-4 open.** This document exists because the transactional outbox is the
 largest and riskiest of the six open audit findings (#7). It records the order Sam asked for - driver
-release, booking, welcome and decline first - and the decisions that must be settled before code moves,
-so the first implementation slice does not invent policy in a migration.
+release, booking, welcome and decline first - and the decisions settled before code moved, so no
+implementation slice invents policy in a migration.
 
 Read with `docs/SHOP_EXPERIENCE_STATUS_LOG.md`, `AGENT_LOG.md` and the build-order document.
 
@@ -166,6 +166,31 @@ Deliberate consequence worth knowing: the booking response now reports `queued`,
 returns is read before the post-commit dispatch. Claiming "sent" before a provider has been called is
 the pretence the product avoids, and the desk copy says queued rather than NOT SENT while the worker
 owns the message.
+
+### The scheduled drain (AG-0320, closes phase 1's named gap)
+
+Phase 1 dispatched only from the request that made the booking. A message still queued after that - a
+provider timeout, a crash between commit and dispatch - waited for the next booking or a manual run.
+That gap is now closed by a clock, and the credential question it raised is settled by the owner:
+
+- **The scheduler credential may start the drain.** `SCHEDULER_PATHS` now includes
+  `GET /api/admin/email-outbox/status` and `POST /api/admin/email-outbox/drain`, beside the receipt,
+  nudge and check-in runs. The role is still refused by default everywhere else; the paths are listed
+  one at a time on purpose.
+- **A dedicated account, not a widened shared one.** `.github/workflows/email-outbox.yml` reads
+  `OUTBOX_SCHEDULER_TOKEN`, its own `scheduler` account, so the outbox credential can be revoked without
+  stopping receipts, nudges or check-ins. The role-level allowlist is shared, so the separation is for
+  revocation and audit, not a fourth permission tier.
+- **Every five minutes.** The first retry is one minute out, so a five-minute clock keeps a transient
+  provider failure short without out-polling GitHub's scheduler. The endpoint is idempotent and the row
+  lock already makes a double send impossible, so an overlapping run is harmless.
+- **A red run means a message was given up on.** The drain reports `gave_up`; the workflow fails when it
+  is non-zero, and that failure is already an `email_not_delivered` event against the booking. A
+  transient `failed` is normal and retries itself, so it does not fail the run.
+
+The endpoint reports what it found as well as what it did (`due`, `pending`, `gave_up`,
+`oldest_due_at`), so a stalled clock is visible as an ageing due row rather than only as silence.
+Tests are `backend/tests/test_email_outbox_scheduled_drain.py`.
 
 ### What remains (phases 2-4, not started)
 

@@ -1,0 +1,123 @@
+# The clock that drains the email outbox: the guarantee behind a booking release.
+#
+# Why this exists: phase 1 of the transactional outbox commits the driver's directions and the shop's
+# booking notice in the same transaction as the booking, but the only drain was the one the booking
+# request runs right after it commits. A message still queued after that - a provider timeout, a crash
+# between commit and dispatch - waited for the next booking or a person. This workflow is that missing
+# clock. The queue is still the guarantee; the endpoint is idempotent and the worker claims each row with
+# `FOR UPDATE SKIP LOCKED`, so an overlapping or repeated run can never send one row twice.
+#
+# The credential is its own: a `scheduler` account, which the admin API refuses on every route except the
+# scheduled runs, and of those only `/api/admin/email-outbox/*`. Use a dedicated one so it can be revoked
+# without stopping the receipts, nudges or check-ins:
+#
+#   cd backend && python -m adminauth --name "Email outbox drain" --role scheduler
+#
+# Store its printed token as OUTBOX_SCHEDULER_TOKEN and the app's origin as ADMIN_BASE_URL. Until both
+# exist the run stops at the first step with a sentence rather than a stack trace.
+#
+# What a red run means: a message exhausted its retries and was given up on. It is already reported as an
+# `email_not_delivered` event against its booking, so a red run is the second signal, not the only one.
+name: Email outbox drain
+
+on:
+  schedule:
+    # Every five minutes. The first retry is one minute out, so this keeps a transient provider failure
+    # short without polling more often than GitHub's scheduler reliably fires.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Most rows to attempt in this run."
+        type: string
+        default: "50"
+
+permissions:
+  contents: read
+
+# Two drains must not race each other for no reason. The row lock already makes a double send impossible,
+# but a single in-flight run is easier to read when something goes wrong.
+concurrency:
+  group: email-outbox
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: ${{ secrets.ADMIN_BASE_URL }}
+      TOKEN: ${{ secrets.OUTBOX_SCHEDULER_TOKEN }}
+    steps:
+      - name: Check the run is armed
+        run: |-
+          set -eu
+          missing=""
+          [ -n "${BASE_URL}" ] || missing="${missing} ADMIN_BASE_URL"
+          [ -n "${TOKEN}" ] || missing="${missing} OUTBOX_SCHEDULER_TOKEN"
+          if [ -n "${missing}" ]; then
+            echo "::error::The email outbox drain is not armed: missing repository secret(s):${missing}"
+            echo "Create the account with 'python -m adminauth --name \"Email outbox drain\" --role scheduler'" \
+                 "from backend/ and store the printed token as OUTBOX_SCHEDULER_TOKEN; store the app's URL as ADMIN_BASE_URL." >&2
+            exit 1
+          fi
+          echo "BASE_URL=${BASE_URL%/}" >> "$GITHUB_ENV"
+
+      - name: What the queue is holding
+        run: |-
+          set -eu
+          code=$(curl -sS -o status.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/email-outbox/status" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::Could not read the outbox status (HTTP ${code})."
+            cat status.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os
+          body = json.load(open("status.json"))
+          print(f"Due: {body.get('due')}  Pending: {body.get('pending')}  Gave up: {body.get('gave_up')}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(
+                  "## Email outbox\n\n"
+                  f"- Due: **{body.get('due')}**, pending: **{body.get('pending')}**, "
+                  f"gave up: **{body.get('gave_up')}**\n"
+                  f"- Oldest due: `{body.get('oldest_due_at')}`\n"
+              )
+          PY
+
+      - name: Drain
+        run: |-
+          set -eu
+          limit="${{ inputs.limit || '50' }}"
+          code=$(curl -sS -o drained.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/email-outbox/drain?limit=${limit}" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::The drain was refused (HTTP ${code})."
+            cat drained.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os, sys
+          body = json.load(open("drained.json"))
+          print(f"Attempted: {body.get('attempted')}  sent: {body.get('sent')}  "
+                f"failed: {body.get('failed')}  gave up: {body.get('gave_up')}")
+          for row in body.get("outcomes", []):
+              if row.get("status") not in ("sent", "held"):
+                  print(f"  {row.get('status')}  {row.get('kind')}  terminal={row.get('terminal', False)}")
+          queue = body.get("queue") or {}
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(
+                  f"\n- Attempted: **{body.get('attempted')}**, sent: **{body.get('sent')}**, "
+                  f"failed: **{body.get('failed')}**, gave up: **{body.get('gave_up')}**\n"
+                  f"- Still pending: **{queue.get('pending')}**, due: **{queue.get('due')}**\n"
+              )
+          # A transient failure is normal and retries itself; a terminal one needs a person and is
+          # already visible against its booking. Fail the run so it is not only a green tick.
+          if body.get("gave_up") or queue.get("gave_up"):
+              sys.exit(1)
+          PY
