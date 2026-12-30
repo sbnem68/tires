@@ -51,12 +51,15 @@ import throttle
 import visits as visit_rules
 
 
-# The only two paths a `scheduler` account may reach. The Monday run needs both: one to see what is due
-# and one to send it. Any other admin route is closed to it, so an unattended credential that leaks can
-# start a receipt run and cannot read a lead, change a shop or hand out access.
+# Every path an unattended `scheduler` account may reach: the Monday receipts, the daily nudges, the
+# post-visit check-ins, and the email-outbox drain that is the guarantee behind a booking release. Each
+# is a run the clock starts, and each is idempotent. Any other admin route is closed to it, so a
+# credential that leaks can start a scheduled run and cannot read a lead, change a shop or hand out
+# access. The paths are listed one by one on purpose: a scheduler token is refused by default.
 SCHEDULER_PATHS = frozenset({"/api/admin/receipts/due", "/api/admin/receipts/run",
                             "/api/admin/nudges/due", "/api/admin/nudges/run",
-                            "/api/admin/checkins/run"})
+                            "/api/admin/checkins/run",
+                            "/api/admin/email-outbox/status", "/api/admin/email-outbox/drain"})
 
 
 def require_admin(request: Request, authorization: str = Header(default=""),
@@ -86,7 +89,7 @@ def require_admin(request: Request, authorization: str = Header(default=""),
     if who.role == "scheduler" and request.url.path.rstrip("/") not in SCHEDULER_PATHS:
         # 403, not 401: the credential is real, it is simply not allowed to be here.
         raise HTTPException(status_code=403,
-                            detail="This account can only start the receipt run.")
+                            detail="This account can only start scheduled runs.")
     return who
 
 
@@ -1977,6 +1980,37 @@ def agent_activity_feed(since: str = Query("", max_length=64),
 
 
 # --------------------------------------------------------------------------- 24h post-visit driver check-ins
+
+@router.get("/email-outbox/status")
+def email_outbox_status(session: Session = Depends(get_session)):
+    """What the delivery queue is holding, so a scheduled run can report and a person can see it.
+
+    `due` is what the next drain will attempt; `gave_up` is a message that exhausted its retries and is
+    already reported against its booking, never a silent loss. This route reads only.
+    """
+    return email_outbox.summary(session)
+
+
+@router.post("/email-outbox/drain")
+def drain_email_outbox(limit: int = Query(50, ge=1, le=500),
+                       session: Session = Depends(get_session)):
+    """Deliver queued email that is due now. Safe to run on a clock and after a booking.
+
+    The queue, not this call, is the guarantee: a booking already commits its messages, and this only
+    makes delivery happen sooner. Each row is attempted under its own lock and committed on its own, so
+    one bad recipient cannot hold up the rest. A transient failure stays pending for the next retry; a
+    terminal failure is counted here in `gave_up` and already visible on the booking it belonged to.
+    """
+    outcomes = email_outbox.drain(session, limit=limit)
+    session.commit()
+    sent = sum(1 for row in outcomes if row.get("status") in ("sent", "held"))
+    failed = sum(1 for row in outcomes if row.get("status") == "failed")
+    gave_up = sum(1 for row in outcomes if row.get("terminal"))
+    suppressed = sum(1 for row in outcomes if row.get("status") == "suppressed")
+    return {"attempted": len(outcomes), "sent": sent, "failed": failed, "suppressed": suppressed,
+            "gave_up": gave_up, "outcomes": outcomes,
+            "queue": email_outbox.summary(session)}
+
 
 @router.post("/checkins/run")
 def run_driver_checkins(

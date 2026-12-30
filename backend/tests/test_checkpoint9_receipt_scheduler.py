@@ -155,7 +155,7 @@ def test_the_same_credential_is_refused_everywhere_else(client, session):
                  "/api/admin/shops", "/api/admin/prospects"):
         response = client.get(path, headers=auth)
         assert response.status_code == 403, path
-        assert response.json()["detail"] == "This account can only start the receipt run."
+        assert response.json()["detail"] == "This account can only start scheduled runs."
 
 
 def test_a_scheduler_cannot_hand_out_access(client, session):
@@ -163,7 +163,7 @@ def test_a_scheduler_cannot_hand_out_access(client, session):
     response = client.post("/api/admin/accounts", headers=auth,
                            json={"name": "Someone", "role": "owner"})
     assert response.status_code == 403
-    assert "receipt run" in response.json()["detail"]
+    assert "scheduled runs" in response.json()["detail"]
 
 
 def test_revoking_the_scheduler_stops_it_on_the_next_request(client, session):

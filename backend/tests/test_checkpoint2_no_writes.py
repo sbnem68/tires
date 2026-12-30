@@ -206,7 +206,11 @@ def test_every_api_route_is_read_only():
                             # and 24-hour post-visit driver check-in (anti-circumvention & price integrity).
                             "/api/shop/{token}/offers/{offer_id}",
                             "/api/public/checkin/{token}",
-                            "/api/admin/checkins/run"}
+                            "/api/admin/checkins/run",
+                            # The email-outbox drain (AG-0320): the clock that delivers mail already
+                            # committed with a booking. Scheduler-token gated; it sends queued messages
+                            # and writes only email/outbox state, never a lead, price or shop.
+                            "/api/admin/email-outbox/drain"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes
