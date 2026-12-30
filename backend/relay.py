@@ -373,16 +373,21 @@ def _alternatives(session: Session, city: Optional[City], now: datetime,
         .where(Lead.assigned_shop_id.is_not(None), Lead.shop_confirmed_at.is_(None),
                Lead.status.in_(("new", "matched")))
         .order_by(Lead.created_at)
-        .limit(MAX_ITEMS)
     )
     if city is not None:
         q = q.where(Lead.requested_city_id == city.id)
     if not include_demo:
         q = q.where(Lead.is_demo.is_(False))
-    leads = [lead for lead in session.scalars(q).unique().all()
-             if (lead.shop_confirmation or {}).get("outcome") == "alternative"]
+    matched = [lead for lead in session.scalars(q).unique().all()
+               if (lead.shop_confirmation or {}).get("outcome") == "alternative"]
+    # Filter first, then trim. The old order limited the query and filtered afterwards, so an
+    # alternative beyond the first hundred assigned leads disappeared with nothing on the screen to
+    # say a driver was waiting. Open unconfirmed leads are bounded by how many a desk can ask, not by
+    # history, so the honest order costs nothing.
+    truncated = len(matched) > MAX_ITEMS
+    leads = matched[:MAX_ITEMS]
     if not leads:
-        return []
+        return [], truncated
 
     shop_ids = {lead.assigned_shop_id for lead in leads}
     shops = {shop.id: shop for shop in session.scalars(select(Shop).where(Shop.id.in_(shop_ids)))}
@@ -409,7 +414,7 @@ def _alternatives(session: Session, city: Optional[City], now: datetime,
             "alternatives": ranked,
             "why_now": "the shop offered a different set - quote the option or assign another partner",
         })
-    return out
+    return out[:MAX_ITEMS], truncated
 
 
 def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
@@ -421,7 +426,6 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
         .where(Lead.assigned_shop_id.is_not(None), Lead.shop_confirmed_at.is_(None),
                Lead.status.in_(("new", "matched")))
         .order_by(Lead.shop_alert_sent_at.asc().nulls_first(), Lead.created_at)
-        .limit(MAX_ITEMS)
     )
     if city is not None:
         q = q.where(Lead.requested_city_id == city.id)
@@ -429,11 +433,16 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
         q = q.where(Lead.is_demo.is_(False))
     # A lead whose shop already answered "gone" or "alternative" is not waiting on anybody: it left
     # this list the moment the answer came in, which stops the desk chasing a shop that answered.
-    leads = [
+    waiting_on_shop = [
         lead for lead in session.scalars(q).unique().all()
         if lead.id not in skip
         and (lead.shop_confirmation or {}).get("outcome") not in ("unavailable", "alternative")
     ]
+    # The answer filter runs before the hundred-row trim on purpose. Ordered by who was asked longest
+    # ago, the first hundred assigned leads can be mostly answered ones, and limiting first let a
+    # genuinely waiting driver fall off the chase list with nothing on the screen to show it.
+    truncated = len(waiting_on_shop) > MAX_ITEMS
+    leads = waiting_on_shop[:MAX_ITEMS]
     # One query for the shops rather than one per lead: at three hundred shops and a day of requests
     # that difference is the page loading or not.
     shop_ids = {lead.assigned_shop_id for lead in leads}
@@ -469,7 +478,7 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
                         else "asked, no answer yet - a call beats a second email" if waiting_minutes is not None
                         else "assigned but never asked: send the request or record the call"),
         })
-    return out
+    return out[:MAX_ITEMS], truncated
 
 
 def _accepted_to_book(session: Session, city: Optional[City], now: datetime,
@@ -687,10 +696,11 @@ def queue(session: Session, city_slug: Optional[str] = None,
     waiting, blocked = _waiting(session, city, now, include_demo=show_demo)
     recheck = _recheck(session, city, now, include_demo=show_demo)
     gone = _gone(session, city, now, include_demo=show_demo)
-    alternatives = _alternatives(session, city, now, include_demo=show_demo)
-    awaiting = _awaiting_shop(session, city, now,
-                              skip={uuid.UUID(item["lead_id"]) for item in (gone + alternatives)},
-                              include_demo=show_demo)
+    alternatives, alternatives_truncated = _alternatives(session, city, now, include_demo=show_demo)
+    awaiting, awaiting_truncated = _awaiting_shop(
+        session, city, now,
+        skip={uuid.UUID(item["lead_id"]) for item in (gone + alternatives)},
+        include_demo=show_demo)
     nudge = _nudge(session, city)
 
     chases = [item for item in awaiting if item["chase"]]
@@ -709,6 +719,10 @@ def queue(session: Session, city_slug: Optional[str] = None,
         "escalate": len(escalations),
         "nudge": len(nudge),
     }
+    # A count is only useful if it says whether it is the whole truth. These sections are trimmed to
+    # MAX_ITEMS rows; `truncated` says the screen is showing the first hundred of something larger, so
+    # the desk never reads "100 waiting" as "100 is all there is".
+    truncated = {"alternatives": alternatives_truncated, "awaiting_shop": awaiting_truncated}
 
     def _human_wait(minutes: Optional[int]) -> str:
         if minutes is None:
@@ -794,6 +808,8 @@ def queue(session: Session, city_slug: Optional[str] = None,
         "include_demo": show_demo,
         "checked_at": now.isoformat(),
         "counts": counts,
+        "shown_limit": MAX_ITEMS,
+        "truncated": truncated,
         "next_action": next_action,
         "accepted_to_book": accepted_to_book,
         "phone_quotes": phone_quotes,

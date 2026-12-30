@@ -58,12 +58,16 @@ const followupAction = (error) => FOLLOWUP_ACTIONS[error] || (error ? "Contact t
 
 const input = "t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
 
-function Count({ value, label, tone = "", active = false, onClick }) {
+function Count({ value, label, tone = "", active = false, onClick, more = false }) {
+  // A bounded list must say when it is bounded. "100+" is the honest number when the queue has more
+  // rows than the screen shows; a flat "100" tells an operator the work is finished when it is not.
+  const shown = more ? `${value}+` : value;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      title={more ? "More than this are waiting: the screen shows the first hundred." : undefined}
       className={`t4t-focus rounded-xl border px-3 py-2 text-left transition-colors ${
         active
           ? "border-foreground bg-foreground text-background"
@@ -71,7 +75,7 @@ function Count({ value, label, tone = "", active = false, onClick }) {
       }`}
     >
       <div className="text-xl font-semibold tabular-nums sm:text-2xl" data-testid="desk-count-value">
-        {value}
+        {shown}
       </div>
       <div className={`text-[11px] uppercase tracking-wide ${active ? "text-background/80" : "text-muted-foreground"}`}>
         {label}
@@ -378,6 +382,9 @@ export default function AdminDeskPage() {
   };
 
   const counts = day?.counts || {};
+  const truncated = day?.truncated || {};
+  // The chase list is the part of "with a shop" that needs a call, so it shares the truncation fact.
+  const awaitingTruncated = Boolean(truncated.awaiting_shop);
   const pendingApps = briefing?.pending_shop_applications || [];
   const pendingDraftOffers = briefing?.counts?.pending_draft_offers || 0;
   const acceptedToBook = day?.accepted_to_book || [];
@@ -593,6 +600,7 @@ export default function AdminDeskPage() {
               />
               <Count
                 value={counts.chase || 0}
+                more={awaitingTruncated}
                 label="Calls now"
                 tone="border-destructive/40"
                 active={focus === "chase"}
@@ -613,6 +621,7 @@ export default function AdminDeskPage() {
               />
               <Count
                 value={counts.awaiting_shop || 0}
+                more={awaitingTruncated}
                 label="With a shop"
                 active={focus === "awaiting"}
                 onClick={() => toggleFocus("awaiting")}
