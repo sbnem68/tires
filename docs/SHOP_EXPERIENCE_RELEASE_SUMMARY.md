@@ -22,7 +22,7 @@ One change set responding to a twenty-finding shop-experience audit, at commit `
 
 ## Verification status
 
-- Backend: 901 passed, 14 failed. All 14 are pre-existing environmental failures in `test_checkpoint0.py` / `test_checkpoint1.py` caused by this sandbox seeding three review cities; confirm on a fully seeded database before release.
+- Backend: 901 passed, 14 failed on the dataset the project's CI uses (`seed.py --review-cities-only --with-demo-offers`). Those 14 are exactly the node IDs `.github/workflows/tests.yml` deselects as known failures. They are not caused by this change set, and they are not proven healthy either; do not treat the suite as fully green. A fully seeded directory is the wrong fixture here and produces 90 failures, so it cannot be used to confirm them.
 - Frontend: 531 passed across 51 suites.
 - Concurrency: `tests/test_concurrent_booking_last_slot.py` proves two real PostgreSQL sessions racing for a one-bay day produce exactly one booking. It was validated by mutation: removing the shop row lock makes it fail with both bookings succeeding. Previously the suite only exercised the lock serially.
 - Not verified anywhere: real email delivery, provider bounces, production migration rehearsal.

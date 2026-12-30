@@ -40,7 +40,8 @@ Open, untouched: 7 transactional outbox, 14 expired rack slot, 15 explicit tire 
 
 ## Verification performed
 
-- Merged tree: 900 backend tests passed, 14 failed. All 14 failures are pre-existing environmental failures in `test_checkpoint0.py` and `test_checkpoint1.py`: the sandbox seeds three review cities, so seed-count, Gatineau and "no city is live" assertions cannot pass here. Confirm on a fully seeded database before treating them as unrelated.
+- Merged tree on the CI dataset (`seed.py --review-cities-only --with-demo-offers`): 901 backend tests passed, 14 failed. The 14 are exactly the node IDs `.github/workflows/tests.yml` deselects as known failures; they are not caused by this change set, but they are also not proven healthy. Do not describe them as environmental: they are tests the project's CI suppresses. Reproduced node-for-node on a fresh database.
+- A fully seeded directory (`seed.py` with no flags) is the wrong dataset for this suite: it makes 90 tests fail, because most suites assert the three review cities. Use the CI seed. Some of the 14 known failures pass under a full seed while others begin failing, which is why a full seed cannot confirm them.
 - Both patches' targeted suites together: 100 passed.
 - Frontend: 531 tests passed across 51 suites.
 - `git apply --check` against a pristine archive of `0b3010a`: clean.
