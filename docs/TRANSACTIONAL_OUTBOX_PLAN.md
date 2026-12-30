@@ -1,6 +1,6 @@
 # Transactional outbox: phased plan
 
-Status: **phase 1 built and merged (PR #170), including its scheduled drain (AG-0320); phases 2-4 open.** This document exists because the transactional outbox is the
+Status: **phase 1 built and merged (PR #170), including its scheduled drain (AG-0320); phase 2 welcome built (AG-0321); phases 3-4 open.** This document exists because the transactional outbox is the
 largest and riskiest of the six open audit findings (#7). It records the order Sam asked for - driver
 release, booking, welcome and decline first - and the decisions settled before code moved, so no
 implementation slice invents policy in a migration.
@@ -192,16 +192,36 @@ The endpoint reports what it found as well as what it did (`due`, `pending`, `ga
 `oldest_due_at`), so a stalled clock is visible as an ageing due row rather than only as silence.
 Tests are `backend/tests/test_email_outbox_scheduled_drain.py`.
 
-### What remains (phases 2-4, not started)
+### Phase 2 as built (AG-0321, 2026-12-31)
 
-- **Phase 2**: shop welcome (`emails.py:478`) and decline (`emails.py:566`, from `shop_apply.py:464`).
-  The decline carries an open question about the admin response copy, unchanged by phase 1.
-- **Phase 3-4**: everything else in audience slices. Access and sign-in links are security-sensitive
+The shop welcome now goes through the same queue, in the caller's transaction, with its existing
+`dedupe_key` unchanged. Two choices went beyond "switch `send` to `queue`", and both are recorded here
+because a later slice could silently undo them:
+
+- **The route still tries the message immediately, after the commit.** The booking route drains
+  post-commit; the welcome route does the same for its own row (`_deliver_queued_welcome`). The promise
+  that the link is sent while the shop is still on the phone survives, and the committed row survives a
+  provider timeout. A first attempt that fails with a retry scheduled reports `queued`, not a 502: the
+  message is not lost, and calling it a failure would invite a duplicate manual resend.
+- **A queued message blocks its dedupe key; a held or failed one does not.** `queue_many` applies
+  `emails.send`'s rule for a sent record (a real transport, or the current transport is not real) and
+  additionally treats a still-pending outbox row as a duplicate. Without the first, a console-`held`
+  welcome would permanently block the first real send after SMTP is configured. Without the second,
+  re-activating a shop whose welcome is still queued would mail it twice.
+
+The desk copy moved with it: `welcomeSentNotice` and the approval notice now say a queued welcome is
+queued and will be retried, because a queued row can carry the name of the real transport that will
+try it and must never read as "the provider accepted it". The shared approval path
+(`shop_apply.approve`) also tries its queued welcome after the approval commits, so a self-onboarded
+shop is not left waiting for the clock. Tests are `backend/tests/test_shop_welcome_outbox.py`.
+
+### What remains (phases 3-4, not started)
+
+- **Phase 3**: shop application decline (`emails.py` `shop_application_declined`, from
+  `shop_apply.py`). It carries the open question about the admin response copy: the route must stop
+  claiming delivery and say queued, or keep a synchronous confirmation for the operator.
+- **Phase 4**: everything else in audience slices. Access and sign-in links are security-sensitive
   because of expiry, so they go last and with their own review.
-- **A scheduled drain.** Phase 1 dispatches immediately after the committing request, which is what
-  keeps the driver experience unchanged. Anything still queued after that needs a periodic run:
-  `email_outbox.drain(session)` is the whole trigger, and the missing piece is a scheduler credential
-  permitted on an outbox route - the `scheduler` role is refused on every route except the receipt and
-  nudge endpoints today. That is a credential-scope decision for Sam, not an engineering gap to paper
-  over, and until it exists a provider outage retries only when an operator books again or a human runs
-  the drain. Do not describe the queue as self-healing until that workflow exists.
+- **Per-kind retry budgets.** Phase 2 reuses the phase-1 budget of five retries over roughly seven
+  hours. A welcome can afford to wait longer than a booking notice, and the plan still expects
+  per-kind budgets once there is evidence of what each kind needs.

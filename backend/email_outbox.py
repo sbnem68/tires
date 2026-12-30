@@ -71,13 +71,34 @@ def queue_many(session: Session, messages: list[dict], now: Optional[datetime] =
 
         # The unique index on (kind, dedupe_key) makes a second tap one row. Checked here so the
         # caller gets the same "deduped" answer the direct send path gives.
+        #
+        # A queued row is still owed a delivery, so it blocks a second queue entry: re-activating a
+        # shop must not mail it twice. A *sent* row blocks only when it actually left on a real
+        # transport (or the current transport is not real), the same rule `emails.send` uses. A
+        # console-held or terminally failed record therefore never permanently blocks a later real
+        # send - otherwise turning on SMTP would leave every earlier console welcome undeliverable.
         existing = email_rules._existing(session, kind, dedupe_key)
         if existing is not None:
-            results.append({"id": str(existing.id), "ok": existing.status == "sent", "deduped": True,
-                            "status": existing.status, "transport": notifications.transport_name(),
-                            "to": existing.to_address, "subject": existing.subject,
-                            "kind": kind, "error": existing.error})
-            continue
+            current_transport = notifications.transport_name()
+            still_queued = session.scalar(
+                select(EmailOutbox.id).where(
+                    EmailOutbox.email_message_id == existing.id,
+                    EmailOutbox.completed_at.is_(None),
+                    EmailOutbox.failed_at.is_(None),
+                ).limit(1)
+            ) is not None
+            blocks = still_queued or (existing.status == "sent" and (
+                existing.transport in notifications.REAL_TRANSPORTS
+                or current_transport not in notifications.REAL_TRANSPORTS
+            ))
+            if blocks:
+                results.append({"id": str(existing.id), "ok": existing.status == "sent", "deduped": True,
+                                "status": existing.status, "transport": existing.transport,
+                                "to": existing.to_address, "subject": existing.subject,
+                                "kind": kind, "error": existing.error})
+                continue
+            existing.dedupe_key = None
+            session.flush()
 
         message = EmailMessage(kind=kind, audience=spec["audience"], shop_id=shop_id, lead_id=lead_id,
                                to_address=recipient, subject=item["subject"], body=item["body"],

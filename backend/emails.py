@@ -13,6 +13,11 @@ then forgets it. A row in `email_messages` is written first, then updated with t
 that says "I never got that" can be answered, and a message composed before SMTP existed is held in full
 rather than lost. Nothing resends from the table - it is a record, not a queue.
 
+**The messages that must survive a provider outage are queued.** `shop_welcome` and the booking
+notices in `quotes` write an `email_outbox` row in the caller's transaction and let `email_outbox`
+deliver it; the remaining kinds still send inline. `email_messages` stays the record of what was
+said and whether it left; `email_outbox` is the queue that owns delivery from there.
+
 **Sending twice is a bug, not a retry.** A message that passes a `dedupe_key` cannot be written twice,
 which is what stops a double-tapped button from sending a shop two receipts. Messages that are
 deliberately repeatable - a re-ask after a link is rotated - pass no key.
@@ -492,9 +497,23 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
         "— Tires4Today",
     ]
     key = None if force else (f"shop:{shop.id}:welcome:{token[:12]}" if rotate else f"shop:{shop.id}:welcome")
-    return send(session, "shop_welcome", shop=shop,
-                subject=f"{shop.name} — your page, and one price to start",
-                body="\n".join(lines), dedupe_key=key, now=now)
+    # Queued in the caller's transaction rather than sent from inside it, the same durability booking
+    # release got in phase 1. The caller commits and then tries this row immediately, so a welcome sent
+    # during a phone call still leaves at once when the provider is up, and survives a provider timeout
+    # when it is not instead of vanishing with the request. `id` stays the EmailMessage id because that
+    # is what every caller and test already reads; `outbox_id` is the queue handle for the fast path.
+    import email_outbox
+    result = email_outbox.queue_many(session, [{
+        "kind": "shop_welcome",
+        "shop": shop,
+        "subject": f"{shop.name} — your page, and one price to start",
+        "body": "\n".join(lines),
+        "dedupe_key": key,
+    }], now=now)[0]
+    if result.get("message_id"):
+        result["outbox_id"] = result["id"]
+        result["id"] = result["message_id"]
+    return result
 
 
 def shop_application_received(session: Session, application, demand: Optional[dict] = None,

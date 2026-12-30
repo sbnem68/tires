@@ -16,7 +16,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from db import get_session
-from models import City, Install, InterestRegistration, Lead, Prospect, Shop, ShopOffer
+from models import City, EmailMessage, Install, InterestRegistration, Lead, Prospect, Shop, ShopOffer
 from sqlalchemy.orm import joinedload
 import adminauth
 import agent_ops
@@ -1179,6 +1179,37 @@ def nudge_stop(shop_id: UUID, session: Session = Depends(get_session)):
     return result
 
 
+def _deliver_queued_welcome(session: Session, queued: dict) -> dict:
+    """Try a queued shop welcome now, then report the state a person can act on.
+
+    The row is committed before this runs, so a provider timeout cannot lose it; the queue keeps it
+    for the next attempt. A `queued` status here means the message is still owed a delivery and will
+    be retried, not that it failed. A welcome that was deduped against an existing message carries no
+    outbox handle and is returned unchanged - there is nothing new to attempt.
+    """
+    outbox_id = queued.get("outbox_id")
+    message_id = queued.get("message_id")
+    if not outbox_id or not message_id:
+        return queued
+    try:
+        outcome = email_outbox.process_one(session, UUID(outbox_id))
+        session.commit()
+    except Exception:  # noqa: BLE001 - the committed row still owns the retry
+        log.exception("welcome email could not be attempted now; the queue will retry it")
+        session.rollback()
+        return {**queued, "status": "queued", "error": None}
+    message = session.get(EmailMessage, UUID(message_id))
+    if message is None:
+        return {**queued, "status": "queued" if outcome is None else outcome.get("status", "queued")}
+    # A failed first attempt with a retry scheduled is still queued from the operator's point of view;
+    # reporting it as failed would hide the automatic retry and invite a duplicate manual resend.
+    retrying = outcome is not None and outcome.get("status") == "failed" and outcome.get("next_attempt_at")
+    status = "queued" if (outcome is None or retrying) else outcome.get("status", message.status)
+    return {**queued, "id": str(message.id), "ok": status == "sent", "status": status,
+            "transport": message.transport, "to": message.to_address,
+            "subject": message.subject, "error": message.error}
+
+
 @router.post("/shops/{shop_id}/welcome")
 def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = Depends(get_session)):
     """Send the shop its link, while the person who said yes is still on the phone.
@@ -1192,11 +1223,13 @@ def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = 
         raise HTTPException(status_code=409,
                             detail=f"Add the email {shop.name} actually reads, then send the link.")
     result = email_rules.shop_welcome(session, shop, rotate=rotate, force=True)
-    if not result["ok"]:
-        session.commit()
+    session.commit()
+    # Deliver after the commit, never inside it: a provider timeout must not roll back the link the
+    # shop was just promised. A message still owed a retry reports `queued`, not a false failure.
+    result = _deliver_queued_welcome(session, result)
+    if not result["ok"] and result["status"] != "queued":
         raise HTTPException(status_code=502,
                             detail=f"The link to {shop.name} did not send: {result.get('error')}.")
-    session.commit()
     return {"shop_id": str(shop.id), "shop_name": shop.name, "to": result["to"],
             "transport": result["transport"], "intake_url": _intake_url(shop.intake_token),
             "message_id": result["id"], "status": result["status"], "deduped": result["deduped"]}
@@ -1914,6 +1947,11 @@ async def approve_shop_application(
     except shop_apply.ShopApplyError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     session.commit()
+    # The approval is already durable; try the welcome now so the new shop hears from us immediately,
+    # and report what actually happened rather than claiming delivery the queue has only accepted.
+    welcome = result.get("welcome_email")
+    if isinstance(welcome, dict):
+        result["welcome_email"] = _deliver_queued_welcome(session, welcome)
     return result
 
 
