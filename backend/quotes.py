@@ -449,8 +449,12 @@ def booked_count_for_day(session: Session, shop_id, target_dt: datetime,
     """How many booked or already-completed visits this shop holds on the appointment's local calendar day."""
     zone = _tz(tz_name)
     local_day = _aware(target_dt).astimezone(zone).date()
+    # Both midnights converted independently: a local day is 23 or 25 hours long across a daylight-saving
+    # transition, so adding a fixed 24 hours to the UTC instant of midnight can land in the wrong local day
+    # and miscount the shop's capacity.
     day_start = datetime(local_day.year, local_day.month, local_day.day, tzinfo=zone).astimezone(timezone.utc)
-    day_end = day_start + timedelta(days=1)
+    next_day = local_day + timedelta(days=1)
+    day_end = datetime(next_day.year, next_day.month, next_day.day, tzinfo=zone).astimezone(timezone.utc)
     stmt = (
         select(func.count(func.distinct(Lead.id)))
         .select_from(Lead)
@@ -484,6 +488,10 @@ def capacity_for_appointment(session: Session, shop: Optional[Shop],
         "date": local_day.isoformat(),
         "booked": booked,
         "capacity": cap,
+        # Zero and unknown are not the same instruction. NULL means the shop never told us its daily
+        # capacity; an explicit 0 means it can take no installs. Only the explicit zero should stop a
+        # booking, because the operator booking is itself the shop-confirmed signal for an unset value.
+        "capacity_known": shop.install_capacity_per_day is not None,
         "full": bool(cap > 0 and booked >= cap),
     }
 
@@ -527,16 +535,29 @@ def book(session: Session, lead: Lead, body: Optional[dict] = None,
         raise QuoteError("That appointment is in the past. Confirm a new time with the shop first.",
                          409)
 
-    shop = session.get(Shop, quote.shop_id)
+    # This path serializes bookings that take the same shop row lock. Lead locks alone cannot
+    # serialize two drivers competing for its last bay. Refresh after waiting for the lock.
+    shop = session.scalar(select(Shop).where(Shop.id == quote.shop_id).with_for_update()
+                          .execution_options(populate_existing=True))
+    if shop is None:
+        raise QuoteError("The shop no longer exists. Contact the driver before booking.", 409)
     city = session.get(City, lead.requested_city_id)
     tz_name = city.timezone if city and city.timezone else "America/Toronto"
     cap_info = capacity_for_appointment(session, shop, appointment, tz_name, exclude_lead_id=lead.id)
-    if cap_info and cap_info["full"] and body.get("override_capacity") is not True:
-        raise QuoteError(
-            f"{shop.name} already has {cap_info['booked']}/{cap_info['capacity']} installs booked on "
-            f"{cap_info['date']}. Confirm another time with the shop or pass override_capacity=true.",
-            409,
-        )
+    missing_capacity = shop.install_capacity_per_day is None or shop.install_capacity_per_day <= 0
+    needs_override = missing_capacity or (cap_info and cap_info["full"])
+    note = str(body.get("note") or "").strip()
+    if needs_override:
+        if not (body.get("override_capacity") is True and body.get("shop_confirmed_capacity") is True and note):
+            detail = (f"{shop.name} already has {cap_info['booked']}/{cap_info['capacity']} installs booked on "
+                      f"{cap_info['date']}. " if not missing_capacity else
+                      "The shop has zero or unknown recorded capacity. ")
+            raise QuoteError(detail + "Confirm the visit with the shop and supply override_capacity, "
+                             "shop_confirmed_capacity and a note.", 409)
+        _event(session, lead, "booking_capacity_override", actor=actor, notes=note[:500], payload={
+            "shop_id": str(shop.id), "capacity": shop.install_capacity_per_day,
+            "booked": cap_info["booked"], "date": cap_info["date"], "shop_confirmed": True,
+        })
 
     quote.appointment_at = appointment
     lead.status = "booked"

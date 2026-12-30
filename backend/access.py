@@ -277,7 +277,7 @@ def request_shop(session: Session, email: Optional[str], base_url: str,
     body = shop_links_text(shops, base_url)
     email_rules.send(session, "shop_link", subject="Your Tires4Today page link", body=body,
                      to=address, shop=shops[0],
-                     dedupe_key=f"shop-link:{address}:{moment.strftime('%Y-%m-%d')}", now=moment)
+                     dedupe_key=f"shop-link:{address}:{moment.strftime('%Y-%m-%dT%H:%M')}", now=moment)
     return answer
 
 

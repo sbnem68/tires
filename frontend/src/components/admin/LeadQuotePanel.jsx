@@ -46,6 +46,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
   const [visitNote, setVisitNote] = useState("");
   const [confirmingVisit, setConfirmingVisit] = useState("");
   const [overrideCapacity, setOverrideCapacity] = useState(false);
+  const [capacityNote, setCapacityNote] = useState("");
   const [capacityPreview, setCapacityPreview] = useState(null);
 
   const load = useCallback(async () => {
@@ -60,6 +61,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
       setState(data);
       setVisit(visitData);
       setOverrideCapacity(false);
+      setCapacityNote("");
       setCapacityPreview(null);
       const confirmation = data?.confirmation || {};
       const current = data?.current_quote;
@@ -365,16 +367,28 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
                     <span>Override bay capacity for this booking (shop confirmed extra slot)</span>
                   </label>
                 )}
+                {overrideCapacity && (
+                  <label className="block text-xs font-medium">
+                    Who confirmed the extra capacity and what was agreed?
+                    <input className="mt-1 min-h-11 w-full rounded-lg border bg-background px-3"
+                      value={capacityNote} onChange={(e) => setCapacityNote(e.target.value)}
+                      data-testid="admin-quote-capacity-note" />
+                  </label>
+                )}
                 <button
                   type="button"
                   className="t4t-btn-primary t4t-focus disabled:opacity-60"
                   onClick={() => {
                     const payload = {};
                     if (appointment) payload.appointment_at = appointment;
-                    if (overrideCapacity) payload.override_capacity = true;
+                    if (overrideCapacity) {
+                      payload.override_capacity = true;
+                      payload.shop_confirmed_capacity = true;
+                      payload.note = capacityNote.trim();
+                    }
                     run(() => adminBookLead(token, leadId, payload), "book");
                   }}
-                  disabled={busy || !state?.can_book}
+                  disabled={busy || !state?.can_book || (overrideCapacity && !capacityNote.trim())}
                   data-testid="admin-quote-book"
                 >
                   {busy && action === "book" ? "Booking and releasing…" : "Book and release"}

@@ -235,6 +235,18 @@ def serialize_offer(offer: ShopOffer, session: Optional[Session] = None,
         elif session is not None and owner.city_id is not None:
             city_obj = session.get(City, owner.city_id)
             resolved_city = city_obj.name if city_obj else ""
+    state_label = STATE_COPY.get(state, state)
+    public_blocked = bool(session is not None and state in ("live", "expiring")
+                          and offer_rules.why_not_public(session, offer))
+    if public_blocked:
+        state_label = "Saved; not currently showing to drivers."
+    review_stage = _review_stage(state)
+    if public_blocked:
+        review_stage = {"step": 2, "key": "not_visible", "steps": [
+            {"num": 1, "label": "Saved", "done": True},
+            {"num": 2, "label": "Not yet eligible", "done": False, "current": True},
+            {"num": 3, "label": "Live to drivers", "done": False, "current": False},
+        ]}
     return {
         "id": str(offer.id),
         "package_type": offer.package_type,
@@ -247,14 +259,14 @@ def serialize_offer(offer: ShopOffer, session: Optional[Session] = None,
         "price_all_in_cents": offer.price_all_in_cents,
         "availability_note": offer.availability_note,
         "state": state,
-        "state_label": STATE_COPY.get(state, state),
+        "state_label": state_label,
         "confirmed_at": offer_rules.confirmed_stamp(offer).isoformat() if offer_rules.confirmed_stamp(offer) else None,
         "updated_at": offer.updated_at.isoformat() if getattr(offer, "updated_at", None) else None,
         "valid_until": offer.valid_until.date().isoformat() if offer.valid_until else None,
         "needs_confirmation": state in ("unconfirmed", "expiring"),
         "can_edit_draft": offer.status in ("draft", "inactive"),
         "can_withdraw_draft": offer.status == "draft",
-        "review_stage": _review_stage(state),
+        "review_stage": review_stage,
         "review_checks": {
             "has_price": bool(offer.price_all_in_cents and offer.price_all_in_cents > 0),
             "has_photos": len(photos) > 0,
@@ -540,15 +552,21 @@ DEFAULT_FEE_SET_CENTS = 3500
 DEFAULT_FEE_PAIR_CENTS = 2000
 
 
-def _terms(shop: Shop) -> dict:
+def _terms(shop: Shop, session: Optional[Session] = None) -> dict:
     """The commercial deal, always returned from the shop's own row so no screen invents a figure."""
     raw_set = getattr(shop, "referral_fee_set_cents", None)
     raw_pair = getattr(shop, "referral_fee_pair_cents", None)
+    if session is not None:
+        import visits
+        free_left = visits.founding_free_installs_left(session, shop)
+    else:
+        free_left = None
     return {
         "fee_set_cents": int(DEFAULT_FEE_SET_CENTS if raw_set is None else raw_set),
         "fee_pair_cents": int(DEFAULT_FEE_PAIR_CENTS if raw_pair is None else raw_pair),
         "founding_partner": bool(getattr(shop, "founding_partner", False)),
         "founding_free_installs": FOUNDING_FREE_INSTALLS,
+        "founding_free_installs_left": free_left,
         "listing_fee_cents": 0,
         "monthly_fee_cents": 0,
         "own_link_fee_cents": 0,
@@ -560,8 +578,8 @@ def set_reminders(session: Session, shop: Shop, opt_in: bool) -> dict:
     shop.nudge_opt_in = bool(opt_in)
     session.flush()
     return {"nudge_opt_in": shop.nudge_opt_in,
-            "message": ("Reminders are on. At most once a week, and only when a price is about to stop "
-                        "showing.") if shop.nudge_opt_in
+            "message": ("Reminders are on. We may contact you about setup, a waiting request, or inactive prices, "
+                        "at most once a day.") if shop.nudge_opt_in
                        else "Reminders are off. Your weekly numbers still arrive."}
 
 
@@ -747,7 +765,7 @@ def start_view(session: Session, shop: Shop) -> dict:
             "reason": offer_rules.shop_visibility_reason(shop, city=city),
         },
         "driver_link": driver_url(shop, city),
-        "terms": _terms(shop),
+        "terms": _terms(shop, session),
         "local_demand": local_demand_for_city(session, city),
         "can_add": EDITABLE_FIELDS,
     }
@@ -818,7 +836,7 @@ def shop_view(session: Session, shop: Shop) -> dict:
         "pending_requests": pending_requests_for_shop(session, shop),
         "retractable_requests": retractable_requests_for_shop(session, shop),
         "driver_link": driver_url(shop, city),
-        "terms": _terms(shop),
+        "terms": _terms(shop, session),
         "local_demand": local_demand_for_city(session, city),
         "can_add": EDITABLE_FIELDS,
     }
@@ -939,7 +957,8 @@ def confirm_offer(session: Session, shop: Shop, offer_id, body: Optional[dict] =
                 session.flush()
                 return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
                         "went_live": went_live,
-                        "message": "Price updated and showing to drivers."}
+                        "message": ("Price updated and showing to drivers." if not offer_rules.why_not_public(session, offer)
+                                    else "Price updated and saved. Check your listing status for what is needed before it shows.")}
             offer.status = "draft"
             offer.confirmed_at = None
             offer.confirmed_via = None
@@ -985,7 +1004,11 @@ def confirm_all(session: Session, shop: Shop) -> dict:
     else:
         message = f"{confirmed} prices confirmed for this week."
     if went_live:
-        message += " Your prices are showing to drivers now."
+        city = session.get(City, shop.city_id)
+        if city and city.public_listing_enabled:
+            message += " Your eligible prices can now show to drivers."
+        else:
+            message += " Your prices are saved for when your city opens."
     return {"confirmed": confirmed, "skipped": skipped, "went_live": went_live,
             "message": message}
 
@@ -996,8 +1019,16 @@ def pause_offer(session: Session, shop: Shop, offer_id, reason: Optional[str] = 
     offer.status = "inactive"
     offer.availability_note = _clean(reason, 200) or offer.availability_note
     session.flush()
+    affected = session.scalar(select(func.count(Lead.id)).where(
+        Lead.assigned_shop_id == shop.id, Lead.assigned_offer_id == offer.id,
+        Lead.status.notin_(("completed", "lost")), Lead.shop_alert_sent_at.is_not(None),
+    )) or 0
+    message = "Taken off the site."
+    if affected:
+        message += (f" {affected} existing request(s) may still depend on this set. "
+                    "Review your requests and visits; contact the desk urgently if a promise has changed.")
     return {"offer": serialize_offer(offer, session=session, shop_token=shop.intake_token, shop=shop),
-            "message": "Taken off the site."}
+            "affected_requests": affected, "message": message}
 
 
 def update_draft_offer(session: Session, shop: Shop, offer_id, body: dict) -> dict:
@@ -1118,7 +1149,7 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
     session.flush()
     city = session.get(City, shop.city_id)
     city_public = bool(city and city.public_listing_enabled)
-    if went_live and city_public:
+    if went_live and city_public and not offer_rules.why_not_public(session, offer):
         opening_msg = "That is your first price, and it is showing to drivers now."
     elif went_live and not city_public:
         opening_msg = (

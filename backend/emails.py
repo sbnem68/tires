@@ -32,7 +32,18 @@ from sqlalchemy.orm import Session
 
 import notifications
 import offers as offer_rules
-from models import AdminUser, City, EmailMessage, Lead, Shop, ShopOffer
+from models import AdminUser, City, EmailMessage, Lead, Shop, ShopApplication, ShopOffer
+
+# The one sentence both the application confirmation and the welcome email use to describe how long a
+# price stays in front of drivers. It lives here as a single constant because these two messages used to
+# disagree: the confirmation promised a listing that "stays fresh every day until it sells" with no
+# mention of the weekly confirmation, while the code (and the welcome email) stop showing a price after
+# seven unconfirmed days. Whichever message a shop believed, the other one lied. Sharing the sentence
+# means they cannot drift apart again.
+FRESHNESS_WEEKLY_SENTENCE = (
+    "A price stays in front of local drivers every day until it sells: one tap a week confirms it is "
+    "still right, and a price nobody confirms for seven days stops showing."
+)
 
 logger = logging.getLogger("tires4today.emails")
 
@@ -95,6 +106,18 @@ KINDS: dict[str, dict] = {
         "audience": "shop",
         "label": "Self-onboarding request received",
         "about": "Sent to a shop that requested onboarding from /for-shops.",
+    },
+    "shop_application_declined": {
+        "audience": "shop",
+        "label": "Self-onboarding request declined",
+        "about": "Sent when the desk declines a /for-shops application, carrying the reason so a shop "
+                 "hears an answer instead of silence.",
+    },
+    "shop_offer_published": {
+        "audience": "shop",
+        "label": "A saved price is now showing",
+        "about": "Sent when the desk publishes a draft a shop added, so the 'quick check' has a visible "
+                 "ending rather than an unbounded silence.",
     },
     "admin_shop_application": {
         "audience": "admin",
@@ -437,8 +460,9 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
         "- Snap phone photos from the rack and post one all-in price (new or used). A price can show "
         "when the city is open and your shop and offer meet the visibility requirements.",
         "- You do not re-upload or delete it every day: while that pair or set is on your rack, it "
-        "presents fresh to local drivers every day until it sells. One tap a week confirms it is still "
-        "right, and when it sells, one tap reloads the next set.",
+        "presents fresh to local drivers every day until it sells.",
+        f"- {FRESHNESS_WEEKLY_SENTENCE}.",
+        "- When it sells, one tap reloads the next set.",
         "",
         f"There is no listing fee and no monthly charge. Founding partner shops get their first 2 "
         f"completed installs at $0 fee so you see real bay revenue first. After that, our flat fee is "
@@ -470,7 +494,8 @@ def shop_application_received(session: Session, application, demand: Optional[di
         "What happens next:",
         "- A person on our desk reviews your details and sends back your private shop link (no password).",
         "- From that link on your phone, you post up to 4 rack offers (2 pairs + 2 sets of 4) with phone "
-        "photos and an all-in price, and they stay fresh every day for local drivers until they sell.",
+        "photos and an all-in price.",
+        f"- {FRESHNESS_WEEKLY_SENTENCE}",
         "- When a driver asks, we check with you first. When a set installs, one tap reloads the next one.",
         "",
         "Plain deal: $0 listing fee, $0 monthly fee, first 2 completed installs free for founding partner "
@@ -538,6 +563,83 @@ def admin_shop_application_alert(session: Session, application,
     ]
 
 
+def shop_application_declined(session: Session, application, now: Optional[datetime] = None) -> dict:
+    """Tell a shop the desk could not take it on, with the reason the operator already typed.
+
+    Before this message existed, a decline produced permanent silence: the confirmation had promised a
+    person would review and send a link, so no reply read as being ignored. The operator's note - the one
+    piece of information that could turn a decline into a later yes - was stored where the shop could
+    never see it. This sends it, and it is addressed so a shop can reply and be read.
+    """
+    person = (application.contact_name or "").strip()
+    greeting = f"Hi {person}," if person else "Hi,"
+    where = ", ".join(p for p in (application.city_name, application.region) if p)
+    reason = (application.notes or "").strip()
+    lines = [
+        greeting,
+        "",
+        f"Thank you for asking about listing {application.business_name} on Tires4Today"
+        + (f" ({where})" if where else "") + ".",
+        "",
+        "We are not able to take this one on right now.",
+    ]
+    if reason:
+        lines += ["", f"What we saw: {reason}"]
+    lines += [
+        "",
+        "This is not a permanent no. If something changes — a size you now stock, a detail we could not "
+        "confirm, or a busier season — reply to this email and a person will look again.",
+        "",
+        "— Tires4Today",
+    ]
+    return send(
+        session,
+        "shop_application_declined",
+        to=application.email,
+        subject=f"Tires4Today — about {application.business_name}'s onboarding request",
+        body="\n".join(lines),
+        dedupe_key=f"shop_app:{application.id}:declined",
+        now=now,
+    )
+
+
+def shop_offer_published(session: Session, offer: ShopOffer, now: Optional[datetime] = None) -> Optional[dict]:
+    """A price the shop added has finished its check and is now showing.
+
+    Only a shop's first price publishes itself; every later one is a draft the desk checks before it can
+    appear. The shop's screen said "our desk checks new offers before they go live" and then said nothing
+    more, so a shop that had done the work could not tell a price awaiting review from one that was
+    broken. This closes that loop with the one sentence that matters: it is now showing.
+    """
+    shop = offer.shop or session.get(Shop, offer.shop_id)
+    if shop is None:
+        return None
+    size = offer.tire_sizes[0] if offer.tire_sizes else "that size"
+    package = offer_rules.PACKAGE_LABELS.get(offer.package_type, offer.package_type)
+    import intake as intake_rules
+    link = intake_rules.intake_url_for_token(shop.intake_token) if shop.intake_token else None
+    lines = [
+        f"Hi {shop.name},",
+        "",
+        f"Your price for {size} ({package}) is now showing to drivers in your city.",
+        "",
+        "Nothing else is needed. One tap a week confirms it is still right; a price nobody confirms for "
+        "seven days stops showing.",
+    ]
+    if link:
+        lines += ["", f"Your page: {link}"]
+    lines += ["", "— Tires4Today"]
+    return send(
+        session,
+        "shop_offer_published",
+        shop=shop,
+        subject=f"{shop.name}: your {size} price is now showing",
+        body="\n".join(lines),
+        dedupe_key=f"offer:{offer.id}:published",
+        now=now,
+    )
+
+
 def shop_went_live(session: Session, shop: Shop, now: Optional[datetime] = None) -> Optional[dict]:
     """The one moment worth an unasked email: drivers can see the shop.
 
@@ -549,7 +651,12 @@ def shop_went_live(session: Session, shop: Shop, now: Optional[datetime] = None)
     has been live for a month.
     """
     city = session.get(City, shop.city_id)
-    offers = [o for o in shop.offers if o.status == "active"]
+    import offers as offer_rules
+    # Activation of the account is not proof that an offer is visible in an open market.
+    offers = [o for o in session.scalars(select(ShopOffer).where(ShopOffer.shop_id == shop.id)).all()
+              if not offer_rules.why_not_public(session, o)]
+    if not city or not city.public_listing_enabled or not offers:
+        return None
     import intake as intake_rules
 
     # The same builder every other shop link uses, so the address in this email is the one the desk
@@ -664,6 +771,19 @@ def digest_text(session: Session, now: Optional[datetime] = None) -> dict:
     drafts = session.scalar(
         select(func.count()).select_from(ShopOffer).where(ShopOffer.status == "draft")
     ) or 0
+    # The oldest draft, named, so a desk line is a task and not a number. A count with no name and no age
+    # is the shape of a queue nobody works; the shop that has been waiting longest is the one a person
+    # most needs to see.
+    oldest_draft = session.scalars(
+        select(ShopOffer).where(ShopOffer.status == "draft").order_by(ShopOffer.created_at.asc())
+    ).first()
+    # Pending self-onboarding applications were the one stage of the journey with no reminder at all:
+    # the desk was alerted once at submission, and the daily digest never mentioned the queue. A missed
+    # alert therefore meant a warm inbound shop waited indefinitely. This is the line that raises a hand.
+    pending_apps = session.scalars(
+        select(ShopApplication).where(ShopApplication.status == "pending")
+        .order_by(ShopApplication.created_at.asc())
+    ).all()
     live_week = session.scalars(
         select(Shop).where(Shop.went_live_at.is_not(None), Shop.is_demo.is_(False),
                            Shop.went_live_at >= now - timedelta(days=7))
@@ -672,17 +792,38 @@ def digest_text(session: Session, now: Optional[datetime] = None) -> dict:
     base = notifications.public_app_url()
     leads_link = f"{base}/admin/leads" if base else "/admin/leads"
     shops_link = f"{base}/admin/shops" if base else "/admin/shops"
+    prospects_link = f"{base}/admin/prospects" if base else "/admin/prospects"
+
+    def _age_days(moment) -> Optional[int]:
+        when = moment
+        if when is not None and when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return (now - when).days if when is not None else None
 
     lines = ["The desk today", ""]
+    if pending_apps:
+        oldest = pending_apps[0]
+        age = _age_days(oldest.created_at)
+        age_text = f", {age} day{'s' if age != 1 else ''} old" if age is not None else ""
+        lines.append(f"- {len(pending_apps)} shop application"
+                     f"{'s' if len(pending_apps) != 1 else ''} waiting for review. Oldest: "
+                     f"{oldest.business_name}{age_text}.")
+        lines.append(f"  {prospects_link}")
     if waiting:
         lines.append(f"- {len(waiting)} request{'s' if len(waiting) != 1 else ''} waiting on a shop's answer "
                      f"for more than a day. Oldest: {waiting[0].first_name or 'a driver'}, "
                      f"{waiting[0].tire_size or 'size not given'}.")
         lines.append(f"  {leads_link}")
-    else:
+    elif not pending_apps:
         lines.append("- Nothing is waiting on a shop.")
     if drafts:
-        lines.append(f"- {drafts} price{'s' if drafts != 1 else ''} waiting for you to publish.")
+        draft_age = _age_days(oldest_draft.created_at) if oldest_draft is not None else None
+        oldest_text = ""
+        if oldest_draft is not None and oldest_draft.shop is not None:
+            age_clause = f", {draft_age} day{'s' if draft_age != 1 else ''} old" if draft_age is not None else ""
+            oldest_text = f" Oldest: {oldest_draft.shop.name}{age_clause}."
+        lines.append(f"- {drafts} price{'s' if drafts != 1 else ''} waiting for you to publish."
+                     + oldest_text)
         lines.append(f"  {shops_link}")
     if stale:
         lines.append(f"- {len(stale)} live shop{'s' if len(stale) != 1 else ''} cannot show right now "
@@ -697,6 +838,7 @@ def digest_text(session: Session, now: Optional[datetime] = None) -> dict:
         "subject": f"Desk digest — {now:%A, %B} {now.day}",
         "text": "\n".join(lines),
         "waiting": len(waiting), "drafts": drafts, "stale": len(stale), "went_live_week": len(live_week),
+        "pending_applications": len(pending_apps),
     }
 
 

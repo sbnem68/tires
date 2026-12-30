@@ -92,6 +92,13 @@ def make_lead(session, name="Dana", email="dana@example.com", phone="+1613555014
 
 
 def event(session, lead, shop, event_type, minutes_ago=30):
+    # Match the current request state as well as the historical event being tested.
+    if event_type in ("shop_alert_sent", "shop_asked_by_operator"):
+        lead.assigned_shop_id = shop.id
+        lead.shop_alert_sent_at = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
+    elif event_type in ("shop_availability_confirmed", "shop_alternative_offered", "shop_availability_gone") and lead.assigned_shop_id == shop.id:
+        lead.shop_confirmation = {"outcome": "confirmed" if event_type == "shop_availability_confirmed" else "alternative"}
+        lead.shop_confirmed_at = datetime.now(timezone.utc)
     session.add(LeadEvent(lead_id=lead.id, event_type=event_type, actor="operator",
                           payload={"shop_id": str(shop.id), "shop_name": shop.name},
                           created_at=datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)))
@@ -410,3 +417,12 @@ def test_an_unknown_city_is_a_readable_404(client, session):
     response = client.get("/api/admin/receipts/due?city=atlantis", headers=ADMIN)
     assert response.status_code == 404
     assert "not in the directory" in response.json()["detail"]
+
+
+def test_open_count_includes_requests_older_than_reporting_window(session):
+    shop = make_shop(session)
+    lead = make_lead(session)
+    event(session, lead, shop, "shop_alert_sent", minutes_ago=9 * 24 * 60)
+    result = receipt.shop_receipt(session, shop)
+    assert result["asked"] == 0
+    assert result["still_open"] == 1

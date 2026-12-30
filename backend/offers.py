@@ -784,6 +784,8 @@ def why_not_public(session: Session, offer: ShopOffer) -> list[str]:
     now = datetime.now(timezone.utc)
     if offer.valid_from and offer.valid_from > now:
         reasons.append("Offer has not started yet.")
+    if offer.valid_until and offer.valid_until < now:
+        reasons.append("Offer has expired.")
     if not is_fresh(offer, now):
         reasons.append(f"The shop has not confirmed this price in the last {FRESHNESS_WINDOW_DAYS} days.")
     return reasons

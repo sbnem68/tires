@@ -316,9 +316,9 @@ export default function ForShopsPage() {
                 <li className="flex items-start gap-2.5">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                   <span>
-                    <strong className="text-foreground">Your own customers are always $0 fee.</strong>{" "}
+                    <strong className="text-foreground">Customers using your shop link are $0 fee at your shop.</strong>{" "}
                     Every onboarded shop gets its own direct customer link — share it on your website,
-                    Google profile, or texts and never pay a referral fee on your own traffic.
+                    Google profile, or texts. If an attribution looks wrong, contact the desk for review.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
@@ -335,7 +335,7 @@ export default function ForShopsPage() {
                   <span>
                     <strong className="text-foreground">No lock-in, any location.</strong>{" "}
                     Whether your city is already open or you will be our first partner in town, pause any
-                    price or leave in one tap at any time.
+                    price in one tap, or ask us to take your shop offline at any time.
                   </span>
                 </li>
               </ul>

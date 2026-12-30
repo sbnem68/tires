@@ -220,7 +220,7 @@ def test_one_tap_can_go_live_on_its_own(client, session):
     body = client.post(f"/api/shop/{token}/offers/confirm-all").json()
     assert body["confirmed"] == 1
     assert body["went_live"] is True
-    assert "showing to drivers" in body["message"]
+    assert "eligible prices can now show to drivers" in body["message"]
     session.refresh(shop)
     assert shop.status == "active"
 

@@ -262,8 +262,17 @@ def statement(session: Session, shop_id, week_value) -> dict:
         total += fee
         if install.payment_status == "paid":
             paid += fee
+        release = session.scalar(select(LeadEvent).where(
+            LeadEvent.lead_id == install.lead_id,
+            LeadEvent.event_type == "driver_released",
+            LeadEvent.payload["quote_id"].astext == str(install.quote_id),
+            LeadEvent.payload["shop_id"].astext == str(shop.id),
+        ).order_by(LeadEvent.created_at.desc()).limit(1))
+        reference = (release.payload or {}).get("arrival_reference") if release else None
         lines.append({
             "id": str(install.id),
+            "arrival_reference": reference,
+            "fee_basis": "Founding waiver" if install.founding_free_install else ("No fee" if fee == 0 else "Agreed referral fee"),
             "completed_on": install.completed_at.date().isoformat() if install.completed_at else None,
             "description": f"{label} - {count} tires - {install.tire_size}",
             "fee_cents": fee,
@@ -284,7 +293,9 @@ def statement(session: Session, shop_id, week_value) -> dict:
     if not lines:
         body.append("No completed referred installs were recorded this week.")
     for line in lines:
-        body.append(f"{line['completed_on']}  {line['description']}  {line['fee_display']}")
+        reference = line["arrival_reference"] or "reference unavailable; contact the desk"
+        body.append(f"{line['completed_on']}  {reference}  {line['description']}  "
+                    f"{line['fee_display']}  {line['fee_basis']}  ({line['payment_status']})")
     body += [
         "",
         f"Total referral fees: {_money(total)}",

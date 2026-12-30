@@ -48,6 +48,10 @@ QUIET_HOURS = timedelta(hours=24)
 # A shop with a price but no visit and no confirmation for this long has stopped, and one email is worth
 # spending on finding out why.
 DORMANT_AFTER = timedelta(days=21)
+# A shop that posted a price but is not actually showing to drivers is the highest-intent moment in the
+# whole journey: it just did the work and is watching for a result. One day is enough for the shop's own
+# page to reflect a just-saved change, and short enough that the answer is still "yes, I meant to".
+PRICE_NOT_SHOWING_AFTER = timedelta(days=1)
 # How long a driver can be waiting before the shop hears about it. Six hours covers a night; a shop that
 # answers in the morning needs no email at all.
 WAITING_AFTER = timedelta(hours=6)
@@ -78,7 +82,7 @@ def _rows(session: Session, shop: Shop, kind: Optional[str] = None):
 
 def _last_sent(session: Session, shop: Shop, kind: str) -> Optional[ShopNudge]:
     for row in _rows(session, shop, kind):
-        if row.outcome in ("sent", "held"):
+        if row.outcome == "sent":
             return row
     return None
 
@@ -86,7 +90,7 @@ def _last_sent(session: Session, shop: Shop, kind: str) -> Optional[ShopNudge]:
 def _quiet(session: Session, shop: Shop, now: datetime) -> Optional[str]:
     """Rule one: nothing twice in a day, whatever the reason."""
     for row in _rows(session, shop):
-        if row.outcome not in ("sent", "held"):
+        if row.outcome != "sent":
             continue
         when = _aware(row.created_at)
         if when is not None and (now - when) < QUIET_HOURS:
@@ -152,7 +156,8 @@ def _price_lapsed(shop: Shop, lead: Lead, now: datetime) -> bool:
     if not lead.tire_size_normalized:
         return False
     matches = [o for o in _live_prices(shop)
-               if lead.tire_size_normalized in (o.tire_sizes or [])]
+               if lead.tire_size_normalized in (o.tire_sizes or [])
+               and (not getattr(lead, "assigned_offer_id", None) or o.id == lead.assigned_offer_id)]
     if not matches:
         return True
     return not any(offer_rules.is_fresh(o, now) for o in matches)
@@ -184,10 +189,10 @@ def _request_waiting(session: Session, shop: Shop, now: datetime) -> Optional[di
         # A driver is waiting but the shop's price is still showing, so nothing is broken and there is
         # nothing to ask for. This is the case the rule exists to protect: no email about a non-problem.
         return None
-    lead = lapsed[0]
-    told = {str((row.payload or {}).get("lead_id")) for row in _rows(session, shop, "request_waiting")}
-    if str(lead.id) in told:
-        # One email per waiting driver. A second copy about the same person is a nag, not a reminder.
+    told = {str((row.payload or {}).get("lead_id")) for row in _rows(session, shop, "request_waiting")
+            if row.outcome == "sent"}
+    lead = next((item for item in lapsed if str(item.id) not in told), None)
+    if lead is None:
         return None
     return {"kind": "request_waiting", "payload": {
         "lead_id": str(lead.id),
@@ -195,6 +200,55 @@ def _request_waiting(session: Session, shop: Shop, now: datetime) -> Optional[di
         "asked_at": lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else None,
         "hours_waiting": int((now - _aware(lead.shop_alert_sent_at)).total_seconds() // 3600),
         "other_waiting": len(waiting),
+    }}
+
+
+def _not_showing_reason(shop: Shop, now: datetime) -> Optional[str]:
+    """Why none of this shop's prices can show right now, or None when at least one is showing.
+
+    The sentence is `offers.shop_visibility_reason`'s own, so the nudge, the shop's page and the operator
+    screen can never disagree about why a price is invisible. The one case that function does not cover is
+    a fresh-but-unconfirmed price, which it treats as fine because `status` is active; here that is
+    reported honestly, since a price nobody confirmed for seven days does stop showing.
+    """
+    if not _has_any_offer(shop):
+        return None  # that shop is `first_price_missing`'s job, not this one's
+    city = shop.city if getattr(shop, "city", None) is not None else None
+    reason = offer_rules.shop_visibility_reason(shop, city)
+    showing = any(
+        o.status == "active" and offer_rules.is_fresh(o, now) for o in (shop.offers or [])
+    )
+    if reason is None and showing:
+        return None
+    if reason is None:
+        return ("Your prices are saved but not confirmed yet, so they are not showing to drivers.")
+    return reason
+
+
+def _price_not_showing(session: Session, shop: Shop, now: datetime) -> Optional[dict]:
+    """A shop posted a price but nothing of theirs is visible: say so, with the real reason.
+
+    Scoped to shops still in onboarding. That is the "posted a price but never activated" case this
+    nudge exists for. A shop that did go live and whose price later lapsed is the dormant/request_waiting
+    triggers' territory, and nudging it here as well would nag the same shop twice for one lapse.
+    """
+    if shop.status != "onboarding":
+        return None
+    reason = _not_showing_reason(shop, now)
+    if reason is None:
+        return None
+    created = [_aware(o.created_at) for o in (shop.offers or []) if o.created_at is not None]
+    first_created = min([c for c in created if c is not None], default=None)
+    if first_created is None or (now - first_created) < PRICE_NOT_SHOWING_AFTER:
+        return None
+    sent = _last_sent(session, shop, "price_not_showing")
+    last = _last_activity(session, shop)
+    if sent is not None and _aware(sent.created_at) and last and _aware(sent.created_at) >= last:
+        # Already told the shop about this state and it has not acted since; a second copy is a nag.
+        return None
+    return {"kind": "price_not_showing", "payload": {
+        "reason": reason,
+        "prices": len([o for o in (shop.offers or []) if o.status == "active"]),
     }}
 
 
@@ -219,6 +273,9 @@ TRIGGERS = (
     # A person waiting outranks a tidy-up, so the order is also the priority when two are true at once.
     ("request_waiting", _request_waiting),
     ("first_price_missing", _first_price_missing),
+    # A price that is posted but invisible is the highest-intent state: the shop did the work and is
+    # watching for a result, and nothing else in the ladder reaches this state before the 21-day dormant one.
+    ("price_not_showing", _price_not_showing),
     ("dormant", _dormant),
 )
 
@@ -247,7 +304,7 @@ def nudge_text(session: Session, shop: Shop, kind: str, payload: Optional[dict] 
             f"One price is enough to start: {where}",
             "",
             "It takes a minute. Pick a size you stock, put in the all-in price you would quote at the "
-            "counter, and send it. It shows to drivers as soon as you do.",
+            "counter, and send it. It can show once your shop, price and city are eligible.",
             "",
             "If something is in the way - a price you are not sure of, a size you cannot get - reply to "
             "this and say so. A person reads it.",
@@ -290,6 +347,27 @@ def nudge_text(session: Session, shop: Shop, kind: str, payload: Optional[dict] 
             "If you have stopped wanting the listing, reply with one word and we will take it down. No "
             "hard feelings and nothing owed - our fee only applies when a driver actually turns up and "
             "gets tires put on.",
+            "",
+            "— Tires4Today",
+        ]
+    elif kind == "price_not_showing":
+        reason = payload.get("reason") or (
+            "Your shop and offer do not meet the requirements to show to drivers yet.")
+        subject = f"{shop.name}: your price is not showing yet"
+        lines = [
+            greeting,
+            "",
+            f"You posted a price on {shop.name}'s page, but it is not showing to drivers yet.",
+            "",
+            f"Why: {reason}",
+            "",
+            f"Fix it in a minute here: {where}",
+            "",
+            "A price only appears when your address, your daily install capacity, and a fresh confirmed "
+            "price are all in place, and the city is open to drivers. Nothing is charged to list.",
+            "",
+            "If something here is wrong or you are not sure what to change, reply to this email and a "
+            "person will help.",
             "",
             "— Tires4Today",
         ]
