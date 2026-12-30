@@ -1,6 +1,6 @@
 # Shop experience: status log for the next agent
 
-Last updated: 2026-12-30. Base commit `0b3010a` (AG-0313). This file records what is implemented, what was deliberately left open, and which decisions a reviewer has already made, so the next change does not reopen settled ground or mistake a partial fix for a complete one.
+Last updated: 2026-12-30. Base commit `6f6fae3` (merge of PR #164); the two findings below were closed after that merge. This file records what is implemented, what was deliberately left open, and which decisions a reviewer has already made, so the next change does not reopen settled ground or mistake a partial fix for a complete one.
 
 Read alongside `docs/SHOP_EXPERIENCE_REVIEW_PATCH.md`, which carries the safeguards review's acceptance criteria for the open items. This log supersedes that document's status table where the two disagree, because this log reflects the merged state of both audit responses.
 
@@ -36,7 +36,21 @@ Deferred with rationale: S7 acquisition source (needs schema plus form capture);
 
 Partial: 1 sold stock, 2 zero/unknown capacity, 3 DST and last-slot racing, 4 premature live claim, 5 city and branch matching, 6 waiting-request reminder, 8 link recovery, 9 readiness follow-up, 10 founding fee, 11 statement references, 12 own-customer attribution, 13 shop exit, 17 long lists, 18 reminder and performance honesty.
 
-Open, untouched: 7 transactional outbox, 14 expired rack slot, 15 explicit tire condition, 16 saved offer and photo retry, 19 outreach suppression, 20 private-link lifecycle.
+Resolved after the merge: 14 expired rack slot, 15 explicit tire condition (see the next section for the decision record).
+
+Open, untouched: 7 transactional outbox, 16 saved offer and photo retry, 19 outreach suppression, 20 private-link lifecycle.
+
+## Findings closed after the merge (14, 15)
+
+**#15 explicit tire condition.** Creating an offer now requires the shop to say new or used. `intake.add_offer` refuses a body without a valid `condition` with a 422 and the sentence "Say whether these tires are new or used before saving the price." Editing a draft keeps the condition already on the row, because `values_from_body(body, existing=offer)` still falls back to the stored answer; the requirement applies to the moment a price is created, not to every edit. `ShopOffer.condition` keeps its `server_default="new"` for rows created by other paths (CSV import, migrations), and `offers.evaluate_offer` still rejects values outside new/used. The first-offer composer in `frontend/src/pages/ShopPage.jsx` starts with no condition selected, shows "(required)" beside the label, refuses to send the form until a pill is chosen, and says "Choose whether the tires are new or used." The implicit "new" default was the defect: it put a claim in front of drivers the shop never made.
+
+**#14 expired rack slot.** An active offer past `valid_until` cannot show or be booked, so it no longer holds a listing slot. `intake._holds_slot` is now the single rule used by both `slot_capacity` and `_check_capacity`, and it excludes expired active offers. `intake._retire_expired_active` clears the active flag from every expired row for the shop, not just the exact size/package/condition being submitted, before the capacity count. That retirement has to happen first for two reasons: the shop should see the real number, and the partial unique index `uq_shop_offers_active_combo` is keyed on `status = 'active'` alone, so an expired active row would collide with a genuinely new price for the same combination.
+
+Decision: **an expired draft keeps its slot.** A draft is unfinished work the shop can still complete; silently releasing it would throw away what they typed and could let another submission take the space they were editing. Only active rows are retired. `update_draft_offer` passes the offer being edited as `ignore`, so reopening or changing a draft does not count itself twice.
+
+Concurrency: `_check_capacity` now takes `SELECT ... FOR UPDATE` on the shop row before retiring and counting, the same pattern `quotes.book()` uses for the last bay. Two prices submitted at the same moment at the slot limit cannot both pass a one-slot check. The lock is held until the request commits.
+
+Tests: `backend/tests/test_offer_condition_and_expired_slots.py` (7 tests) covers refusal without a condition, explicit used accepted (and the used-tire flag still enabling), edit preserving the stored condition, an expired active price freeing a slot and being retired, `slot_capacity` not counting expired active but still counting expired drafts, a full non-expiring shop still refusing with 409, and two real PostgreSQL sessions racing for one free slot with exactly one winner. The concurrency test was mutation-checked: removing the `FOR UPDATE` makes it fail three runs out of three. Frontend: two ShopPage tests assert the unselected default and that submit is blocked with the explanation.
 
 ## Verification performed
 
@@ -51,5 +65,5 @@ Open, untouched: 7 transactional outbox, 14 expired rack slot, 15 explicit tire 
 
 - Booking is now a contract change. Any admin client that books a full, zero or unknown-capacity shop without the three override fields will receive 409. Coordinate deployment.
 - A shop activated while its market is closed receives no email. This is the one remaining "hears nothing" case introduced by a fix rather than left by omission.
-- Capacity bookkeeping is only tested serially. The shop-row lock is exercised by the suite but not by two real concurrent PostgreSQL sessions; that test is still owed before relying on the last-slot guarantee.
+- Capacity bookkeeping now has real two-session concurrency coverage: `test_concurrent_booking_last_slot.py` for the booking bay and the slot-race test above for offers. Any future change that removes the `FOR UPDATE` on the shop row in `quotes.book()` or `intake._check_capacity` breaks those tests, by design.
 - Email delivery, bounces and provider behaviour are not exercised anywhere in this suite.

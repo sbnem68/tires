@@ -88,6 +88,24 @@ SLOTS_PER_PACKAGE = 2
 # Statuses that hold a slot. A paused price does not: taking a set down is how a shop makes room.
 SLOT_HOLDING_STATUSES = ("active", "draft")
 
+
+def _holds_slot(offer: ShopOffer, now: Optional[datetime] = None) -> bool:
+    """Whether this offer occupies one of the shop's listing slots right now.
+
+    An active price past its own last date is not showing and cannot be booked, so it must not hold a
+    slot: a shop at its limit was being told to take something down that drivers cannot even see.
+    A draft keeps its slot even when its dates have passed, because a draft is unfinished work the
+    shop can still complete; quietly releasing it would throw away what they typed.
+    """
+    if offer.status not in SLOT_HOLDING_STATUSES:
+        return False
+    if offer.status == "active" and offer.valid_until is not None:
+        moment = now or datetime.now(timezone.utc)
+        if offer.valid_until < moment:
+            return False
+    return True
+
+
 EDITABLE_FIELDS = (
     "package_type", "tire_size", "brand", "brand_tier", "tire_type", "condition",
     "price_all_in", "availability_note",
@@ -330,8 +348,9 @@ def slot_capacity(session: Session, shop: Shop) -> dict:
     limit = int(shop.offer_slot_limit or 4)
     per_package_cap = max(1, limit // 2)
     counts = {"pair": 0, "set_of_4": 0}
+    now = datetime.now(timezone.utc)
     for offer in shop.offers if shop.offers is not None else []:
-        if offer.status in SLOT_HOLDING_STATUSES and offer.package_type in counts:
+        if _holds_slot(offer, now) and offer.package_type in counts:
             counts[offer.package_type] += 1
     used = sum(counts.values())
     left = max(0, limit - used)
@@ -357,17 +376,41 @@ def slot_capacity(session: Session, shop: Shop) -> dict:
     }
 
 
+def _retire_expired_active(session: Session, shop: Shop) -> None:
+    """Clear the active flag from prices whose last date has passed.
+
+    Two reasons this happens before anything else on a write: those rows cannot show or be booked,
+    so leaving them active hides the real slot count from the shop, and the unique index on active
+    offers would otherwise collide with a genuinely new price for the same size and package.
+    """
+    session.execute(
+        update(ShopOffer)
+        .where(
+            ShopOffer.shop_id == shop.id,
+            ShopOffer.status == "active",
+            ShopOffer.valid_until < func.now(),
+        )
+        .values(status="inactive")
+    )
+
+
 def _check_capacity(session: Session, shop: Shop, package_type: str, ignore: Optional[ShopOffer] = None) -> None:
     """Refuse a write that would put the shop over its listing, and say what to do about it.
 
-    A paused offer holds no slot, so a shop can always free room by taking something down. The
-    operator can still import whatever a shop sends by raising `offer_slot_limit` first.
+    A paused offer holds no slot, so a shop can always free room by taking something down. So does an
+    expired one, which is why expired rows are retired before the count: a shop at its limit was being
+    told to take down a price that drivers could not see. The shop row is locked for the same reason
+    the booking gate locks it - two prices submitted at once must not both pass a one-slot check.
+    The operator can still import whatever a shop sends by raising `offer_slot_limit` first.
     """
+    session.execute(select(Shop.id).where(Shop.id == shop.id).with_for_update())
+    _retire_expired_active(session, shop)
     session.refresh(shop, ["offers"])
     limit = int(shop.offer_slot_limit or 4)
     per_package_cap = max(1, limit // 2)
+    now = datetime.now(timezone.utc)
     holding = [o for o in shop.offers
-               if o.status in SLOT_HOLDING_STATUSES and o.id != getattr(ignore, "id", None)]
+               if _holds_slot(o, now) and o.id != getattr(ignore, "id", None)]
     if len(holding) >= limit or sum(1 for o in holding if o.package_type == package_type) >= per_package_cap:
         label = offer_rules.PACKAGE_LABELS.get(package_type, package_type)
         raise IntakeError(
@@ -1092,6 +1135,10 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
     checking it costs the shop nothing and catches the decimal point. Both paths run the same
     `_validate`, so nothing can be saved that the operator would have had to fix.
     """
+    raw_condition = _clean(body.get("condition"), 10).lower()
+    if raw_condition not in ("new", "used"):
+        # New or used changes what the price means to a driver, so it is a question, never a default.
+        raise IntakeError("Say whether these tires are new or used before saving the price.", 422)
     values = values_from_body(body)
     # A shop explicitly marking an offer as used on its own private link is telling us it stocks
     # used tires; enable the flag instead of rejecting the form behind a separate profile checkbox.
@@ -1099,22 +1146,11 @@ def add_offer(session: Session, shop: Shop, body: dict) -> dict:
         shop.sells_used_tires = True
         session.flush()
     _validate(session, shop, values)
+    # This locks the shop row and retires expired prices before counting, so a slot that has lapsed
+    # frees room here and two simultaneous submissions cannot both take the last one.
     _check_capacity(session, shop, values["package_type"])
-    # Retiring expired active rows prevents stale past-date offers from triggering a unique index collision.
-    session.execute(
-        update(ShopOffer)
-        .where(
-            ShopOffer.shop_id == shop.id,
-            ShopOffer.status == "active",
-            ShopOffer.package_type == values["package_type"],
-            ShopOffer.brand_tier == values["brand_tier"],
-            ShopOffer.condition == values["condition"],
-            ShopOffer.tire_sizes.contains([values["tire_size"]]),
-            ShopOffer.valid_until < func.now(),
-        )
-        .values(status="inactive")
-    )
-    opening = not any(o.status in SLOT_HOLDING_STATUSES for o in shop_offers(session, shop))
+    now = datetime.now(timezone.utc)
+    opening = not any(_holds_slot(o, now) for o in shop_offers(session, shop))
     if opening and offer_rules.duplicate_active_offer(session, shop.id, values):
         raise IntakeError(
             "You already have an active offer for this size, package, tier and condition.", 409)
