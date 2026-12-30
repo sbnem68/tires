@@ -37,7 +37,7 @@ Waves 2 and 3 can overlap in build, but not in launch order. Channel reporting i
 
 **Outcome:** a production origin that serves the real application, on a database separate from staging, with real email, named admin accounts and verified tax settings. No public campaign before this passes.
 
-**Current state:** `t4.up.railway.app` serves `main` against the Supabase staging project. `docs/CHECKPOINT_13_DEPLOYMENT.md` records the runbook and states that none of it was executed. Mail transport on staging is `console`, so nothing leaves the host. There is no production domain, no separate production database, no verified tax setting and no production lead.
+**State when this plan was written (superseded - the host named here has since been retired):** `t4.up.railway.app` served `main` against the Supabase staging project. `docs/CHECKPOINT_13_DEPLOYMENT.md` records the runbook and states that none of it was executed. Mail transport on staging is `console`, so nothing leaves the host. There is no production domain, no separate production database, no verified tax setting and no production lead.
 
 ### 2.1 Domain: `.ca` canonical, `.com` redirects
 
