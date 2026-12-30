@@ -11,6 +11,12 @@ export const acceptedByProvider = (transport) => REAL_MAIL_TRANSPORTS.includes(t
 
 export const welcomeSentNotice = (sent = {}, fallbackTo = "") => {
   const to = sent?.to || fallbackTo;
+  // Queued is neither accepted nor failed: the message is committed and will be retried. Saying the
+  // provider accepted it would be false, and telling the operator it failed would invite a duplicate
+  // resend of a link that is already on its way.
+  if (sent?.status === "queued") {
+    return `The link for ${to} is queued and will be retried automatically. Share it securely if the shop needs it before the email arrives.`;
+  }
   return acceptedByProvider(sent?.transport)
     ? `The mail provider accepted the link for ${to}. Ask the shop to confirm it arrived.`
     : `The email for ${to} was recorded using ${sent?.transport || "an unknown transport"}; inbox delivery is not confirmed. Check email settings or share the link securely.`;

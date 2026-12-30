@@ -171,9 +171,13 @@ export default function AdminProspectsPage() {
       setApprovedShopId(res.shop?.id || "");
       const mail = res.welcome_email || {};
       const accepted = mail.ok && acceptedByProvider(mail.transport);
-      setNotice(accepted
-        ? `Approved ${res.shop?.name}. The mail provider accepted the onboarding email; delivery to the inbox is not confirmed.`
-        : `Approved ${res.shop?.name}, but the onboarding email was not accepted by a mail provider. Open Shops to check the address and resend the link.`);
+      if (mail.status === "queued") {
+        setNotice(`Approved ${res.shop?.name}. The onboarding email is queued and will be retried automatically; open Shops to resend the link if the shop needs it now.`);
+      } else {
+        setNotice(accepted
+          ? `Approved ${res.shop?.name}. The mail provider accepted the onboarding email; delivery to the inbox is not confirmed.`
+          : `Approved ${res.shop?.name}, but the onboarding email was not accepted by a mail provider. Open Shops to check the address and resend the link.`);
+      }
     } catch (error) {
       setNotice(msg(error));
     } finally {
