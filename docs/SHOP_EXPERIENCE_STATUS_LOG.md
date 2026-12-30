@@ -34,11 +34,13 @@ Deferred with rationale: S7 acquisition source (needs schema plus form capture);
 
 ## Twenty audit findings
 
-Partial: 1 sold stock, 2 zero/unknown capacity, 3 DST and last-slot racing, 4 premature live claim, 5 city and branch matching, 6 waiting-request reminder, 8 link recovery, 9 readiness follow-up, 10 founding fee, 11 statement references, 12 own-customer attribution, 13 shop exit, 17 long lists, 18 reminder and performance honesty.
+Partial: 1 sold stock, 2 zero/unknown capacity, 3 DST and last-slot racing, 4 premature live claim, 5 city and branch matching, 6 waiting-request reminder, 8 link recovery, 9 readiness follow-up, 10 founding fee, 11 statement references, 12 own-customer attribution, 13 shop exit, 18 reminder and performance honesty.
 
 Resolved after the merge: 14 expired rack slot, 15 explicit tire condition, 16 saved offer and photo retry (see the decision record below).
 
 Resolved after the merge: 19 outreach suppression enforcement and operator registry (see below); ingestion, alias review and counsel policy remain open.
+
+Advanced after the merge: 17 long request and visit lists - the chase and alternative queues now filter before they trim, and every bounded desk section reports whether it is hiding rows; real paging and sorting or filtering by appointment remain open (see below).
 
 Open, untouched: 7 transactional outbox, 20 private-link lifecycle.
 
@@ -100,3 +102,29 @@ Tests: `backend/tests/test_outreach_suppression.py` (10 tests) covers all four o
 - Email delivery, bounces and provider behaviour are not exercised anywhere in this suite. The phased transactional-outbox plan for finding #7 is `docs/TRANSACTIONAL_OUTBOX_PLAN.md`; it is a plan only, and its first phase moves driver release and the shop booking notice together.
 - Photo upload retries now treat an identical sha256 as success and return the existing photo. Any client that relied on the old 409 to detect a duplicate must read `already_attached` instead. The twelfth-photo limit still refuses.
 - The submission key is client-generated. A client that reuses one key for two genuinely different prices will receive the first price back with `already_saved: true`; the composer regenerates the key after each successful save for this reason.
+
+## Finding advanced after the merge (17, list honesty)
+
+**#17 long request and visit lists, honesty slice.** The desk's bounded lists no longer lie about their own size, and the two lists that filter an answer before showing it no longer trim first.
+
+- The defect was order, not formatting. `relay._awaiting_shop` and `relay._alternatives` ordered their query, applied `.limit(MAX_ITEMS)`, and only then dropped leads whose shop had already answered. Ordered by who was asked longest ago, the first hundred assigned leads can be mostly answered ones, so a genuinely waiting driver could be pushed off the chase list entirely while the screen showed nothing wrong. Both now filter first and trim after, and the trim keeps the same urgency order. Open unconfirmed leads are bounded by how many a desk can ask, not by history, so the honest order costs nothing.
+- Every bounded section now reports whether it is hiding rows. `relay.queue` returns `shown_limit` and a `truncated` map, and `desk.today` merges its own two lists into the same map: `unquoted_confirmations` (a shop said yes and no quote followed - each one a driver waiting for a person) and `driver_followups`. Those two fetch one row beyond the limit so the answer is exact rather than guessed, and they trim to `desk.LIST_LIMIT`.
+- The screen says it. `AdminDeskPage`'s count tile renders `100+` with an explanation in its title when the chase list is truncated, and a plain number otherwise; the "with a shop" count carries the same fact because the chase list is its actionable part.
+- Tests: `backend/tests/test_desk_truncation_honesty.py` (5 tests) covers a waiting driver behind a hundred answered leads, a full chase list reporting `shown_limit` and `truncated` with exactly `MAX_ITEMS` rows, a short list not claiming truncation, an alternative answer still reaching the desk after the filter moved, and the desk map carrying all four list names. The first two were mutation-checked: restoring `.limit(MAX_ITEMS)` before the answer filter makes both fail. Frontend adds two desk tests for the `100+` tile and for a clean list staying plain.
+
+**What this slice does not claim.** It is not pagination. There is no cursor, no page number, and no appointment sort or filter on either list, so an operator still cannot page past the first hundred - they can only see that they are missing rows. `relay._visits_to_reconcile` still applies `.limit(MAX_ITEMS)` before its own post-filter (install outcome, check-in discrepancy, past-due booked visits), so it can under-report without a flag; fixing it means moving that filter into SQL against a join to quotes and installs. Those remain open under #17.
+
+## Remaining work and what it waits on
+
+Written so the next agent does not start the same thing twice. Nothing here is deployed, migrated on a hosted database, or mailed.
+
+| Work | State | What it waits on |
+|---|---|---|
+| #19 STOP reply ingestion | Not built | An inbound reply channel, which does not exist: this product sends and never receives mail. Also counsel on what counts as a STOP. An operator can record a request today through the suppression panel. |
+| #19 alias handling | Not built | Counsel: alias policy. Nothing in the code links `a+tag@` or a second address to one person. |
+| #19 verified addresses | Not built | Counsel and product: how ownership is proven, and who may view the suppression list. The registry is admin-only today. |
+| #19 counsel review | Not started | Counsel: the legal definition of STOP, alias policy, list visibility, verified addresses. No engineering work changes this. |
+| #17 real paging and appointment sort/filter | Not built | Nothing external; it is the next slice of this finding. `relay._visits_to_reconcile`'s filter order is the part most likely to be hiding real work. |
+| #7 transactional outbox | Plan only, `docs/TRANSACTIONAL_OUTBOX_PLAN.md` | Its own documented decision: whether the worker owns `email_messages` creation or the request path keeps a `queued` row. Phase 1 is driver release and booking together. Sam placed this after the shop-experience slices. |
+| #20 private-link lifecycle | Not built | Policy first: staff-change and compromise workflow, rotation cadence, identity verification through an established channel. Treat the management URL as a bearer credential. |
+| Hosted release | Not done | Sam's approval. Migrations `0029_price_not_showing_nudge`, `0030_offer_submission_key` and `0031_outreach_suppressions` must run before the matching code deploys, in that order relative to their code. The booking capacity contract change also needs coordinated client deployment. |

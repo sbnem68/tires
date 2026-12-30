@@ -342,3 +342,26 @@ test("a withdrawn booking is reconciled inline, and the confirmation stays disab
   expect(container.querySelector('[data-testid="desk-recover-panel"]')).toBeNull();
   expect(adminRecoverWithdrawnBooking).not.toHaveBeenCalled();
 });
+
+test("a queue longer than the screen shows reads as 100+, not 100", async () => {
+  adminDesk.mockResolvedValue({
+    ...DAY,
+    counts: { ...DAY.counts, awaiting_shop: 100, chase: 100 },
+    shown_limit: 100,
+    truncated: { awaiting_shop: true },
+  });
+  await render();
+  await open();
+  const values = [...container.querySelectorAll('[data-testid="desk-count-value"]')]
+    .map((node) => node.textContent);
+  expect(values).toContain("100+");
+  expect(values).not.toContain("100");
+});
+
+test("a queue that hides nothing keeps the plain number", async () => {
+  await render();
+  await open();
+  const values = [...container.querySelectorAll('[data-testid="desk-count-value"]')]
+    .map((node) => node.textContent);
+  expect(values.some((value) => value.includes("+"))).toBe(false);
+});

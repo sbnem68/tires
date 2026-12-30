@@ -21,6 +21,10 @@ from models import City, DriverFollowup, Lead, LeadNotificationJob, Quote
 import receipt as receipt_rules
 import relay
 
+# How many rows of a bounded list the desk screen shows. One extra row is fetched so the screen can
+# say whether it is showing all of something or the first hundred of more.
+LIST_LIMIT = 100
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -61,7 +65,10 @@ def today(session: Session, city_slug: Optional[str] = None,
     # A real task first: migration backfill rows are parked a century out so they cannot push a
     # driver who is waiting today off the bottom of a bounded list.
     followups = session.execute(follow_query.order_by(
-        DriverFollowup.was_booked.desc(), DriverFollowup.created_at.desc()).limit(100)).all()
+        DriverFollowup.was_booked.desc(), DriverFollowup.created_at.desc())
+        .limit(LIST_LIMIT + 1)).all()
+    followups_truncated = len(followups) > LIST_LIMIT
+    followups = followups[:LIST_LIMIT]
 
     # A shop yes that did not produce a quote is still a driver waiting for a person.
     live_quote = select(Quote.id).where(Quote.lead_id == Lead.id,
@@ -72,7 +79,13 @@ def today(session: Session, city_slug: Optional[str] = None,
         unquoted_query = unquoted_query.join(City, City.id == Lead.requested_city_id).where(City.slug == queue["city_slug"])
     if not queue["include_demo"]:
         unquoted_query = unquoted_query.where(Lead.is_demo.is_(False))
-    unquoted = session.scalars(unquoted_query.order_by(Lead.shop_confirmed_at).limit(100)).all()
+    unquoted = session.scalars(unquoted_query.order_by(Lead.shop_confirmed_at)
+                               .limit(LIST_LIMIT + 1)).all()
+    # A shop said yes and no quote followed: every one of these is a driver waiting for a person. The
+    # list used to stop at a hundred with no sign it had, so the hundred-first read as if nothing was
+    # wrong.
+    unquoted_truncated = len(unquoted) > LIST_LIMIT
+    unquoted = unquoted[:LIST_LIMIT]
 
     # Same precedence as the queue, and for the same reason: a driver who came back to ask is above the
     # work we are waiting on other people for.
@@ -120,6 +133,10 @@ def today(session: Session, city_slug: Optional[str] = None,
         "headline": headline,
         "counts": {**queue["counts"], "receipts_due": due,
                    "receipts_sendable": sum(1 for item in receipts["due"])},
+        "shown_limit": LIST_LIMIT,
+        "truncated": {**queue.get("truncated", {}),
+                      "unquoted_confirmations": unquoted_truncated,
+                      "driver_followups": followups_truncated},
         "calls_now": chase,
         "one_email": can_email,
         "unquoted_confirmations": [{"lead_id": str(lead.id), "reference": str(lead.id)[:8].upper()}
