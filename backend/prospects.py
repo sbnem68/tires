@@ -580,9 +580,10 @@ def send_pitch_email(session: Session, prospect: Prospect, days: int = 30) -> di
         now=now,
     )
     status = outcome["status"]
-    if prospect.contact_status == "not_contacted":
-        prospect.contact_status = "contacted"
-    prospect.last_contacted_at = now
+    if status != "suppressed":
+        if prospect.contact_status == "not_contacted":
+            prospect.contact_status = "contacted"
+        prospect.last_contacted_at = now
     session.flush()
     return {
         "ok": outcome["ok"],

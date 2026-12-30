@@ -27,6 +27,7 @@ import interest
 import leads
 import metrics as metrics_rules
 import offers
+import outreach as outreach_rules
 import notifications
 import missed_demand as missed_demand_rules
 import pipeline as pipeline_rules
@@ -398,6 +399,50 @@ def send_prospect_pitch(
         raise HTTPException(status_code=422, detail=str(exc))
     except audience_rules.MailingAddressMissing as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    session.commit()
+    return result
+
+
+@router.get("/outreach-suppressions")
+def list_outreach_suppressions(include_released: bool = Query(False),
+                               session: Session = Depends(get_session)):
+    """Addresses that asked us to stop outreach, with the source of each request."""
+    return outreach_rules.listing(session, include_released=include_released)
+
+
+@router.post("/outreach-suppressions")
+async def add_outreach_suppression(request: Request, session: Session = Depends(get_session),
+                                   who: adminauth.Who = Depends(require_admin)):
+    """Record a do-not-contact request a person took by phone, mail, or reply."""
+    body = await _body(request)
+    try:
+        result = outreach_rules.suppress(
+            session, body.get("email"),
+            reason=str(body.get("reason") or "operator_request"),
+            source=str(body.get("source") or "admin"),
+            source_detail=str(body.get("source_detail") or ""),
+            note=str(body.get("note") or ""),
+            actor=who.name,
+        )
+    except outreach_rules.OutreachError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    session.commit()
+    return result
+
+
+@router.post("/outreach-suppressions/{suppression_id}/release")
+async def release_outreach_suppression(suppression_id: UUID, request: Request,
+                                       session: Session = Depends(get_session),
+                                       who: adminauth.Who = Depends(require_admin)):
+    """Release an address only with a recorded reason; the original request stays in the history."""
+    body = await _body(request)
+    try:
+        result = outreach_rules.release(
+            session, suppression_id, actor=who.name,
+            note=str(body.get("note") or ""),
+        )
+    except outreach_rules.OutreachError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     session.commit()
     return result
 

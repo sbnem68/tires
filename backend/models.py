@@ -617,7 +617,7 @@ class Quote(Base, Timestamps):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
-EMAIL_STATUSES = ("sent", "failed", "held", "skipped")
+EMAIL_STATUSES = ("sent", "failed", "held", "skipped", "suppressed")
 # The nudges with a trigger in the database. `price_not_showing` was added for the shop that posts a
 # price but never activates: nothing surfaced that its price was invisible. One more - "you never opened
 # your welcome email and it is tomorrow" - is deliberately absent: the welcome message already carries the
@@ -751,6 +751,35 @@ class ShopNudge(Base, Timestamps):
     payload: Mapped[dict] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
 
     shop: Mapped["Shop"] = relationship()
+
+
+class OutreachSuppression(Base):
+    """One address that asked us to stop outreach, with where the request came from.
+
+    Rows are append-only history: releasing a suppression stamps `released_at` instead of deleting it,
+    and a later request creates a new row. The partial unique index keeps at most one active row per
+    address, so enforcement is a single lookup and the record still answers who stopped what, when,
+    and on what evidence.
+    """
+
+    __tablename__ = "outreach_suppressions"
+    __table_args__ = (
+        Index("uq_outreach_suppressions_active_email", "email", unique=True,
+              postgresql_where=text("released_at IS NULL")),
+        Index("ix_outreach_suppressions_created_at", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    email: Mapped[str] = mapped_column(String(320))
+    reason: Mapped[str] = mapped_column(String(40))
+    source: Mapped[str] = mapped_column(String(40))
+    source_detail: Mapped[Optional[str]] = mapped_column(String(200))
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    created_by: Mapped[Optional[str]] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    released_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    released_by: Mapped[Optional[str]] = mapped_column(String(120))
+    release_note: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class EmailMessage(Base, Timestamps):

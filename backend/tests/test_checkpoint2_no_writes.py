@@ -195,6 +195,11 @@ def test_every_api_route_is_read_only():
                             # - Token-gated Rack Drop alert strictly to CASL-opted-in subscribers.
                             # - Public RFC 8058 one-click unsubscribe keyed by a unique random token.
                             "/api/admin/prospects/{prospect_id}/send-pitch",
+                            # AG-0316: the do-not-contact registry. Recording a request writes
+                            # one auditable row; releasing it stamps a timestamp and keeps the
+                            # history. Neither sends a message or touches a lead, price or shop.
+                            "/api/admin/outreach-suppressions",
+                            "/api/admin/outreach-suppressions/{suppression_id}/release",
                             "/api/admin/audience/rack-drop-send",
                             "/api/public/unsubscribe/{token}",
                             # Patch 3: draft offer editing/withdrawal (shop-token gated, never self-publishes)

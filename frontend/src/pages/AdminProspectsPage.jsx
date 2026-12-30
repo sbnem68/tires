@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
+import OutreachSuppressionPanel from "@/components/admin/OutreachSuppressionPanel";
 import { acceptedByProvider, welcomeSentNotice } from "@/lib/mailNotice";
 import {
   adminApproveShopApplication,
@@ -112,7 +113,9 @@ export default function AdminProspectsPage() {
       setPitchNotice(
         res.status === "sent"
           ? `Sent teaser email to ${res.to}.`
-          : res.status === "held"
+          : res.status === "suppressed"
+            ? "This address is on the do-not-contact list. No pitch was sent."
+            : res.status === "held"
             ? `Saved email for ${res.to} (SMTP not configured yet).`
             : `Email delivery status: ${res.status}.`
       );
@@ -302,6 +305,8 @@ export default function AdminProspectsPage() {
       <p className="mt-0.5 max-w-3xl text-sm text-muted-foreground">
         Review inbound shop requests, call cities where drivers are waiting first, and mark shops signed to hand them their link.
       </p>
+
+      <OutreachSuppressionPanel token={token} />
 
       {notice && (
         <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm font-medium text-destructive" role="alert" data-testid="admin-prospects-error">

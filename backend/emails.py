@@ -54,6 +54,7 @@ logger = logging.getLogger("tires4today.emails")
 KINDS: dict[str, dict] = {
     "shop_request": {
         "audience": "shop",
+        "outreach": True,
         "label": "A request for this shop",
         "about": "A driver's request the shop is being asked to price.",
     },
@@ -69,6 +70,7 @@ KINDS: dict[str, dict] = {
     },
     "shop_nudge": {
         "audience": "shop",
+        "outreach": True,
         "label": "A reminder with one thing to do",
         "about": "Composed by `nudges.py`: no price yet, a driver waiting, or a shop gone quiet.",
     },
@@ -166,11 +168,13 @@ KINDS: dict[str, dict] = {
     },
     "driver_rack_drop": {
         "audience": "driver",
+        "outreach": True,
         "label": "Rack Drop alert to opted-in driver",
         "about": "Sent to CASL-opted-in drivers when a local partner shop posts matching sizes.",
     },
     "prospect_pitch": {
         "audience": "shop",
+        "outreach": True,
         "label": "Outreach pitch to prospective shop",
         "about": "Honest local-demand outreach sent from the prospect call list.",
     },
@@ -326,6 +330,19 @@ def send(session: Session, kind: str, *, subject: str, body: str, to: Optional[s
         return {"id": str(row.id), "ok": False, "deduped": False, "status": "skipped",
                 "transport": notifications.transport_name(), "to": "", "subject": subject,
                 "kind": kind, "error": row.error}
+
+    if spec.get("outreach"):
+        import outreach as outreach_rules
+        if outreach_rules.is_suppressed(session, recipient):
+            row = _record(session, kind=kind, audience=audience,
+                          shop_id=shop.id if shop is not None else None, lead_id=lead_id,
+                          to_address=recipient, subject=subject, body=body, dedupe_key=dedupe_key)
+            row.status = "suppressed"
+            row.error = "address is on the do-not-contact list"
+            session.flush()
+            return {"id": str(row.id), "ok": False, "deduped": False, "status": "suppressed",
+                    "transport": None, "to": recipient, "subject": subject,
+                    "kind": kind, "error": row.error}
 
     row = _record(session, kind=kind, audience=audience,
                   shop_id=shop.id if shop is not None else None, lead_id=lead_id,
