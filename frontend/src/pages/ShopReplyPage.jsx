@@ -52,6 +52,7 @@ export default function ShopReplyPage() {
   const [adjustPrice, setAdjustPrice] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendProblem, setSendProblem] = useState("");
+  const [confirmRetraction, setConfirmRetraction] = useState(false);
 
   const load = useCallback(() => {
     let live = true;
@@ -106,6 +107,20 @@ export default function ShopReplyPage() {
   const answered = state?.answer;
   const Icon = answered ? CHOICE_ICONS[answered.outcome] || CheckCircle2 : CheckCircle2;
 
+  const retract = async () => {
+    setSending(true);
+    setSendProblem("");
+    try {
+      const data = await answerShopReply(token, { outcome: "unavailable", retract_confirmed: true });
+      setState(data);
+      setConfirmRetraction(false);
+    } catch (error) {
+      setSendProblem(shopReplyProblem(error));
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background" data-testid="shop-reply-page">
       <Seo title="Answer a tire request" indexable={false} />
@@ -143,7 +158,7 @@ export default function ShopReplyPage() {
             </h1>
             <p className="mt-2 text-sm text-muted-foreground" data-testid="reply-intro">
               {state.state === "answered"
-                ? "Sam has your answer and will pass it to the driver. Reply to the email if anything changes."
+                ? "Your recorded answer is shown below. If it changes, update it or contact the desk."
                 : state.state === "closed"
                   ? "Nothing more to answer on this one. Reply to the email if you think that is wrong."
                   : `A driver near ${state.city} is asking about a set we have listed with you. One tap is enough.`}
@@ -184,7 +199,7 @@ export default function ShopReplyPage() {
                 </p>
                 {answered.window && (
                   <p className="mt-2 text-sm" data-testid="reply-window-saved">
-                    You said they could come {answered.window}. The driver sees that with the price.
+                    You said they could come {answered.window}. The desk will pass that on.
                   </p>
                 )}
                 {answered.note && (
@@ -192,11 +207,32 @@ export default function ShopReplyPage() {
                 )}
                 <p className="mt-2 text-sm text-muted-foreground">
                   {answered.counts_as_confirmation
-                    ? state.driver_notified
-                      ? "The driver already has your price, with the time we checked it. They come to you and pay you in person — we come back only if they ask something."
-                      : "We’ll pass this to the driver and come back only if they ask something we can’t answer. The driver pays you in person."
-                    : "The driver gets this as an option, and Sam will only come back if they want to take it further."}
+                    ? "Your answer is recorded. The desk will follow up with the driver. The driver pays you in person."
+                    : answered.outcome === "unavailable"
+                      ? "We recorded that these tires are gone. The desk will review other options and follow up."
+                      : "The desk will review the different set before offering it to the driver."}
                 </p>
+                {state.can_retract && (
+                  <div className="mt-4">
+                    {!confirmRetraction ? (
+                      <button type="button" className="t4t-btn-secondary t4t-focus"
+                        onClick={() => setConfirmRetraction(true)} data-testid="reply-retract">
+                        These tires are no longer available
+                      </button>
+                    ) : (
+                      <div>
+                        <p className="text-sm">Withdraw your earlier yes? The desk must follow up with the driver.</p>
+                        <button type="button" className="t4t-btn-primary t4t-focus mt-2"
+                          onClick={retract} disabled={sending} data-testid="reply-retract-confirm">
+                          {sending ? "Recording…" : "Yes, they are gone"}
+                        </button>
+                        <button type="button" className="t4t-btn-secondary t4t-focus mt-2 ml-2"
+                          onClick={() => setConfirmRetraction(false)} disabled={sending}>Keep my yes</button>
+                      </div>
+                    )}
+                    {sendProblem && <p role="alert" className="mt-2 text-sm text-destructive">{sendProblem}</p>}
+                  </div>
+                )}
               </section>
             )}
 

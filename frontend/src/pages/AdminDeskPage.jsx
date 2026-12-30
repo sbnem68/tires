@@ -16,6 +16,7 @@ import AdminNav from "@/components/admin/AdminNav";
 import ConversionPanel from "@/components/admin/ConversionPanel";
 import EmailPanel from "@/components/admin/EmailPanel";
 import { readAdminToken } from "@/lib/adminSession";
+import { formatInstant } from "@/lib/dateTime";
 
 const msg = (error) => {
   const detail = error?.response?.data?.detail;
@@ -33,12 +34,7 @@ const clock = (minutes) => {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 };
 
-const shortTime = (iso) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-};
+const shortTime = (iso) => formatInstant(iso);
 
 const input = "t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
 
@@ -825,6 +821,17 @@ export default function AdminDeskPage() {
                       {item.answer_note ? (
                         <p className="mt-1 text-xs text-muted-foreground">{item.answer_note}</p>
                       ) : null}
+                      {item.was_booked && (
+                        <p className="mt-2 font-semibold text-destructive" role="alert">
+                          Previously booked: contact the driver and shop urgently. Check the email trail;
+                          a failed or console message did not reach the driver.
+                        </p>
+                      )}
+                      {item.manual_contact_needed && (
+                        <p className="mt-2 text-sm font-semibold" data-testid="desk-gone-contact-driver">
+                          Contact the driver: an update was not verified as sent.
+                        </p>
+                      )}
                       {item.alternatives.length === 0 ? (
                         <p className="mt-2 text-xs">
                           Nothing else in {item.city} is priced for this. Call a local shop to price it.
@@ -859,7 +866,7 @@ export default function AdminDeskPage() {
                                   </span>
                                 )}
                               </span>
-                              {typeof adminAssignLead === "function" && (
+                              {!item.was_booked && typeof adminAssignLead === "function" && (
                                 <span className="inline-flex items-center gap-1.5">
                                   {typeof adminAskShop === "function" && (
                                     <button
@@ -888,7 +895,7 @@ export default function AdminDeskPage() {
                       )}
                       <div className="mt-2 flex flex-wrap gap-3 text-xs font-medium">
                         <Link className="underline" to={`/admin/leads?lead=${item.lead_id}`}>
-                          {item.alternatives.length === 0 ? "Record what happens" : "Ask the next shop"}
+                          {item.was_booked || item.alternatives.length === 0 ? "Record what happens" : "Ask the next shop"}
                         </Link>
                       </div>
                     </div>

@@ -228,7 +228,10 @@ def test_a_gone_answer_draws_no_quote(client, session):
     response = answer_as_shop(client, lead, outcome="unavailable", price=None)
     assert response.status_code == 200, response.text
     assert quote_rows(session, lead) == []
-    assert driver_emails(lead, before) == []
+    messages = driver_emails(lead, before)
+    assert len(messages) == 1
+    assert "no longer available" in messages[0]["body"]
+    assert "No alternative price or appointment is confirmed" in messages[0]["body"]
     assert response.json()["driver_notified"] is False
 
 

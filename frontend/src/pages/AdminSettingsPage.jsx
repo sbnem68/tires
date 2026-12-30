@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/admin/AdminNav";
 import { readAdminToken } from "@/lib/adminSession";
+import { formatInstant } from "@/lib/dateTime";
 import {
   adminGetEmailProviders,
   adminGetEmailSettings,
@@ -39,8 +40,7 @@ const msg = (error) => {
 
 const when = (value) => {
   if (!value) return "never";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return formatInstant(value);
 };
 
 const input = "t4t-focus min-h-11 w-full rounded-lg border bg-background px-3 text-base";

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { formatInstant } from "@/lib/dateTime";
 import {
   ArrowRight,
   Camera,
@@ -224,17 +225,7 @@ function PendingRequestCard({ item, busy, onAnswer }) {
 
 function formatVisitWhen(iso) {
   if (!iso) return "Time confirmed with the desk";
-  try {
-    return new Date(iso).toLocaleString("en-CA", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
+  return formatInstant(iso);
 }
 
 /**

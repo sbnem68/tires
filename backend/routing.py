@@ -298,6 +298,8 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
     """
     if lead.status in ("completed", "lost"):
         raise RoutingError("This lead is closed. Reopen it before asking a shop.", 409)
+    if lead.status == "booked":
+        raise RoutingError("This visit is already booked. Contact the driver and shop before changing it.", 409)
     if lead.shop_confirmed_at is not None:
         raise RoutingError(
             "This shop already confirmed availability. Record what happened to that answer before "
@@ -565,7 +567,7 @@ def _price_cents(value) -> Optional[int]:
     return cents
 
 
-def _appointment(value) -> Optional[datetime]:
+def _appointment(value, tz_name: str = "UTC") -> Optional[datetime]:
     if value in (None, ""):
         return None
     if isinstance(value, datetime):
@@ -576,7 +578,21 @@ def _appointment(value) -> Optional[datetime]:
         except ValueError:
             raise RoutingError("Appointment time must be a date and time, like 2026-12-11T09:30.")
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        try:
+            zone = ZoneInfo(tz_name or "UTC")
+        except ZoneInfoNotFoundError:
+            raise RoutingError("The city's time zone is invalid. Ask the desk to correct it.", 422)
+        # A local clock time can be missing or repeated at a DST transition. Never guess which
+        # instant the operator meant; ask for an unambiguous time instead.
+        candidates = []
+        for fold in (0, 1):
+            candidate = parsed.replace(tzinfo=zone, fold=fold)
+            if candidate.astimezone(timezone.utc).astimezone(zone).replace(tzinfo=None) == parsed:
+                candidates.append(candidate)
+        offsets = {candidate.utcoffset() for candidate in candidates}
+        if len(offsets) != 1:
+            raise RoutingError("That local time is missing or ambiguous due to daylight saving. Pick another time.", 422)
+        parsed = candidates[0]
     return parsed
 
 
@@ -598,6 +614,9 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
         raise RoutingError("The assigned shop no longer exists.", 409)
     if lead.shop_confirmed_at is not None:
         raise RoutingError("Availability is already confirmed for this lead.", 409)
+    prior = (lead.shop_confirmation or {}).get("outcome")
+    if prior and outcome != prior and body.get("previous_outcome") != prior:
+        raise RoutingError("The recorded answer changed. Review it before recording a different answer.", 409)
     if lead.shop_alert_sent_at is None:
         raise RoutingError(
             f"Ask {shop.name} first. Send the request or record that you asked by phone.", 409)
@@ -608,7 +627,8 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
         raise RoutingError("Reason code must be one of: " + ", ".join(REASON_CODES) + ".")
     reason_code = raw_reason or None
     price = _price_cents(body.get("price_all_in_cents"))
-    appointment = _appointment(body.get("appointment_at"))
+    city = session.get(City, lead.requested_city_id)
+    appointment = _appointment(body.get("appointment_at"), city.timezone if city else "America/Toronto")
 
     if outcome == "confirmed" and price is None:
         raise RoutingError("A confirmed availability needs the all-in installed price the shop quoted.")
@@ -640,6 +660,46 @@ def record_answer(session: Session, lead: Lead, body: dict, actor: str = "operat
     return availability_state(session, lead)
 
 
+def notify_unavailable(session: Session, lead: Lead) -> dict:
+    """Send an honest transactional update, or leave an explicit manual-contact task.
+
+    A listing is not a confirmed alternative. The desk must still check another shop. A phone/text
+    preference is not silently converted to email; a failed, skipped or console send is visible.
+    """
+    import emails
+    import notifications
+
+    ref = str(lead.id)[:8].upper()
+    is_booked = lead.status == "booked"
+    subject = f"Update on your tire request {ref}"
+    body = (
+        "The tires you asked about are no longer available. "
+        + ("Please do not travel for the previously offered tires until you hear from us. "
+           if is_booked else "")
+        + "We will review other options and follow up. No alternative price or appointment is confirmed. "
+        + "Reply to this message if you have questions."
+    )
+    address = lead.email if (lead.preferred_contact_method or "email") == "email" else None
+    # A notification failure must never undo the shop's answer or revive an old quote.
+    # The savepoint also lets the outer transaction recover from a database error in send().
+    asked = lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else "unknown"
+    try:
+        with session.begin_nested():
+            result = emails.send(session, "driver_unavailable", to=address, lead_id=lead.id,
+                                 subject=subject, body=body,
+                                 dedupe_key=f"gone-{lead.id}-{lead.assigned_shop_id}-{asked}")
+    except Exception:
+        result = {"ok": False, "status": "error", "transport": None}
+    actually_sent = bool(result.get("ok")) and result.get("transport") in notifications.REAL_TRANSPORTS
+    _event(session, lead, "driver_unavailable_notice", actor="system", payload={
+        "status": result.get("status"), "transport": result.get("transport"),
+        "sent": actually_sent, "manual_contact_needed": not actually_sent,
+        "shop_id": str(lead.assigned_shop_id), "asked_at": asked,
+    })
+    session.flush()
+    return {"sent": actually_sent, "manual_contact_needed": not actually_sent}
+
+
 def booking_blocked_reason(lead: Lead) -> Optional[str]:
     """Why a booking cannot be made yet, or None when one can. Never bypassed by the UI alone."""
     if lead.assigned_shop_id is None:
@@ -663,10 +723,12 @@ def serialize_events(session: Session, lead: Lead, limit: int = 20) -> list[dict
 def availability_state(session: Session, lead: Lead) -> dict:
     """Everything the operator needs on one screen, including what is missing before a booking."""
     shop = session.get(Shop, lead.assigned_shop_id) if lead.assigned_shop_id else None
+    city = session.get(City, lead.requested_city_id)
     blocked = booking_blocked_reason(lead)
     return {
         "lead_id": str(lead.id),
         "lead_status": lead.status,
+        "timezone": city.timezone if city else "America/Toronto",
         "assigned_shop": None if shop is None else {
             "id": str(shop.id), "name": shop.name, "status": shop.status,
             "has_email": bool(shop.email),

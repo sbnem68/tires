@@ -546,8 +546,8 @@ def get_lead(lead_id: UUID, session: Session = Depends(get_session)):
 
 # ---- Checkpoint 8: the availability conversation (asked -> answered -> bookable) ----
 
-def _lead_or_404(session: Session, lead_id: UUID) -> Lead:
-    lead = session.get(Lead, lead_id)
+def _lead_or_404(session: Session, lead_id: UUID, *, for_update: bool = False) -> Lead:
+    lead = session.get(Lead, lead_id, with_for_update=for_update)
     if lead is None:
         raise HTTPException(status_code=404, detail="Lead not found")
     return lead
@@ -575,7 +575,7 @@ def get_availability(lead_id: UUID, session: Session = Depends(get_session)):
 async def assign_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session),
                       who: adminauth.Who = Depends(require_admin)):
     """Choose the shop to ask. With no body, the best agreed offer in the city is chosen for you."""
-    lead = _lead_or_404(session, lead_id)
+    lead = _lead_or_404(session, lead_id, for_update=True)
     body = await _body(request)
     try:
         result = routing.assign(session, lead, body.get("shop_id"), body.get("offer_id"), actor=who.name)
@@ -589,7 +589,7 @@ async def assign_lead(lead_id: UUID, request: Request, session: Session = Depend
 async def ask_shop(lead_id: UUID, request: Request, session: Session = Depends(get_session),
                    who: adminauth.Who = Depends(require_admin)):
     """Send the availability request to the assigned shop, or record that it was asked by phone."""
-    lead = _lead_or_404(session, lead_id)
+    lead = _lead_or_404(session, lead_id, for_update=True)
     body = await _body(request)
     try:
         if str(body.get("how") or "").lower() in ("phone", "in_person", "in person"):
@@ -607,14 +607,28 @@ async def ask_shop(lead_id: UUID, request: Request, session: Session = Depends(g
 async def record_availability(lead_id: UUID, request: Request, session: Session = Depends(get_session),
                               who: adminauth.Who = Depends(require_admin)):
     """Record the answer: still available, a different set, gone, or no answer yet."""
-    lead = _lead_or_404(session, lead_id)
+    lead = _lead_or_404(session, lead_id, for_update=True)
+    previous = (lead.shop_confirmation or {}).get("outcome")
+    body = await _body(request)
+    if (previous == "confirmed" and body.get("outcome") == "unavailable"
+            and body.get("previous_outcome") == "confirmed" and body.get("retract_confirmed") is True):
+        import shop_reply
+        try:
+            shop_reply.record(session, lead, "unavailable", retract_confirmed=True, actor=who.name)
+        except shop_reply.ShopReplyError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        state = routing.availability_state(session, lead)
+        session.commit()
+        return state
     try:
-        state = routing.record_answer(session, lead, await _body(request), actor=who.name, via="operator")
+        state = routing.record_answer(session, lead, body, actor=who.name, via="operator")
     except routing.RoutingError as exc:
         _routing_error(exc)
     # The answer is recorded; now let a yes draw its own quote. Never raises, and commits with the
     # answer so an operator sees one outcome, not a half-done one.
     state["auto_quote"] = quote_rules.auto_quote_after_answer(session, lead, actor=who.name)
+    if (lead.shop_confirmation or {}).get("outcome") == "unavailable" and previous != "unavailable":
+        state["driver_notice"] = routing.notify_unavailable(session, lead)
     session.commit()
     return state
 
@@ -632,14 +646,17 @@ def get_quote(
     session: Session = Depends(get_session),
 ):
     """The quote in play, its expiry, what still blocks a booking, and optional date bay-load preview."""
-    return quote_rules.state(session, _lead_or_404(session, lead_id), appointment_at=appointment_at)
+    try:
+        return quote_rules.state(session, _lead_or_404(session, lead_id), appointment_at=appointment_at)
+    except quote_rules.QuoteError as exc:
+        _quote_error(exc)
 
 
 @router.post("/leads/{lead_id}/quote")
 async def create_quote(lead_id: UUID, request: Request, session: Session = Depends(get_session),
                        who: adminauth.Who = Depends(require_admin)):
     """Draw the driver-facing quote from the shop's confirmation. Needs a confirmation to exist."""
-    lead = _lead_or_404(session, lead_id)
+    lead = _lead_or_404(session, lead_id, for_update=True)
     try:
         state = quote_rules.create(session, lead, await _body(request), actor=who.name)
     except quote_rules.QuoteError as exc:
@@ -690,7 +707,8 @@ async def accept_quote(quote_id: UUID, request: Request, session: Session = Depe
     quote = session.get(quote_rules.Quote, quote_id)
     if quote is None:
         raise HTTPException(status_code=404, detail="Quote not found")
-    lead = _lead_or_404(session, quote.lead_id)
+    lead = _lead_or_404(session, quote.lead_id, for_update=True)
+    session.refresh(quote)
     try:
         state = quote_rules.accept(session, lead, quote_id, await _body(request), actor=who.name)
     except quote_rules.QuoteError as exc:
@@ -703,7 +721,7 @@ async def accept_quote(quote_id: UUID, request: Request, session: Session = Depe
 async def book_lead(lead_id: UUID, request: Request, session: Session = Depends(get_session),
                     who: adminauth.Who = Depends(require_admin)):
     """Book the visit. Refused without a confirmation, and refused again without an accepted quote."""
-    lead = _lead_or_404(session, lead_id)
+    lead = _lead_or_404(session, lead_id, for_update=True)
     try:
         state = quote_rules.book(session, lead, await _body(request), actor=who.name)
     except quote_rules.QuoteError as exc:
@@ -723,7 +741,7 @@ def get_visit(lead_id: UUID, session: Session = Depends(get_session)):
 async def record_visit(lead_id: UUID, request: Request, session: Session = Depends(get_session),
                        who: adminauth.Who = Depends(require_admin)):
     """Came or did not come. The one write that turns a booking into an install or into a real no-show."""
-    lead = _lead_or_404(session, lead_id)
+    lead = _lead_or_404(session, lead_id, for_update=True)
     body = await _body(request)
     came = body.get("came")
     if not isinstance(came, bool):
