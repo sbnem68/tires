@@ -336,3 +336,74 @@ In priority order, with the reasoning:
   `sbtheg17@gmail.com`, and the north/south demo pair) were not exercised, because
   doing so requires either the staging database or a production write. That test is
   ready to run the moment either exists.
+
+## 7. The run itself: 30 December 2026, end to end
+
+The blockers named in section 1 and section 6 are closed by measurement rather than argument. Four
+mailboxes covering `tech@tires4today.com`, `sam@tires4today.com`, `sbtheg01@gmail.com` and
+`sbtheg17@gmail.com` are readable from this session, and the desk was entered the sanctioned way:
+`/access?mode=desk` mailed a one-time sign-in link to `sam@`, which was read from that mailbox and
+opened. No password, token or secret was written to a file, a commit or this document.
+
+Two real requests were submitted as `tech@tires4today.com` and driven to both endings. Times below are
+Eastern; the desk and the quote page render these same events five hours later, which is finding F4.
+
+| Eastern | What happened | What it sent | To |
+|---|---|---|---|
+| 10:27 | Pat submits a request for a set of four, 225/65R17, Hamilton (ref `EBC5CD93`) | "Your Tires4Today request has been received" | `tech@` |
+| 10:27 | the desk is alerted | "New Tire Match request — Pat, Hamilton" | `sam@`, `atireok@` |
+| 10:29 | the desk asks Demo Hamilton Tire South, after two clicks | "Can you still do this set? 225/65R17" | `sbtheg17@` |
+| 10:30 | the shop answers **Yes** and offers tomorrow morning | — | — |
+| 10:30 | the driver is quoted, automatically | "Your Tires4Today quote — Kumho 225/65R17 ($232.00 all in)" | `tech@` |
+| 10:30 | the driver accepts on the quote page | "Driver accepted a quote" | `sam@`, `atireok@` |
+| 10:31 | the desk books it as `T4T-MCYNZK` | "Where to go — Demo Hamilton Tire South, Thursday, December 31 at 9:00 am EST" | `tech@` |
+| 10:31 | the shop is told a driver is coming | "Driver booked (T4T-MCYNZK)" | `sbtheg17@` |
+| 10:33 | Dana submits the same size (ref `570700C9`) | confirmation, then the desk alert | `tech@`, `sam@` |
+| 10:33 | the desk asks Demo Hamilton Tire North at $418 | "Can you still do this set? 225/65R17" | `sbtheg01@` |
+| 10:34 | the shop answers **Gone** | — | — |
+| after | **nothing at all is sent to the driver** | — | — |
+
+What the run settles is section 3's question. The shop's yes became a price promise to a buyer with no
+operator in between: the quote left fifteen seconds of clock after the answer, and the desk's event
+trail shows `Still available` and `quote_sent` stamped the same second. There is no review gate, no
+second confirmation, and no stock count behind it — only the shop's own testimony and the 72-hour hold
+the quote email promises. The negative ending is worse than the theory in section 3 predicted: after
+"Gone", the driver receives nothing, so the buyer who asked a direct question about a set hears silence
+and the lead parks at `matched` with no fallback offer.
+
+### Findings from the run, each with its evidence
+
+- **F1 — the desk's answer form defaults to the most optimistic answer.** With the recorded answer
+  already `Gone`, the panel headed "What did the shop say?" still opened on **Still available** with
+  `418.00` prefilled from the listed offer, one press of "Record the answer" away from recording a yes
+  the shop never gave. This is the mechanical route by which a false yes enters the system, and it does
+  not require anyone to misread a screen.
+- **F2 — a shop cannot take a yes back, and is not told.** Opening the shop's own `choice=gone` link
+  after it had answered yes returned "Thanks — that's recorded" while the page still displayed
+  "Still available", with no notice that the new answer was ignored. A shop that has sold the set
+  believes it reported gone while the driver is still driving over.
+- **F3 — the quote page invents a delivery failure.** It told the driver "We couldn't email this quote
+  to t•••@tires4today.com yet, so this page is your copy" while that email had already arrived and the
+  desk's own trail read `Quote link to driver · sent`. The wrong half faces the buyer.
+- **F4 — every web timestamp is five hours ahead in Toronto, unlabelled.** The desk shows the
+  10:30:15 confirmation as `3:30:15 PM` and the appointment as `2:00 PM`; the quote page says
+  "Thursday, December 31 at 2:00 p.m."; the emails correctly say "9:00 am EST". The stored value read
+  back from the booking field is `2026-12-31T14:00`, which is 9:00 am Eastern, so the data is right and
+  only the rendering is wrong — which still tells an operator the wrong hour for a customer's visit.
+- **F5 — after any shop answer the desk's controls go inert without a word.** A click on "Ask this shop"
+  logged `Shop chosen` in the event trail but never revealed "Send request to shop", sent no email, and
+  showed no error; "Record the answer" produced no request and no message at all. A negative lead cannot
+  be advanced from the interface and the operator is given nothing to act on.
+- **F6 — the "gone" acknowledgement is written for the wrong branch.** It tells the shop "The driver gets
+  this as an option, and Sam will only come back if they want to take it further", when a gone set is
+  not an option the driver can be offered.
+- **F7 — the results page still reads "We verify this a set of four is still available"**, so the AG-0297
+  copy fix is written but not deployed.
+
+### What is still open, honestly
+
+Nothing here was fixed in this slice: it records what the run proved, and the seven findings above are
+code or copy changes that belong in their own slice with their own tests. The stale `t4.up.railway.app`
+pointers in `monday-receipts.yml`, `shop-nudges.yml` and `ROADMAP.md` remain untouched. No screenshot of
+a mailbox window exists, because the mail connector returns message content rather than a mailbox view;
+the email evidence in this section is quoted verbatim from the inboxes instead.
