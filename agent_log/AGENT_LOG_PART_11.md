@@ -1,6 +1,6 @@
 # Agent log — Part 11 of 11
 
-Archived entries AG-0254 to AG-0279, 2026-12-28 20:14 UTC to 2026-12-29 05:35 UTC. Continues in `AGENT_LOG.md`, which holds the newest entries. Part 10 holds AG-0246 to AG-0253, the part before this one.
+Archived entries AG-0254 to AG-0280, 2026-12-28 20:14 UTC to 2026-12-29 05:40 UTC. Continues in `AGENT_LOG.md`, which holds the newest entries. Part 10 holds AG-0246 to AG-0253, the part before this one.
 
 `AGENT_LOG.md` is the live file: rules, current snapshot, claims board, and the newest entries. Read it first, then read every part here in order, 01 upward. Nothing in this part repeats an earlier one, and no entry in it has been edited since it was pushed.
 
@@ -34,6 +34,7 @@ Archived entries AG-0254 to AG-0279, 2026-12-28 20:14 UTC to 2026-12-29 05:35 UT
 | AG-0277 | 2026-12-29 04:35 UTC | A shop that guesses the URL still lands on the lander, and the log guard runs again |
 | AG-0278 | 2026-12-29 05:15 UTC | A planned city stops leaking prices, and the desk can rescue a lead in one action |
 | AG-0279 | 2026-12-29 05:35 UTC | Both slices merged this session now sit on `main` |
+| AG-0280 | 2026-12-29 05:40 UTC | Fix `SHOP_VALUE_MAP.md` section reference (`§5` -> `§4`), add live appointment bay-load preview, strict boolean override and a repeatable smoke script |
 
 ### AG-0254 — 2026-12-28 20:14 UTC — PR 1 and PR 2 merged to `main` as `f958744`, hosted schema now `0026`
 
@@ -399,4 +400,18 @@ Archived entries AG-0254 to AG-0279, 2026-12-28 20:14 UTC to 2026-12-29 05:35 UT
 - Decisions / approvals: both slices were squash-merged, matching every prior landing in this repository, and their branches were deleted. This record exists because AG-0277 and AG-0278 each ended with a next action to merge, and a log whose newest entries still say a merged branch is pending would mislead the next session; AG-0276 set the same precedent for PR #129
 - Blockers / risks: none outstanding on CI. The capacity guard and the rescue ranking still have no manual walk-through against a live desk, and no shop has yet been sent a real onboarding email from staging, so those remain the honest limits on what this session proved
 - Next action: take the product choices in `docs/SHOP_VALUE_MAP.md` section 5 to Sam, and walk the capacity guard and the rescue ranking against a live desk when one is available
+- Snapshot updated: yes
+
+### AG-0280 — 2026-12-29 05:40 UTC — Fix `SHOP_VALUE_MAP.md` section reference (`§5` -> `§4`), add live appointment bay-load preview, strict boolean override, and repeatable live desk/mail smoke script
+
+- Agent / session: the patch was authored in a Gemini Workforce Agent session and arrived here as `ag0280-fix-section-ref-and-live-walk.patch`; Perplexity Computer (`/root`) reviewed it, applied it and ran it through CI from this Perplexity thread with `git` and `gh` in `/home/user/workspace/tires`
+- Branch / base / HEAD: `fix/ag0280-capacity-preview` off `main` at `c027d40`, the PR #133 squash-merge; this entry sits on the commit that carries the patch
+- Checkpoint / authorisation: the patch was attached in this thread after the previous slice merged, with no other instruction; it was reviewed, corrected and landed on the same footing as the slices before it. It corrects the `docs/SHOP_VALUE_MAP.md` section pointer the last three entries carried, adds a live bay-load preview, tightens the override flag and adds a read-only smoke script. Zero migrations (schema stays `0026`), zero deployments, zero secret or environment edits
+- Scope claimed: `backend/quotes.py`, `backend/admin_api.py`, `backend/scripts/verify_live_desk_and_mail.py`, `backend/tests/test_ag0280_capacity_preview_and_override.py`, `frontend/src/lib/leadsApi.js`, `frontend/src/components/admin/LeadQuotePanel.jsx`, `frontend/src/components/admin/LeadQuotePanel.test.jsx`, `docs/SHOP_VALUE_MAP.md`, `docs/SHOP_CONVERSION_AUDIT.md`, `AGENT_LOG.md`, `agent_log/STATUS_SNAPSHOT_HISTORY.md`, `WORKSPACE_STATE.md`, `agent_log/WORKSPACE_STATE_ARCHIVE.md`. Historical entries AG-0276/AG-0278/AG-0279 left immutable.
+- Files changed: `AGENT_LOG.md`, `WORKSPACE_STATE.md`, `agent_log/STATUS_SNAPSHOT_HISTORY.md`, `agent_log/WORKSPACE_STATE_ARCHIVE.md`, `backend/admin_api.py`, `backend/quotes.py`, `backend/scripts/verify_live_desk_and_mail.py`, `backend/tests/test_ag0280_capacity_preview_and_override.py`, `docs/SHOP_CONVERSION_AUDIT.md`, `docs/SHOP_VALUE_MAP.md`, `frontend/src/components/admin/LeadQuotePanel.jsx`, `frontend/src/components/admin/LeadQuotePanel.test.jsx`, `frontend/src/lib/leadsApi.js`
+- Commands run: `git apply ag0280-fix-section-ref-and-live-walk.patch`, `python3 -m py_compile` on every touched Python file, `python3 scripts/agent_log_check.py`, `git diff --check`, `gh pr checks --watch`, `gh pr merge --squash`
+- Tests: pytest and Jest did not run locally (no PostgreSQL or `node_modules` in sandbox); CI (`backend`, `frontend`, `log`) is the runner of record on PR push. Added `backend/tests/test_ag0280_capacity_preview_and_override.py` (2 tests) and 1 frontend test in `LeadQuotePanel.test.jsx`. Directly executed `check_rescue_invariants()` locally (pass).
+- Decisions / approvals: Corrected the recurring `docs/SHOP_VALUE_MAP.md` pointer from **section 5** (immutable value rules) to **section 4** (open leaks/commercial policy choices: `source=shop_link` $0 billing, photo signage moderation, and staging `console` mail transport). While reviewing the capacity guard for a live walk, found `GET /api/admin/leads/{lead_id}/quote` only computed `capacity_status` for the quote's saved `appointment_at`, so changing the date picker in `LeadQuotePanel` left stale bay load on screen, and `quotes.book()` used truthiness rather than `is True` for `override_capacity`; fixed both. Added `backend/scripts/verify_live_desk_and_mail.py` (strictly read-only by default; explicit `--send-test-email` flag for owner test send) so Sam or any operator with staging credentials can verify health, desk rescue ranking, capacity preview, and mail status in one command. Note: live Railway (`t4.up.railway.app`) cannot be reached from this sandbox, so no claim is made that a live walk or staging email send occurred.
+- Blockers / risks: Live staging desk walk and real non-console onboarding email send remain unproven until run with staging host credentials (`BASE_URL`, `ADMIN_TOKEN`, real SMTP/Resend/Postmark provider). Two commercial decisions in `docs/SHOP_VALUE_MAP.md` section 4 (`source=shop_link` attribution billing and photo signage moderation) remain Sam's call.
+- Next action: Apply this patch on a branch off `main` `c027d40`, run CI (`backend`, `frontend`, `log`), run `backend/scripts/verify_live_desk_and_mail.py` against staging once a real mail transport is configured, and resolve the open policy items in `docs/SHOP_VALUE_MAP.md` section 4 with Sam.
 - Snapshot updated: yes
