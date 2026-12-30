@@ -5,6 +5,10 @@
 
 Repository: https://github.com/sbnem68/tires
 
+> **Current operations note:** The historical `t4.up.railway.app` host mentioned in older
+> entries below was retired. Do not use it for workflows or testing; use the currently approved
+> application origin. Historical observations below are not current deployment instructions.
+
 Tires4Today matches drivers who need tires with local partner shops and presents one all-in installed price. The intended flow runs from city-aware discovery and tire intake through real offers, lead handling, shop-confirmed quotes and bookings, completed installs, and referral reconciliation.
 
 ## 1a. Product model — binding, decided by Sam 2026-12-08
@@ -1839,7 +1843,7 @@ there has an email address and the desk key is not in the session that does the 
 
 1. **S4 + D2, together: make one hosted shop reachable.** Set one shop's `email` (`PATCH
    /api/admin/shops/{id}` accepts it), configure the mailbox at `/admin/settings` (AG-0090 already built
-   the screen and the test-send), then walk ask -> shop reply -> receipt on `t4.up.railway.app`. This is
+   the screen and the test-send), then walk ask -> shop reply -> receipt on the approved application origin. This is
    the cheapest slice on the list and it is the only one that tests whether the whole product works where
    it will actually run. Blocked on Sam only in two ways: SMTP credentials, and the desk key (or the
    willingness to be the person who clicks). Effort S. Everything else should wait behind it, because

@@ -91,6 +91,14 @@ def _aware(value) -> Optional[datetime]:
     return value
 
 
+def _appointment_input(session: Session, lead: Lead, value) -> Optional[datetime]:
+    city = session.get(City, lead.requested_city_id)
+    try:
+        return routing._appointment(value, city.timezone if city else "America/Toronto")
+    except routing.RoutingError as exc:
+        raise QuoteError(exc.message, exc.status_code) from exc
+
+
 def _event(session: Session, lead: Lead, event_type: str, actor: str = "operator",
            notes: Optional[str] = None, payload: Optional[dict] = None) -> None:
     session.add(LeadEvent(lead_id=lead.id, event_type=event_type, actor=actor, notes=notes,
@@ -235,10 +243,13 @@ def _last_quote_email(session: Session, quote: Quote) -> Optional[LeadEvent]:
         .where(LeadEvent.lead_id == quote.lead_id,
                LeadEvent.event_type.in_(("quote_sent", "quote_resent")))
         .order_by(LeadEvent.created_at.desc(), LeadEvent.id.desc())
-        .limit(50)
     ).all()
     for row in rows:
-        if str((row.payload or {}).get("quote_id")) == str(quote.id):
+        payload = row.payload or {}
+        # Quote creation also emits ``quote_sent`` but is not a delivery attempt. Both events
+        # can share a transaction timestamp, so their UUID ordering cannot establish delivery.
+        if (str(payload.get("quote_id")) == str(quote.id)
+                and "delivered" in payload and "transport" in payload):
             return row
     return None
 
@@ -275,6 +286,8 @@ def email_state(session: Session, quote: Quote, lead: Optional[Lead]) -> dict:
         # True only when a message left through SMTP. On the console transport this stays false,
         # because a log line is not an email and the driver would be waiting for nothing.
         "emailed": _emailed(payload),
+        "delivery_status": ("provider_accepted" if _emailed(payload) else
+                            "failed" if last is not None else "unknown"),
         "sent_at": attempted_at.isoformat() if attempted_at else None,
         "can_resend": bool(address) and live,
     }
@@ -329,7 +342,7 @@ def create(session: Session, lead: Lead, body: Optional[dict] = None,
     condition = (body.get("condition") or (offer.condition if offer else "") or "new")
     if condition not in ("new", "used"):
         raise QuoteError("Condition must be new or used.")
-    appointment = _aware(body.get("appointment_at")) or _aware(confirmation.get("appointment_at"))
+    appointment = _appointment_input(session, lead, body.get("appointment_at")) or _aware(confirmation.get("appointment_at"))
 
     now = _now()
     quote = Quote(
@@ -487,7 +500,7 @@ def book(session: Session, lead: Lead, body: Optional[dict] = None,
     if quote is None:  # defensive: the reason above already covered it
         raise QuoteError("No quote has been sent yet.", 409)
 
-    appointment = _aware(body.get("appointment_at")) or _aware(quote.appointment_at)
+    appointment = _appointment_input(session, lead, body.get("appointment_at")) or _aware(quote.appointment_at)
     if appointment is None:
         raise QuoteError("A booking needs the appointment time the shop gave.", 409)
     if appointment <= _now():
@@ -663,11 +676,13 @@ def state(session: Session, lead: Lead, appointment_at: Optional[str] = None) ->
         shop_msg = _latest_email_outcome(session, lead.id, "shop_booking")
         if driver_msg is not None or shop_msg is not None:
             release_delivery = {"driver": driver_msg, "shop": shop_msg}
-    preview_dt = _aware(appointment_at) if appointment_at else None
+    city = session.get(City, lead.requested_city_id)
+    preview_dt = _appointment_input(session, lead, appointment_at) if appointment_at else None
     cap_target = preview_dt or (current.appointment_at if current else None)
     return {
         "lead_id": str(lead.id),
         "lead_status": lead.status,
+        "timezone": city.timezone if city else "America/Toronto",
         "confirmation": lead.shop_confirmation,
         "confirmed_at": lead.shop_confirmed_at.isoformat() if lead.shop_confirmed_at else None,
         "quote_blocked": quote_reason,
@@ -750,9 +765,10 @@ def record_link_copied(session: Session, quote: Quote, actor: str = "operator",
     """
     import notifications
 
-    lead = session.get(Lead, quote.lead_id)
+    lead = session.get(Lead, quote.lead_id, with_for_update=True)
     if lead is None:
         raise QuoteError("Lead not found.", 404)
+    session.refresh(quote)
     expire_stale(session, lead)
     if quote.status == "expired":
         raise QuoteError("This quote has expired. Create a fresh one before sharing a link.", 409)
@@ -785,9 +801,10 @@ def send_link(session: Session, quote: Quote, actor: str = "operator") -> dict:
     """
     import notifications
 
-    lead = session.get(Lead, quote.lead_id)
+    lead = session.get(Lead, quote.lead_id, with_for_update=True)
     if lead is None:
         raise QuoteError("Lead not found.", 404)
+    session.refresh(quote)
     expire_stale(session, lead)
     if quote.status == "expired":
         raise QuoteError("This quote has expired. Create a fresh one before sending it.", 409)
@@ -819,9 +836,10 @@ def resend_link(session: Session, token: str) -> dict:
     limited in the route; this function is the honest part.
     """
     quote = by_token(session, token)
-    lead = session.get(Lead, quote.lead_id)
+    lead = session.get(Lead, quote.lead_id, with_for_update=True)
     if lead is None:
         raise QuoteError("That quote link is not valid. Ask for a fresh one.", 404)
+    session.refresh(quote)
     expire_stale(session, lead)
     if quote.status == "accepted":
         raise QuoteError("You have already accepted this quote, so there is nothing left to send.", 409)
@@ -1082,6 +1100,7 @@ def public_state(session: Session, quote: Quote) -> dict:
     is_released = released(lead)
     return {
         "status": quote.status,
+        "timezone": city.timezone if city else "America/Toronto",
         "accepted": quote.status == "accepted",
         "can_accept": live,
         "expired": quote.status == "expired" or (seconds_left is not None and seconds_left <= 0),
@@ -1197,9 +1216,10 @@ def accept_from_link(session: Session, token: str, timing_note: Optional[str] = 
     booking & Arrival Code release happen fast, and optionally records the driver's preferred timing.
     """
     quote = by_token(session, token)
-    lead = session.get(Lead, quote.lead_id)
+    lead = session.get(Lead, quote.lead_id, with_for_update=True)
     if lead is None:
         raise QuoteError("That quote link is not valid. Ask for a fresh one.", 404)
+    session.refresh(quote)
     expire_stale(session, lead)
 
     if quote.status == "accepted":

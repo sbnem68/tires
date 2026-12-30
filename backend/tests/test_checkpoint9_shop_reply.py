@@ -386,3 +386,90 @@ def test_a_closed_lead_cannot_be_answered(client, session):
     response = client.post(f"/api/public/shop-reply/{lead.ask_reply_token}/answer",
                            json={"outcome": "confirmed"})
     assert response.status_code == 409
+
+
+def test_withdrawal_requires_explicit_confirmation_and_invalidates_quote(client, session):
+    import quotes
+    shop, lead = asked_lead(session)
+    url = f"/api/public/shop-reply/{lead.ask_reply_token}/answer"
+    assert client.post(url, json={"outcome": "confirmed"}).status_code == 200
+    quote = session.scalars(select(Quote).where(Quote.lead_id == lead.id)).one()
+    assert client.post(url, json={"outcome": "unavailable"}).status_code == 409
+    changed = client.post(url, json={"outcome": "unavailable", "retract_confirmed": True})
+    assert changed.status_code == 200, changed.text
+    session.refresh(quote)
+    session.refresh(lead)
+    assert quote.status == "superseded"
+    assert lead.shop_confirmed_at is None
+    assert lead.shop_confirmation["outcome"] == "unavailable"
+    with pytest.raises(quotes.QuoteError):
+        quotes.accept_from_link(session, quote.public_token)
+    # A repeated tap does not send a second update.
+    assert client.post(url, json={"outcome": "unavailable", "retract_confirmed": True}).status_code == 200
+    events = session.scalars(select(LeadEvent).where(
+        LeadEvent.lead_id == lead.id, LeadEvent.event_type == "driver_unavailable_notice")).all()
+    assert len(events) == 1
+    assert events[0].payload["manual_contact_needed"] is True  # console is not a delivered message
+
+
+def test_failed_driver_notification_does_not_erase_shop_answer(client, session, monkeypatch):
+    import emails
+    import relay
+    shop, lead = asked_lead(session)
+    def fail(*args, **kwargs):
+        raise RuntimeError("simulated mail outage")
+    monkeypatch.setattr(emails, "send", fail)
+    url = f"/api/public/shop-reply/{lead.ask_reply_token}/answer"
+    response = client.post(url, json={"outcome": "unavailable"})
+    assert response.status_code == 200, response.text
+    session.refresh(lead)
+    assert lead.shop_confirmation["outcome"] == "unavailable"
+    event = session.scalars(select(LeadEvent).where(
+        LeadEvent.lead_id == lead.id, LeadEvent.event_type == "driver_unavailable_notice")).one()
+    assert event.payload["status"] == "error"
+    rows = relay._gone(session, city(session), datetime.now(timezone.utc))
+    row = next(item for item in rows if item["lead_id"] == str(lead.id))
+    assert row["manual_contact_needed"] is True
+
+
+def test_booked_withdrawal_stays_booked_and_is_urgent(client, session):
+    import relay
+    shop, lead = asked_lead(session)
+    url = f"/api/public/shop-reply/{lead.ask_reply_token}/answer"
+    assert client.post(url, json={"outcome": "confirmed"}).status_code == 200
+    lead.status = "booked"
+    session.flush()
+    assert client.post(url, json={"outcome": "unavailable", "retract_confirmed": True}).status_code == 200
+    session.refresh(lead)
+    assert lead.status == "booked"
+    rows = relay._gone(session, city(session), datetime.now(timezone.utc))
+    assert rows[0]["lead_id"] == str(lead.id)
+    assert rows[0]["was_booked"] is True
+    with pytest.raises(routing.RoutingError):
+        routing.assign(session, lead)
+
+
+def test_local_appointment_rejects_dst_gaps_and_ambiguity():
+    at = routing._appointment("2026-12-31T09:00", "America/Toronto")  # fixed date: EST offset regression
+    assert at.astimezone(timezone.utc).isoformat() == "2026-12-31T14:00:00+00:00"  # fixed date: EST offset regression
+    at = routing._appointment("2026-07-01T09:00", "America/Toronto")  # fixed date: EDT offset regression
+    assert at.astimezone(timezone.utc).isoformat() == "2026-07-01T13:00:00+00:00"  # fixed date: EDT offset regression
+    for local in ("2026-03-08T02:30", "2026-11-01T01:30"):  # fixed date: 2026 DST transitions
+        with pytest.raises(routing.RoutingError):
+            routing._appointment(local, "America/Toronto")
+
+
+def test_desk_can_explicitly_record_a_shop_retraction(client, session):
+    shop, lead = asked_lead(session)
+    url = f"/api/public/shop-reply/{lead.ask_reply_token}/answer"
+    assert client.post(url, json={"outcome": "confirmed"}).status_code == 200
+    admin_url = f"/api/admin/leads/{lead.id}/availability"
+    body = {"outcome": "unavailable", "previous_outcome": "confirmed"}
+    assert client.post(admin_url, headers=ADMIN, json=body).status_code == 409
+    response = client.post(admin_url, headers=ADMIN, json={**body, "retract_confirmed": True})
+    assert response.status_code == 200, response.text
+    assert response.json()["confirmation"]["outcome"] == "unavailable"
+    event = session.scalars(select(LeadEvent).where(
+        LeadEvent.lead_id == lead.id, LeadEvent.event_type == "shop_availability_retracted")).one()
+    assert event.actor != "shop"
+    assert session.scalars(select(Quote).where(Quote.lead_id == lead.id)).one().status == "superseded"

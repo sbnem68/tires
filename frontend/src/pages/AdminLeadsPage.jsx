@@ -1,3 +1,4 @@
+import { formatInstant } from "@/lib/dateTime";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
@@ -16,11 +17,7 @@ const msg = (error) => {
 
 const STATUSES = ["", "new", "matched", "quoted", "booked", "completed", "lost", "needs_operator_review"];
 
-const when = (iso) => {
-  if (!iso) return "";
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
-};
+const when = (iso) => formatInstant(iso);
 
 function Field({ label, value }) {
   return (

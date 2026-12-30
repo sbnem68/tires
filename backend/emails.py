@@ -111,6 +111,11 @@ KINDS: dict[str, dict] = {
         "label": "Quote link to driver",
         "about": "Sent to a driver with their confirmed all-in price and acceptance link.",
     },
+    "driver_unavailable": {
+        "audience": "driver",
+        "label": "Availability update to driver",
+        "about": "The requested tires are no longer available; the desk must follow up.",
+    },
     "driver_release": {
         "audience": "driver",
         "label": "Booking directions to driver",

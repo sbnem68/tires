@@ -1,3 +1,4 @@
+import { formatInstant } from "@/lib/dateTime";
 import { useCallback, useEffect, useState } from "react";
 import { adminAssignLead, adminAskShop, adminGetAvailability, adminRecordAnswer } from "@/lib/leadsApi";
 import { adminConfirmOffer } from "@/lib/offersApi";
@@ -38,11 +39,7 @@ const EVENT_LABELS = {
   shop_did_not_answer: "No answer yet",
 };
 
-const when = (iso) => {
-  if (!iso) return "";
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
-};
+const when = (iso, zone) => formatInstant(iso, zone);
 
 function Candidate({ offer, onAsk, onConfirmFresh, busy }) {
   const label = offer.matches ? "Matches the request" : offer.differences.join(" ");
@@ -107,7 +104,9 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
   const [state, setState] = useState(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState("confirmed");
+  const [outcome, setOutcome] = useState("");
+  const [answerChanged, setAnswerChanged] = useState(false);
+  const [confirmRetraction, setConfirmRetraction] = useState(false);
   const [reasonCode, setReasonCode] = useState("");
   const [price, setPrice] = useState("");
   const [appointment, setAppointment] = useState("");
@@ -120,7 +119,10 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
     try {
       const data = await adminGetAvailability(token, leadId);
       setState(data);
-      const suggested = data?.candidates?.matches?.[0]?.price_all_in_cents;
+      setOutcome(data?.confirmation?.outcome || "");
+      setAnswerChanged(false);
+      const candidates = [...(data?.candidates?.matches || []), ...(data?.candidates?.near_misses || [])];
+      const suggested = candidates.find((candidate) => candidate.shop_id === data?.assigned_shop?.id)?.price_all_in_cents;
       setPrice(suggested ? (suggested / 100).toFixed(2) : "");
     } catch (error) {
       setNotice(msg(error));
@@ -148,9 +150,12 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
 
   const record = () => run(async () => {
     const body = { outcome, note: note.trim() };
+    if (state?.confirmation?.outcome && outcome !== state.confirmation.outcome) {
+      body.previous_outcome = state.confirmation.outcome;
+    }
     if (reasonCode) body.reason_code = reasonCode;
-    if (price.trim()) body.price_all_in_cents = Math.round(Number(price) * 100);
-    if (appointment) body.appointment_at = appointment;
+    if (outcome === "confirmed" && price.trim()) body.price_all_in_cents = Math.round(Number(price) * 100);
+    if (outcome === "confirmed" && appointment) body.appointment_at = appointment;
     await adminRecordAnswer(token, leadId, body);
     setNote("");
     setReasonCode("");
@@ -168,7 +173,7 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
         <h3 className="text-base font-bold">Ask a shop</h3>
         {state?.can_book ? (
           <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold" data-testid="admin-availability-confirmed">
-            Availability confirmed {when(state.confirmed_at)}
+            Availability confirmed {when(state.confirmed_at, state?.timezone)}
           </span>
         ) : (
           <span className="rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="admin-availability-blocked">
@@ -186,13 +191,41 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
           {notice}
         </p>
       )}
+      {state?.confirmed_at && !["lost", "completed"].includes(state?.lead_status) && (
+        <div className="mt-3 rounded-lg border p-3">
+          {!confirmRetraction ? (
+            <button type="button" className="t4t-btn-secondary t4t-focus" disabled={busy}
+              data-testid="admin-availability-retract"
+              onClick={() => setConfirmRetraction(true)}>Shop says these tires are now gone</button>
+          ) : (
+            <>
+              <p className="text-sm">Withdraw the earlier confirmation and invalidate its quote? Contact the driver and shop if already booked.</p>
+              <button type="button" className="t4t-btn-primary t4t-focus mt-2" disabled={busy}
+                data-testid="admin-availability-retract-confirm"
+                onClick={() => run(async () => {
+                  await adminRecordAnswer(token, leadId, { outcome: "unavailable",
+                    previous_outcome: "confirmed", retract_confirmed: true });
+                  setConfirmRetraction(false);
+                })}>Yes, record gone</button>
+              <button type="button" className="t4t-btn-secondary t4t-focus mt-2 ml-2"
+                disabled={busy} onClick={() => setConfirmRetraction(false)}>Cancel</button>
+            </>
+          )}
+        </div>
+      )}
+      {state?.confirmation?.outcome === "unavailable" && (
+        <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+          This shop said the tires are gone. Check another shop below and follow up with the driver.
+          Check the email trail; a console, failed or skipped message did not reach them.
+        </p>
+      )}
 
       {state?.assigned_shop && (
         <div className="mt-3 rounded-lg border bg-secondary p-3 text-sm" data-testid="admin-availability-shop">
           <p className="font-semibold">Asking {state.assigned_shop.name}</p>
           <p className="mt-0.5 text-muted-foreground">
             {state.routing_reason_label || "chosen by the operator"}
-            {state.asked_at ? ` · asked ${when(state.asked_at)}` : " · not asked yet"}
+            {state.asked_at ? ` · asked ${when(state.asked_at, state?.timezone)}` : " · not asked yet"}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
@@ -246,9 +279,10 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
               <select
                 className={input}
                 value={outcome}
-                onChange={(e) => setOutcome(e.target.value)}
+                onChange={(e) => { setOutcome(e.target.value); setAnswerChanged(true); }}
                 data-testid="admin-availability-outcome"
               >
+                <option value="">Select the shop's answer</option>
                 {OUTCOMES.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
@@ -257,7 +291,7 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
                 {OUTCOMES.find((o) => o.value === outcome)?.hint}
               </span>
             </label>
-            <label className="block text-sm">
+            {outcome === "confirmed" && <label className="block text-sm">
               All-in installed price ($)
               <input
                 className={input}
@@ -266,9 +300,10 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
                 onChange={(e) => setPrice(e.target.value)}
                 data-testid="admin-availability-price"
               />
-            </label>
-            <label className="block text-sm">
-              Best appointment time
+              <span className="mt-1 block text-xs text-muted-foreground">Verify this price with the shop before recording.</span>
+            </label>}
+            {outcome === "confirmed" && <label className="block text-sm">
+              Best appointment time ({state?.timezone || "market time"})
               <input
                 type="datetime-local"
                 className={input}
@@ -276,7 +311,7 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
                 onChange={(e) => setAppointment(e.target.value)}
                 data-testid="admin-availability-appointment"
               />
-            </label>
+            </label>}
             <label className="block text-sm">
               Reason code (optional)
               <select
@@ -305,7 +340,7 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
             type="button"
             className="t4t-btn-primary t4t-focus mt-2"
             onClick={record}
-            disabled={busy || !state.asked_at}
+            disabled={busy || !state.asked_at || !outcome || (Boolean(state.confirmation) && !answerChanged)}
             data-testid="admin-availability-record"
           >
             Record the answer
@@ -323,7 +358,7 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
           {state.events.map((event, index) => (
             <li key={`${event.type}-${index}`} className="flex flex-wrap justify-between gap-2 border-b pb-1 last:border-0">
               <span data-testid="admin-availability-event">{EVENT_LABELS[event.type] || event.type}</span>
-              <span className="text-muted-foreground">{when(event.at)}</span>
+              <span className="text-muted-foreground">{when(event.at, state?.timezone)}</span>
             </li>
           ))}
         </ol>

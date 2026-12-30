@@ -435,13 +435,14 @@ def answer_shop_reply(token: str, body: dict = Body(...),
         raise HTTPException(status_code=422, detail="Answer must be one of: "
                             + ", ".join(shop_reply.CHOICES) + ".")
     try:
-        lead = shop_reply.by_token(session, token)
+        lead = shop_reply.by_token(session, token, for_update=True)
         result = shop_reply.record(
             session, lead, outcome,
             note=(body or {}).get("note"),
             price_all_in_cents=(body or {}).get("price_all_in_cents"),
             window=(body or {}).get("window"),
             reason_code=(body or {}).get("reason_code"),
+            retract_confirmed=(body or {}).get("retract_confirmed") is True,
         )
     except shop_reply.ShopReplyError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)

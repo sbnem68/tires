@@ -248,7 +248,7 @@ test("shows the shop's phone readably and calls the time the shop's, not the dri
   expect(container.querySelector('[data-testid="quote-phone"]').textContent).toBe("(613) 555-0100");
   expect(container.querySelector('[data-testid="quote-phone"]').getAttribute("href")).toBe("tel:+16135550100");
   // The driver never picked this time; the shop offered it after we asked.
-  expect(container.querySelector('[data-testid="quote-appointment"]').textContent).toContain("Friday, December 11");
+  expect(container.querySelector('[data-testid="quote-appointment"]').textContent).toContain("Dec 11, 2026");
   expect(text()).toContain("Offered install time");
   expect(text()).not.toContain("asked for");
 });
@@ -281,7 +281,7 @@ test("says nothing about notice once the shop has named a time", async () => {
   await render();
   expect(container.querySelector('[data-testid="quote-earliest-notice"]')).toBeNull();
   expect(container.querySelector('[data-testid="quote-appointment"]').textContent)
-    .toContain("Friday, December 11");
+    .toContain("Dec 11, 2026");
 });
 
 test("keeps where the shop is to itself until the desk books the visit", async () => {
@@ -478,4 +478,13 @@ test("AG-0281: driver can pick an optional preferred timing chip before acceptin
     expect.stringContaining("/accept"),
     { timing_note: "Tomorrow morning" },
   );
+});
+
+test("a withdrawn quote never shows the old price or an acceptance control", async () => {
+  axios.get.mockResolvedValueOnce({ data: quote({ status: "superseded" }) });
+  await render();
+  expect(container.querySelector('[data-testid="quote-superseded"]')).not.toBeNull();
+  expect(text()).toContain("no longer current");
+  expect(text()).not.toContain("$565.00");
+  expect(container.querySelector('[data-testid="quote-accept"]')).toBeNull();
 });

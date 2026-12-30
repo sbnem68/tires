@@ -201,7 +201,7 @@ def test_a_lead_with_no_email_says_so_and_cannot_resend(client, session):
     lead, shop = make_confirmed_lead(session, email=None)
     quote = make_quote(session, lead, shop)
     email = view(client, quote).json()["email"]
-    assert email == {"on_file": False, "masked_to": "", "emailed": False,
+    assert email == {"on_file": False, "masked_to": "", "emailed": False, "delivery_status": "unknown",
                      "sent_at": email["sent_at"], "can_resend": False}
     response = resend(client, quote)
     assert response.status_code == 409
@@ -307,3 +307,28 @@ def test_a_forwarded_link_cannot_hammer_an_inbox(client, session, monkeypatch):
     assert blocked.status_code == 429
     assert int(blocked.headers["Retry-After"]) > 0
     assert "few times" in blocked.json()["detail"]
+
+
+def test_creation_event_cannot_hide_successful_delivery_at_same_timestamp(client, session):
+    lead, shop = make_confirmed_lead(session)
+    quote = make_quote(session, lead, shop)
+    at = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    # UUID order deliberately puts the non-delivery creation event first.
+    session.add_all([
+        LeadEvent(id=uuid.UUID(int=1), lead_id=lead.id, event_type="quote_sent", created_at=at,
+                  payload={"quote_id": str(quote.id), "delivered": True, "transport": "smtp"}),
+        LeadEvent(id=uuid.UUID(int=2), lead_id=lead.id, event_type="quote_sent", created_at=at,
+                  payload={"quote_id": str(quote.id), "channel": "created"}),
+    ])
+    session.flush()
+    email = view(client, quote).json()["email"]
+    assert email["emailed"] is True
+    assert email["delivery_status"] == "provider_accepted"
+
+
+def test_missing_delivery_evidence_is_unknown_not_failed(client, session):
+    lead, shop = make_confirmed_lead(session)
+    quote = make_quote(session, lead, shop)
+    email = view(client, quote).json()["email"]
+    assert email["emailed"] is False
+    assert email["delivery_status"] == "unknown"

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminEmails, adminSendDigest } from "@/lib/deskApi";
+import { formatInstant } from "@/lib/dateTime";
 
 /**
  * The wire, as the desk sees it: what the product has written, to whom, and whether it left the server.
@@ -8,11 +9,7 @@ import { adminEmails, adminSendDigest } from "@/lib/deskApi";
  * with a direct shortcut to Email settings whenever delivery is not connected.
  */
 
-const stamp = (iso) => {
-  if (!iso) return "";
-  const when = new Date(iso);
-  return `${when.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
-};
+const stamp = (iso) => formatInstant(iso);
 
 const STATUS_TONE = {
   sent: "border-emerald-300 bg-emerald-50 text-emerald-900",

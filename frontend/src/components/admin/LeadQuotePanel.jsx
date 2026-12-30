@@ -1,3 +1,4 @@
+import { formatInstant, instantToLocalInput } from "@/lib/dateTime";
 import { useCallback, useEffect, useState } from "react";
 import {
   adminAcceptQuote, adminBookLead, adminCreateQuote, adminGetQuote, adminGetVisit,
@@ -12,11 +13,7 @@ const msg = (error) => {
 
 const money = (cents) => (cents ? `$${(cents / 100).toFixed(2)} all-in` : "price not recorded");
 
-const when = (iso) => {
-  if (!iso) return "";
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
-};
+const when = (iso, zone) => formatInstant(iso, zone);
 
 const hoursLeft = (seconds) => {
   if (seconds === null || seconds === undefined) return "";
@@ -68,7 +65,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
       const current = data?.current_quote;
       const cents = current?.price_all_in_cents || confirmation.price_all_in_cents;
       setPrice(cents ? (cents / 100).toFixed(2) : "");
-      setAppointment((current?.appointment_at || confirmation.appointment_at || "").slice(0, 16));
+      setAppointment(instantToLocalInput(current?.appointment_at || confirmation.appointment_at, data?.timezone));
     } catch (error) {
       setNotice(msg(error));
       setState(null);
@@ -196,7 +193,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
           </span>
         ) : booked ? (
           <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold" data-testid="admin-quote-booked">
-            {completed ? "Completed" : state?.released_at ? "Released" : "Booked"} {current?.appointment_at ? when(current.appointment_at) : ""}
+            {completed ? "Completed" : state?.released_at ? "Released" : "Booked"} {current?.appointment_at ? when(current.appointment_at, state?.timezone) : ""}
             {state?.arrival_reference ? ` · ${state.arrival_reference}` : ""}
           </span>
         ) : readyToBook ? (
@@ -230,11 +227,11 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
           </div>
           <p className="mt-0.5 text-muted-foreground">
             {current.condition} · {current.status}
-            {current.appointment_at ? ` · appointment ${when(current.appointment_at)}` : " · no appointment yet"}
+            {current.appointment_at ? ` · appointment ${when(current.appointment_at, state?.timezone)}` : " · no appointment yet"}
             {current.status === "sent" ? ` · ${hoursLeft(current.expires_in_seconds)}` : ""}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Sent {when(current.sent_at)} · expires {when(current.expires_at)}
+            Sent {when(current.sent_at, state?.timezone)} · expires {when(current.expires_at, state?.timezone)}
           </p>
 
           {current.status === "sent" && (
@@ -316,7 +313,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
             return (
               <div className="mt-2 grid gap-2">
                 <label className="block text-sm">
-                  Appointment
+                  Appointment ({state?.timezone || "market time"})
                   <input
                     type="datetime-local"
                     className={input}
@@ -416,7 +413,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
               </span>
             </label>
             <label className="block text-sm">
-              Appointment the shop offered
+              Appointment the shop offered ({state?.timezone || "market time"})
               <input
                 type="datetime-local"
                 className={input}
@@ -489,7 +486,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
           {visit.recorded ? (
             <p className="mt-1 text-sm" data-testid="admin-visit-recorded">
               {visit.recorded.label}
-              {visit.recorded.at ? ` · ${when(visit.recorded.at)}` : ""}
+              {visit.recorded.at ? ` · ${when(visit.recorded.at, state?.timezone)}` : ""}
               {visit.recorded.came
                 ? ` · ${money(visit.recorded.install_value_cents)} · referral $${(
                     visit.recorded.referral_fee_cents / 100
@@ -589,7 +586,7 @@ export default function LeadQuotePanel({ token, leadId, onChanged }) {
             return (
               <li key={quote.id} className="flex flex-wrap justify-between gap-2 border-b pb-1 last:border-0">
                 <span>{label} · {money(quote.price_all_in_cents)}</span>
-                <span className="text-muted-foreground">{when(quote.sent_at)}</span>
+                <span className="text-muted-foreground">{when(quote.sent_at, state?.timezone)}</span>
               </li>
             );
           })}

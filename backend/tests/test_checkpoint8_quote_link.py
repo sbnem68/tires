@@ -180,7 +180,7 @@ def test_the_link_carries_nothing_about_the_pipeline(client, session):
     assert set(body) == {
         "status", "accepted", "can_accept", "expired", "package_label", "tire_count", "brand",
         "condition", "tire_size", "price_all_in_cents", "price_display", "appointment_at",
-        "expires_at", "expires_in_seconds", "accepted_at", "shop", "city",
+        "expires_at", "expires_in_seconds", "accepted_at", "shop", "city", "timezone",
         # The release gate (AG-0116): whether the desk has booked and released, when, the code the
         # driver says at the counter, and the general area that stands in for the shop until then.
         "released", "released_at", "arrival_reference", "area",

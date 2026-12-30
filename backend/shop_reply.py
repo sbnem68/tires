@@ -142,11 +142,12 @@ def issue_token(session: Session, lead: Lead) -> str:
     return lead.ask_reply_token
 
 
-def by_token(session: Session, token: str) -> Lead:
+def by_token(session: Session, token: str, *, for_update: bool = False) -> Lead:
     token = (token or "").strip()
     if len(token) < 16:
         raise ShopReplyError("That reply link is not valid. Ask Sam for a fresh one.", 404)
-    lead = session.scalar(select(Lead).where(Lead.ask_reply_token == token))
+    query = select(Lead).where(Lead.ask_reply_token == token)
+    lead = session.scalar(query.with_for_update() if for_update else query)
     if lead is None:
         raise ShopReplyError("That reply link is not valid. Ask Sam for a fresh one.", 404)
     return lead
@@ -217,6 +218,7 @@ def public_state(session: Session, lead: Lead) -> dict:
         "price_required": lead.shop_confirmed_at is None and offer is None,
         "state": "closed" if closed else ("answered" if answered else "open"),
         "can_answer": not closed and answered is None,
+        "can_retract": not closed and bool(answered and answered.get("outcome") == "confirmed"),
         "answer": answer,
         "choices": [{"outcome": outcome, "label": CHOICE_LABELS[outcome],
                      "hint": CHOICE_HINTS[outcome]} for outcome in CHOICES],
@@ -249,7 +251,8 @@ def links(lead: Lead, token: str, base_url: str) -> dict:
 
 def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = None,
            price_all_in_cents: Optional[int] = None, window: Optional[str] = None,
-           reason_code: Optional[str] = None) -> dict:
+           reason_code: Optional[str] = None, retract_confirmed: bool = False,
+           actor: str = "shop") -> dict:
     """Record what the shop tapped, with the same rules as the operator's own entry.
 
     Idempotent on the same answer: a shop that taps twice, or reloads and taps again, is not an
@@ -265,6 +268,28 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
     existing = lead.shop_confirmation or None
     if existing is not None:
         if existing.get("outcome") == outcome:
+            return public_state(session, lead)
+        if (existing.get("outcome") == "confirmed" and outcome == "unavailable"
+                and retract_confirmed is True):
+            import quotes as quote_rules
+
+            quote = quote_rules.current_quote(session, lead)
+            quote_id = str(quote.id) if quote and quote.shop_id == shop.id else None
+            if quote_id:
+                quote.status = "superseded"
+            lead.shop_confirmed_at = None
+            lead.shop_confirmation = {
+                "outcome": "unavailable", "shop_id": str(shop.id), "shop_name": shop.name,
+                "recorded_at": _now().isoformat(), "via": "shop" if actor == "shop" else "operator",
+                "note": "Shop withdrew its earlier confirmation.", "withdrawn_quote_id": quote_id,
+            }
+            if lead.status == "quoted":
+                lead.status = "matched"
+            routing._event(session, lead, "shop_availability_retracted", actor=actor,
+                           payload={"shop_id": str(shop.id), "quote_id": quote_id,
+                                    "was_booked": lead.status == "booked"})
+            session.flush()
+            routing.notify_unavailable(session, lead)
             return public_state(session, lead)
         raise ShopReplyError(
             "You have already answered this one. Call or email Sam if it has changed.", 409)
@@ -304,4 +329,6 @@ def record(session: Session, lead: Lead, outcome: str, note: Optional[str] = Non
         import quotes as quote_rules
 
         quote_rules.auto_quote_after_answer(session, lead, actor="shop")
+    elif outcome == "unavailable":
+        routing.notify_unavailable(session, lead)
     return public_state(session, lead)

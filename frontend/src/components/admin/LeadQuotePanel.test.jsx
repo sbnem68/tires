@@ -41,6 +41,7 @@ const QUOTE = {
 
 const state = (over = {}) => ({
   lead_id: "lead-1",
+  timezone: "UTC",
   lead_status: "quoted",
   confirmation: { outcome: "confirmed", price_all_in_cents: 56500, appointment_at: "2026-12-11T09:30:00" },
   confirmed_at: "2026-12-08T14:00:00+00:00",
