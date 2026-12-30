@@ -246,8 +246,8 @@ still in `backend/receipt.py`. If the schedule and this page ever disagree, `rec
 
 Arming it, once, takes two repository secrets:
 
-- `ADMIN_BASE_URL` - the app's public address, no trailing slash (for example `https://t4.up.railway.app`;
-  the service answers on `t4`, and `t4t` is a Railway "Application not found" page).
+- `ADMIN_BASE_URL` - the app's public address, no trailing slash (for example `https://tires4today.com`).
+  The old `t4.up.railway.app` host was retired and must not be used.
 - `SCHEDULER_TOKEN` - from a machine account that can do one thing. Since AG-0055 the simplest way is
   the Accounts screen: sign in as an owner, name it "Monday receipts", choose Scheduler, and copy the
   token it shows once. The shell route still works and is the one to use when the deployed app is not
