@@ -119,7 +119,7 @@ def test_a_shop_that_finds_us_from_an_outside_link_reaches_installs(client, sess
     assert application["status"] == "pending"
     assert body["duplicate"] is False
     assert application["city_matched"] is True and application["city_slug"] == "hamilton"
-    assert application["install_capacity_per_day"] == 5
+    assert "install_capacity_per_day" not in application  # public response does not disclose prior details
     assert application["reference"] and len(application["reference"]) == 8
     # The demand snapshot is real data or an honest empty snapshot - never a made-up count.
     assert isinstance(body["local_demand"], dict)

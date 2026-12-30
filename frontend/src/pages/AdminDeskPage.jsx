@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { welcomeSentNotice } from "@/lib/mailNotice";
 import {
   adminAgentBriefing,
   adminAgentEvents,
@@ -283,7 +284,7 @@ export default function AdminDeskPage() {
     try {
       const sent = await adminSendWelcome(token, shop.shop_id);
       await load();
-      setNotice(`Sent private counter link to ${shop.shop_name} (${sent.to}).`);
+      setNotice(welcomeSentNotice(sent, shop.email || shop.shop_name));
     } catch (error) {
       setNotice(msg(error));
     } finally {

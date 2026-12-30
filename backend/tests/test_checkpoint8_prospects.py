@@ -123,7 +123,7 @@ def test_a_facebook_only_seller_can_be_added_without_a_phone_or_website(client, 
     )
     assert signed.status_code == 200, signed.text
     assert signed.json()["shop"]["status"] == "onboarding"
-    assert signed.json()["shop"]["install_capacity_per_day"] == 4
+    assert signed.json()["shop"]["install_capacity_per_day"] == 0
     assert signed.json()["prospect"]["social_source"] == "Facebook"
 
 
@@ -398,3 +398,23 @@ def test_signing_a_shop_moves_its_city_off_the_top_of_the_call_order(client, ses
     hamilton_row = next(item for item in cities if item["city_slug"] == "hamilton")
     assert hamilton_row["converted"] == 1
     assert hamilton_row["priority"] == "ready"
+
+
+def test_search_finds_a_prospect_beyond_the_first_page_and_pages_are_stable(client, session):
+    city = session.scalar(select(City).where(City.slug == "hamilton"))
+    session.add_all([Prospect(city_id=city.id, business_name=f"AAA Search Test {i:03}",
+                              contact_status="not_contacted") for i in range(205)])
+    session.add(Prospect(city_id=city.id, business_name="ZZZ Unique Search Target",
+                         contact_status="not_contacted"))
+    session.flush()
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    found = client.get("/api/admin/prospects", params={"search": "Unique Search Target"}, headers=headers)
+    assert found.status_code == 200, found.text
+    assert found.json()["total"] == 1
+    assert found.json()["prospects"][0]["business_name"] == "ZZZ Unique Search Target"
+    second = client.get("/api/admin/prospects", params={"limit": 200, "offset": 200}, headers=headers)
+    assert second.json()["total"] == 206
+    assert second.json()["count"] == 6
+    assert any(r["business_name"] == "ZZZ Unique Search Target" for r in second.json()["prospects"])
+    literal = client.get("/api/admin/prospects", params={"search": "%"}, headers=headers)
+    assert literal.json()["total"] == 0

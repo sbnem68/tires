@@ -238,3 +238,10 @@ test("AG-0284: the loop section and the counter card show their workflow illustr
   expect(confirmImg.getAttribute("src")).toBe("/images/shops/shop-one-tap-confirm.webp");
   expect(confirmImg.getAttribute("alt")).toMatch(/confirm/i);
 });
+
+test("used inventory is not asserted unless the shop explicitly selects it", async () => {
+  await renderPage();
+  const used = container.querySelector('[data-testid="shop-apply-used"]');
+  expect(used).not.toBeNull();
+  expect(used.checked).toBe(false);
+});

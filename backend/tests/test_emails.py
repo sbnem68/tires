@@ -387,8 +387,8 @@ def test_sending_the_link_twice_never_replaces_the_one_the_shop_already_has(clie
     session.refresh(shop)
     assert shop.intake_token == token
     assert second.json()["intake_url"].endswith(token)
-    # One link, one record: a second tap is a reminder, not a second message.
-    assert len([r for r in rows(session) if r.kind == "shop_welcome"]) == 1
+    # Explicit resend delivers again while retaining the same private link.
+    assert len([r for r in rows(session) if r.kind == "shop_welcome"]) == 2
 
 
 def test_replacing_a_link_is_possible_but_has_to_be_asked_for(client, session, monkeypatch):
@@ -429,7 +429,7 @@ def test_rotating_a_welcome_link_always_sends_the_replacement_and_states_the_fla
     session.refresh(shop)
     welcome_rows = [r for r in rows(session) if r.kind == "shop_welcome"]
     assert len(welcome_rows) == 2
-    assert shop.intake_token in welcome_rows[-1].body
+    assert shop.intake_token in next(r for r in welcome_rows if str(r.id) == rotated.json()["message_id"]).body
     assert "$35" in welcome_rows[-1].body and "$20" in welcome_rows[-1].body
     assert "first 2 completed installs" in welcome_rows[-1].body
 
@@ -487,3 +487,20 @@ def test_driver_email_without_address_never_falls_back_to_shop_email(session, mo
     assert res["ok"] is False and res["status"] == "skipped"
     assert res["to"] == ""
     assert notifications.OUTBOX == []
+
+
+def test_manual_welcome_resend_uses_current_address_and_does_not_rotate(client, session, monkeypatch):
+    monkeypatch.setenv("NOTIFY_TRANSPORT", "console")
+    shop = make_shop(session)
+    token = intake.issue_token(session, shop)
+    first = client.post(f"/api/admin/shops/{shop.id}/welcome", headers=ADMIN)
+    shop.email = "new-counter@example.test"
+    session.flush()
+    second = client.post(f"/api/admin/shops/{shop.id}/welcome", headers=ADMIN)
+    assert first.status_code == second.status_code == 200
+    assert first.json()["message_id"] != second.json()["message_id"]
+    assert second.json()["to"] == "new-counter@example.test"
+    assert second.json()["transport"] == "console" and second.json()["deduped"] is False
+    assert shop.intake_token == token
+    message = session.get(EmailMessage, __import__("uuid").UUID(second.json()["message_id"]))
+    assert token in message.body and "Thanks for the call" not in message.body

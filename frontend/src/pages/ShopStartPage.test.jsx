@@ -295,3 +295,28 @@ test("beat four always shows the plain fee terms and free customer link even whe
   expect(container.querySelector('[data-testid="shop-start-terms"]').textContent).toContain("$45");
   expect(container.querySelector('[data-testid="shop-start-driver-link"]').textContent).toContain("source=shop_link");
 });
+
+test("missing readiness details are exposed and skip saves profile changes", async () => {
+  const initial = { ...startView().profile, address: "", capacity: 0, has_address: false, has_capacity: false };
+  axios.get.mockResolvedValueOnce({ data: startView({ profile: initial }) });
+  await render();
+  expect(container.querySelector('[data-testid="shop-start-profile-more"]').open).toBe(true);
+  await type("shop-start-profile-address", "12 Main St");
+  axios.post.mockResolvedValueOnce({ data: { profile: { ...initial, address: "12 Main St" }, visibility: { showing: false }, onboarding_step: 1 } });
+  axios.post.mockResolvedValueOnce({ data: { onboarding_step: 2 } });
+  await click("shop-start-skip");
+  expect(axios.post).toHaveBeenCalledWith(`/api/shop/${token}/profile`, { address: "12 Main St" });
+  expect(axios.post).not.toHaveBeenCalledWith(expect.stringContaining("/numbers"), expect.anything());
+  expect(text()).toContain("Put your first price up");
+});
+
+test("skipping optional questions does not discard failed profile edits", async () => {
+  axios.get.mockResolvedValueOnce({ data: startView() });
+  await render();
+  await type("shop-start-profile-address", "New address");
+  axios.post.mockRejectedValueOnce(new Error("offline"));
+  await click("shop-start-skip");
+  expect(container.querySelector('[data-testid="shop-start-beat-1"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="shop-start-profile-address"]').value).toBe("New address");
+  expect(axios.post).not.toHaveBeenCalledWith(expect.stringContaining("/step"), expect.anything());
+});

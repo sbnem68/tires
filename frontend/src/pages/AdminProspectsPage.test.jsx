@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminProspectsPage from "@/pages/AdminProspectsPage";
 import {
+  adminApproveShopApplication,
+  adminListShopApplications,
   adminConvertProspect,
   adminImportProspects,
   adminListProspects,
@@ -19,6 +21,8 @@ const signIn = (token = "secret") =>
 
 
 jest.mock("@/lib/prospectsApi", () => ({
+  adminApproveShopApplication: jest.fn(),
+  adminListShopApplications: jest.fn(),
   adminConvertProspect: jest.fn(),
   adminImportProspects: jest.fn(),
   adminListProspects: jest.fn(),
@@ -87,6 +91,7 @@ beforeEach(() => {
   signIn("secret");
   jest.clearAllMocks();
   adminListProspects.mockResolvedValue({ prospects: PROSPECTS, count: 2, cities: CITIES });
+  adminListShopApplications.mockResolvedValue({ applications: [] });
   adminUpdateProspect.mockResolvedValue({});
   adminConvertProspect.mockResolvedValue({ shop: { id: "s1", status: "onboarding" } });
 });
@@ -202,7 +207,7 @@ test("filtering by city asks the API for that city only", async () => {
   await render();
   adminListProspects.mockClear();
   await setValue('[data-testid="admin-prospects-city-filter"]', "ottawa");
-  expect(adminListProspects).toHaveBeenCalledWith("secret", { city: "ottawa", status: "" });
+  expect(adminListProspects).toHaveBeenCalledWith("secret", { city: "ottawa", status: "", search: "", offset: 0 });
 });
 
 test("recording a call writes the status and refreshes the list", async () => {
@@ -230,7 +235,7 @@ test("signing a shop opens call details before it creates the partner", async ()
 
   expect(adminConvertProspect).toHaveBeenCalledWith("secret", "p1", {
     email: "hello@bytowntires.com",
-    installs_per_day: 4,
+    installs_per_day: 0,
   });
   expect(adminListProspects).toHaveBeenCalledTimes(2);
 });
@@ -272,4 +277,42 @@ test("a refused status shows the server's own reason", async () => {
 
   expect(container.querySelector('[data-testid="admin-prospects-error"]').textContent)
     .toContain("Mark the shop as signed");
+});
+
+test("search is sent to the server, including matches beyond the first batch", async () => {
+  adminListProspects.mockImplementation((token, query) => Promise.resolve({
+    cities: CITIES,
+    total: query.search ? 1 : 250,
+    prospects: query.search ? [{ ...PROSPECTS[0], id: "late", business_name: "Zebra Unique Shop" }] : PROSPECTS,
+  }));
+  await render();
+  await setValue('[aria-label="Search prospects"]', "Zebra Unique Shop");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+  expect(adminListProspects).toHaveBeenCalledWith("secret", expect.objectContaining({ search: "Zebra Unique Shop", offset: 0 }));
+  expect(container.textContent).toContain("Zebra Unique Shop");
+});
+
+test("approval surfaces a failed email and a recovery link after the queue refresh", async () => {
+  adminListShopApplications.mockResolvedValue({ applications: [{ id: "app-1", business_name: "Inbound QA", city_name: "Hamilton", status: "pending" }] });
+  adminApproveShopApplication.mockResolvedValue({ shop: { id: "shop-1", name: "Inbound QA" }, welcome_email: { ok: false, status: "failed", transport: "resend" } });
+  await render();
+  const app = container.querySelector('[data-testid="admin-shop-app-app-1"]');
+  const approve = [...app.querySelectorAll("button")].find((button) => button.textContent.includes("Approve"));
+  await act(async () => approve.click());
+  expect(container.textContent).toContain("not accepted by a mail provider");
+  expect(container.querySelector('a[href="/admin/shops?shop=shop-1"]')).not.toBeNull();
+});
+
+test("a server match stays visible even when the typed term has trailing space", async () => {
+  adminListProspects.mockImplementation((token, query) => Promise.resolve({
+    cities: CITIES,
+    total: query.search ? 1 : 2,
+    prospects: query.search ? [{ ...PROSPECTS[0], id: "note-match", business_name: "Note Match Shop" }] : PROSPECTS,
+  }));
+  await render();
+  await setValue('[aria-label="Search prospects"]', "Zebra Unique Shop ");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+  expect(adminListProspects).toHaveBeenCalledWith("secret", expect.objectContaining({ search: "Zebra Unique Shop" }));
+  expect(container.textContent).toContain("Note Match Shop");
+  expect(container.textContent).not.toContain("No prospects for this filter.");
 });

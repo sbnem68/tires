@@ -97,13 +97,13 @@ def matches(session):
 
 # --------------------------------------------------------------------------- signing sets the gate
 
-def test_signing_a_shop_sets_the_capacity_matching_needs(client, session):
+def test_signing_without_capacity_does_not_invent_install_slots(client, session):
     prospect = make_prospect(session)
     body = sign(client, prospect).json()
     shop = session.get(Shop, uuid.UUID(body["shop"]["id"]))
     assert shop.status == "onboarding"
-    assert shop.install_capacity_per_day == 4  # the default, not None
-    assert body["shop"]["install_capacity_per_day"] == 4
+    assert shop.install_capacity_per_day == 0
+    assert body["shop"]["install_capacity_per_day"] == 0
 
 
 def test_signing_honours_the_capacity_the_operator_typed(client, session):
@@ -134,7 +134,7 @@ def test_a_shop_signed_this_way_can_actually_be_seen_by_a_driver(client, session
     what this test is for - and the operator's switch still takes the shop back down.
     """
     prospect = make_prospect(session)
-    shop_id = sign(client, prospect).json()["shop"]["id"]
+    shop_id = sign(client, prospect, installs_per_day=4).json()["shop"]["id"]
     token, offer_id = publish_a_price(client, shop_id)
 
     assert [str(o.id) for o in matches(session)] == [offer_id]
@@ -150,7 +150,7 @@ def test_a_shop_signed_this_way_can_actually_be_seen_by_a_driver(client, session
 
 def test_taking_the_capacity_away_says_so_instead_of_failing_silently(client, session):
     prospect = make_prospect(session)
-    shop_id = sign(client, prospect).json()["shop"]["id"]
+    shop_id = sign(client, prospect, installs_per_day=4).json()["shop"]["id"]
     publish_a_price(client, shop_id)
     client.patch(f"/api/admin/shops/{shop_id}", json={"status": "active"}, headers=ADMIN)
     assert len(matches(session)) == 1

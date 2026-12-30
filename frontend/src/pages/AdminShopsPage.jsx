@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
+import { welcomeSentNotice } from "@/lib/mailNotice";
 import { readiness } from "@/lib/shopReadiness";
 import { adminSendReceipt } from "@/lib/deskApi";
 import {
@@ -182,7 +183,7 @@ function ShopEditor({ shop, token, onChanged }) {
   const send = () => run(async () => {
     const sent = await adminSendWelcome(token, shop.id);
     setLink(sent.intake_url || link);
-    setNotice(`Sent to ${sent.to}. Send it now, while they are still on the phone.`);
+    setNotice(welcomeSentNotice(sent));
   });
 
   const sendReceipt = () => run(async () => {
@@ -600,7 +601,10 @@ export default function AdminShopsPage() {
   };
 
   const filtering = Boolean(query || city || status || need || onlyDuplicates);
-  const visible = rows.slice(0, limit);
+  // A deep link from the call list must expose the selected shop even past the first page.
+  const focusedRow = focusId ? rows.find((row) => String(row.id) === focusId) : null;
+  const firstPage = rows.slice(0, limit);
+  const visible = focusedRow && !firstPage.includes(focusedRow) ? [focusedRow, ...firstPage] : firstPage;
   const remaining = rows.length - visible.length;
 
   return (

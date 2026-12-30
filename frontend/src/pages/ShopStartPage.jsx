@@ -88,6 +88,7 @@ export default function ShopStartPage() {
 
   const [avgSet, setAvgSet] = useState("");
   const [profile, setProfile] = useState(null);
+  const [profileMoreOpen, setProfileMoreOpen] = useState(false);
   const [wantedSets, setWantedSets] = useState("");
   const [form, setForm] = useState({
     package_type: "set_of_4",
@@ -125,6 +126,7 @@ export default function ShopStartPage() {
         setView(data);
         setBeat(firstBeat(data));
         setProfile(data.profile || null);
+        setProfileMoreOpen(!data.profile?.address || !Number(data.profile?.capacity));
         setAvgSet(data.numbers?.avg_set_cents ? String(data.numbers.avg_set_cents / 100) : "");
         setWantedSets(
           data.numbers?.wanted_sets_week === null || data.numbers?.wanted_sets_week === undefined
@@ -192,22 +194,36 @@ export default function ShopStartPage() {
     return Object.keys(edits).length ? edits : null;
   };
 
+  const persistProfile = async () => {
+    const edits = profileEdits();
+    if (!edits) return;
+    const saved = await saveProfile(token, edits);
+    setView((current) => (current ? {
+      ...current, profile: saved.profile, visibility: saved.visibility,
+      onboarding_step: saved.onboarding_step,
+    } : current));
+    setProfile(saved.profile);
+  };
+
+  const skipNumbers = async () => {
+    setBusy(true);
+    setNotice("");
+    try {
+      await persistProfile();
+      await goTo(2);
+    } catch (error) {
+      setNotice(shopProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submitNumbers = async (event) => {
     event.preventDefault();
     setBusy(true);
     setNotice("");
     try {
-      const edits = profileEdits();
-      if (edits) {
-        const saved = await saveProfile(token, edits);
-        setView((current) => (current ? {
-          ...current,
-          profile: saved.profile,
-          visibility: saved.visibility,
-          onboarding_step: saved.onboarding_step,
-        } : current));
-        setProfile(saved.profile);
-      }
+      await persistProfile();
       const result = await saveNumbers(token, {
         avg_set: avgSet.trim() || null,
         wanted_sets_week: wantedSets.trim() === "" ? null : Number(wantedSets),
@@ -417,17 +433,17 @@ export default function ShopStartPage() {
                   <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                     No login, no app to install, and no re-posting ads every morning. Snap a photo and post one
                     all-in price once — it stays fresh daily for local drivers until it sells, then one tap reloads
-                    the next set. Safe to bookmark on the counter phone for anyone on the team.
+                    the next set. Bookmark it on your counter phone. Anyone with this private link can manage your shop, so share it only with trusted team members.
                   </p>
                 </section>
                 {profile && (
                   <section className="rounded-2xl border bg-card p-4" data-testid="shop-start-profile">
                     <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                      From our call
+                      Your shop details
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      This is what we wrote down. Change anything we got wrong — nothing here is a
-                      commitment.
+                      Check these details and add anything missing. Your address and actual daily capacity are
+                      needed before an eligible price can show to drivers.
                     </p>
                     <label className="mt-4 block text-sm font-medium">
                       The email for the one message a week
@@ -456,9 +472,9 @@ export default function ShopStartPage() {
                         data-testid="shop-start-profile-contact"
                       />
                     </label>
-                    <details className="mt-4 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-3" data-testid="shop-start-profile-more">
+                    <details open={profileMoreOpen} onToggle={(event) => setProfileMoreOpen(event.currentTarget.open)} className="mt-4 rounded-xl border border-[hsl(var(--t4t-hairline))] bg-[hsl(var(--t4t-surface-2))] p-3" data-testid="shop-start-profile-more">
                       <summary className="t4t-focus flex min-h-[36px] cursor-pointer items-center text-sm font-medium underline">
-                        Also on file — check anything that is off
+                        Address, phone, capacity and used tires
                       </summary>
                       <label className="mt-3 block text-sm font-medium">
                         Address
@@ -577,8 +593,8 @@ export default function ShopStartPage() {
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
                     Continue
                   </button>
-                  <button type="button" className="t4t-focus min-h-12 w-full rounded-xl border border-[hsl(var(--t4t-hairline))] px-4 text-sm font-medium underline sm:w-auto sm:border-0" onClick={() => goTo(2)} data-testid="shop-start-skip">
-                    Skip this
+                  <button type="button" className="t4t-focus min-h-12 w-full rounded-xl border border-[hsl(var(--t4t-hairline))] px-4 text-sm font-medium underline sm:w-auto sm:border-0" onClick={skipNumbers} disabled={busy} data-testid="shop-start-skip">
+                    Skip optional questions
                   </button>
                 </div>
               </form>
@@ -587,18 +603,9 @@ export default function ShopStartPage() {
             {beat === 2 && (
               <div className="mt-5 space-y-5" data-testid="shop-start-beat-2">
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  {view.visibility && view.visibility.showing === false ? (
-                    <>
-                      One price, all in — tires, mounting, balancing, disposal and tax. We’ll hold it ready
-                      while you add the missing detail: {view.visibility.reason}
-                    </>
-                  ) : (
-                    <>
-                      One price, all in — tires, mounting, balancing, disposal and tax. Put up a pair or
-                      set already sitting on your rack — your first one goes up right away and stays fresh
-                      for local drivers every day until it sells.
-                    </>
-                  )}
+                  One price, all in — tires, mounting, balancing, disposal and tax. Add a pair or set
+                  already on your rack. An eligible price can show when your city is open and your shop
+                  details, including address and daily capacity, are complete. We’ll show its status after you save.
                 </p>
 
                 {view.local_demand?.sizes?.length > 0 && (
@@ -861,9 +868,11 @@ export default function ShopStartPage() {
                     <p className="mt-2 text-2xl font-bold">{formatPrice(view.preview.price_all_in_cents)} <span className="text-sm font-normal text-muted-foreground">all-in</span></p>
                     <p className="mt-1 text-sm text-muted-foreground">{view.preview.includes.join(" · ")}</p>
                     <p className="mt-3 text-sm" data-testid="shop-start-showing">
-                      {view.visibility.showing
-                        ? "That is showing to drivers in your city now."
-                        : view.visibility.reason}
+                      {view.preview.is_preview
+                        ? `This card is a preview and does not confirm a live listing. ${view.visibility?.reason || "Check its saved status before telling drivers it is available."}`
+                        : view.visibility.showing
+                          ? "That is showing to drivers in your city now."
+                          : view.visibility.reason}
                     </p>
                   </div>
                 )}

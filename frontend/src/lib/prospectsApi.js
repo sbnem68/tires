@@ -15,9 +15,9 @@ export const adminImportProspects = (token, csvText, confirm) =>
     .then((response) => response.data);
 
 /** The call list plus the per-city onboarding order. */
-export const adminListProspects = (token, { city = "", status = "", limit = 200 } = {}) =>
+export const adminListProspects = (token, { city = "", status = "", search = "", offset = 0, limit = 200 } = {}) =>
   axios
-    .get(`${API}/admin/prospects`, { headers: admin(token), params: { city, status, limit } })
+    .get(`${API}/admin/prospects`, { headers: admin(token), params: { city, status, search, offset, limit } })
     .then((response) => response.data);
 
 /** Record a call: status and note. A status the list cannot produce is refused by the server. */

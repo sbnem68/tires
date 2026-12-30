@@ -12,7 +12,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from db import get_session
@@ -286,9 +286,11 @@ async def import_prospects(request: Request, confirm: bool = Query(False),
 def list_prospects(city: str = Query("", max_length=120),
                    status: str = Query("", max_length=40),
                    limit: int = Query(200, ge=1, le=1000),
+                   offset: int = Query(0, ge=0),
+                   search: str = Query("", max_length=200),
                    session: Session = Depends(get_session)):
-    """The call list, plus the onboarding order: prospects beside the drivers waiting in each city."""
-    q = select(Prospect).order_by(Prospect.business_name).limit(limit)
+    """Search the entire call list before paging, not merely the first 200 rows."""
+    q = select(Prospect)
     if city:
         match = session.scalar(select(City).where(City.slug == city.lower()))
         if match is None:
@@ -296,11 +298,22 @@ def list_prospects(city: str = Query("", max_length=120),
         q = q.where(Prospect.city_id == match.id)
     if status:
         q = q.where(Prospect.contact_status == status)
+    if search.strip():
+        term = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{term}%"
+        q = q.where(or_(
+            Prospect.business_name.ilike(pattern, escape="\\"),
+            Prospect.phone.ilike(pattern, escape="\\"),
+            Prospect.address.ilike(pattern, escape="\\"),
+            Prospect.notes.ilike(pattern, escape="\\"),
+            Prospect.city_id.in_(select(City.id).where(City.name.ilike(pattern, escape="\\"))),
+        ))
+    total = session.scalar(select(func.count()).select_from(q.subquery())) or 0
     cities = {c.id: c for c in session.scalars(select(City)).all()}
-    rows = session.scalars(q).all()
+    rows = session.scalars(q.order_by(Prospect.business_name, Prospect.id).offset(offset).limit(limit)).all()
     return {
         "prospects": [prospect_rules.serialize(row, cities.get(row.city_id)) for row in rows],
-        "count": len(rows),
+        "count": len(rows), "total": total, "offset": offset,
         "cities": prospect_rules.onboarding_summary(session),
     }
 
@@ -1114,7 +1127,7 @@ def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = 
     if not shop.email:
         raise HTTPException(status_code=409,
                             detail=f"Add the email {shop.name} actually reads, then send the link.")
-    result = email_rules.shop_welcome(session, shop, rotate=rotate)
+    result = email_rules.shop_welcome(session, shop, rotate=rotate, force=True)
     if not result["ok"]:
         session.commit()
         raise HTTPException(status_code=502,
@@ -1122,7 +1135,7 @@ def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = 
     session.commit()
     return {"shop_id": str(shop.id), "shop_name": shop.name, "to": result["to"],
             "transport": result["transport"], "intake_url": _intake_url(shop.intake_token),
-            "message_id": result["id"]}
+            "message_id": result["id"], "status": result["status"], "deduped": result["deduped"]}
 
 
 def _demand_by_city(session: Session, city_ids: set, now: datetime, days: int = 30) -> dict:
