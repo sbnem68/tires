@@ -418,10 +418,14 @@ test("displays full-day bay capacity status and sends override_capacity only whe
   expect(cap.textContent).toContain("full for this day");
 
   await click('[data-testid="admin-quote-override-capacity"]');
+  expect(container.querySelector('[data-testid="admin-quote-book"]').disabled).toBe(true);
+  await setValue('[data-testid="admin-quote-capacity-note"]', "Counter confirmed one extra slot");
   await click('[data-testid="admin-quote-book"]');
   expect(adminBookLead).toHaveBeenCalledWith("secret", "lead-1", {
     appointment_at: "2026-12-11T09:30",
     override_capacity: true,
+    shop_confirmed_capacity: true,
+    note: "Counter confirmed one extra slot",
   });
 });
 

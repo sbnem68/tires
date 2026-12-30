@@ -61,6 +61,14 @@ def _event_lead_ids(session: Session, shop_id, event_types: tuple, since: dateti
     return set(rows)
 
 
+def _currently_open(session: Session, shop: Shop) -> int:
+    return int(session.scalar(select(func.count(Lead.id)).where(
+        Lead.assigned_shop_id == shop.id,
+        Lead.shop_alert_sent_at.is_not(None), Lead.shop_confirmation.is_(None),
+        Lead.shop_confirmed_at.is_(None), Lead.status.notin_(("lost", "completed", "booked")),
+    )) or 0)
+
+
 def week_numbers(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
                  now: Optional[datetime] = None) -> dict:
     """The two numbers worth putting in front of a shop mid-week: asked, answered."""
@@ -73,7 +81,7 @@ def week_numbers(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         "days": days,
         "asked": len(asked),
         "answered": len(answered),
-        "open": max(0, len(asked) - len(answered)),
+        "open": _currently_open(session, shop),
         "since": since.isoformat(),
     }
 
@@ -147,7 +155,7 @@ def shop_receipt(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
         "asked": asked_n,
         "answered": answered_n,
         "answer_rate_pct": answer_pct,
-        "still_open": max(0, asked_n - answered_n),
+        "still_open": _currently_open(session, shop),
         "outcomes": {
             "confirmed": len(confirmed),
             "alternative": len(alternatives),
@@ -208,7 +216,7 @@ def ask_line(receipt: dict, shop: Shop) -> str:
         return (f"{receipt['still_open']} request{'s' if receipt['still_open'] != 1 else ''} still "
                 "waiting on your answer - a one-line reply is enough.")
     if receipt["answer_rate_pct"] is not None and receipt["answer_rate_pct"] < 70:
-        return "Answering faster is the cheapest thing you can do for your own ranking in the rotation."
+        return "Answering requests promptly helps the desk get back to drivers sooner."
     if receipt["listed"]["prices"] == 0:
         return "You have no prices listed, so no driver can find you. Add one on your link."
     if receipt["listed"]["needs_confirmation"]:
@@ -278,6 +286,19 @@ def receipt_text(session: Session, shop: Shop, days: int = DEFAULT_DAYS,
     if receipt["referral"]["owed_cents"]:
         lines.append(f"- Referral owed to us: ${owed:,.2f} (${receipt['referral']['paid_cents'] / 100:,.2f} "
                      "already settled)")
+    # The one nudge that used to never happen: photos are optional for visibility but decide which of two
+    # identically priced cards a driver clicks. `has_photos` was already computed and then never used in a
+    # follow-up, so a shop that never added one was never asked. The receipt is the message already going
+    # out, so it is where the ask belongs.
+    import photos as photo_rules
+    active_ids = [o.id for o in (shop.offers or []) if o.status == "active"]
+    if active_ids:
+        counts = photo_rules.count_for_offers(session, active_ids)
+        no_photo = sum(1 for oid in active_ids if counts.get(str(oid), 0) == 0)
+        if no_photo:
+            lines.append(f"- {no_photo} of your active price{'s have' if no_photo != 1 else ' has'} no photo "
+                         "yet. A photo of the tread is what makes a driver pick your card over an identical "
+                         "price with a picture - adding one is a minute on your page.")
     lines += [
         "",
         receipt["ask_of_the_shop"],

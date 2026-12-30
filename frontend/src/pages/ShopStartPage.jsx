@@ -774,8 +774,10 @@ export default function ShopStartPage() {
                       </label>
                       {keepMath && (
                         <p className="mt-1.5 rounded-lg bg-[hsl(var(--t4t-wash-1))] px-2.5 py-1.5 text-xs font-medium text-foreground">
-                          You keep <strong className="text-[hsl(var(--t4t-cta))]">{formatPrice(keepMath.keepCents)}</strong> after{" "}
-                          {formatPrice(keepMath.feeCents)} flat fee (first 2 installs $0).
+                          After the standard {formatPrice(keepMath.feeCents)} platform fee: {" "}
+                          <strong className="text-[hsl(var(--t4t-cta))]">{formatPrice(keepMath.keepCents)}</strong>, before taxes and costs.
+                          {view?.terms?.founding_partner && view?.terms?.founding_free_installs_left != null
+                            ? ` ${view.terms.founding_free_installs_left} founding-partner fee waivers remain.` : ""}
                         </p>
                       )}
                     </div>

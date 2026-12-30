@@ -1780,8 +1780,8 @@ export default function ShopPage() {
     setBusyId(offer.id);
     setNotice("");
     try {
-      await pauseOffer(token, offer.id, "Sold — reloaded");
-      setNotice("Marked sold and slot freed. Drop in the next pair or set below.");
+      const result = await pauseOffer(token, offer.id, "Sold — reloaded");
+      setNotice(`${result.message || "Marked sold."} Slot freed; add the next pair or set below.`);
       setAddPrefill({
         key: Date.now(),
         mode: "reload",

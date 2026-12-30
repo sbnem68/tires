@@ -171,6 +171,10 @@ def publish(offer_id: UUID, session: Session = Depends(get_session)):
     reasons = offers.publish_offer(session, offer)
     if reasons:
         raise HTTPException(status_code=422, detail=reasons)
+    # A shop's later prices wait on this check. Telling the shop it is now showing closes the "quick
+    # check" loop that previously ended in silence, so a published price cannot be mistaken for a broken
+    # one. Deduped per offer, so a re-publish cannot re-announce it.
+    email_rules.shop_offer_published(session, offer)
     session.commit()
     return {"id": str(offer.id), "status": offer.status}
 
@@ -1820,12 +1824,20 @@ def check_public_links(force: bool = Query(False), who: adminauth.Who = Depends(
 def list_shop_applications(
     status: str = Query("", pattern="^$|^(pending|approved|declined)$"),
     limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    order: str = Query("newest", pattern="^(newest|oldest)$"),
     who: adminauth.Who = Depends(require_admin),
     session: Session = Depends(get_session),
 ):
-    """Inbound self-onboarding shop requests from `/for-shops`, across any geographical location."""
-    rows = shop_apply.list_applications(session, status=status or None, limit=limit)
-    return {"applications": rows, "pending_count": sum(1 for r in rows if r["status"] == "pending")}
+    """Inbound self-onboarding shop requests from `/for-shops`, across any geographical location.
+
+    `pending_count` is counted from the table, not summed from the returned page: past one page the
+    old page-derived number stopped being the queue, exactly when a busy desk relies on it.
+    """
+    rows = shop_apply.list_applications(session, status=status or None, limit=limit, offset=offset,
+                                        order=order)
+    return {"applications": rows,
+            "pending_count": shop_apply.count_applications(session, status="pending")}
 
 
 @router.post("/shop-applications/{application_id}/approve")

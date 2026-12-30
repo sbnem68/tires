@@ -105,7 +105,7 @@ export default function TermsPage() {
                 <Check className="mt-1 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                 <span>
                   <strong className="text-foreground">Weekly reconciliation and fair disputes.</strong>{" "}
-                  Every weekly statement lists the specific drivers and arrival references billed. If a
+                  Weekly statements list completed installs and fees. If a
                   driver did not show up or did not buy tires, reply to the statement and we remove the
                   charge immediately.
                 </span>

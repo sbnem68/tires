@@ -160,7 +160,8 @@ def _book_lead(client, session, shop, offer, appt_iso, override=False):
     assert client.post(f"/api/admin/quotes/{quote_id}/accept", headers=ADMIN, json={}).status_code == 200
     body = {"appointment_at": appt_iso}
     if override:
-        body["override_capacity"] = True
+        body.update({"override_capacity": True, "shop_confirmed_capacity": True,
+                     "note": "Counter confirmed the additional slot."})
     return lead, client.post(f"/api/admin/leads/{lead.id}/booking", headers=ADMIN, json=body)
 
 
@@ -217,10 +218,15 @@ def test_daily_capacity_guard_blocks_overbooking_until_overridden_and_deprioriti
     assert second_book.status_code == 409
     assert "1/1 installs booked" in second_book.json()["detail"]
 
+    incomplete = client.post(f"/api/admin/leads/{lead2.id}/booking", headers=ADMIN,
+                             json={"appointment_at": appt_iso, "override_capacity": True})
+    assert incomplete.status_code == 409
+
     override_res = client.post(
         f"/api/admin/leads/{lead2.id}/booking",
         headers=ADMIN,
-        json={"appointment_at": appt_iso, "override_capacity": True},
+        json={"appointment_at": appt_iso, "override_capacity": True,
+              "shop_confirmed_capacity": True, "note": "Counter confirmed additional slot."},
     )
     assert override_res.status_code == 200, override_res.text
 
@@ -307,3 +313,82 @@ def test_payment_email_wired_through_shop_update_and_referrals(client, session):
     refs = client.get("/api/admin/referrals", headers=ADMIN).json()["installs"]
     match = next(r for r in refs if r["shop"]["id"] == str(shop.id))
     assert match["shop"]["payment_email"] == "ap@billing-shop.test"
+
+@pytest.mark.parametrize("capacity", [0, None])
+def test_booking_unknown_or_zero_capacity_requires_recorded_shop_confirmation(client, session, capacity):
+    shop = _make_shop(session, name="Capacity needs checking", capacity=capacity)
+    offer = _make_offer(session, shop)
+    lead, response = _book_lead(client, session, shop, offer, _appt())
+    assert response.status_code == 409
+    booked = client.post(f"/api/admin/leads/{lead.id}/booking", headers=ADMIN, json={
+        "appointment_at": _appt(), "override_capacity": True,
+        "shop_confirmed_capacity": True, "note": "Counter confirmed this specific visit",
+    })
+    assert booked.status_code == 200, booked.text
+    from models import LeadEvent
+    event = session.query(LeadEvent).filter_by(lead_id=lead.id, event_type="booking_capacity_override").one()
+    assert event.payload["shop_confirmed"] is True
+    assert "Counter confirmed" in event.notes
+
+
+@pytest.mark.parametrize("date, start, end", [
+    ((2026, 3, 8), "2026-03-08T05:00:00+00:00", "2026-03-09T04:00:00+00:00"),  # fixed date: Toronto spring DST transition
+    ((2026, 11, 1), "2026-11-01T04:00:00+00:00", "2026-11-02T05:00:00+00:00"),  # fixed date: Toronto fall DST transition
+])
+def test_capacity_day_uses_both_local_midnights_on_dst_transition(date, start, end):
+    from unittest.mock import Mock
+    import quotes
+    session = Mock()
+    session.scalar.return_value = 0
+    quotes.booked_count_for_day(session, uuid.uuid4(), datetime(*date, 16, tzinfo=timezone.utc), "America/Toronto")
+    params = session.scalar.call_args.args[0].compile().params.values()
+    values = {value.isoformat() for value in params if isinstance(value, datetime)}
+    assert values == {start, end}
+
+
+def test_closed_market_does_not_claim_offer_is_live_or_send_live_email(session, monkeypatch):
+    import emails
+    shop = _make_shop(session)
+    offer = _make_offer(session, shop)
+    city = session.get(City, shop.city_id)
+    city.public_listing_enabled = False
+    session.flush()
+    email_send = pytest.MonkeyPatch()
+    sent = []
+    email_send.setattr(emails, "send", lambda *a, **k: sent.append(True))
+    try:
+        result = intake.serialize_offer(offer, session=session, shop=shop)
+        assert "not currently showing" in result["state_label"]
+        assert result["review_stage"]["key"] == "not_visible"
+        assert emails.shop_went_live(session, shop) is None
+        assert not sent
+    finally:
+        email_send.undo()
+
+
+def test_city_matching_does_not_choose_an_ambiguous_name():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    import shop_apply
+    ontario = SimpleNamespace(name="Springfield", slug="springfield-on", province_code="ON")
+    ohio = SimpleNamespace(name="Springfield", slug="springfield-oh", province_code="OH")
+    session = Mock()
+    session.scalars.return_value.all.return_value = [ontario, ohio]
+    assert shop_apply._match_city(session, "Springfield") is None
+    assert shop_apply._match_city(session, "Springfield", region="Ohio") is ohio
+    assert shop_apply._match_city(session, "Springfield", region="Ontario") is ontario
+
+
+def test_failed_reminder_does_not_block_other_waiting_lead(monkeypatch):
+    from types import SimpleNamespace
+    import nudges
+    first = SimpleNamespace(id=uuid.uuid4(), tire_size_normalized=SIZE, tire_size=SIZE)
+    second = SimpleNamespace(id=uuid.uuid4(), tire_size_normalized=SIZE, tire_size=SIZE,
+                             shop_alert_sent_at=datetime.now(timezone.utc) - timedelta(hours=5))
+    attempts = [SimpleNamespace(outcome="sent", payload={"lead_id": str(first.id)}),
+                SimpleNamespace(outcome="failed", payload={"lead_id": str(second.id)})]
+    monkeypatch.setattr(nudges, "_waiting_leads", lambda *args: [first, second])
+    monkeypatch.setattr(nudges, "_price_lapsed", lambda *args: True)
+    monkeypatch.setattr(nudges, "_rows", lambda *args: attempts)
+    result = nudges._request_waiting(None, None, datetime.now(timezone.utc))
+    assert result["payload"]["lead_id"] == str(second.id)

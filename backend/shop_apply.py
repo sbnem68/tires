@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 import emails
@@ -73,14 +73,11 @@ def _ensure_planned_city(session: Session, city_name: str, region: Optional[str]
     the operator explicitly launches it, preserving the launch-gate and public-locations guarantees.
     """
     raw_region = _clean(region, 80)
-    code = _REGION_NAME_TO_CODE.get(raw_region.lower())
-    if not code:
-        letters = "".join(c for c in raw_region.upper() if c.isalpha())
-        code = letters[:2] if len(letters) >= 2 else "ON"
-
-    prov_name, country, tz, locale = _REGION_DEFAULTS.get(
-        code, (raw_region or code, "CA", "America/Toronto", "en-CA"),
-    )
+    code = _REGION_NAME_TO_CODE.get(raw_region.lower()) or raw_region.upper()
+    if code not in _REGION_DEFAULTS:
+        raise ShopApplyError("Confirm a supported province or state before creating this market; "
+                             "do not guess its time zone.", 409)
+    prov_name, country, tz, locale = _REGION_DEFAULTS[code]
     province = session.get(ProvinceConfig, code)
     if province is None:
         province = ProvinceConfig(
@@ -156,16 +153,15 @@ def _key(value: str) -> str:
     return _SPACE.sub(" ", (value or "").strip().lower())
 
 
-def _match_city(session: Session, city_name: str, city_slug: str = "") -> Optional[City]:
-    """Match an existing City by slug or case-insensitive name, or return None for a new area."""
-    slug_key = _key(city_slug)
-    name_key = _key(city_name)
-    for city in session.scalars(select(City)).all():
-        if slug_key and _key(city.slug) == slug_key:
-            return city
-        if name_key and (_key(city.name) == name_key or _key(city.slug) == name_key):
-            return city
-    return None
+def _match_city(session: Session, city_name: str, city_slug: str = "", region: str = "") -> Optional[City]:
+    """Never resolve an ambiguous name to the first city in database order."""
+    slug_key, name_key = _key(city_slug), _key(city_name)
+    region_key = _REGION_NAME_TO_CODE.get(_key(region)) or (region or "").strip().upper()
+    matches = [city for city in session.scalars(select(City)).all()
+               if ((slug_key and _key(city.slug) == slug_key) or
+                   (not slug_key and name_key and (_key(city.name) == name_key or _key(city.slug) == name_key)))
+               and (not region_key or (city.province_code or "").upper() == region_key)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def local_demand_snapshot(session: Session, city: Optional[City], days: int = 30) -> dict:
@@ -257,18 +253,31 @@ def submit_application(session: Session, body: dict) -> tuple[ShopApplication, b
     if problems:
         raise ShopApplyValidationError(problems)
 
-    city = _match_city(session, city_name, city_slug)
+    city = _match_city(session, city_name, city_slug, region or "")
     resolved_city_name = city.name if city else city_name
     resolved_region = region or (city.province_code if city else None)
 
-    existing = session.scalar(
-        select(ShopApplication)
+    duplicate_query = (select(ShopApplication)
         .where(func.lower(ShopApplication.email) == email)
         .where(func.lower(ShopApplication.business_name) == business_name.lower())
-        .where(ShopApplication.status.in_(("pending", "approved")))
-        .order_by(ShopApplication.created_at.desc())
-        .limit(1)
-    )
+        .where(func.lower(ShopApplication.city_name) == resolved_city_name.lower())
+        .where(ShopApplication.status.in_(("pending", "approved"))))
+    # An omitted address cannot tell a branch from a repeated submit, so it keeps the idempotent retry
+    # path. A supplied address is a branch signal: a different non-empty address is a second location,
+    # not a duplicate. A blank stored address still matches, because adding a detail to the same
+    # application is not a new shop.
+    if address:
+        duplicate_query = duplicate_query.where(or_(
+            func.coalesce(func.trim(ShopApplication.address), "") == "",
+            func.lower(func.trim(ShopApplication.address)) == address.strip().lower(),
+        ))
+    if resolved_region:
+        code = _REGION_NAME_TO_CODE.get(_key(resolved_region)) or resolved_region.upper()
+        aliases = {_key(resolved_region), _key(code)}
+        if code in _REGION_DEFAULTS:
+            aliases.add(_key(_REGION_DEFAULTS[code][0]))
+        duplicate_query = duplicate_query.where(func.lower(func.coalesce(ShopApplication.region, "")).in_(aliases))
+    existing = session.scalar(duplicate_query.order_by(ShopApplication.created_at.desc()).limit(1))
     if existing is not None:
         matched_city = session.get(City, existing.city_id) if existing.city_id else city
         return existing, False, local_demand_snapshot(session, matched_city)
@@ -324,13 +333,26 @@ def serialize(application: ShopApplication, city: Optional[City] = None) -> dict
     }
 
 
-def list_applications(session: Session, status: Optional[str] = None, limit: int = 100) -> list[dict]:
-    query = select(ShopApplication).order_by(ShopApplication.created_at.desc()).limit(min(limit, 200))
+def list_applications(session: Session, status: Optional[str] = None, limit: int = 100,
+                      offset: int = 0, order: str = "newest") -> list[dict]:
+    # `offset` and `order` exist because a queue read newest-first serves the least-patient applicant
+    # first and a fixed page makes the oldest applications unreachable past 200. Oldest-first is now
+    # available for the desk's default view, and offset lets a caller page past the first slice.
+    direction = ShopApplication.created_at.asc() if order == "oldest" else ShopApplication.created_at.desc()
+    query = select(ShopApplication).order_by(direction).offset(max(0, offset)).limit(min(limit, 200))
     if status:
         query = query.where(ShopApplication.status == status)
     rows = list(session.scalars(query).all())
     cities = {c.id: c for c in session.scalars(select(City)).all()}
     return [serialize(row, cities.get(row.city_id)) for row in rows]
+
+
+def count_applications(session: Session, status: Optional[str] = None) -> int:
+    """The real queue size, counted from the table rather than summed from one page of results."""
+    stmt = select(func.count()).select_from(ShopApplication)
+    if status:
+        stmt = stmt.where(ShopApplication.status == status)
+    return int(session.scalar(stmt) or 0)
 
 
 def approve(session: Session, application_id: UUID, body: Optional[dict] = None,
@@ -352,8 +374,17 @@ def approve(session: Session, application_id: UUID, body: Optional[dict] = None,
             raise ShopApplyError(f"Unknown city slug: {requested_slug}.", 422)
     elif app.city_id:
         city = session.get(City, app.city_id)
+        region_code = _REGION_NAME_TO_CODE.get(_key(app.region or "")) or (app.region or "").strip().upper()
+        if city and region_code and (city.province_code or "").upper() != region_code:
+            raise ShopApplyError("The stored city and region do not agree. Select the correct city explicitly.", 409)
     else:
-        city = _match_city(session, app.city_name)
+        city = _match_city(session, app.city_name, region=app.region or "")
+        same_name = [c for c in session.scalars(select(City)).all() if _key(c.name) == _key(app.city_name)]
+        if city is None and same_name and not app.region:
+            raise ShopApplyError("This city name needs a province or state. Select the correct city explicitly.", 409)
+        if city is None and len([c for c in same_name if (c.province_code or "").upper() ==
+                                  (_REGION_NAME_TO_CODE.get(_key(app.region or "")) or (app.region or "").upper())]) > 1:
+            raise ShopApplyError("More than one market matches. Select the correct city explicitly.", 409)
 
     if city is None:
         city = _ensure_planned_city(session, app.city_name, app.region)
@@ -427,4 +458,8 @@ def decline(session: Session, application_id: UUID, notes: Optional[str] = None)
         app.notes = _clean(notes, 999) or None
     session.flush()
     city = session.get(City, app.city_id) if app.city_id else None
-    return {"application": serialize(app, city)}
+    # A decline that says nothing is a permanent loss: the confirmation promised a person would review
+    # and send a link, so silence can only read as being ignored. The operator's reason was already being
+    # typed and stored where the shop could never see it; this sends it.
+    declined_email = emails.shop_application_declined(session, app)
+    return {"application": serialize(app, city), "declined_email": declined_email}

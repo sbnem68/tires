@@ -612,10 +612,11 @@ class Quote(Base, Timestamps):
 
 
 EMAIL_STATUSES = ("sent", "failed", "held", "skipped")
-# The three nudges that have a trigger in the database. A fourth - "you never opened your welcome email
-# and it is tomorrow" - is deliberately absent: the welcome message already carries the link and the
-# promise, and a second copy of it would be a nag carrying nothing new.
-NUDGE_KINDS = ("first_price_missing", "request_waiting", "dormant")
+# The nudges with a trigger in the database. `price_not_showing` was added for the shop that posts a
+# price but never activates: nothing surfaced that its price was invisible. One more - "you never opened
+# your welcome email and it is tomorrow" - is deliberately absent: the welcome message already carries the
+# link and the promise, and a second copy of it would be a nag carrying nothing new.
+NUDGE_KINDS = ("first_price_missing", "request_waiting", "dormant", "price_not_showing")
 NUDGE_OUTCOMES = ("sent", "failed", "held", "skipped", "suppressed")
 
 # `scheduler` starts scheduled receipt/nudge runs only. `agent` is a named AI/automation assistant

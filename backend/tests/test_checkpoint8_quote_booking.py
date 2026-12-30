@@ -67,7 +67,7 @@ def city(session, slug="ottawa"):
 
 def make_shop(session, name="Signed Shop", status="onboarding", email="shop@example.com"):
     shop = Shop(city_id=city(session).id, name=name, slug=f"s-{uuid.uuid4().hex[:8]}",
-                status=status, email=email, sells_used_tires=True)
+                status=status, email=email, sells_used_tires=True, install_capacity_per_day=4)
     session.add(shop)
     session.flush()
     return shop

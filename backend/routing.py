@@ -167,8 +167,12 @@ def _booked_today_map(session: Session, shop_ids: set, now: datetime,
     import quotes as quote_rules
     zone = quote_rules._tz(tz_name)
     local_day = now.astimezone(zone).date()
+    # Convert both midnights independently. Adding exactly 24 hours to a UTC instant is wrong on a
+    # daylight-saving day (23 or 25 hours long), which can count an appointment on the wrong local day
+    # and move the capacity gate by one booking.
     day_start = datetime(local_day.year, local_day.month, local_day.day, tzinfo=zone).astimezone(timezone.utc)
-    day_end = day_start + timedelta(days=1)
+    next_day = local_day + timedelta(days=1)
+    day_end = datetime(next_day.year, next_day.month, next_day.day, tzinfo=zone).astimezone(timezone.utc)
     rows = session.execute(
         select(Lead.assigned_shop_id, func.count(func.distinct(Lead.id)))
         .select_from(Lead)
