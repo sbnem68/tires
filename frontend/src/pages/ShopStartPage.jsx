@@ -802,6 +802,7 @@ export default function ShopStartPage() {
                           placeholder={form.condition === "used" ? 'e.g. 8/32" tread, matched set' : "e.g. In stock, same-day mount"}
                         />
                       </label>
+                      <p className="mt-1 text-xs text-muted-foreground">Only the quick-note choices below can appear to drivers. Other notes stay with your shop and the desk.</p>
                       <div className="mt-1.5 flex flex-wrap gap-1">
                         {(QUICK_NOTE_CHIPS[form.condition === "used" ? "used" : "new"] || QUICK_NOTE_CHIPS.new).map((chip) => (
                           <button

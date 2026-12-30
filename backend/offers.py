@@ -649,8 +649,25 @@ def differentiate_public_offers(serialized: list[dict], raw_offers: list[ShopOff
     return out
 
 
+# Shop notes are free text and can contain a name, address or contact information. Only
+# the exact in-product quick-note choices are suitable for publication without human review.
+PUBLIC_NOTE_CHOICES = (
+    '9/32" (~90% tread)', '8/32" (~80% tread)', '7/32" (~70% tread)',
+    "Mounted on rims", "Matched set", "Brand new in stock", "Same-day install", "Recent DOT",
+)
+
+
+def public_availability_note(note: Optional[str]) -> Optional[str]:
+    approved = {choice.casefold(): choice for choice in PUBLIC_NOTE_CHOICES}
+    parts = [(part or "").strip().casefold() for part in (note or "").split(",")]
+    # Never copy unknown fragments. The preserved phrases are shop-provided, not a new promise.
+    safe = [approved[part] for part in parts if part in approved]
+    return ", ".join(safe) or None
+
+
 def serialize_public_offer(offer: ShopOffer, size: str, blind: bool = True,
-                           has_open_bay_today: Optional[bool] = None) -> dict:
+                           has_open_bay_today: Optional[bool] = None,
+                           sanitize_public: bool = True) -> dict:
     n = offer.tire_count
     city_name = offer.shop.city.name
     area = partner_area(offer.shop, city_name)
@@ -674,7 +691,8 @@ def serialize_public_offer(offer: ShopOffer, size: str, blind: bool = True,
         "partner_area": area,
         "shop_identity_hidden": bool(blind),
         "city_name": city_name,
-        "availability_note": offer.availability_note,
+        "availability_note": (public_availability_note(offer.availability_note)
+                              if sanitize_public else offer.availability_note),
         "valid_until": offer.valid_until.date().isoformat(),
         "confirmed_at": (confirmed_stamp(offer).isoformat() if confirmed_stamp(offer) else None),
         "freshness": freshness_payload(offer),
@@ -682,7 +700,7 @@ def serialize_public_offer(offer: ShopOffer, size: str, blind: bool = True,
         # today without revealing raw capacity counts or booking totals.
         "has_open_bay_today": True if has_open_bay_today is None else bool(has_open_bay_today),
         # The shop's own pictures of the set. This is what a driver is actually choosing between.
-        "photos": photo_rules.serialize_many(offer.photos or []),
+        "photos": photo_rules.serialize_many(offer.photos or [], public_safe=sanitize_public),
     }
 
 

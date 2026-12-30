@@ -1,6 +1,6 @@
 # Agent log — Part 11 of 11
 
-Archived entries AG-0254 to AG-0278, 2026-12-28 20:14 UTC to 2026-12-29 05:15 UTC. Continues in `AGENT_LOG.md`, which holds the newest entries. Part 10 holds AG-0246 to AG-0253, the part before this one.
+Archived entries AG-0254 to AG-0279, 2026-12-28 20:14 UTC to 2026-12-29 05:35 UTC. Continues in `AGENT_LOG.md`, which holds the newest entries. Part 10 holds AG-0246 to AG-0253, the part before this one.
 
 `AGENT_LOG.md` is the live file: rules, current snapshot, claims board, and the newest entries. Read it first, then read every part here in order, 01 upward. Nothing in this part repeats an earlier one, and no entry in it has been edited since it was pushed.
 
@@ -33,6 +33,7 @@ Archived entries AG-0254 to AG-0278, 2026-12-28 20:14 UTC to 2026-12-29 05:15 UT
 | AG-0276 | 2026-12-29 04:19 UTC | Both reviewed patches are merged into `main` as `d368f44` |
 | AG-0277 | 2026-12-29 04:35 UTC | A shop that guesses the URL still lands on the lander, and the log guard runs again |
 | AG-0278 | 2026-12-29 05:15 UTC | A planned city stops leaking prices, and the desk can rescue a lead in one action |
+| AG-0279 | 2026-12-29 05:35 UTC | Both slices merged this session now sit on `main` |
 
 ### AG-0254 — 2026-12-28 20:14 UTC — PR 1 and PR 2 merged to `main` as `f958744`, hosted schema now `0026`
 
@@ -384,4 +385,18 @@ Archived entries AG-0254 to AG-0278, 2026-12-28 20:14 UTC to 2026-12-29 05:15 UT
 - Decisions / approvals: the patch was applied with `--3way` and six paths excluded, because its G2 aliases, not-found line, `PART_10` rollover and four log documents were written against this repository before PR #131 and would either duplicate work already on `main` or renumber published entries. Its test file was renamed from AG-0276, which is the PR #129 merge record, to AG-0278 with its docstring and token updated, so no two entries own one id. The audit's G3, G4 and G5 rows were rewritten by hand rather than pasted, so AG-0277's G2 closure stays intact and no closure is claimed twice. G4 was a real leak, not a hypothesis: the exact-size public query had no city gate, so a planned market could serve a price and its photos before launch; the fix gates on `public_listing_enabled`, the flag `seed.py` actually sets, and the honesty fix in `intake.add_offer` matters as much as the gate because the old copy told that shop drivers were seeing it. Considered and left: also requiring `City.launch_status == "live"` in `public_offers_query`, as `city_offers_query` does, because which flag opens a market is Sam's product call and narrowing it here could hide a city Sam intends to show; a manual walk of the rescue ranking against a live desk, which still has no desk to walk; and any change to the patch's CI timeout cuts, which are kept because a hang now fails in 10 or 8 minutes instead of holding a runner for 20 and were the signature of the AG-0274 render loop
 - Blockers / risks: the frontend hunks share `knownAngleLabel` across three components, so a CI failure there is the most likely place this lands wrong; the capacity change makes a completed install occupy a bay, which is the correct reading of a bay but does mean a busy day can now show full earlier than before; the rescue ranking changes the order a desk sees backups in, so an operator used to price-first ordering will notice. Nothing was walked by hand against a live desk
 - Next action: squash-merge PR #132 on Sam's instruction now that all three jobs are green, then take the remaining product choices in `docs/SHOP_VALUE_MAP.md` section 5 to Sam
+- Snapshot updated: yes
+
+### AG-0279 — 2026-12-29 05:35 UTC — Both slices merged this session now sit on `main`
+
+- Agent / session: Perplexity Computer (`/root`), invoked from this Perplexity thread; `git`, `gh`, repository at `/home/user/workspace/tires`
+- Branch / base / HEAD: `log/ag0279-record-merges` off `main` at `0bd200d`; this entry records two merges and changes no application code
+- Checkpoint / authorisation: Sam's instruction in this thread to merge PR #131 and then land the attached patch's content in the best sequence; both were squash-merged on that instruction once green. No migration, no deploy, no tag
+- Scope claimed: none new; the change is this record entry, the snapshot lines and the two archive lines they displace
+- Files changed: `AGENT_LOG.md` gains this entry and replaces the Status Snapshot line; `WORKSPACE_STATE.md` replaces its `Updated:` line and refreshes the current-state and test-state bullets; `agent_log/STATUS_SNAPSHOT_HISTORY.md` and `agent_log/WORKSPACE_STATE_ARCHIVE.md` each take their displaced lines verbatim. No application file changed
+- Commands run: `gh pr merge 131 --squash --delete-branch`, `gh pr merge 132 --squash --delete-branch`, `git fetch origin main`, `git log --oneline -3 origin/main`, `python3 scripts/agent_log_check.py`, `git diff --check`
+- Tests: not run here, and none were needed: this entry changes only log prose, and the commits it records are already-tested merges. PR #131 was green in run `52450186502` (backend 805 passed and 14 deselected, frontend 468 across 47 suites, log 5s) and PR #132 in runs `52456226480` and `52456531399` (backend 809 passed and 14 deselected, frontend 475 across 47 suites)
+- Decisions / approvals: both slices were squash-merged, matching every prior landing in this repository, and their branches were deleted. This record exists because AG-0277 and AG-0278 each ended with a next action to merge, and a log whose newest entries still say a merged branch is pending would mislead the next session; AG-0276 set the same precedent for PR #129
+- Blockers / risks: none outstanding on CI. The capacity guard and the rescue ranking still have no manual walk-through against a live desk, and no shop has yet been sent a real onboarding email from staging, so those remain the honest limits on what this session proved
+- Next action: take the product choices in `docs/SHOP_VALUE_MAP.md` section 5 to Sam, and walk the capacity guard and the rescue ranking against a live desk when one is available
 - Snapshot updated: yes

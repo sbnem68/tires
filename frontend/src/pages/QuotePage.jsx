@@ -127,7 +127,6 @@ function CheckedLine({ checked, shopName, zone }) {
     <p className="mt-4 rounded-xl bg-muted p-3 text-xs text-muted-foreground" data-testid="quote-checked">
       {endSentence(`Checked with ${shopName || "the shop"} (${by}) ${when(checked.confirmed_at, zone)}`)}
       {checked.window ? ` ${endSentence(`They can take it ${checked.window}`)}` : ""}
-      {checked.note ? ` Their words: “${checked.note}”` : ""}
     </p>
   );
 }
@@ -379,7 +378,7 @@ export default function QuotePage() {
                   data-testid="quote-arrival-pass"
                 >
                   <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--t4t-cta))]">
-                    Show this at the counter
+                    Show your Tires4Today arrival pass at the counter
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2">
                     <p
@@ -481,7 +480,7 @@ export default function QuotePage() {
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {quote.released
-                    ? "Bring your vehicle at the time above and share your Arrival Code at the counter. Need to reschedule? Call the shop directly. Nothing has been charged."
+                    ? "Bring your vehicle at the time above. Tell the counter you booked through Tires4Today and show your Arrival Code. Need to reschedule? Call the shop directly. Nothing has been charged."
                     : "We have your acceptance and the desk is booking your visit. As soon as we book it, the address, the phone and your arrival reference arrive by email and appear here. Nothing has been charged."}
                 </p>
                 {!quote.released && (

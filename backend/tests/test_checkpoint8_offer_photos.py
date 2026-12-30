@@ -214,12 +214,12 @@ def test_public_offer_carries_the_pictures_in_order(client, session):
                       params={"city": "ottawa", "need": "buy_4_tires", "size": SIZE}).json()
     found = [o for o in body["offers"] if o["id"] == str(offer.id)][0]
     assert len(found["photos"]) == 3
-    assert found["photos"][0]["caption"] == "Tread 1"
+    assert found["photos"][0]["caption"] is None  # unreviewed free text is not public
     assert found["photos"][0]["url"] == f"/api/public/offers/{offer.id}/photos/{found['photos'][0]['id']}"
     assert found["photos"][0]["width"] > 0
 
 
-def test_the_picture_itself_is_served_with_a_permanent_cache_and_its_digest(client, session):
+def test_the_picture_itself_is_not_cached_and_has_its_digest(client, session):
     shop = make_shop(session)
     offer = make_offer(session, shop)
     added = photo_rules.add(session, offer, photo_bytes(color=(0, 90, 0)))["photo"]
@@ -227,7 +227,7 @@ def test_the_picture_itself_is_served_with_a_permanent_cache_and_its_digest(clie
     response = client.get(added["url"])
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/jpeg"
-    assert "immutable" in response.headers["cache-control"]
+    assert "no-store" in response.headers["cache-control"]
     stored = session.get(OfferPhoto, uuid.UUID(added["id"]))
     assert response.headers["etag"] == f'"{stored.sha256}"'
     assert response.content[:3] == b"\xff\xd8\xff"  # a real JPEG, not a placeholder

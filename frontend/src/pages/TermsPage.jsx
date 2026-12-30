@@ -95,9 +95,10 @@ export default function TermsPage() {
                 <Check className="mt-1 h-4 w-4 shrink-0 text-[hsl(var(--t4t-cta))]" aria-hidden="true" />
                 <span>
                   <strong className="text-foreground">What is public and what stays private.</strong> Your
-                  shop name, city, and confirmed all-in prices appear to drivers searching that exact tire
-                  size. Your street address and phone number are released to a driver only after they
-                  accept a confirmed quote and a visit is booked.
+                  city area and confirmed all-in prices appear on marketplace listings without your shop
+                  name. Your share-only shop page names your business; anyone with its link can share it.
+                  For a marketplace booking, your street address and phone are released with the arrival
+                  details after a visit is booked. Photos and any information you share directly may identify your business.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">

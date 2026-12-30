@@ -10,7 +10,7 @@ Rules this module keeps
   executable or a truncated upload is refused rather than served back to a browser.
 - No metadata leaves the building. Every picture is re-encoded from its decoded pixels, which strips
   EXIF - including the GPS coordinates a phone camera writes - and normalises orientation. A shop's
-  address is already public on its offer; its back-alley photo's coordinates are not its to leak.
+  pixel content may still identify a shop; removing metadata does not remove signs or watermarks.
 - Bounded. Long edge is capped at 1600px and the re-encode keeps a picture under 2 MB, which is what
   the column's check constraint allows.
 - A set, not a pile. Duplicate pictures are refused by digest, and positions stay 1..11 with no gaps,
@@ -182,7 +182,17 @@ def shop_url(token: str, photo: models.OfferPhoto) -> str:
     return f"/api/shop/{token}/offers/{photo.offer_id}/photos/{photo.id}"
 
 
-def serialize(photo: models.OfferPhoto, shop_token: Optional[str] = None) -> dict:
+PUBLIC_ANGLE_LABELS = ("Full set", "Tread depth", "Sidewall size", "DOT / extra")
+
+
+def public_caption(caption: Optional[str]) -> Optional[str]:
+    """Return only a known angle, never arbitrary shop-authored public text."""
+    value = (caption or "").strip().casefold()
+    return next((label for label in PUBLIC_ANGLE_LABELS if label.casefold() == value), None)
+
+
+def serialize(photo: models.OfferPhoto, shop_token: Optional[str] = None,
+              public_safe: bool = False) -> dict:
     """What the browser needs to draw one picture.
 
     Public driver views emit `/api/public/offers/...` (strictly gated on live freshness). Shop views
@@ -194,16 +204,17 @@ def serialize(photo: models.OfferPhoto, shop_token: Optional[str] = None) -> dic
         "url": shop_url(shop_token, photo) if shop_token else public_url(photo),
         "width": photo.width,
         "height": photo.height,
-        "caption": photo.caption,
+        "caption": public_caption(photo.caption) if public_safe else photo.caption,
     }
 
 
-def serialize_many(photos: Iterable[models.OfferPhoto], shop_token: Optional[str] = None) -> list[dict]:
-    return [serialize(p, shop_token=shop_token) for p in photos]
+def serialize_many(photos: Iterable[models.OfferPhoto], shop_token: Optional[str] = None,
+                   public_safe: bool = False) -> list[dict]:
+    return [serialize(p, shop_token=shop_token, public_safe=public_safe) for p in photos]
 
 
 def photo_strip(session: Session, offer_id: UUID, limit: int = MAX_PHOTOS,
-                shop_token: Optional[str] = None) -> list[dict]:
+                shop_token: Optional[str] = None, public_safe: bool = False) -> list[dict]:
     """The ordered strip for one offer, without loading the bytes."""
     rows = session.scalars(
         select(models.OfferPhoto)
@@ -211,7 +222,7 @@ def photo_strip(session: Session, offer_id: UUID, limit: int = MAX_PHOTOS,
         .order_by(models.OfferPhoto.position)
         .limit(limit)
     ).all()
-    return serialize_many(rows, shop_token=shop_token)
+    return serialize_many(rows, shop_token=shop_token, public_safe=public_safe)
 
 
 def count_for_offers(session: Session, offer_ids: list[UUID]) -> dict[str, int]:
