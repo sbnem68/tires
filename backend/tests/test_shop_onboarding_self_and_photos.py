@@ -588,3 +588,30 @@ def test_public_shop_showcase_and_dynamic_seo_routes_respect_privacy_and_indexin
     assert shop.phone not in hydrated
 
 
+
+
+def test_public_duplicate_does_not_reveal_prior_private_details_and_zero_capacity_is_preserved(client, session):
+    payload = {"business_name": "Privacy Rack QA", "email": "privacy-rack@example.test",
+               "city_name": "Hamilton", "phone": "9055550199", "address": "Secret details",
+               "sample_inventory": "Confidential rack note", "install_capacity_per_day": 0}
+    first = client.post("/api/public/shop-apply", json=payload)
+    assert first.status_code == 201, first.text
+    second = client.post("/api/public/shop-apply", json={k: payload[k] for k in ("business_name", "email", "city_name")})
+    assert second.status_code == 200
+    public = second.json()["application"]
+    for field in ("phone", "address", "contact_name", "sample_inventory", "notes", "install_capacity_per_day", "converted_shop_id"):
+        assert field not in public
+    approved = client.post(f"/api/admin/shop-applications/{public['id']}/approve", headers=ADMIN)
+    assert approved.status_code == 200, approved.text
+    shop = session.get(Shop, uuid.UUID(approved.json()["shop"]["id"]))
+    assert shop.install_capacity_per_day == 0
+    assert client.post(f"/api/admin/shop-applications/{public['id']}/approve", headers=ADMIN).status_code == 409
+
+
+def test_missing_capacity_is_not_invented_when_approving(client, session):
+    applied = client.post("/api/public/shop-apply", json={"business_name": "No Capacity QA",
+        "email": "unknown-capacity@example.test", "city_name": "Hamilton"})
+    approved = client.post(f"/api/admin/shop-applications/{applied.json()['application']['id']}/approve", headers=ADMIN)
+    assert approved.status_code == 200, approved.text
+    shop = session.get(Shop, uuid.UUID(approved.json()["shop"]["id"]))
+    assert shop.install_capacity_per_day == 0

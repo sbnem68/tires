@@ -65,13 +65,13 @@ const flush = async () => {
   });
 };
 
-const render = async () => {
+const render = async (url = "/admin/shops") => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () => {
     root.render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <AdminShopsPage />
       </MemoryRouter>,
     );
@@ -330,4 +330,13 @@ test("a live shop already showing prices without a link is not bucketed as block
   // The count is the first thing inside each bucket button, so read it rather than the label.
   expect(q('[data-testid="admin-shops-bucket-no_link"]').textContent.startsWith("0")).toBe(true);
   expect(q('[data-testid="admin-shops-bucket-live"]').textContent.startsWith("1")).toBe(true);
+});
+
+test("a shop deep link remains visible when its row sorts beyond page one", async () => {
+  const shops = Array.from({ length: 30 }, (_, i) => ({ ...SHOP, id: `s${i}`, name: `A Shop ${String(i).padStart(2, "0")}` }));
+  shops.push({ ...SHOP, id: "target-shop", name: "Z Target Shop" });
+  adminListShops.mockResolvedValue({ shops, count: shops.length });
+  await render("/admin/shops?shop=target-shop");
+  expect(container.textContent).toContain("Z Target Shop");
+  expect(container.querySelector('[data-testid="admin-shop-link"]')).not.toBeNull();
 });

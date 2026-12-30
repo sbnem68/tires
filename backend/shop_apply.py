@@ -337,11 +337,11 @@ def approve(session: Session, application_id: UUID, body: Optional[dict] = None,
             actor: str = "operator") -> dict:
     """Turn an inbound shop application into an onboarding Shop, mint its link, and send welcome mail."""
     body = body if isinstance(body, dict) else {}
-    app = session.get(ShopApplication, application_id)
+    app = session.scalar(select(ShopApplication).where(ShopApplication.id == application_id).with_for_update())
     if app is None:
         raise ShopApplyError("Shop application not found.", 404)
-    if app.converted_shop_id is not None:
-        raise ShopApplyError("This shop application has already been approved.", 409)
+    if app.converted_shop_id is not None or app.status != "pending":
+        raise ShopApplyError("Only a pending shop application can be approved.", 409)
 
     city: Optional[City] = None
     city_created = False
@@ -359,7 +359,9 @@ def approve(session: Session, application_id: UUID, body: Optional[dict] = None,
         city = _ensure_planned_city(session, app.city_name, app.region)
         city_created = True
 
-    capacity = body.get("installs_per_day", app.install_capacity_per_day or 4)
+    capacity = body.get("installs_per_day", app.install_capacity_per_day)
+    if capacity is None or capacity == "":
+        capacity = 0  # Unknown capacity is not permission to book bays.
     try:
         capacity = int(capacity)
     except (TypeError, ValueError):

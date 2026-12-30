@@ -61,7 +61,7 @@ export default function ForShopsPage() {
     city_name: "",
     region: "",
     install_capacity_per_day: "",
-    sells_used_tires: true,
+    sells_used_tires: false,
     sample_inventory: "",
   });
   const [problems, setProblems] = useState({});

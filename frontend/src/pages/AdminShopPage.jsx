@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
+import { welcomeSentNotice } from "@/lib/mailNotice";
 import { adminGetShop, adminIssueIntakeLink, adminSendWelcome } from "@/lib/shopsApi";
 import { readiness } from "@/lib/shopReadiness";
 import { readAdminToken } from "@/lib/adminSession";
@@ -88,7 +89,7 @@ export default function AdminShopPage() {
     try {
       const sent = await adminSendWelcome(token, shop.id);
       await load();
-      setNotice(`Sent link to ${sent?.to || shop.email}.`);
+      setNotice(welcomeSentNotice(sent, shop.email));
     } catch (error) {
       setNotice(msg(error));
     } finally {

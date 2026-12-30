@@ -469,11 +469,19 @@ def apply_as_shop(request: Request, body: dict = Body(...),
     session.commit()
 
     city = session.get(City, application.city_id) if application.city_id else None
+    # The endpoint is unauthenticated, including on duplicate requests. Never return the
+    # previously stored contact details, rack notes, private links or operator notes.
+    serialized = shop_apply.serialize(application, city)
+    public_fields = ("id", "reference", "business_name", "email", "city_name", "region",
+                     "city_matched", "city_slug", "city_status", "status")
     payload = {
-        "application": shop_apply.serialize(application, city),
+        "application": {key: serialized[key] for key in public_fields},
         "local_demand": demand,
         "duplicate": not created,
         "message": (
+            f"An earlier request for {application.business_name} was approved. Check your email for the "
+            "private shop link, or contact the desk if you need it again."
+            if not created and application.status == "approved" else
             f"We received {application.business_name}'s onboarding request. "
             "Our desk will review it and send your private shop link."
         ),

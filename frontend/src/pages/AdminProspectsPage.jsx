@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
+import { acceptedByProvider, welcomeSentNotice } from "@/lib/mailNotice";
 import {
   adminApproveShopApplication,
   adminConvertProspect,
@@ -57,12 +58,21 @@ export default function AdminProspectsPage() {
   const [city, setCity] = useState(() => params.get("city") || "");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [serverSearch, setServerSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(null);
+  const requestId = useRef(0);
+  useEffect(() => {
+    const timer = setTimeout(() => { setOffset(0); setServerSearch(search.trim()); }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [limit, setLimit] = useState(PAGE);
   const [showEmpty, setShowEmpty] = useState(false);
   const [notice, setNotice] = useState("");
+  const [approvedShopId, setApprovedShopId] = useState("");
   const [convertedShop, setConvertedShop] = useState(null);
   const [signDetailsFor, setSignDetailsFor] = useState(null);
-  const [signDraft, setSignDraft] = useState({ counter_contact_name: "", email: "", installs_per_day: "4" });
+  const [signDraft, setSignDraft] = useState({ counter_contact_name: "", email: "", installs_per_day: "" });
   const [sendLinkBusy, setSendLinkBusy] = useState(false);
   const [sendLinkNotice, setSendLinkNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,31 +126,35 @@ export default function AdminProspectsPage() {
 
   const load = useCallback(async () => {
     if (!token) return;
+    const id = ++requestId.current;
     setBusy(true);
     setNotice("");
     try {
       const [data, appData] = await Promise.all([
-        adminListProspects(token, { city, status }),
+        adminListProspects(token, { city, status, search: serverSearch, offset }),
         typeof adminListShopApplications === "function"
           ? adminListShopApplications(token).catch(() => ({ applications: [] }))
           : Promise.resolve({ applications: [] }),
       ]);
+      if (id !== requestId.current) return;
       setCities(data.cities || []);
       setProspects(data.prospects || []);
+      setTotal(data.total ?? (data.prospects || []).length);
       setApplications(appData.applications || []);
     } catch (error) {
+      if (id !== requestId.current) return;
       setNotice(msg(error));
       setCities([]);
       setProspects([]);
     } finally {
-      setBusy(false);
+      if (id === requestId.current) setBusy(false);
     }
-  }, [token, city, status]);
+  }, [token, city, status, serverSearch, offset]);
 
   useEffect(() => {
     if (token) load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, city, status]);
+    return () => { requestId.current += 1; };
+  }, [load, token]);
 
   useEffect(() => setLimit(PAGE), [city, status, search]);
 
@@ -150,10 +164,13 @@ export default function AdminProspectsPage() {
     setNotice("");
     try {
       const res = await adminApproveShopApplication(token, app.id, {});
-      setNotice(
-        `Approved ${res.shop?.name}. Onboarding link: ${res.shop?.start_url || res.shop?.intake_url}`
-      );
       await load();
+      setApprovedShopId(res.shop?.id || "");
+      const mail = res.welcome_email || {};
+      const accepted = mail.ok && acceptedByProvider(mail.transport);
+      setNotice(accepted
+        ? `Approved ${res.shop?.name}. The mail provider accepted the onboarding email; delivery to the inbox is not confirmed.`
+        : `Approved ${res.shop?.name}, but the onboarding email was not accepted by a mail provider. Open Shops to check the address and resend the link.`);
     } catch (error) {
       setNotice(msg(error));
     } finally {
@@ -202,15 +219,10 @@ export default function AdminProspectsPage() {
 
   const rows = showEmpty ? cities : cities.filter((row) => row.prospects > 0 || row.drivers_waiting > 0);
 
-  const filteredProspects = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return prospects;
-    return prospects.filter((row) =>
-      `${row.business_name || ""} ${row.city || ""} ${row.phone || ""} ${row.notes || ""} ${row.address || ""}`
-        .toLowerCase()
-        .includes(q)
-    );
-  }, [prospects, search]);
+  // The server has already searched every prospect, including the parts this page never renders in
+  // full. Filtering again here silently hid real matches - a term the server found in a note or a
+  // phone number with a trailing space came back as "no prospects" while the count said otherwise.
+  const filteredProspects = prospects;
 
   const visibleProspects = filteredProspects.slice(0, limit);
   const remainingProspects = filteredProspects.length - visibleProspects.length;
@@ -251,7 +263,7 @@ export default function AdminProspectsPage() {
     setSignDraft({
       counter_contact_name: "",
       email: row.email || "",
-      installs_per_day: "4",
+      installs_per_day: "",
     });
   };
 
@@ -261,13 +273,10 @@ export default function AdminProspectsPage() {
     setSendLinkNotice("");
     try {
       const sent = await adminSendWelcome(token, convertedShop.id);
-      const url = sent?.intake_url || convertedShop.start_url || convertedShop.intake_url;
       setConvertedShop((current) =>
         current ? { ...current, intake_url: sent?.intake_url || current.intake_url, sent_to: sent?.to } : current
       );
-      setSendLinkNotice(
-        `Sent to ${sent?.to || convertedShop.email}. Keep them on the phone while they open it${url ? ` (${url})` : ""}.`
-      );
+      setSendLinkNotice(welcomeSentNotice(sent, convertedShop.email));
     } catch (error) {
       setSendLinkNotice(msg(error));
     } finally {
@@ -298,6 +307,12 @@ export default function AdminProspectsPage() {
         <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm font-medium text-destructive" role="alert" data-testid="admin-prospects-error">
           {notice}
         </p>
+      )}
+
+      {notice?.startsWith("Approved ") && approvedShopId && (
+        <Link className="mt-2 inline-block text-sm font-medium underline" to={`/admin/shops?shop=${approvedShopId}`}>
+          Open the approved shop to check or resend its link
+        </Link>
       )}
 
       {convertedShop && (
@@ -592,7 +607,7 @@ export default function AdminProspectsPage() {
                     <td className="px-3 py-1.5 font-medium">
                       <button
                         type="button"
-                        onClick={() => setCity(activeCity ? "" : row.city_slug)}
+                        onClick={() => { setOffset(0); setCity(activeCity ? "" : row.city_slug); }}
                         className="t4t-focus text-left underline decoration-muted-foreground/40 hover:decoration-foreground"
                       >
                         {row.city}
@@ -628,12 +643,12 @@ export default function AdminProspectsPage() {
       <section className="mt-5" data-testid="admin-prospects-list">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base font-bold">
-            3. The call list ({filteredProspects.length})
+            3. The call list ({total ?? filteredProspects.length} matching)
           </h2>
           {(city || status || search) && (
             <button
               type="button"
-              onClick={() => { setCity(""); setStatus(""); setSearch(""); }}
+              onClick={() => { setOffset(0); setCity(""); setStatus(""); setSearch(""); }}
               className="t4t-focus text-xs font-medium underline"
             >
               Clear filters
@@ -652,7 +667,7 @@ export default function AdminProspectsPage() {
           <select
             className={input}
             value={city}
-            onChange={(event) => setCity(event.target.value)}
+            onChange={(event) => { setOffset(0); setCity(event.target.value); }}
             data-testid="admin-prospects-city-filter"
           >
             <option value="">All cities</option>
@@ -665,7 +680,7 @@ export default function AdminProspectsPage() {
           <select
             className={input}
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            onChange={(event) => { setOffset(0); setStatus(event.target.value); }}
             data-testid="admin-prospects-status-filter"
           >
             {STATUSES.map((value) => (
@@ -804,7 +819,7 @@ export default function AdminProspectsPage() {
                   ? { counter_contact_name: signDraft.counter_contact_name.trim() }
                   : {}),
                 ...(signDraft.email.trim() ? { email: signDraft.email.trim() } : {}),
-                installs_per_day: Number(signDraft.installs_per_day) || 4,
+                installs_per_day: signDraft.installs_per_day === "" ? 0 : Number(signDraft.installs_per_day),
               });
             }}
           >
@@ -986,6 +1001,15 @@ export default function AdminProspectsPage() {
           </div>
         )}
 
+        {(offset > 0 || offset + prospects.length < (total || 0)) && (
+          <div className="mt-3 flex gap-2 text-sm" aria-label="Call list pages">
+            <button type="button" className="t4t-focus underline" disabled={busy || offset === 0}
+              onClick={() => { setLimit(PAGE); setOffset(Math.max(0, offset - 200)); }}>Previous 200</button>
+            <span>Showing {offset + 1}–{offset + prospects.length} of {total}</span>
+            <button type="button" className="t4t-focus underline" disabled={busy || offset + prospects.length >= total}
+              onClick={() => { setLimit(PAGE); setOffset(offset + 200); }}>Next 200</button>
+          </div>
+        )}
         {remainingProspects > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button

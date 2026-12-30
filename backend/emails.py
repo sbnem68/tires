@@ -395,7 +395,7 @@ def _money_plain(cents: int) -> str:
 # --------------------------------------------------------------------------- what a shop is told
 
 def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
-                 rotate: bool = False) -> dict:
+                 rotate: bool = False, force: bool = False) -> dict:
     """The message that has to exist before any of the rest can happen.
 
     The desk's habit is to read the link out over the phone, or to promise to email it later. Both lose
@@ -423,7 +423,7 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
     lines = [
         greeting,
         "",
-        f"Thanks for the call. Here is {shop.name}'s onboarding link:",
+        f"Here is {shop.name}'s private onboarding link:",
         "",
         start_link or share,
         "",
@@ -433,10 +433,9 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
         "remembers where you were.",
         "",
         "How it moves the 4 featured deals on your racks (2 pairs + 2 sets of 4):",
-        "- Check the four details we wrote down at the counter - email, phone, address, how many sets a "
-        "day you can take. Change anything we got wrong.",
-        "- Snap phone photos straight from the rack and post one all-in price (new or used). Once your "
-        "address and daily capacity are set, it shows to local drivers right away.",
+        "- Check your email, phone, address and actual daily capacity. Add anything missing.",
+        "- Snap phone photos from the rack and post one all-in price (new or used). A price can show "
+        "when the city is open and your shop and offer meet the visibility requirements.",
         "- You do not re-upload or delete it every day: while that pair or set is on your rack, it "
         "presents fresh to local drivers every day until it sells. One tap a week confirms it is still "
         "right, and when it sells, one tap reloads the next set.",
@@ -451,7 +450,7 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
         "",
         "— Tires4Today",
     ]
-    key = f"shop:{shop.id}:welcome:{token[:12]}" if rotate else f"shop:{shop.id}:welcome"
+    key = None if force else (f"shop:{shop.id}:welcome:{token[:12]}" if rotate else f"shop:{shop.id}:welcome")
     return send(session, "shop_welcome", shop=shop,
                 subject=f"{shop.name} — your page, and one price to start",
                 body="\n".join(lines), dedupe_key=key, now=now)

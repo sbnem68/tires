@@ -356,10 +356,10 @@ def convert(session: Session, prospect: Prospect, payload: dict) -> Shop:
     if not name:
         raise ProspectError("A shop needs a name.")
     selling_used = "sells used tires" in (prospect.notes or "").lower()
-    # How many installs a day this shop can absorb. It is the gate the public results apply
-    # (`Shop.install_capacity_per_day > 0`), so a shop signed without it would be invisible to every
-    # driver even after its prices were published - the exact failure this default prevents.
-    capacity = payload.get("installs_per_day", 4)
+    # Zero means not yet bookable until the shop confirms actual capacity.
+    capacity = payload.get("installs_per_day")
+    if capacity is None or capacity == "":
+        capacity = 0
     try:
         capacity = int(capacity)
     except (TypeError, ValueError):
