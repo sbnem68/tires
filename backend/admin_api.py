@@ -1179,13 +1179,16 @@ def nudge_stop(shop_id: UUID, session: Session = Depends(get_session)):
     return result
 
 
-def _deliver_queued_welcome(session: Session, queued: dict) -> dict:
-    """Try a queued shop welcome now, then report the state a person can act on.
+def _deliver_queued_email(session: Session, queued: dict) -> dict:
+    """Try a queued shop email now, then report the state a person can act on.
 
     The row is committed before this runs, so a provider timeout cannot lose it; the queue keeps it
     for the next attempt. A `queued` status here means the message is still owed a delivery and will
-    be retried, not that it failed. A welcome that was deduped against an existing message carries no
+    be retried, not that it failed. A message that was deduped against an existing one carries no
     outbox handle and is returned unchanged - there is nothing new to attempt.
+
+    Shared by the welcome and the decline so both routes answer the same way: what the provider
+    actually did, plus whether a retry is still owed.
     """
     outbox_id = queued.get("outbox_id")
     message_id = queued.get("message_id")
@@ -1195,7 +1198,7 @@ def _deliver_queued_welcome(session: Session, queued: dict) -> dict:
         outcome = email_outbox.process_one(session, UUID(outbox_id))
         session.commit()
     except Exception:  # noqa: BLE001 - the committed row still owns the retry
-        log.exception("welcome email could not be attempted now; the queue will retry it")
+        log.exception("queued shop email could not be attempted now; the queue will retry it")
         session.rollback()
         return {**queued, "status": "queued", "error": None}
     message = session.get(EmailMessage, UUID(message_id))
@@ -1226,7 +1229,7 @@ def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = 
     session.commit()
     # Deliver after the commit, never inside it: a provider timeout must not roll back the link the
     # shop was just promised. A message still owed a retry reports `queued`, not a false failure.
-    result = _deliver_queued_welcome(session, result)
+    result = _deliver_queued_email(session, result)
     if not result["ok"] and result["status"] != "queued":
         raise HTTPException(status_code=502,
                             detail=f"The link to {shop.name} did not send: {result.get('error')}.")
@@ -1951,7 +1954,7 @@ async def approve_shop_application(
     # and report what actually happened rather than claiming delivery the queue has only accepted.
     welcome = result.get("welcome_email")
     if isinstance(welcome, dict):
-        result["welcome_email"] = _deliver_queued_welcome(session, welcome)
+        result["welcome_email"] = _deliver_queued_email(session, welcome)
     return result
 
 
@@ -1969,6 +1972,13 @@ async def decline_shop_application(
     except shop_apply.ShopApplyError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     session.commit()
+    # The decline is durable before the email is attempted, and the route never turns a mail problem into
+    # an error on the decline itself: the operator's decision has already happened, and a 502 here would
+    # read as "the decline failed" when it did not. `declined_email.status` says `queued` when a retry is
+    # owed, so the desk is told the shop has not been reached yet rather than being left to guess.
+    declined = result.get("declined_email")
+    if isinstance(declined, dict):
+        result["declined_email"] = _deliver_queued_email(session, declined)
     return result
 
 

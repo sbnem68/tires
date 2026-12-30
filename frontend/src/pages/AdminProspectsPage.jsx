@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import OutreachSuppressionPanel from "@/components/admin/OutreachSuppressionPanel";
-import { acceptedByProvider, welcomeSentNotice } from "@/lib/mailNotice";
+import { acceptedByProvider, declineSentNotice, welcomeSentNotice } from "@/lib/mailNotice";
 import {
   adminApproveShopApplication,
   adminConvertProspect,
@@ -190,8 +190,14 @@ export default function AdminProspectsPage() {
     setBusy(true);
     setNotice("");
     try {
-      await adminDeclineShopApplication(token, app.id, {});
+      const res = await adminDeclineShopApplication(token, app.id, {});
       await load();
+      // The decline is what the operator decided; the email is a separate fact. Say both, so nobody
+      // assumes the shop has been told when the note is only queued or did not send at all.
+      const mail = res?.declined_email;
+      setNotice(mail
+        ? `Declined ${app.business_name}. ${declineSentNotice(mail, app.email)}`
+        : `Declined ${app.business_name}.`);
     } catch (error) {
       setNotice(msg(error));
     } finally {

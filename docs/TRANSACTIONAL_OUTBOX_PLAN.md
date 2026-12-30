@@ -1,6 +1,6 @@
 # Transactional outbox: phased plan
 
-Status: **phase 1 built and merged (PR #170), including its scheduled drain (AG-0320); phase 2 welcome built (AG-0321); phases 3-4 open.** This document exists because the transactional outbox is the
+Status: **phases 1-2 built and merged (PR #170, its scheduled drain in PR #171, the welcome in PR #172); phase 3 decline built (AG-0322); phase 4 open.** This document exists because the transactional outbox is the
 largest and riskiest of the six open audit findings (#7). It records the order Sam asked for - driver
 release, booking, welcome and decline first - and the decisions settled before code moved, so no
 implementation slice invents policy in a migration.
@@ -88,7 +88,7 @@ Call site: `backend/emails.py:566` (`shop_application_declined`), called from
 returned in the API response. Queue it, but **decision required:** the admin response must stop claiming
 the mail was delivered and say it was queued, or the route must keep a synchronous path for the operator
 who wants immediate confirmation. The honest answer is queued plus a visible email-log state; record the
-copy change in the same slice.
+copy change in the same slice. (Settled when built: see "Phase 3 as built" below.)
 
 ### Phase 4 - everything else, only after the first three are stable
 
@@ -215,7 +215,43 @@ try it and must never read as "the provider accepted it". The shared approval pa
 (`shop_apply.approve`) also tries its queued welcome after the approval commits, so a self-onboarded
 shop is not left waiting for the clock. Tests are `backend/tests/test_shop_welcome_outbox.py`.
 
-### What remains (phases 3-4, not started)
+### Phase 3 as built (AG-0322, 2026-12-31)
+
+The decline note now goes through the queue in the caller's transaction, with its existing
+`shop_app:<id>:declined` `dedupe_key` unchanged. The route settles the question this plan left open,
+and the copy answers the one question an operator actually has.
+
+- **The admin response keeps a synchronous attempt and stops short of claiming delivery.** The decline
+  route tries its committed row immediately, using the same helper the welcome route uses
+  (`_deliver_queued_email`, renamed from `_deliver_queued_welcome` when the second caller arrived).
+  So a normal day still answers the operator at once, and a provider timeout answers `queued` with a
+  retry scheduled. It never turns a mail problem into a 502: the decline is the durable decision, and
+  an error there would read as "the decline failed" when it did not. Turned down: pure queueing, which
+  costs the operator the immediate answer; and keeping `send`, which lets the note vanish with a
+  provider timeout when silence is the one reply a decline cannot afford.
+- **The copy separates "declined" from "told".** `declineSentNotice` says a queued note will be retried
+  and that the shop has not been reached yet, and it has a `failed` branch saying the note will not
+  retry and the shop has not been told. That branch is required here in a way the welcome copy does not
+  need it: the decline route deliberately returns 200 on a terminal failure, so the desk would
+  otherwise be shown the generic "recorded using" sentence for a message that never left. The welcome
+  route 502s on the same condition instead, which is why its copy has no such branch.
+
+Dedupe is unchanged from phase 2, which is the point: declining the same application twice cannot mail
+it twice, and a console-`held` decline cannot permanently block the first real one. Tests are
+`backend/tests/test_shop_decline_outbox.py`, and the frontend copy is covered in
+`frontend/src/lib/mailNotice.test.js`.
+
+### What remains (phase 4 and follow-ups)
+
+- **Phase 4**: everything else in audience slices. Access and sign-in links are security-sensitive
+  because of expiry, so they go last and with their own review.
+- **Per-kind retry budgets.** Phases 2 and 3 reuse the phase-1 budget of five retries over roughly seven
+  hours. A welcome can afford to wait longer than a booking notice, and the plan still expects
+  per-kind budgets once there is evidence of what each kind needs.
+- **No one-tap re-send for a shop email.** `email_messages` is a record, not a queue, and the desk has
+  no control that re-sends a decline whose retries ran out. The copy now tells the operator the truth
+  instead of implying an action the screen does not offer; whether the desk should get that control is
+  a product decision, not part of this slice.
 
 - **Phase 3**: shop application decline (`emails.py` `shop_application_declined`, from
   `shop_apply.py`). It carries the open question about the admin response copy: the route must stop
