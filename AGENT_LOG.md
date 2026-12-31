@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0344 | Perplexity Computer (`/root`), owner thread | `docs/DEMAND_LOG.md`: three new demand rows D-019 to D-021 with their entries, change-log row and gate reading; plus `AGENT_LOG.md`, `agent_log/STATUS_SNAPSHOT_HISTORY.md`, `WORKSPACE_STATE.md`, `agent_log/WORKSPACE_STATE_ARCHIVE.md`, `agent_log/AGENT_LOG_PART_12.md`. No code, no checkpoint move, no hosted write | `docs/demand-three-avenues` | 2026-12-31 09:18 | held |
 
 ## Entries
 
