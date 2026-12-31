@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name:       Tires4Today Tire Match
- * Plugin URI:        https://tires4today.ca/
+ * Plugin URI:        https://tires4today.com/
  * Description:       Embeds the Tires4Today tire match page in a WordPress page or post with the [tires4today_tire_match] shortcode, optionally pinned to one city.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Tires4Today
@@ -31,7 +31,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * ends up embedded on a live site, and the checkpoint's rule is that staging data must never reach
  * public production results.
  */
-const T4T_TIRE_MATCH_URL = 'https://tires4today.ca/tire-match';
+const T4T_DOMAIN = 'tires4today.com'; // The one line to change when the site moves to tires4today.ca.
+const T4T_TIRE_MATCH_URL = 'https://' . T4T_DOMAIN . '/tire-match';
 
 /** Height in pixels used when the shortcode names none, matching the checkpoint's example embed. */
 const T4T_TIRE_MATCH_DEFAULT_HEIGHT = 900;

@@ -31,6 +31,7 @@ from db import get_session
 import interest
 import leads
 import notifications
+import site_domain
 import lead_notifications
 import offers
 import photos as photo_rules
@@ -89,6 +90,7 @@ def public_config():
         "preview_enabled": not settings.is_production(),
         "site_indexing_enabled": settings.site_indexing_enabled(),
         "site_url": notifications.public_app_url(),
+        "contact_email": site_domain.contact_email(),
     }
 
 

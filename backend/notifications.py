@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import quote_plus
+import site_domain
 
 import settings
 
@@ -88,13 +89,13 @@ def operator_email() -> str:
 def email_from() -> str:
     import email_settings
 
-    return str(email_settings.value("email_from") or "").strip() or "Tires4Today <no-reply@tires4today.ca>"
+    return str(email_settings.value("email_from") or "").strip() or f"Tires4Today <no-reply@{site_domain.DEFAULT_DOMAIN}>"
 
 
 def email_reply_to() -> str:
     """Where a shop's or driver's reply actually lands.
 
-    `EMAIL_FROM` defaults to `no-reply@tires4today.ca` while outbound messages invite a reply, so
+    `EMAIL_FROM` defaults to `no-reply@` the default domain while outbound messages invite a reply, so
     without this header anyone who answers writes into a void. Falls back to the configured desk
     email when no separate reply-to address is set.
     """

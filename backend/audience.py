@@ -25,6 +25,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import notifications
+import site_domain
 import offers as offer_rules
 import settings
 from models import (
@@ -162,12 +163,12 @@ def mailing_address_footer() -> str:
             "TIRES4TODAY_MAILING_ADDRESS is not set. CASL requires the sender's physical mailing "
             "address in every commercial email, so nothing is sent until it is configured."
         )
-    reply_to = notifications.email_reply_to() or "hello@tires4today.ca"
+    reply_to = notifications.email_reply_to() or f"hello@{site_domain.mail_domain()}"
     return " · ".join(["Tires4Today", addr, f"Questions: {reply_to}"])
 
 
 def unsubscribe_url(token: str) -> str:
-    base = (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
+    base = (notifications.public_app_url() or site_domain.DEFAULT_URL).rstrip("/")
     return f"{base}/api/public/unsubscribe/{token}"
 
 
@@ -680,7 +681,7 @@ def send_rack_drop(
     # Built once, before the first message: a missing mailing address has to stop the campaign, not
     # surface halfway through it leaving some drivers emailed and others not.
     footer = mailing_address_footer()
-    base = (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
+    base = (notifications.public_app_url() or site_domain.DEFAULT_URL).rstrip("/")
     week_key = moment.strftime("%Y-W%W")
     sent = failed = skipped = 0
     for sub, vehicles in by_sub.values():

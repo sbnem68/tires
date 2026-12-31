@@ -21,7 +21,7 @@ previously listed as owner inputs in section 11 of that plan.
 
 | Area | Decision | Status |
 |---|---|---|
-| Canonical domain | `https://tires4today.ca` is canonical. `tires4today.com` redirects to the same path on `.ca` with a 301. `www` variants redirect to the apex. | Confirmed by Sam |
+| Canonical domain | `https://tires4today.com` for now, moving to `https://tires4today.ca` later (Sam, 2026-12-30; replaces `.ca`-only). Website: the `.com`/`.ca` buttons on the admin Settings page. Email: the From address. WordPress: `T4T_DOMAIN`. Redirect stays off until `CANONICAL_PUBLIC_APP_URL` is set (`auto` follows the website setting). Sections below that name `.ca` describe the later state. | Confirmed by Sam |
 | Production database | A separate Supabase project, connected to a separate Railway production service. Staging and production never share a database. | Confirmed by Sam; project not created |
 | SMTP | Resend transactional SMTP on the `.ca` sending domain, with `no-reply@tires4today.ca` as From and `sam@tires4today.ca` as Reply-To and operator alert address. | Provider chosen; account and API key outstanding |
 | Tax | Province-level standard rates: Ontario HST 13%; Quebec GST 5% plus QST 9.975% if Quebec is launched. No public tax breakdown or verified label until an accountant confirms the treatment. | Direction confirmed; legal verification outstanding |

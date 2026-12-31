@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 import notifications
+import site_domain
 import offers as offer_rules
 import settings
 from db import get_session
@@ -55,7 +56,7 @@ def slug_to_size(slug: str) -> str:
 
 
 def _base_url() -> str:
-    return (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
+    return (notifications.public_app_url() or site_domain.DEFAULT_URL).rstrip("/")
 
 
 def _indexable_live_cities(session: Session) -> list[City]:

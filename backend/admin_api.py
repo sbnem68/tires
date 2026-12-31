@@ -31,6 +31,7 @@ import channels as channel_rules
 import offers
 import outreach as outreach_rules
 import notifications
+import site_domain
 import missed_demand as missed_demand_rules
 import pipeline as pipeline_rules
 import desk as desk_rules
@@ -593,7 +594,7 @@ def _real_city_offers(city_slug: str):
 
 
 def _public_base_url() -> str:
-    return (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
+    return (notifications.public_app_url() or site_domain.DEFAULT_URL).rstrip("/")
 
 
 @router.get("/links")
