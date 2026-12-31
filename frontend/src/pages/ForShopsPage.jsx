@@ -342,7 +342,7 @@ export default function ForShopsPage() {
             </div>
           </div>
 
-          <div id="shop-apply-form" className="order-1 scroll-mt-20 lg:order-2 lg:col-span-7">
+          <div id="shop-apply-form" className="order-1 lg:order-2 lg:col-span-7">
             {submitted ? (
               <div className="rounded-2xl border border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))] p-5 sm:p-8" data-testid="shop-apply-success">
                 <div className="flex items-start gap-3">

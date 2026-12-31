@@ -8,6 +8,7 @@ import PreferencesStep from "@/components/site/PreferencesStep";
 import OffersResults from "@/components/site/OffersResults";
 import ContactStep from "@/components/site/ContactStep";
 import { useSite } from "@/context/SiteContext";
+import { focusQuietly, landAt } from "@/lib/landing";
 import {
   canContinueLocation,
   canContinueNeed,
@@ -96,6 +97,21 @@ const WizardProgress = ({ step, canJumpBack = false, onGotoStep }) => (
     </ol>
   </div>
 );
+
+/**
+ * Open a step at its own beginning, with the reader's focus carried along.
+ *
+ * A step answers a different question from the one before it, so where the previous answer happened to
+ * leave the page is never the right place to start the next one: from the bottom of a tall vehicle
+ * step, "Continue" used to open the preferences question somewhere in its middle. Every step and the
+ * "Request received" confirmation now open the same way, whichever control moved them there — Continue,
+ * Back, a summary chip, or an offer's request link.
+ */
+const landOnStep = (card) => {
+  if (!card) return;
+  landAt(card, { smooth: true });
+  focusQuietly(card.querySelector("h1, h2"));
+};
 
 /**
  * Compact mobile summary strip (Steps 2-5) so phone users can always see what they picked and tap
@@ -343,6 +359,24 @@ export default function TireMatchPage() {
     }
   }, [search, state, submissionKey]);
 
+  // The wizard changes step in place, so nothing scrolls unless we say so. These two effects are the
+  // only places a step begins; every control that moves the driver — Continue, Back, a summary chip,
+  // an offer — is covered by watching the step itself rather than each button.
+  const stepCardRef = useRef(null);
+  const lastStepRef = useRef(state.step);
+  useEffect(() => {
+    if (lastStepRef.current === state.step) return;
+    lastStepRef.current = state.step;
+    landOnStep(stepCardRef.current);
+  }, [state.step]);
+
+  // The confirmation replaces the form inside the same step, so it lands the same way: a driver who
+  // pressed "Send my request" at the bottom of the form sees the receipt, not the middle of it.
+  useEffect(() => {
+    if (state.request.status !== "sent") return;
+    landOnStep(stepCardRef.current);
+  }, [state.request.status]);
+
   return (
     <PageShell city={city}>
       <Seo title="Tire Match" indexable={false} path="/tire-match" />
@@ -366,7 +400,7 @@ export default function TireMatchPage() {
 
           <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
           <div className={state.step === 6 ? "lg:col-span-12" : "lg:col-span-9"}>
-          <div className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[var(--t4t-shadow-card)] sm:p-8">
+          <div ref={stepCardRef} className="rounded-2xl border border-[hsl(var(--t4t-hairline))] bg-card p-5 shadow-[var(--t4t-shadow-card)] sm:p-8">
             <WizardProgress
               step={state.step}
               canJumpBack={!state.offerLocked && state.request.status !== "sent"}

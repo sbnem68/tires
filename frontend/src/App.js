@@ -5,6 +5,7 @@ import { captureAttribution } from "@/lib/attribution";
 import AccessPage from "@/pages/AccessPage";
 import AdminGate from "@/components/admin/AdminGate";
 import ErrorBoundary from "@/components/site/ErrorBoundary";
+import { ScrollManager } from "@/components/site/ScrollManager";
 import AdminAccountsPage from "@/pages/AdminAccountsPage";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import AdminMissedDemandPage from "@/pages/AdminMissedDemandPage";
@@ -40,6 +41,7 @@ function App() {
   return (
     <ErrorBoundary>
     <BrowserRouter>
+      <ScrollManager />
       <SiteProvider>
         <Routes>
           <Route path="/" element={<HomePage />} />
