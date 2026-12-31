@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| GTM measurement truth | Perplexity Computer (`/root`) | channels report, missed demand, tracked links/QR, channel kit, attribution pairing; `admin_api.py`, `offers.py`, `missed_demand.py`, admin pages, `TireMatchPage.jsx` | `feat/gtm-measurement-truth` | 2026-12-31 01:10 | in progress |
 
 ## Entries
 
