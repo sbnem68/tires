@@ -181,10 +181,14 @@ def test_a_real_fresh_price_can_only_hold_the_first_predicate_open(client, sessi
         assert after["rung"] in ("R1", "R2", "R3", "R4")
         assert after["counts"]["priced_shops"] >= 1
 
-    # While the predicate is false, the readout names the shop closest to changing it.
+    # While the predicate is false, the readout names the shop closest to changing it - unless there
+    # are no real shops at all, in which case naming one would be inventing it.
     if before_holds is False:
-        assert before["closest_shop"] is not None
-        assert "has_fresh_offer" in before["closest_shop"]["missing"]
+        if before["counts"]["real_shops"] > 0:
+            assert before["closest_shop"] is not None
+            assert "has_fresh_offer" in before["closest_shop"]["missing"]
+        else:
+            assert before["closest_shop"] is None
     else:
         assert before["closest_shop"] is None
 
