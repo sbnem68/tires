@@ -172,6 +172,11 @@ export default function AdminReferralsPage() {
           </div>
         ))}
       </section>
+      {summary?.demo_installs_excluded > 0 && (
+        <p role="status" className="mt-3 text-sm font-medium text-destructive" data-testid="referrals-demo-excluded">
+          {summary.demo_installs_excluded} install{summary.demo_installs_excluded === 1 ? " is" : "s are"} at a demo shop and left out of every total above. The stored rows are unchanged; only what is counted here changed.
+        </p>
+      )}
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <label className="block text-sm">

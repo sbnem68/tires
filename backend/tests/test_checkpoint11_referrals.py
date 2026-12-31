@@ -304,3 +304,27 @@ def test_the_free_installs_are_counted_per_shop(client, session):
 
     assert install_for(session, lead).referral_fee_cents == 0
     assert install_for(session, other_lead).referral_fee_cents == 4500
+
+
+def test_an_install_at_a_demo_shop_is_left_out_and_counted(client, session):
+    """The rule is the shop, not just the install's own flag.
+
+    The hosted database holds two installs at demo shops flagged real. Left as stored, they must not
+    reach a revenue-shaped number, and the desk has to be told how many were left out.
+    """
+    shop, lead = came(session, slug="ref-demoshop")
+    shop.is_demo = True
+    session.flush()
+    record_came(client, lead)
+    install_for(session, lead).is_demo = False
+    session.flush()
+
+    body = client.get("/api/admin/referrals", headers=ADMIN).json()
+
+    assert body["count"] == 0
+    assert body["summary"]["owed_cents"] == 0
+    assert body["summary"]["demo_installs_excluded"] == 1
+    # Asked for by name, a demo install still shows, and nothing is claimed to be left out.
+    shown = client.get("/api/admin/referrals", headers=ADMIN,
+                       params={"include_demo": "true"}).json()
+    assert shown["count"] == 1 and shown["summary"]["demo_installs_excluded"] == 0
