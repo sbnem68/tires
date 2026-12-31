@@ -2132,6 +2132,17 @@ async def decline_shop_application(
 
 # --------------------------------------------------------------------------- AI / agent scaling endpoints
 
+@router.get("/agent/system-readiness")
+def agent_system_readiness(session: Session = Depends(get_session)):
+    """The business-level readiness rung, earned from predicates, plus the five watch numbers.
+
+    Read-only and computed on request. It answers "can this business take a request" with the lowest
+    rung whose predicates all hold, and names what the next rung still requires - which is the point:
+    a judged score cannot say that, because an average hides the zero that decides the output.
+    """
+    return agent_ops.system_readiness(session)
+
+
 @router.get("/agent/briefing")
 def agent_briefing(city: str = Query("", max_length=120),
                    session: Session = Depends(get_session)):

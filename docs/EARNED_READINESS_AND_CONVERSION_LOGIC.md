@@ -147,10 +147,16 @@ watching them means asking for them.
 
 ## 8. Gaps in the logic, in the order they should be closed
 
-1. **Nothing computes the system rung.** The per-shop ladder exists; the business-level one does not. It is
-   a read-only composition over `shop_readiness`, `missed_demand`, `_email_health` and a scheduler
-   heartbeat, and it is the single highest-value instrument here because it converts "are we ready" from a
-   judgement into a return value.
+1. **Nothing computes the system rung - closed by AG-0353.** The per-shop ladder existed; the
+   business-level one did not. It is now `agent_ops.system_readiness`, read through
+   `GET /api/admin/agent/system-readiness`: a read-only composition over the shop gates, `offers.is_fresh`,
+   `public_api.is_indexable`, `_email_health` and the per-shop ladder. Two things it does that this document
+   only described: an unproved predicate is returned as `unknown` and blocks its rung rather than passing by
+   default, and when no shop can price it names the shop missing the fewest gates, because that is the one
+   conversation that moves the answer. The scheduler heartbeat it wanted still does not exist, so R3 stays
+   unearned for a stated reason rather than an assumed one; and the answer rate inside the desk clock is
+   reported as unavailable rather than approximated, since pairing each ask with its answer across
+   `shop_clock.desk_minutes` is its own slice.
 2. **No predicate watches the scheduler.** AG-0351 measured the cadence by hand from run history. Nothing
    states "the clocks ran often enough in the last 24 hours", so a silent clock looks like a quiet day.
 3. **The fee has three sources of truth.** `backend/intake.py` defaults to 3500 and 2000 cents while
