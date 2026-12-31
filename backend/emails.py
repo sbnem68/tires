@@ -13,9 +13,9 @@ then forgets it. A row in `email_messages` is written first, then updated with t
 that says "I never got that" can be answered, and a message composed before SMTP existed is held in full
 rather than lost. Nothing resends from the table - it is a record, not a queue.
 
-**The messages that must survive a provider outage are queued.** `shop_welcome` and the booking
-notices in `quotes` write an `email_outbox` row in the caller's transaction and let `email_outbox`
-deliver it; the remaining kinds still send inline. `email_messages` stays the record of what was
+**The messages that must survive a provider outage are queued.** `shop_welcome`, `shop_application_declined`
+and the booking notices in `quotes` write an `email_outbox` row in the caller's transaction and let
+`email_outbox` deliver it; the remaining kinds still send inline. `email_messages` stays the record of what was
 said and whether it left; `email_outbox` is the queue that owns delivery from there.
 
 **Sending twice is a bug, not a retry.** A message that passes a `dedupe_key` cannot be written twice,
@@ -513,6 +513,10 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
     if result.get("message_id"):
         result["outbox_id"] = result["id"]
         result["id"] = result["message_id"]
+    # Queue admission is not acceptance. For this delivery-facing result `ok` follows the same rule the
+    # route reports afterwards, so a caller that only reads `ok` cannot believe a queued welcome left.
+    if result.get("status") == "queued":
+        result["ok"] = False
     return result
 
 
@@ -628,15 +632,26 @@ def shop_application_declined(session: Session, application, now: Optional[datet
         "",
         "— Tires4Today",
     ]
-    return send(
-        session,
-        "shop_application_declined",
-        to=application.email,
-        subject=f"Tires4Today — about {application.business_name}'s onboarding request",
-        body="\n".join(lines),
-        dedupe_key=f"shop_app:{application.id}:declined",
-        now=now,
-    )
+    # Queued in the caller's transaction, the same durability the welcome got in phase 2. A decline is
+    # the one message where silence is indistinguishable from being ignored: the confirmation promised a
+    # person would review, so if the provider has a bad minute the note has to survive rather than vanish
+    # with the request. `id` stays the EmailMessage id because that is what callers and tests read;
+    # `outbox_id` is the queue handle the route uses for its post-commit attempt.
+    import email_outbox
+    result = email_outbox.queue_many(session, [{
+        "kind": "shop_application_declined",
+        "to": application.email,
+        "subject": f"Tires4Today — about {application.business_name}'s onboarding request",
+        "body": "\n".join(lines),
+        "dedupe_key": f"shop_app:{application.id}:declined",
+    }], now=now)[0]
+    if result.get("message_id"):
+        result["outbox_id"] = result["id"]
+        result["id"] = result["message_id"]
+    # Same rule as the welcome: a queued note is owed a delivery, not accepted by a provider.
+    if result.get("status") == "queued":
+        result["ok"] = False
+    return result
 
 
 def shop_offer_published(session: Session, offer: ShopOffer, now: Optional[datetime] = None) -> Optional[dict]:

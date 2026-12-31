@@ -5,10 +5,11 @@
 # request runs right after it commits. A message still queued after that - a provider timeout, a crash
 # between commit and dispatch - waited for the next booking or a person. This workflow is that missing
 # clock. The queue is still the guarantee; the endpoint is idempotent and the worker claims each row with
-# `FOR UPDATE SKIP LOCKED`, so an overlapping or repeated run can never send one row twice.
+# `FOR UPDATE SKIP LOCKED`, so overlapping workers do not send the same row at the same time. A crash
+# after provider acceptance and before the commit can still cause a repeat; delivery is at least once.
 #
 # The credential is its own: a `scheduler` account, which the admin API refuses on every route except the
-# scheduled runs, and of those only `/api/admin/email-outbox/*`. Use a dedicated one so it can be revoked
+# scheduled runs, which also include receipts, nudges and check-ins. Use a dedicated one so it can be revoked
 # without stopping the receipts, nudges or check-ins:
 #
 #   cd backend && python -m adminauth --name "Email outbox drain" --role scheduler
@@ -35,7 +36,7 @@ on:
 permissions:
   contents: read
 
-# Two drains must not race each other for no reason. The row lock already makes a double send impossible,
+# Two drains must not race each other for no reason. The row lock prevents simultaneous sends of a row,
 # but a single in-flight run is easier to read when something goes wrong.
 concurrency:
   group: email-outbox
