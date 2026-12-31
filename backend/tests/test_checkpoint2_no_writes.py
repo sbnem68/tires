@@ -202,6 +202,10 @@ def test_every_api_route_is_read_only():
                             "/api/admin/outreach-suppressions/{suppression_id}/release",
                             "/api/admin/audience/rack-drop-send",
                             "/api/public/unsubscribe/{token}",
+                            # The driver's one-tap answer to the day-before reminder (build item 2).
+                            # Token gated, idempotent, and it records the answer only: it moves no
+                            # appointment, no price and no lead state.
+                            "/api/public/quotes/{token}/reminder-reply",
                             # Patch 3: draft offer editing/withdrawal (shop-token gated, never self-publishes)
                             # and 24-hour post-visit driver check-in (anti-circumvention & price integrity).
                             "/api/shop/{token}/offers/{offer_id}",
@@ -244,6 +248,9 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
                               # The driver asking for the same link again (AG-0116). It re-sends the
                               # message already owed to the address on the lead: no new contact
                               # detail, no new promise, and rate limited per quote.
+                              # The driver's one-tap answer to the day-before reminder: it records
+                              # what the driver tapped and asks for a call. It moves nothing.
+                              "/api/public/quotes/{token}/reminder-reply",
                               "/api/public/quotes/{token}/resend",
                               # Self-driven shop onboarding request from any city/region.
                               "/api/public/shop-apply",
