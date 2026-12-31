@@ -124,6 +124,8 @@ rest stand as written:
 | `docs/P0_COMPLETION_PLAN.md` | The remaining P0 list before a launch |
 | `docs/SUPPLY_LOGIC_REVIEW.md` | Where the supply-side rules disagreed, measured against the code |
 | `docs/LAUNCH_DECISIONS.md` | Decisions a launch needs from Sam |
+| `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` | Shop-scoped rotating referral codes, a client's tap access with no login, code-window versus price-freshness as two separate clocks, attribution from tap to recorded install, and the five decisions (billing fork, CASL sender, reward cap, marketing scope, ledger retention) that are Sam's |
+| `docs/DEMAND_LOG.md` | Every demand and marketing method considered, with its cost model, status and refusals; the place a new lead-generation method is registered before it is built |
 
 Status per document is whatever the newest `AGENT_LOG.md` entry says; this table says what each one
 covers so an agent reads the right one instead of re-deriving it.
