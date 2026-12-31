@@ -26,8 +26,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import notifications
-from .models import (
+import notifications
+from models import (
     REMINDER_REPLIES,
     AppointmentReminder,
     City,
