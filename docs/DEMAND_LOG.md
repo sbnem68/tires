@@ -85,6 +85,8 @@ paragraph is a reading, not a rule: measure again before relying on it.
 | D-019 | **Open-city notice:** the driver who asked to be told when tire match opens in their city is told, once, when it does | Email | Agent builds, owner approves the send | Zero media; one email per registration, and the confirmation copy already makes exactly this promise | `planned` | An interest registration exists (**0 today**, measured 2026-12-31) and the city it names opens with a real shop | Installs from drivers who were told, against registrations told |
 | D-020 | **Vehicle-first pages:** a page keyed to the vehicle a driver searches with, resolving to the size it fits and then to that size's page | Search | Agent builds | Zero media; build time plus a fitment answer we are allowed to publish | `waiting` on a sourced fitment answer | A publishable fitment for that vehicle, and a live shop with a fresh price in the size it resolves to | Requests whose arrival is that page, which the channel report cannot yet count by landing page |
 | D-021 | **Adjacent-counter cards:** a card with a partner-tagged tracked link, at a business that sees worn tires but does not sell tires — independent garage, oil-change, car wash, detailer | Counter | Agent drafts, owner approves | Print only; no media and no payment to the partner by default | `planned` | A partner willing to hold cards, and a live shop able to serve the request | Installs carrying the partner source, against cards placed |
+| D-022 | **Paid search:** search or social ads bought against size-and-city queries, as the dynamic-keyword blueprint proposed | Search | — | Paid media; refused on arithmetic, not on budget | `refused` | — | — |
+| D-023 | **Classified account farm:** the same set posted as many size-matched listings across many accounts, which is how the previous business did it | Kijiji, Facebook | — | Free to post, and forfeits the channel when caught | `refused` | — | — |
 
 ---
 
@@ -384,6 +386,37 @@ paragraph is a reading, not a rule: measure again before relying on it.
 - **Proves itself by:** installs carrying the partner source, against cards placed.
 - **Status:** `planned`, gated on a partner willing to hold cards and a live shop able to serve the request.
 
+### D-022 — Paid search
+
+- **What it was:** buying clicks on size-and-city queries, as the brainstorm's dynamic-keyword blueprint proposed, with
+  the ads pointed at the size pages that already exist.
+- **Refused on arithmetic before it was refused on policy.** At the brainstorm's own figures, $2-3 a click and 15-20
+  clicks per appointment, one appointment costs $35-60. The funnel in `docs/INSTALL_GROWTH_PLAN.md` section 3.1 turns
+  8-15% of inquiries into installs, so an install costs $250-750; even if a quarter of appointments installed it would be
+  $140-240. The fee is $35 a set (`backend/models.py:228-229`) against a standing ceiling of $20 a set, ideally $15. That
+  is 7 to 21 times the fee. It is not a budget question and not a targeting question; no setting closes a gap that size.
+- **It is also gated regardless.** D-007 forbids paid ads in a location until organic has produced an install there, so
+  even a channel that pencilled out could not run first in a new city.
+- **What would reopen it:** a recorded cost per install under $20 from an organic channel, which would make the paid
+  version worth comparing, or a fee high enough per set to fund $150 or more of acquisition. The second is a pricing
+  decision by the owner rather than a campaign setting, and it is listed as an open decision in
+  `docs/DEMAND_SCALE_PLAN.md` section 8.
+- **Status:** `refused`. No spend, no account, no campaign.
+
+### D-023 — Classified account farm
+
+- **What it was:** the method that built the previous business. Thirty classified accounts carrying 35 size-matched
+  listings a day, plus 35 Marketplace posts, refreshed daily, meetings booked the same afternoon.
+- **Why it is refused now, on grounds other than taste:** Kijiji's rules prohibit duplicate ads and prohibit a business
+  posting as a private seller; Meta requires a business presence and prohibits the multi-account workaround. The
+  consequence is not a warning, it is the loss of the channel and the accounts, which is precisely how the previous
+  business lost its distribution. A method whose failure mode is losing the channel cannot be the foundation of a
+  marketplace that is trying to hold shops' inventory.
+- **What actually made it work, and is kept:** breadth of sizes, freshness, a same-day window and an exact price. None
+  of those need an account farm. Breadth on a property we own is D-018 and D-020, and the freshness clock is already
+  built into the offers (`backend/offers.py:292`). The compliant single-ad version is D-001.
+- **Status:** `refused`. No account created, nothing posted.
+
 ---
 
 ## Change log
@@ -396,3 +429,4 @@ paragraph is a reading, not a rule: measure again before relying on it.
 | 2026-12-31 | **D-016's tie is now specified as cross-reference:** a contact resolves by query to the most recent install and therefore to the shop a driver last bought from, using the same normaliser erasure uses, with the match basis stored and a shared-inbox tie taking the most recent record only. The shop-owner conversation is no longer an L0 prerequisite, because the duration is reported rather than predicted. No method executed, no money spent | AG-0338 |
 | 2026-12-31 | **D-018 corrected from `planned` to `waiting`:** the size-by-city page, its metadata and its sitemap entry already exist at `/{city}/tires/{size}` behind `sellable_gates`, so the row described as unbuilt something that is built and switched off; it lacks a real shop, an indexable city and a report that counts requests by arrival page. **The gates were measured** against the hosted database, read-only: no real shop is active and every live price and install belongs to a demo shop, so no method gated on a live shop or an install can start yet. No method executed, no money spent | AG-0342 |
 | 2026-12-31 | **D-019, D-020 and D-021 added** after the gates were re-measured read-only: an open-city notice that keeps a promise the confirmation copy already makes and nothing sends; vehicle-first pages, held `waiting` on a sourced fitment answer because naming a size for a vehicle is a claim; and adjacent-counter cards at businesses that see worn tires and do not sell them, which need their own channel key because `qr` cannot tell a partner counter from a shop's own. No method executed, no money spent | AG-0344 |
+| 2026-12-31 | **D-022 and D-023 refused, and `docs/DEMAND_SCALE_PLAN.md` written** to answer how demand is created for shops' inventory and how a shop actually delivers on it. Paid search is refused on the brainstorm's own numbers: $35-60 an appointment against an 8-15% inquiry-to-install rate is $140-750 an install, against a $35 fee and a $20 ceiling, so it is 7 to 21 times the fee rather than a tuning problem; it is gated by D-007 anyway. The account farm is refused because its failure mode is losing the channel, and the breadth it bought is now bought by size-and-city pages. The plan keeps pay-on-install and the built founding-partner waiver of two free installs as the entire risk reversal, and adds no subscription, deposit or ad co-op. No method executed, no money spent | AG-0345 |
