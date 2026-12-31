@@ -1,3 +1,5 @@
+- Updated: 2026-12-31 06:40 UTC (AG-0335 - loyalty and referral programme plan and the demand method register; no code or migration.)
+
 - Updated: 2026-12-31 03:20 UTC (AG-0334 - production and operations plan; no code or migration.)
 
 - Updated: 2026-12-31 01:15 UTC (AG-0322 - `main` is `112b3b4`; `feat/gtm-measurement-truth` holds the channel report, per-package missed demand, tracked links/QR and demo-free ad copy; nothing deployed or migrated. Local: backend 962 passed, 14 deselected; frontend 547 passed. Public host appears to show demo prices; confirm before promotion.)
