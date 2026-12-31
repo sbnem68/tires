@@ -38,6 +38,12 @@ BUDGETS = ("under_400", "400_600", "600_800", "800_1000", "over_1000", "not_sure
 URGENCIES = ("today", "tomorrow", "this_week", "next_week", "flexible")
 CONTACT_METHODS = ("email", "text", "call")
 QUOTE_STATUSES = ("draft", "sent", "accepted", "declined", "expired", "superseded")
+# A day-before reminder is either sent or skipped with a reason; there is no third state, and a row in
+# any other shape would be a half-written count. See `reminders.py` for the reasons and their meaning.
+REMINDER_STATUSES = ("sent", "skipped")
+# What the driver tapped in the reminder. `another_time` never moves the appointment: it asks for a
+# person, because a new time is agreed with the shop and not assigned by a link.
+REMINDER_REPLIES = ("coming", "another_time")
 PAYMENT_STATUSES = ("pending", "paid", "disputed")
 OVERRIDE_TYPES = ("initial_pilot", "five_shop_exception", "combined_market")
 SHOP_APPLICATION_STATUSES = ("pending", "approved", "declined")
@@ -906,6 +912,34 @@ class Install(Base, Timestamps):
     # instead of guessed at from a $0 fee.
     founding_free_install: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     notes: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class AppointmentReminder(Base, Timestamps):
+    """One row per appointment the reminder clock has considered: sent, or skipped with its reason.
+
+    The unique `quote_id` is the whole "never sent twice" guarantee: a second attempt collides instead
+    of sending again. `moment_at` records when the reminder was due, so a late send can be told from an
+    on-time one, and `reply` records what the driver tapped without touching the appointment.
+    """
+    __tablename__ = "appointment_reminders"
+    __table_args__ = (
+        CheckConstraint(_in("status", REMINDER_STATUSES), name="ck_reminders_status"),
+        CheckConstraint(f"reply IS NULL OR reply IN {REMINDER_REPLIES}", name="ck_reminders_reply"),
+        Index("ix_appointment_reminders_status", "status"),
+        Index("ix_appointment_reminders_moment", "moment_at"),
+        Index("ix_appointment_reminders_reply", "reply"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    quote_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quotes.id", ondelete="CASCADE"), unique=True)
+    status: Mapped[str] = mapped_column(String(12))
+    skip_reason: Mapped[Optional[str]] = mapped_column(String(40))
+    moment_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    transport: Mapped[Optional[str]] = mapped_column(String(20))
+    reply: Mapped[Optional[str]] = mapped_column(String(20))
+    replied_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class InterestRegistration(Base):

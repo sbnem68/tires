@@ -19,7 +19,7 @@ import os
 import smtplib
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import quote_plus
 import site_domain
@@ -386,6 +386,105 @@ def send_driver_release(lead, quote, shop_name: str, city_name: str, address: Op
     subject = f"Where to go — {shop_name}, {_when(appointment_at, tz_name)}" if appointment_at \
         else f"Where to go — {shop_name}"
     return _send(lead.email, subject, body)
+
+
+def when_label(moment, tz_name: str = "America/Toronto") -> str:
+    """Public name for `_when`, for callers outside this module that show a time to a driver."""
+    return _when(moment, tz_name)
+
+
+def _clock(moment, tz_name: str) -> str:
+    """Just the time a driver reads: "9:30 am", in the city's zone."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    try:
+        moment = moment.astimezone(ZoneInfo(tz_name or "America/Toronto"))
+    except (ZoneInfoNotFoundError, ValueError):
+        pass
+    hour = moment.hour % 12 or 12
+    return f"{hour}:{moment.minute:02d} {'am' if moment.hour < 12 else 'pm'}"
+
+
+def reminder_subject(appointment_at, sent_at, tz_name: str = "America/Toronto") -> str:
+    """The subject names the day whenever the reminder is not sent the day before.
+
+    A Monday appointment is reminded on Saturday, so "tomorrow" would be wrong by two days; the
+    weekday is what the driver can check against their own week.
+    """
+    if appointment_at is None:
+        return "Your tire installation is coming up"
+    clock = _clock(appointment_at, tz_name)
+    local_at = appointment_at if appointment_at.tzinfo else appointment_at.replace(tzinfo=timezone.utc)
+    try:
+        local_at = local_at.astimezone(ZoneInfo(tz_name or "America/Toronto"))
+    except (ZoneInfoNotFoundError, ValueError):
+        pass
+    day_before = sent_at is not None and (
+        (sent_at if sent_at.tzinfo else sent_at.replace(tzinfo=timezone.utc))
+        .astimezone(ZoneInfo(tz_name or "America/Toronto")).date()
+        == local_at.date() - timedelta(days=1))
+    if day_before:
+        return f"Your tire installation is tomorrow at {clock}"
+    return f"Your tire installation is on {_when(appointment_at, tz_name).split(',')[0]} at {clock}"
+
+
+def driver_reminder_text(lead, quote, shop_name: str, city_name: str, address: Optional[str],
+                         appointment_at, coming_url: str, another_url: str, sent_at=None,
+                         tz_name: str = "America/Toronto") -> str:
+    """The day-before reminder: where to go, when, the price, and two one-tap answers.
+
+    No phone number appears here, by the build item's rule: a driver who wants to talk replies to the
+    email, which reaches the monitored mailbox. Neither link moves the appointment; the second one asks
+    for a person, because a new time is agreed with the shop.
+    """
+    price = f"${quote.price_all_in_cents / 100:,.2f}"
+    lines = [f"Hi {lead.first_name or 'there'},", ""]
+    if "is tomorrow at" in reminder_subject(appointment_at, sent_at, tz_name):
+        lines.append("Your tire installation is tomorrow. Here is what you booked:")
+    else:
+        lines.append(f"Your tire installation is on "
+                     f"{_when(appointment_at, tz_name).split(',')[0]}. Here is what you booked:")
+    lines.append("")
+    lines.append(f"- {shop_name}")
+    if address:
+        lines.append(f"- {address}" + (f", {city_name}" if city_name else ""))
+    if appointment_at is not None:
+        lines.append(f"- {_when(appointment_at, tz_name)}")
+    lines.append(
+        f"- {quote.tire_count} tires, {quote.brand}, {quote.tire_size}, {quote.condition}, "
+        f"{price} all in")
+    lines += [
+        "",
+        "Will you be there? Tap one:",
+        f"- I'm coming: {coming_url}",
+        f"- I need another time: {another_url}",
+        "",
+        "If you need another time, we will call you to find one with the shop. Neither link moves your "
+        "appointment on its own.",
+        "",
+        "Replying to this email also reaches us.",
+        "",
+        "— Sam, Tires4Today",
+    ]
+    return "\n".join(lines)
+
+
+def send_driver_reminder(lead, quote, shop_name: str, city_name: str, address: Optional[str],
+                         appointment_at, sent_at=None,
+                         tz_name: str = "America/Toronto") -> dict:
+    """Emails the day-before reminder with its two one-tap answers.
+
+    A lead with no email is a refusal the desk can see, not a silent no-op: the caller records it as a
+    skip with its reason rather than counting a send that never happened.
+    """
+    if not lead.email:
+        return {"to": "", "subject": "", "transport": transport_name(), "ok": False,
+                "error": "no email address on file"}
+    link = quote_link(quote)
+    body = driver_reminder_text(lead, quote, shop_name, city_name, address, appointment_at,
+                                f"{link}?reply=coming", f"{link}?reply=another_time",
+                                sent_at=sent_at, tz_name=tz_name)
+    return _send(lead.email, reminder_subject(appointment_at, sent_at, tz_name), body)
 
 
 def shop_booking_text(lead, quote, city_name: str, arrival_reference: str, appointment_at,

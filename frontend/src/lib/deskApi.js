@@ -26,6 +26,11 @@ export const adminDesk = (token, city = "", includeDemo = null) =>
     },
   }).then((r) => r.data);
 
+// Tomorrow's booked appointments, for the day-before call list: who confirmed, who asked for another
+// time, who has not answered, and who got no reminder at all. Read-only.
+export const adminTomorrowAppointments = (token) =>
+  axios.get(`${API}/admin/reminders/tomorrow`, admin(token)).then((r) => r.data);
+
 // The words, not a summary of them: whatever is copied here is what the shop reads, so the operator
 // never has to paraphrase a request into existence.
 export const adminAskMessage = (token, leadId, shopId = "") =>

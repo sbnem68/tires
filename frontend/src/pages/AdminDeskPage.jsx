@@ -17,6 +17,7 @@ import { adminApproveShopApplication } from "@/lib/prospectsApi";
 import { adminSendWelcome } from "@/lib/shopsApi";
 import AdminNav from "@/components/admin/AdminNav";
 import ConversionPanel from "@/components/admin/ConversionPanel";
+import TomorrowAppointments from "@/components/admin/TomorrowAppointments";
 import EmailPanel from "@/components/admin/EmailPanel";
 import { readAdminToken } from "@/lib/adminSession";
 import { formatInstant } from "@/lib/dateTime";
@@ -549,6 +550,8 @@ export default function AdminDeskPage() {
           </div>
         </section>
       )}
+
+      <TomorrowAppointments token={token} />
 
       {day?.unquoted_confirmations?.length > 0 && (
         <section className="mt-3 rounded-lg border bg-background p-3 text-sm" data-testid="desk-unquoted-confirmations">

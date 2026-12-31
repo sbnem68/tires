@@ -19,10 +19,18 @@ jest.mock("@/lib/deskApi", () => ({
   adminSendReceipt: jest.fn(),
   adminRecoverWithdrawnBooking: jest.fn(),
   adminResolveDriverFollowup: jest.fn(),
+  // Tomorrow's list reads on its own, so it needs an answer here even in a test about something else.
+  adminTomorrowAppointments: jest.fn(),
 }));
 
 const { adminAskMessage, adminDesk, adminMetrics, adminRunReceipts, adminSendReceipt,
-  adminRecoverWithdrawnBooking } = require("@/lib/deskApi");
+  adminRecoverWithdrawnBooking, adminTomorrowAppointments } = require("@/lib/deskApi");
+
+// The mocked module is reset between tests, so tomorrow's list is re-answered for each one. An empty
+// day keeps this file about the desk it was written for.
+beforeEach(() => {
+  adminTomorrowAppointments.mockResolvedValue({ date: "2026-01-01", appointments: [] });
+});
 
 const DAY = {
   city: "Hamilton",
