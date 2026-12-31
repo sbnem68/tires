@@ -1,3 +1,4 @@
+- Updated (UTC): 2026-12-31 03:05 by AG-0333 (**Queued email is retried by the in-app worker every minute, an owner can open or close a city, and an owner can delete a driver's data.** `/api/health` shows queue counts. No migration. Next: E1, E2, B1; `sam@` SPF/DKIM is an owner DNS step.)
 - Updated (UTC): 2026-12-31 02:35 by AG-0332 (**Route past 80% in every area is in `docs/ROUTE_PAST_80.md`: code alone reaches about 77 overall; owner and outside steps are needed for production, demand, legal and operations.** Next build: F1, P0, G1. `.com` now, `.ca` later.)
 - Updated (UTC): 2026-12-31 01:34 by AG-0323 (**demo seeding is opt-in (`SEED_DEMO_DATA=on`); Sam is pausing demo listings by hand and approved merging finished work.** `feat/gtm-measurement-truth`, local backend 967 passed, 14 deselected. Next: merge PR #179 on green, then Sam pauses the demo shops)
 

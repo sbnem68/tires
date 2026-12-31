@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-31 03:05 by AG-0333 (**Queued email is retried by the in-app worker every minute, an owner can open or close a city, and an owner can delete a driver's data.** `/api/health` shows queue counts. No migration. Next: E1, E2, B1; `sam@` SPF/DKIM is an owner DNS step.)
+- Updated (UTC): 2026-12-31 03:20 by AG-0334 (**Production and operations route is in `docs/PRODUCTION_AND_OPERATIONS_PLAN.md`: about 81 overall after code plus one production session.** Owner first: mail records, owner account.)
 
 ## Active Claims
 
@@ -472,4 +472,18 @@ duties above the task as stated.
 - Decisions / approvals: the worker drains only on a real transport, so a console process cannot mark mail held. A booked request blocks erasure so a shop is never left expecting an unknown car. Cheaper answer rejected: deleting lead rows, which would break installs and fees. Conversion: a retried booking email keeps the driver's appointment.
 - Blockers / risks: erasure cannot reach delivered mail, provider logs or backups. `sam@` receives mail; SPF lacks `include:_spf.google.com` and no Google DKIM record was found, so mail sent from it may be flagged.
 - Next action: owner fixes SPF and DKIM; then E1, E2, B1.
+- Snapshot updated: yes
+
+### AG-0334 — 2026-12-31 03:20 UTC — Production and operations plan; the outside test landed in spam
+
+- Agent / session: Perplexity Computer, owner thread.
+- Branch / base / HEAD: `docs/production-operations-plan` from `main` after #183.
+- Checkpoint / authorisation: Sam, 2026-12-30: correct the spam result and plan production and operations to 80%.
+- Scope claimed: planning documents only.
+- Files changed: `docs/PRODUCTION_AND_OPERATIONS_PLAN.md` (new), this log, snapshot history, workspace state.
+- Commands run: Gmail search of `sam@`, DNS lookups, one label change attempt (refused: the connector cannot change spam), `scripts/agent_log_check.py`.
+- Tests: none; no code changed.
+- Decisions / approvals: the test from `sbtheg01@gmail.com` carries the SPAM label. SPF and DKIM affect outgoing mail only, which corrects the implication in the previous reply. Cheaper answer rejected: calling a DNS change the fix for an incoming message. Conversion: a shop's or driver's mail that reaches the inbox gets answered.
+- Blockers / risks: scores are judgement. DNS and Google Admin need the owner's sign-in.
+- Next action: owner does stage 1; agent does stage 2.
 - Snapshot updated: yes
