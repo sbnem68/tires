@@ -7,7 +7,7 @@
 > [`agent_log/WORKSPACE_STATE_ARCHIVE.md`](./agent_log/WORKSPACE_STATE_ARCHIVE.md), so this file holds
 > one current line instead of a stack that has to be read from the top down.
 
-- Updated: 2026-12-31 09:45 UTC (AG-0343 - the hosted database is at `0033` with four empty loyalty tables and RLS on all four; nobody recorded applying it, so AG-0340's "no migration run against the hosted database" is corrected here. Recorded, not reversed. AG-0342's reviewed slice is landed on `docs/ag0342` from `053c75c`.)
+- Updated: 2026-12-31 09:26 UTC (AG-0344 - three demand methods registered in `docs/DEMAND_LOG.md`: an open-city notice that keeps a promise `interest.py:148-157` already makes in copy and nothing sends, vehicle-first pages held `waiting` on a sourced fitment answer, and adjacent-counter partner cards that need their own channel key. The gates were re-measured read-only against the hosted database and agree with AG-0342: no real shop active, 0 of 6 requests holding marketing consent, 0 interest registrations, 0 of 45 cities indexable. Documentation only; no code, no migration, nothing deployed.)
 
 ## Current baseline
 - Current state (2026-12-30, AG-0305): `main` is `ae5f197`, the AG-0304 record of PR #154, which follows `5fa690e` (AG-0301, the squash of #153) and `c5ea0b0` (AG-0297, the squash of #151). It carries the launch-audit answers - a future visit needs a second confirmation, and the four-tire offer card reads as English - and the relay work: the seven AG-0301 findings fixed by the journey-recovery patch, the plan that ordered them, and the retired host out of both scheduler workflows and the roadmap. Nothing is deployed and no migration has run, so every fix here is code and not evidence.
