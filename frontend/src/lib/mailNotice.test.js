@@ -11,7 +11,8 @@ test("a queued welcome is never described as accepted, even on a real transport"
   const notice = welcomeSentNotice({
     to: "counter@example.test", status: "queued", transport: "resend",
   });
-  expect(notice).toContain("queued and will be retried");
+  expect(notice).toContain("queued; delivery is not confirmed");
+  expect(notice).toContain("scheduler to be running");
   expect(notice).not.toContain("accepted the link");
 });
 
@@ -26,7 +27,7 @@ test("a queued decline says the shop has not been reached, not that it was told"
   const notice = declineSentNotice({
     to: "samira@example.test", status: "queued", transport: "resend",
   });
-  expect(notice).toContain("will be retried automatically");
+  expect(notice).toContain("delivery is not confirmed");
   expect(notice).toContain("has not been reached yet");
   expect(notice).not.toContain("accepted the note");
 });
@@ -42,4 +43,11 @@ test("a failed decline does not promise a retry it will not get", () => {
 test("an accepted decline is not described as inbox delivery", () => {
   const notice = declineSentNotice({ to: "samira@example.test", transport: "resend" });
   expect(notice).toContain("Inbox delivery is not confirmed");
+});
+
+test("a failed welcome attempt is not called accepted merely because its transport is real", () => {
+  // The transport name says what would have carried it, not that the provider took it.
+  const notice = welcomeSentNotice({ to: "counter@example.test", status: "failed", transport: "smtp" });
+  expect(notice).toContain("not accepted for delivery");
+  expect(notice).not.toContain("provider accepted");
 });

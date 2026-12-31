@@ -231,14 +231,46 @@ and the copy answers the one question an operator actually has.
   provider timeout when silence is the one reply a decline cannot afford.
 - **The copy separates "declined" from "told".** `declineSentNotice` says a queued note will be retried
   and that the shop has not been reached yet, and it has a `failed` branch saying the note will not
-  retry and the shop has not been told. That branch is required here in a way the welcome copy does not
-  need it: the decline route deliberately returns 200 on a terminal failure, so the desk would
-  otherwise be shown the generic "recorded using" sentence for a message that never left. The welcome
-  route 502s on the same condition instead, which is why its copy has no such branch.
+  retry and the shop has not been told. That branch is required here: the decline route deliberately
+  returns 200 on a terminal failure, so the desk would otherwise be shown the generic "recorded using"
+  sentence for a message that never left. The welcome route 502s on the same condition, so the matching
+  branch `welcomeSentNotice` gained at the same time is defensive rather than daily - but ordering the
+  transport check before the status check was wrong in both copies, because a real transport name says
+  what would have carried the message, never that the provider took it.
 
 Dedupe is unchanged from phase 2, which is the point: declining the same application twice cannot mail
 it twice, and a console-`held` decline cannot permanently block the first real one. Tests are
 `backend/tests/test_shop_decline_outbox.py`, and the frontend copy is covered in
+`frontend/src/lib/mailNotice.test.js`.
+
+### Fast-path truthfulness (AG-0322 follow-up, 2026-12-31)
+
+An attached review patch found two ways the shared fast path could describe a message it had not sent.
+Both were verified before adoption, and both are the same kind of failure: a status that sounds
+reassuring and is wrong.
+
+- **A pending retry is read from the outbox row, never from a leftover scheduled time.**
+  `process_one` calls `_terminal` on exhaustion but leaves `next_attempt_at` populated, so the old
+  check - failed with a scheduled time means still queued - reported an exhausted message as `queued`
+  to a desk that then had no reason to act. `_deliver_queued_email` now decides pending from the row's
+  `completed_at` and `failed_at`, and reports the retry time only when a retry exists.
+- **A deduped result reports the queue, not the last attempt.** Re-activating a shop whose first
+  welcome failed but whose retry is still live returned `failed` for a message the queue was still
+  working on. `queue_many` reports `queued` with `next_attempt_at` whenever an outbox row is pending,
+  and the message row's status only when nothing is owed.
+- **`ok` is false whenever the only truth is `queued`.** Queue admission is not acceptance. Both
+  `shop_welcome` and `shop_application_declined` now follow the rule the routes already followed, so a
+  caller that reads only `ok` cannot believe a message left.
+- **An exception claims nothing.** The fast path returns `queued` with an error the operator can see,
+  rather than a bare result that reads as success, and a missing message or outbox record reports
+  `failed` rather than an assumed state. Both rows are read with `populate_existing` so a worker that
+  finished between the attempt and the read cannot be reported as stale.
+- **The copy names its dependency.** "Will be retried automatically" was true only once the scheduler
+  credential exists, so the queued copy now says automatic retries require the outbox scheduler to be
+  running. The drain workflow's comments say at-least-once rather than implying a double send is
+  impossible, and its scheduler scope names receipts, nudges and check-ins.
+
+Tests: the six added cases in `backend/tests/test_shop_welcome_outbox.py` and the new frontend case in
 `frontend/src/lib/mailNotice.test.js`.
 
 ### What remains (phase 4 and follow-ups)

@@ -172,7 +172,7 @@ export default function AdminProspectsPage() {
       const mail = res.welcome_email || {};
       const accepted = mail.ok && acceptedByProvider(mail.transport);
       if (mail.status === "queued") {
-        setNotice(`Approved ${res.shop?.name}. The onboarding email is queued and will be retried automatically; open Shops to resend the link if the shop needs it now.`);
+        setNotice(`Approved ${res.shop?.name}. The onboarding email is queued; delivery is not confirmed. Automatic retries require the outbox scheduler. Share the link securely if the shop needs it now.`);
       } else {
         setNotice(accepted
           ? `Approved ${res.shop?.name}. The mail provider accepted the onboarding email; delivery to the inbox is not confirmed.`

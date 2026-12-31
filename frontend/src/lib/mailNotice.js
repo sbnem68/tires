@@ -15,7 +15,14 @@ export const welcomeSentNotice = (sent = {}, fallbackTo = "") => {
   // provider accepted it would be false, and telling the operator it failed would invite a duplicate
   // resend of a link that is already on its way.
   if (sent?.status === "queued") {
-    return `The link for ${to} is queued and will be retried automatically. Share it securely if the shop needs it before the email arrives.`;
+    // Retries are the scheduler's job, and the scheduler is not armed until its secrets exist. Promising
+    // an automatic retry without saying what it depends on would be a promise about a clock nobody set.
+    return `The link for ${to} is queued; delivery is not confirmed. Automatic retries require the outbox scheduler to be running. Share it securely if the shop needs it now.`;
+  }
+  if (sent?.status && sent.status !== "sent") {
+    // A recorded attempt can fail while carrying a real transport name. Reading the transport first would
+    // describe that as provider acceptance, which is the one thing it certainly is not.
+    return `The email for ${to} was not accepted for delivery (${sent.status}). Check the outbox or share the link securely.`;
   }
   return acceptedByProvider(sent?.transport)
     ? `The mail provider accepted the link for ${to}. Ask the shop to confirm it arrived.`
@@ -27,7 +34,7 @@ export const declineSentNotice = (sent = {}, fallbackTo = "") => {
   // A declined application and a shop that knows it was declined are different states, and the
   // operator is the only person who can close that gap. So the sentence always says which one is true.
   if (sent?.status === "queued") {
-    return `The note explaining the decision is queued for ${to} and will be retried automatically. The application is declined; the shop has not been reached yet.`;
+    return `The note explaining the decision is queued for ${to}; delivery is not confirmed. Automatic retries require the outbox scheduler to be running. The application is declined; the shop has not been reached yet.`;
   }
   if (sent?.status === "failed") {
     return `The note explaining the decision did not send to ${to} and will not retry. The application is declined, but the shop has not been told.`;

@@ -513,6 +513,10 @@ def shop_welcome(session: Session, shop: Shop, now: Optional[datetime] = None,
     if result.get("message_id"):
         result["outbox_id"] = result["id"]
         result["id"] = result["message_id"]
+    # Queue admission is not acceptance. For this delivery-facing result `ok` follows the same rule the
+    # route reports afterwards, so a caller that only reads `ok` cannot believe a queued welcome left.
+    if result.get("status") == "queued":
+        result["ok"] = False
     return result
 
 
@@ -644,6 +648,9 @@ def shop_application_declined(session: Session, application, now: Optional[datet
     if result.get("message_id"):
         result["outbox_id"] = result["id"]
         result["id"] = result["message_id"]
+    # Same rule as the welcome: a queued note is owed a delivery, not accepted by a provider.
+    if result.get("status") == "queued":
+        result["ok"] = False
     return result
 
 

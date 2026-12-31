@@ -16,7 +16,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from db import get_session
-from models import City, EmailMessage, Install, InterestRegistration, Lead, Prospect, Shop, ShopOffer
+from models import City, EmailMessage, EmailOutbox, Install, InterestRegistration, Lead, Prospect, Shop, ShopOffer
 from sqlalchemy.orm import joinedload
 import adminauth
 import agent_ops
@@ -1195,22 +1195,29 @@ def _deliver_queued_email(session: Session, queued: dict) -> dict:
     if not outbox_id or not message_id:
         return queued
     try:
-        outcome = email_outbox.process_one(session, UUID(outbox_id))
+        email_outbox.process_one(session, UUID(outbox_id))
         session.commit()
-    except Exception:  # noqa: BLE001 - the committed row still owns the retry
-        log.exception("queued shop email could not be attempted now; the queue will retry it")
+    except Exception:  # noqa: BLE001 - the committed row remains available to a later worker
+        log.exception("queued shop email could not be attempted now; it remains queued")
         session.rollback()
-        return {**queued, "status": "queued", "error": None}
-    message = session.get(EmailMessage, UUID(message_id))
-    if message is None:
-        return {**queued, "status": "queued" if outcome is None else outcome.get("status", "queued")}
-    # A failed first attempt with a retry scheduled is still queued from the operator's point of view;
-    # reporting it as failed would hide the automatic retry and invite a duplicate manual resend.
-    retrying = outcome is not None and outcome.get("status") == "failed" and outcome.get("next_attempt_at")
-    status = "queued" if (outcome is None or retrying) else outcome.get("status", message.status)
+        return {**queued, "ok": False, "status": "queued",
+                "error": "delivery attempt could not be completed"}
+    # Read both rows fresh: another worker may have completed this one between the attempt and now, and
+    # a stale identity-map copy would report a status the database no longer holds.
+    message = session.get(EmailMessage, UUID(message_id), populate_existing=True)
+    row = session.get(EmailOutbox, UUID(outbox_id), populate_existing=True)
+    if row is None or message is None:
+        return {**queued, "ok": False, "status": "failed", "error": "queued message record is missing"}
+    # The outbox row, not a leftover `next_attempt_at`, decides whether a retry is still owed. A previous
+    # failed attempt is not terminal, and an exhausted row keeps its last scheduled time, so reading that
+    # field as proof of a retry would call a message queued that will never be tried again.
+    pending = row.completed_at is None and row.failed_at is None
+    status = "queued" if pending else message.status
     return {**queued, "id": str(message.id), "ok": status == "sent", "status": status,
             "transport": message.transport, "to": message.to_address,
-            "subject": message.subject, "error": message.error}
+            "subject": message.subject, "error": message.error,
+            "next_attempt_at": (row.next_attempt_at.isoformat()
+                                if pending and row.next_attempt_at else None)}
 
 
 @router.post("/shops/{shop_id}/welcome")
@@ -1235,7 +1242,8 @@ def send_welcome(shop_id: UUID, rotate: bool = Query(False), session: Session = 
                             detail=f"The link to {shop.name} did not send: {result.get('error')}.")
     return {"shop_id": str(shop.id), "shop_name": shop.name, "to": result["to"],
             "transport": result["transport"], "intake_url": _intake_url(shop.intake_token),
-            "message_id": result["id"], "status": result["status"], "deduped": result["deduped"]}
+            "message_id": result["id"], "ok": result["ok"], "status": result["status"],
+            "next_attempt_at": result.get("next_attempt_at"), "deduped": result["deduped"]}
 
 
 def _demand_by_city(session: Session, city_ids: set, now: datetime, days: int = 30) -> dict:
