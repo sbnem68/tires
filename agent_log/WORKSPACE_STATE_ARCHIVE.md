@@ -1,3 +1,5 @@
+- Updated: 2026-12-31 08:15 UTC (AG-0339 - two standing duties added to `AGENTS.md`: red-team the plan before building, and probe before building; documentation only, no code.)
+
 - Updated: 2026-12-31 07:55 UTC (AG-0338 - the referral tie resolves by cross-reference on the contact already stored, with five written rules and one normaliser shared with erasure; the shop-owner conversation leaves L0; no code or migration.)
 
 - Updated: 2026-12-31 07:30 UTC (AG-0337 - pass-on after an install added as the primary loyalty route, L0 counted in handovers, exact-match domain portfolio refused with size-by-city pages as the cheaper answer; no code or migration.)
