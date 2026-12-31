@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 import desk as desk_rules
@@ -34,6 +34,7 @@ import email_settings
 import intake
 import missed_demand
 import offers as offer_rules
+import public_api
 import quotes as quote_rules
 import receipt as receipt_rules
 import routing
@@ -41,6 +42,14 @@ import shop_apply
 from models import City, EmailMessage, EmailSettings, Install, Lead, LeadEvent, Shop, ShopApplication, ShopOffer
 
 AUTOMATION_RUNGS = ("manual", "drafted", "auto_ask", "auto_relay")
+SYSTEM_RUNGS = ("R0", "R1", "R2", "R3", "R4")
+SYSTEM_RUNG_NAMES = {
+    "R0": "Nothing live",
+    "R1": "A price exists",
+    "R2": "A request can be served",
+    "R3": "A request can be answered without a person",
+    "R4": "Conversion sustains itself",
+}
 RUNG_LABELS = {
     "manual": "Rung 0 — Manual desk handling",
     "drafted": "Rung 1 — Ready for agent-drafted outreach",
@@ -232,6 +241,331 @@ def _email_health(session: Session, moment: datetime) -> dict:
             "failed": counts.get("failed", 0),
             "skipped": counts.get("skipped", 0),
         },
+    }
+
+
+def _system_predicate(key: str, holds: Optional[bool], detail: str, source: str) -> dict:
+    """One machine-checkable condition behind a system rung.
+
+    `holds` is `True`, `False`, or `None` for "nothing records this". `None` is not a soft yes: a rung
+    that cannot be proved has not been earned, so an unknown blocks the rung exactly as a false does.
+    It only reports differently, because the work to close it is different - one is a build, the other
+    is a build that measures something nobody writes down yet.
+    """
+    return {"key": key, "holds": holds, "detail": detail, "source": source}
+
+
+def system_readiness(session: Session, now: Optional[datetime] = None) -> dict:
+    """The business-level readiness rung, earned from rows rather than judged.
+
+    The per-shop ladder (`shop_readiness`) answers "can this shop be automated". This answers "can this
+    business take a request", and it answers with the lowest rung whose predicates all hold - never an
+    average, because a business cannot half-accept a request and an average hides the zero that decides
+    the output.
+
+    Every predicate is a read over something that already exists, and each names its source so the
+    number can be checked rather than trusted. Where nothing records the fact, the predicate says so
+    instead of guessing, and the rung above stays unearned until it is proved.
+    """
+    moment = now or _now()
+    window_30d = moment - timedelta(days=30)
+
+    shops = list(session.scalars(select(Shop).where(Shop.is_demo.is_(False))).all())
+    cities = {city.id: city for city in session.scalars(select(City)).all()}
+
+    # Every real price the business currently stands behind, keyed by the shop that holds it.
+    fresh_by_shop: dict = {}
+    active_offers = session.execute(
+        select(ShopOffer)
+        .join(Shop, Shop.id == ShopOffer.shop_id)
+        .where(Shop.is_demo.is_(False), ShopOffer.status == "active")
+    ).scalars().all()
+    for offer in active_offers:
+        if offer_rules.is_fresh(offer, moment) and (
+            offer.valid_until is None or _aware(offer.valid_until) >= moment
+        ):
+            fresh_by_shop.setdefault(offer.shop_id, []).append(offer)
+
+    def gates(shop: Shop) -> dict:
+        # Deliberately narrower than the per-shop ladder's base gate: R1 asks whether a price exists at
+        # a shop that could serve it, and a shop's email address only becomes load-bearing at R3, where
+        # the request has to be answered without a person.
+        return {
+            "active": shop.status == "active",
+            "addressed": bool(shop.address and str(shop.address).strip()),
+            "has_capacity": bool(shop.install_capacity_per_day and shop.install_capacity_per_day > 0),
+            "has_fresh_offer": shop.id in fresh_by_shop,
+        }
+
+    priced_shops = [shop for shop in shops if all(gates(shop).values())]
+
+    # When no shop can price, the useful question is which single conversation is closest to changing
+    # that, so the shop missing the fewest gates is named with what it is missing.
+    closest_shop = None
+    if shops and not priced_shops:
+        def _closeness(shop: Shop):
+            held = gates(shop)
+            return (
+                -sum(1 for value in held.values() if value),
+                -len(fresh_by_shop.get(shop.id, [])),
+                shop.name or "",
+            )
+
+        nearest = sorted(shops, key=_closeness)[0]
+        held = gates(nearest)
+        closest_shop = {
+            "shop_id": str(nearest.id),
+            "shop_name": nearest.name,
+            "shop_status": nearest.status,
+            "gates": held,
+            "missing": [key for key, value in held.items() if not value],
+        }
+
+    live_cities = [city for city in cities.values() if city.launch_status == "live"]
+    indexable_cities = [city for city in live_cities if public_api.is_indexable(city)]
+
+    # Coverage, read the way `missed_demand` reads it: the requests ask for a size in a city, and the
+    # price either answers that pair or does not. The report exposes only the unmet side, so the
+    # answered side is counted here from the same two tables rather than inferred from its totals.
+    asked_rows = session.execute(
+        select(Lead.requested_city_id, Lead.tire_size_normalized, func.count(Lead.id))
+        .where(
+            Lead.created_at >= window_30d,
+            Lead.created_at < moment,
+            Lead.is_demo.is_(False),
+            Lead.lead_origin == "tires4today",
+            Lead.tire_size_normalized.isnot(None),
+        )
+        .group_by(Lead.requested_city_id, Lead.tire_size_normalized)
+    ).all()
+    sizes_by_city: dict = {}
+    for shop in priced_shops:
+        for offer in fresh_by_shop.get(shop.id, []):
+            sizes_by_city.setdefault(shop.city_id, set()).update(offer.tire_sizes or [])
+    asked_total = sum(count for _, _, count in asked_rows)
+    asked_covered = sum(
+        count for city_id, size, count in asked_rows if size in sizes_by_city.get(city_id, set())
+    )
+    covered_pct = round(100 * asked_covered / asked_total) if asked_total else None
+
+    lead_window = (
+        Lead.created_at >= window_30d,
+        Lead.created_at < moment,
+        Lead.is_demo.is_(False),
+    )
+    leads_30d = int(session.scalar(select(func.count(Lead.id)).where(*lead_window)) or 0)
+    sourced_leads = int(session.scalar(
+        select(func.count(Lead.id)).where(
+            *lead_window,
+            or_(
+                func.coalesce(Lead.attr_source, "") != "",
+                func.coalesce(Lead.utm_source, "") != "",
+            ),
+        )
+    ) or 0)
+
+    # Revenue truth: a demo install is excluded by design, and a waived founding fee is still a fee
+    # recorded, so both are counted and named rather than collapsed into one number.
+    fee_installs = int(session.scalar(
+        select(func.count(Install.id)).where(
+            Install.is_demo.is_(False), Install.referral_fee_cents > 0)
+    ) or 0)
+    non_demo_installs = int(session.scalar(
+        select(func.count(Install.id)).where(Install.is_demo.is_(False))
+    ) or 0)
+    founding_free = int(session.scalar(
+        select(func.count(Install.id)).where(
+            Install.is_demo.is_(False), Install.founding_free_install.is_(True))
+    ) or 0)
+    sourced_installs = int(session.scalar(
+        select(func.count(Install.id))
+        .join(Lead, Lead.id == Install.lead_id)
+        .where(
+            Install.is_demo.is_(False),
+            or_(
+                func.coalesce(Lead.attr_source, "") != "",
+                func.coalesce(Lead.utm_source, "") != "",
+            ),
+        )
+    ) or 0)
+
+    # The per-shop ladder is computed only where a price exists, because every other shop returns rung
+    # 0 by construction - which keeps this readout to the shops where the answer can differ.
+    ladder_rung2 = sum(
+        1 for shop in priced_shops if shop_readiness(session, shop, moment)["rung"] >= 2
+    )
+
+    health = _email_health(session, moment)
+
+    r1_predicates = [
+        _system_predicate(
+            "a_real_shop_holds_a_fresh_price",
+            bool(priced_shops),
+            (
+                f"{len(priced_shops)} of {len(shops)} real shops are active, addressed, have capacity "
+                "and hold a fresh active offer"
+            ),
+            "shop_readiness base gates, offers.is_fresh",
+        ),
+    ]
+    r2_predicates = [
+        _system_predicate(
+            "a_city_is_live_and_indexable",
+            bool(indexable_cities),
+            (
+                f"{len(indexable_cities)} of {len(live_cities)} live cities may be indexed"
+                if live_cities else "no city is live"
+            ),
+            "public_api.is_indexable (site indexing flag, seo_indexable, launch_status)",
+        ),
+        _system_predicate(
+            "an_asked_size_is_priced",
+            asked_covered > 0 if asked_total else False,
+            (
+                f"{asked_covered} of {asked_total} requests in 30 days asked for a size a live price "
+                "answers" if asked_total else "no request in 30 days to answer"
+            ),
+            "leads requested sizes against fresh non-demo offers",
+        ),
+    ]
+    r3_predicates = [
+        _system_predicate(
+            "mail_delivers",
+            bool(health["can_deliver"]),
+            health["reason"] or f"email transport {health['transport']} can deliver",
+            "email settings and the last send result",
+        ),
+        _system_predicate(
+            "the_clocks_run_often_enough_to_make_the_chase_real",
+            None,
+            (
+                "nothing records a scheduled run, so this cannot be proved; the run history measured "
+                "in AG-0351 fired about three times a day, well off the declared schedule"
+            ),
+            "no source - this is the gap",
+        ),
+    ]
+    r4_predicates = [
+        _system_predicate(
+            "three_shops_reach_ladder_rung_2",
+            ladder_rung2 >= 3,
+            f"{ladder_rung2} real shops are at per-shop rung 2 or above",
+            "agent_ops.shop_readiness",
+        ),
+        _system_predicate(
+            "sourced_requests_produce_installs",
+            sourced_installs > 0,
+            f"{sourced_installs} installs came from a request carrying a source",
+            "leads.attr_source / leads.utm_source joined to installs",
+        ),
+    ]
+
+    ladder = [
+        {"rung": "R1", "name": SYSTEM_RUNG_NAMES["R1"], "predicates": r1_predicates},
+        {"rung": "R2", "name": SYSTEM_RUNG_NAMES["R2"], "predicates": r2_predicates},
+        {"rung": "R3", "name": SYSTEM_RUNG_NAMES["R3"], "predicates": r3_predicates},
+        {"rung": "R4", "name": SYSTEM_RUNG_NAMES["R4"], "predicates": r4_predicates},
+    ]
+
+    # Every rung is reported with what blocks it, but the earned rung only advances while the rungs
+    # below it are earned: a business cannot serve a request before a price exists to serve it with.
+    earned = "R0"
+    next_rung = None
+    climbing = True
+    for step in ladder:
+        blocked = [p for p in step["predicates"] if p["holds"] is not True]
+        step["earned"] = not blocked
+        step["blocked_by"] = [p["key"] for p in blocked]
+        if climbing and not blocked:
+            earned = step["rung"]
+        else:
+            climbing = False
+            if next_rung is None:
+                next_rung = {
+                    "rung": step["rung"],
+                    "name": step["name"],
+                    "requires": [
+                        {"key": p["key"], "detail": p["detail"], "source": p["source"],
+                         "state": "unknown" if p["holds"] is None else "missing"}
+                        for p in blocked
+                    ],
+                }
+
+    watch = [
+        {
+            "number": "real_fresh_offers",
+            "label": "Real fresh offers",
+            "value": sum(len(fresh_by_shop.get(shop.id, [])) for shop in priced_shops),
+            "available": True,
+            "source": "agent_ops.shop_readiness, offers.is_fresh",
+            "note": (
+                f"{len(fresh_by_shop)} real shops hold a fresh price at all; "
+                f"{len(priced_shops)} of them pass every serving gate"
+            ),
+        },
+        {
+            "number": "asked_sizes_priced_pct",
+            "label": "Share of asked requests a live price answers",
+            "value": covered_pct,
+            "available": covered_pct is not None,
+            "source": "missed_demand's inputs: leads against fresh non-demo offers",
+            "note": (
+                f"{asked_covered} of {asked_total} requests in 30 days" if asked_total
+                else "no request in 30 days, so there is nothing to divide by"
+            ),
+        },
+        {
+            "number": "answer_rate_inside_desk_clock",
+            "label": "Answer rate inside the desk clock",
+            "value": None,
+            "available": False,
+            "source": "shop_clock.desk_minutes, not yet paired per ask",
+            "note": (
+                "not built in this readout: pairing each ask with its answer across desk minutes is "
+                "its own slice, and a remembered number is not a watch"
+            ),
+        },
+        {
+            "number": "requests_carrying_a_source",
+            "label": "Requests carrying a source",
+            "value": sourced_leads,
+            "available": True,
+            "source": "leads.attr_source, leads.utm_source",
+            "note": f"{sourced_leads} of {leads_30d} requests in 30 days name where they came from",
+        },
+        {
+            "number": "installs_with_a_fee",
+            "label": "Installs with a fee recorded",
+            "value": fee_installs,
+            "available": True,
+            "source": "installs.referral_fee_cents, demo excluded",
+            "note": (
+                f"{non_demo_installs} non-demo installs, {founding_free} of them founding-free, "
+                f"{fee_installs} with a fee above zero"
+            ),
+        },
+    ]
+
+    return {
+        "generated_at": moment.isoformat(),
+        "rung": earned,
+        "rung_name": SYSTEM_RUNG_NAMES[earned],
+        "rungs": ladder,
+        "next_rung": next_rung,
+        "closest_shop": closest_shop,
+        "watch": watch,
+        "counts": {
+            "real_shops": len(shops),
+            "priced_shops": len(priced_shops),
+            "fresh_offers": sum(len(rows) for rows in fresh_by_shop.values()),
+            "live_cities": len(live_cities),
+            "indexable_cities": len(indexable_cities),
+            "shops_at_ladder_rung_2": ladder_rung2,
+        },
+        "note": (
+            "The rung is the lowest one whose predicates all hold, not an average. An unknown "
+            "predicate is reported as unknown and blocks the rung it belongs to."
+        ),
     }
 
 
