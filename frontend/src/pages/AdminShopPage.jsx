@@ -114,6 +114,7 @@ export default function AdminShopPage() {
 
   const history = shop?.history;
   const counts = history?.counts || {};
+  const response = history?.response || {};
   const check = shop ? readiness(shop) : null;
   const auto = shop?.automation;
 
@@ -226,6 +227,45 @@ export default function AdminShopPage() {
             <Count value={counts.quotes_accepted || 0} label="Accepted" />
             <Count value={counts.bookings || 0} label="Booked" />
             <Count value={counts.installs || 0} label="Came in" />
+          </div>
+
+          <div className="mt-5">
+            <Section
+              testId="shop-history-response"
+              title="How this shop answers"
+              note="Desk time only: Monday to Friday 08:00-17:00, Saturday 09:00-13:45. Inside the mark means answered within 90 desk minutes on a weekday or 45 on a Saturday."
+            >
+              {response.has_data ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <Count value={response.asked || 0} label="Asked" />
+                    <Count value={response.answered || 0} label="Answered" />
+                    <Count value={response.not_answered || 0} label="Never answered" />
+                    <Count value={response.moved_on || 0} label="Moved on" />
+                  </div>
+                  <p className="mt-3 text-sm" data-testid="shop-history-response-typical">
+                    {response.typical_minutes === null || response.typical_minutes === undefined
+                      ? "No typical time yet."
+                      : `Typical answer: ${response.typical_label}.`}
+                    {response.within_target_share === null || response.within_target_share === undefined
+                      ? " No share inside the mark yet."
+                      : ` ${response.within_target_share}% of answers came inside the mark.`}
+                  </p>
+                  {response.note ? (
+                    <p
+                      className="mt-1 text-xs text-muted-foreground"
+                      data-testid="shop-history-response-note"
+                    >
+                      {response.note}
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground" data-testid="shop-history-response-empty">
+                  {response.note || "No data: this shop has never been asked about a request."}
+                </p>
+              )}
+            </Section>
           </div>
 
           <div className={`mt-5 grid gap-4 ${auto ? "lg:grid-cols-2" : ""}`}>

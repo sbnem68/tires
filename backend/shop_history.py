@@ -20,6 +20,12 @@ What it counts, and how each count is defined, so no number here can drift from 
   a shop's work, newest first. The trail follows the lead, so it never splits one request's story between
   two shops. Nothing is summarised away; the operator reads the same events the lead's panel holds.
 
+- **Response record**: how this shop behaves when it is asked. Asks, answers, the typical desk time
+  to a first answer, the share answered inside the chase mark, how many asks were left unanswered,
+  and how many times the desk recorded moving on. A shop that was never asked has no record rather
+  than a zero, because "0% answered" and "never asked" are different facts about a shop and only one
+  of them is worth acting on.
+
 Read-only. No contact detail beyond what the shop already knows; the driver's phone stays on the lead.
 """
 from __future__ import annotations
@@ -31,12 +37,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 import routing
+import shop_clock
 from models import Install, Lead, LeadEvent, Quote
 
 # The events that are about a shop's work. `lead_created` and the attribution chatter are deliberately
 # absent: a shop's page is a record of what happened between us and them, not a copy of the driver's file.
 SHOP_EVENTS = (
     "shop_assigned", "shop_alert_sent", "shop_alert_failed", "shop_asked_by_operator",
+    "shop_not_answered",
     "shop_availability_confirmed", "shop_alternative_offered", "shop_availability_gone",
     "quote_sent", "quote_accepted", "quote_expired", "quote_superseded",
     "booking_confirmed", "driver_released", "release_notified",
@@ -48,6 +56,7 @@ EVENT_LABELS = {
     "shop_alert_sent": "Ask sent",
     "shop_alert_failed": "Ask could not be sent",
     "shop_asked_by_operator": "Asked by hand",
+    "shop_not_answered": "Never answered",
     "shop_availability_confirmed": "Shop said yes",
     "shop_alternative_offered": "Offered a different set",
     "shop_availability_gone": "Shop said gone",
@@ -85,6 +94,84 @@ def _at(value: Optional[datetime]) -> Optional[str]:
 
 def _count(session: Session, statement) -> int:
     return int(session.scalar(statement) or 0)
+
+
+# An ask is a message to the shop or an operator recording that the phone was used. Both put the same
+# clock on the same request, which is what makes one shop's behaviour comparable to another's.
+ASK_EVENTS = ("shop_alert_sent", "shop_asked_by_operator")
+
+# Any answer ends the wait, whether it was a yes, a different set or a "gone": a shop that answers
+# promptly is well behaved even when the answer is no.
+ANSWER_EVENTS = ("shop_availability_confirmed", "shop_alternative_offered", "shop_availability_gone")
+
+NO_DATA_NOTE = "No data: this shop has never been asked about a request."
+NO_ANSWERS_NOTE = "No answers yet, so there is no typical time and no share inside the mark."
+
+
+def response_record(session: Session, shop, now: Optional[datetime] = None) -> dict:
+    """How this shop behaves when it is asked, counted from the ask and answer events themselves.
+
+    The counts come from the audit trail rather than from the leads, because a lead only remembers
+    the shop it is waiting on now: a reassignment clears the timestamp, so counting from leads would
+    quietly forgive every shop that ignored a request and then lost it.
+    """
+    mine = LeadEvent.payload["shop_id"].astext == str(shop.id)
+    ask_rows = session.execute(
+        select(LeadEvent.lead_id, LeadEvent.created_at)
+        .where(LeadEvent.event_type.in_(ASK_EVENTS), mine)
+        .order_by(LeadEvent.created_at.asc())
+    ).all()
+    asked = len(ask_rows)
+    moved_on = _count(session, select(func.count(LeadEvent.id)).where(
+        LeadEvent.event_type == "shop_not_answered", mine))
+
+    if not asked:
+        return {"has_data": False, "asked": 0, "answered": 0, "typical_minutes": None,
+                "typical_label": None, "within_target": None, "within_target_share": None,
+                "not_answered": 0, "moved_on": moved_on, "note": NO_DATA_NOTE}
+
+    lead_ids = {lead_id for lead_id, _ in ask_rows}
+    answer_rows = session.execute(
+        select(LeadEvent.lead_id, LeadEvent.created_at)
+        .where(LeadEvent.lead_id.in_(lead_ids), LeadEvent.event_type.in_(ANSWER_EVENTS))
+        .order_by(LeadEvent.created_at.asc())
+    ).all()
+    by_lead: dict = {}
+    for lead_id, at in answer_rows:
+        by_lead.setdefault(lead_id, []).append(at)
+
+    durations = []
+    within_target = 0
+    for lead_id, ask_at in ask_rows:
+        later = [at for at in by_lead.get(lead_id, []) if at > ask_at]
+        if not later:
+            continue
+        minutes = shop_clock.desk_minutes(ask_at, later[0])
+        durations.append(minutes)
+        if minutes <= shop_clock.chase_after_minutes(ask_at):
+            within_target += 1
+
+    answered = len(durations)
+    typical = None
+    if durations:
+        ordered = sorted(durations)
+        middle = len(ordered) // 2
+        # The median, because one shop that answered after a week should not decide what "typical"
+        # means for a shop that usually answers in twenty minutes.
+        typical = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) // 2
+    share = round(within_target * 100 / answered) if answered else None
+    return {
+        "has_data": True,
+        "asked": asked,
+        "answered": answered,
+        "typical_minutes": typical,
+        "typical_label": shop_clock.plain(typical) if typical is not None else None,
+        "within_target": within_target if answered else None,
+        "within_target_share": share,
+        "not_answered": asked - answered,
+        "moved_on": moved_on,
+        "note": None if answered else NO_ANSWERS_NOTE,
+    }
 
 
 def history(session: Session, shop, now: Optional[datetime] = None) -> dict:
@@ -161,6 +248,7 @@ def history(session: Session, shop, now: Optional[datetime] = None) -> dict:
 
     return {
         "checked_at": now.isoformat(),
+        "response": response_record(session, shop, now),
         "counts": {
             "asks_sent": asks_sent,
             "quotes_sent": quotes_sent,

@@ -704,7 +704,8 @@ async def assign_lead(lead_id: UUID, request: Request, session: Session = Depend
     lead = _lead_or_404(session, lead_id, for_update=True)
     body = await _body(request)
     try:
-        result = routing.assign(session, lead, body.get("shop_id"), body.get("offer_id"), actor=who.name)
+        result = routing.assign(session, lead, body.get("shop_id"), body.get("offer_id"),
+                                actor=who.name, reason=body.get("reason"))
     except routing.RoutingError as exc:
         _routing_error(exc)
     session.commit()

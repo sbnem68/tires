@@ -199,7 +199,14 @@ already true in the code.
    reply and never move the appointment, and the desk reads tomorrow's list with its skips named. A
    no-show is a lost $35, and the build used to record no-shows without preventing any.
 3. **The shop response clock and the 90-minute chase** (P0 item 5), extended to silence rather than only
-   to a "gone". With one or two shops in a city, a silent shop kills the request outright.
+   to a "gone". With one or two shops in a city, a silent shop kills the request outright. Built
+   2026-12-31 (AG-0348): `backend/shop_clock.py` counts desk minutes only - Monday to Friday 08:00 to
+   17:00, Saturday 09:00 to 13:45, Sunday closed, Eastern - so the chase mark is 90 minutes on a
+   weekday and 45 on a Saturday, and the move-on mark is 3 desk hours or the Saturday close, whichever
+   comes first. A shop that never answered is recorded as such before the request moves on and cannot
+   be asked again for that request without a written reason; the desk says plainly when no other shop
+   holds a live price; and each shop's own page counts how it answers, saying "no data" rather than 0%
+   for a shop nobody has asked.
 4. **The weekly size-gap prompt** built from the counted missed demand (P0 item 7), because it is both a
    retention tool and the recruiting sentence from section 3.
 5. **D-019's open-city notice**, which is a promise the copy already makes and that no code sends.

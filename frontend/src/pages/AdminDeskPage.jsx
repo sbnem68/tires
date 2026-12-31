@@ -819,7 +819,9 @@ export default function AdminDeskPage() {
                                 4h+ rescue
                               </span>
                             )}
-                            asked {clock(item.waiting_minutes)} ago
+                            {typeof item.desk_minutes === "number"
+                              ? `quiet ${clock(item.desk_minutes)} of desk time`
+                              : "not sent yet"}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
@@ -843,6 +845,14 @@ export default function AdminDeskPage() {
                             Record the answer
                           </Link>
                         </div>
+                        {item.next_shop_note && (
+                          <p
+                            className="mt-2 text-xs font-medium text-destructive"
+                            data-testid="desk-chase-no-alternative"
+                          >
+                            {item.next_shop_note}
+                          </p>
+                        )}
                         {item.alternatives?.length > 0 && (
                           <ul className="mt-2.5 space-y-1.5 border-t border-destructive/20 pt-2 text-xs" data-testid="desk-chase-alternatives">
                             {item.alternatives.map((choice) => (
@@ -878,7 +888,7 @@ export default function AdminDeskPage() {
                                         className="t4t-focus rounded-md bg-foreground px-2 py-0.5 text-[11px] font-medium text-background disabled:opacity-50"
                                         data-testid="desk-chase-reassign-ask"
                                       >
-                                        {rowBusy === `alt-ask-${item.lead_id}-${choice.shop_id}` ? "Sending…" : "Reassign & ask"}
+                                        {rowBusy === `alt-ask-${item.lead_id}-${choice.shop_id}` ? "Sending…" : "Ask the next shop"}
                                       </button>
                                     )}
                                     <button

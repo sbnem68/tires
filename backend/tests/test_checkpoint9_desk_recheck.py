@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import shop_clock  # noqa: E402
 import desk  # noqa: E402
 import quotes  # noqa: E402
 import routing  # noqa: E402
@@ -160,7 +161,7 @@ def test_a_recheck_sorts_above_the_call_list_and_the_headline_says_so(client, se
     stale = make_lead(session)
     routing.assign(session, stale)
     routing.mark_asked(session, stale, "phone")
-    stale.shop_alert_sent_at = datetime.now(timezone.utc) - timedelta(hours=3)
+    stale.shop_alert_sent_at = shop_clock.shift_back(datetime.now(timezone.utc), 180)
     session.flush()
 
     shop, lead, quote = quoted_lead(session)

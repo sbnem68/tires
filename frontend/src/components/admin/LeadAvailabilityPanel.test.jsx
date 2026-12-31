@@ -236,3 +236,21 @@ test("the desk must explicitly confirm withdrawal of an earlier yes", async () =
     outcome: "unavailable", previous_outcome: "confirmed", retract_confirmed: true,
   });
 });
+
+test("a written reason travels with the ask, for the shop that never answered", async () => {
+  adminAssignLead.mockResolvedValue({ shop_name: "Bytown Commercial Tires" });
+  await render();
+  const field = container.querySelector('[data-testid="admin-ask-reason"]');
+  expect(field).not.toBeNull();
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(field, "The owner asked for a second try by name.");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click('[data-testid="admin-availability-ask-this"]');
+  expect(adminAssignLead).toHaveBeenCalledWith("secret", "lead-1", {
+    shop_id: "shop-1",
+    offer_id: "offer-1",
+    reason: "The owner asked for a second try by name.",
+  });
+});
