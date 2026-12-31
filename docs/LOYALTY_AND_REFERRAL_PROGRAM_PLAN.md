@@ -1,9 +1,13 @@
 # The loyalty and referral programme: what it attaches to, how it is built, and what it earns
 
-**Revision 2, 2026-12-31.** Revision 1 was audited by three independent reviews — an integration audit
-against the code, a demand and conversion critique, and an agent-operability review. This revision
-carries their corrections. Where revision 1 was wrong it says so and cites the line that proves it,
-because a plan that quietly changes is a plan the next agent cannot trust.
+**Revision 3, 2026-12-31.** Revision 1 was audited by three independent reviews — an integration audit
+against the code, a demand and conversion critique, and an agent-operability review. Revision 2 carried
+their corrections. **Revision 3 adds Sam's own shape for the loop and fixes the test that was supposed to
+validate it:** anyone who transacts can pass the shop on to someone else, not only a customer a shop
+handed a card to (section 3.10), and L0 is counted in handovers rather than in weeks, because two weeks
+was calendar thinking rather than measurement (section 4). Where an earlier revision was wrong, this
+document says so and cites the line that proves it, because a plan that quietly changes is a plan the
+next agent cannot trust.
 
 **Asked for by Sam, 2026-12-31:** a loyalty programme where any referral code generates offers specific
 to the shop that referral came from, so a shop can be onboarded on the benefit of reaching its current
@@ -273,6 +277,51 @@ easy and measurable*, not *we mail your list*. That sentence must be in the shop
 shop that believes otherwise has been misled at the moment of signing — which
 `SHOP_VALUE_MAP.md` section 5 forbids.
 
+### 3.10 The route that needs no shop cooperation, and why it may be the primary loop
+
+Sam's shape, 2026-12-31: a person looking for tires searches, lands anywhere — a marketplace, a city
+page, this tool — and once they have used it there is a **pass-it-on** feature that lets them, later, hand
+the shop they did business with to someone else. The friend is pointed back to that shop, or at least to
+the last one. The tie between the two people is the contact detail already on the record.
+
+This is a better loop than the counter card for a reason that has nothing to do with marketing: **it
+depends only on software we control.** The counter card depends on paid staff remembering to hand it over,
+which was the single sharpest objection to the whole programme. So this is not an alternative to the card
+— it is the primary route, with the card as the offline complement for a customer who never comes through
+the online journey.
+
+**What it attaches to, exactly.** The pass-on is offered at the one moment a person is most pleased and
+most identifiable: immediately after an install is recorded, or on the confirmation of a request. At that
+point the lead already carries a contact and a consent flag (`models.py:407`, `:458`), which is the tie
+Sam described — no new identifier, no cookie, nothing invented. The shop is the `Install.shop_id`. This
+maps onto an operation the operability review already specified, an attestation that a named contact is a
+prior customer of a named shop, and it needs no new concept beyond a column recording where the
+attestation came from.
+
+**Two honest limits, both of which shape the copy rather than the code:**
+
+- **A request is not a purchase.** If the person only asked for a price and never had an install, no shop
+  did business with them. Pointing a friend at "the last shop they asked" is a weaker promise and must be
+  labelled as one — "the shop you asked" is true; "the shop you bought from" would be invented, which
+  `AGENTS.md` forbids outright. The safe default is to offer the pass-on only after a recorded install,
+  and to treat the asked-but-not-bought case as a separate, clearly worded variant if it is ever built.
+- **The tie can be abused.** If the friend's contact equals the member's contact, that is one person
+  referring themselves for a discount, so it is refused. The rule is cheap: compare the normalised contact
+  the erase path already normalises (`privacy.py:35-55`) and refuse a match.
+
+**Wording, because the feature name decides whether anyone uses it.** "Generate loyalty" is builder
+language: it describes the mechanism, not the benefit, and no customer has ever wanted to generate
+anything. The wording that converts names the friend's gain and the friend's action: **"Send a friend $14
+off"**, with the actual figure computed from the fee on that install, or **"Pass on your price"** where the
+figure cannot be shown honestly yet. Never "refer", never "earn rewards", and never a number the record
+cannot support.
+
+**Why this is worth the project contribution.** It converts the programme's biggest adoption risk — a shop
+must care enough to hand a card — into a software feature. It also widens the population from customers a
+shop remembered to card to every customer who transacted at all, which is the whole addressable base. The
+cost is one operation, one column and one screen, and it reuses the same code, wallet and discount path as
+the counter route, so it is an increment rather than a second programme.
+
 ---
 
 ## 4. Why this is a demand engine, and the test before the build
@@ -294,8 +343,17 @@ more for the same cost, because it does not depend on anyone remembering anythin
 a static page per shop, and four counts — taps per handover, shares made at the counter, shares made
 later, and requests produced. The split between counter and later is the whole finding. If the deferred
 share is near zero, the programme's shape is confirmed as counter-first and L3's wallet is a fallback
-rather than the product. That costs a fortnight and one shop relationship, and it can stop a seven-slice
-build built on a guess.
+rather than the product.
+
+**It is counted in handovers, not in weeks, and that correction is Sam's.** Two weeks was calendar
+thinking: what L0 needs is a sample size, and the unit that matters is cards handed over. A busy counter
+reaches a hundred in days. Two additions make it sharper still: one conversation with the shop owner
+establishes whether staff will hand a card at all and how many people come through in a week, which sets
+the real duration before anything is printed; and the share is measured **at the moment of sale**, by
+asking the question while the customer is still standing there, so the decisive number arrives in one
+transaction rather than at the end of a fortnight. The deferred count then becomes passive — it only
+matters if the counter figure is weak. L0 also records post-install share intent, because section 3.10's
+route depends on a different moment, and one test should be able to say which of the two loops is primary.
 
 **The pitch, corrected to lead with the benefit that survives D2:** the counter card and the pay-on-install
 fee — "your customer taps a card, your live price is in their phone, and if they send it to a friend who
@@ -309,20 +367,22 @@ voice, we make the card." Revision 1 led with the customer list, which is the on
 
 | ID | Slice | Done when | Note |
 |---|---|---|---|
-| **L0** | **Counter test, no tables.** Printed card, static page, four counts | The four counts exist for one shop over two weeks, and the counter-versus-later split is written down | Stops a build resting on an untested assumption. Cheapest slice in the plan |
+| **L0** | **Counter test, no tables.** Printed card, static page, and the counts in section 4 | **100 cards handed over** at one shop, with shares measured at the moment of sale and post-install share intent recorded; the counter-versus-later split written down and the two loops ranked | Counted in handovers, not weeks. One owner conversation sets the real duration before anything is printed |
 | **L1** | Schema: four tables, migration `0033` (`down_revision="0032"`), RLS enabled inline in the same migration as `0032` does at `:59` | Migration applies, downgrades and re-applies; `test_rls_guard.py:36-47` passes; every table carries `is_demo`; the unique constraints of 3.1 exist and are tested by attempting the duplicate | No money, no email |
 | **L2** | Enrolment: `POST /{token}/loyalty/cards` behind `_shop` and the write throttle, plus the shop-facing screen | A shop prints a card from its own page; the printed QR opens the enrolment page; the enrolment page refuses a name with no contact | **Under-scoped in revision 1:** this is a JSON route plus a React screen governed by `frontend/UI_SYSTEM.md`, not a button that already exists |
 | **L3** | Client wallet and enrolment page, server-rendered at `/loyalty/...` | A wallet shows live sellable prices; with the price aged past seven days it shows the honest reconfirmation state; it renders state only, never another driver's identity; it is readable one-tap on a phone | **Route placement matters:** register a prefix-less router before `mount_site` (`server.py:159-164`), or the catch-all at `:317-318` renders the React shell instead and the page silently 404s its own API |
 | **L4** | Tap resolves a code to a referral and no lead | A tap inside its window on a sellable price creates one referral and zero `leads` rows; a second submit of the same page creates nothing new; a tap outside the window, or on a lapsed price, is refused with a sentence; a double-submit is a no-op via a one-time `tap_nonce` | The `checkin.record_checkin` pattern (`checkin.py:248-255`) is the model; `leads`' idempotency key cannot be used because a cold server-rendered form cannot invent one stably |
+| **L4b** | **Pass-on after an install** (section 3.10): the attestation that a contact is a prior customer of a shop, the column recording where it came from, and the screen offering it | After a recorded install the driver is offered exactly one named action; the attestation creates a member tied to that shop with no invented purchase history; a contact identical to the member's own is refused; no lead is created by the attestation itself | The only route that needs no shop cooperation, so it is worth building before any slice that depends on staff behaviour. It reuses L1–L4; it is an increment, not a second programme |
 | **L5** | The money hook: `leads.py` decoupling, then the credit in `visits.record` after the install is added | A loyalty-attributed lead is pinned and billed; the discount never exceeds 40% of the recorded fee; a zero-fee or founding-free install produces `reward_suppressed` and no discount; a retried visit cannot double-credit | The hook goes inside `visits.record`'s `came` branch, which is what inherits the `with_for_update` lock (`admin_api.py:902`) and the single commit; a hook in the route or after the commit loses both |
 | **L6** | Governance: desk view of members, referrals and discounts given; `privacy._find` extended to loyalty members | Erasing a member with no lead succeeds, contact fields clear, the ledger count is unchanged; the desk can answer what the programme cost against what it collected | `privacy._find` (`:69-78`) currently sees only leads, interest, subscriptions and raises at `:114-115` — a counter-only member is invisible, so the Privacy page would be false |
 | **L7** | The demand kit: printed card artwork via `links.qr_svg`, the shop one-pager, the member share message | Files exist in `docs/marketing/`, a shop can run the programme from the page alone, arrivals are attributable | Reuses `links.qr_svg` (`links.py:33-37`, `segno` already a dependency) rather than adding a QR service that would leak the token |
 
 **Order rationale.** L0 removes the assumption risk before any irreversible cost. L1–L3 give a shop
 something real to hand out with no money at risk. L4 is attribution without money, harmless on its own.
-L5 is the money, last, behind a conservative rule that suppresses rather than guesses. L6 makes it
-governable before it is promoted. L7 is the kit, and it comes last because a card pointing at an
-unfinished page is worse than no card.
+L4b sits beside it because it is the same referral with a different minting path, and because it is the one
+route that needs no shop to change how its staff behave. L5 is the money, last, behind a conservative rule
+that suppresses rather than guesses. L6 makes it governable before it is promoted. L7 is the kit, and it
+comes last because a card pointing at an unfinished page is worse than no card.
 
 ---
 
@@ -382,10 +442,14 @@ the register carries no result, only decisions.
 | **A size the shop does not cover** | The promise breaks on the most common case | the resolver checks `sellable_gates` before promising, and says so honestly |
 | **A copied counter page mints members** | The shop token is the whole credential | bounded (an install and a shop confirmation must still happen); reuse the existing write throttle; enrolment writes a ledger event so a burst is visible |
 | **A forwarded member card** | Anyone holding the token sees that member's view | the view holds only that member's own state, no other driver's identity, and no payment ability |
+| **A driver passes on a shop they never bought from** | The friend is told "the shop you bought from" when nothing was bought, which is an invented fact | the pass-on is offered only after a recorded install; the asked-but-not-bought case is a separately worded variant, and the copy says "asked", never "bought" |
+| **Self-referral through the pass-on route** | One person takes the discount on their own purchase | refuse when the friend's normalised contact equals the member's, using the same normalisation the erase path already applies |
 | **Personal data outside the erase** | The Privacy page goes false | L6 is a gate, and the no-name rule removes the un-findable case |
 
 ## 10. Next action
 
 **Run L0.** It needs no code, no table and no decision, and it is the only slice that can tell us whether
-the rest is worth building. L1 follows immediately after, because it carries no money and cannot be
-wrong in a way that costs a shop.
+the rest is worth building — and now also which of the two loops is primary: the counter card, which needs
+a shop's staff to act, or the pass-on after an install, which needs only software (section 3.10). One test
+answers both, because it observes both moments. L1 follows immediately after, because it carries no money
+and cannot be wrong in a way that costs a shop.
