@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0353 | Perplexity Computer (`/root`), owner's thread | A read-only system readiness readout: the business rung earned from predicates, plus the watch list. `backend/agent_ops.py`, `backend/admin_api.py`, one test module, the model doc | `feat/ag0353-system-readiness-readout` | 2026-12-31 23:35 | open |
 
 ## Entries
 
