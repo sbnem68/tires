@@ -7,7 +7,7 @@
 > [`agent_log/WORKSPACE_STATE_ARCHIVE.md`](./agent_log/WORKSPACE_STATE_ARCHIVE.md), so this file holds
 > one current line instead of a stack that has to be read from the top down.
 
-- Updated: 2026-12-31 09:05 UTC (AG-0340 - L1 is built: four loyalty tables, migration `0033` from `0032` with RLS enabled inline, member token stored hashed, fifteen schema tests; no money, no email, nothing deployed. `main` is `bec9746`.)
+- Updated: 2026-12-31 09:20 UTC (AG-0341 - fixed one of L1's tests that proved a column length rather than the CHECK; no schema change, 1010 passed. `main` is `bec9746`.)
 
 ## Current baseline
 - Current state (2026-12-30, AG-0305): `main` is `ae5f197`, the AG-0304 record of PR #154, which follows `5fa690e` (AG-0301, the squash of #153) and `c5ea0b0` (AG-0297, the squash of #151). It carries the launch-audit answers - a future visit needs a second confirmation, and the four-tire offer card reads as English - and the relay work: the seven AG-0301 findings fixed by the journey-recovery patch, the plan that ordered them, and the retired host out of both scheduler workflows and the roadmap. Nothing is deployed and no migration has run, so every fix here is code and not evidence.

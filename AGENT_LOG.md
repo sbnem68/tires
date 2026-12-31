@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-31 09:05 by AG-0340 (**L1 landed: four loyalty tables, migration `0033` from `0032`, RLS enabled inline, member token stored as a SHA-256 rather than in clear, and fifteen tests that attempt each duplicate. No money, no email, nothing deployed; CI is the only authority for the database tests.** Plan section 3.1 now records the hashed-token departure and its reason.)
+- Updated (UTC): 2026-12-31 09:20 by AG-0341 (**CI caught one of L1's fifteen tests proving a column length instead of the CHECK: `"carrier-pigeon"` in a `varchar(10)` column truncation-errored before the constraint could refuse it. Test fixed to `"pigeon"`; 1010 passed, no schema change. The lesson recorded is that a test result must not be asserted before it runs.**)
 
 ## Active Claims
 
@@ -570,4 +570,18 @@ duties above the task as stated.
 - Decisions / approvals: **`loyalty_members.token_hash` rather than a `token` column**, which is the one place this build departs from the plan's table and is now recorded in section 3.1 with its reason. A member token can mint referral codes, and those codes spend our fee, so the table must not hold the credential that mints them in clear — the same reasoning `access_links` already applies to sign-in links. **`loyalty_referrals.match_basis` names the field, `email` or `phone`, and never the value:** the value already lives on the lead the row points at, so copying it would give erasure a second place to reach for no audit benefit, and L6 is a gate precisely because joined data widens what an erase must find. **No expiry column on `loyalty_codes`, only `window_start`:** a second expiry would be a rival source of truth for price freshness, which is the defect revision 1 had and section 3.4 exists to prevent. **The two constraints that need a parent row — unique `lead_id`, unique `(install_id, event_type)` — are asserted in the catalogue with their partial predicate rather than by inserting**, because reaching them behaviourally requires building a real `Lead` and a real `Install`, which would make the file a test of the lead and install machinery; their behaviour is exercised where those rows are minted, in L4 and L5, and the test docstring says so rather than leaving the gap to be discovered. **Every CHECK is closed and extended by migration**, following the house rule in `models.py`'s docstring, so a new event type is a decision rather than a string.
 - Blockers / risks: **`loyalty_events` cascades from `loyalty_members`, unlike most foreign keys here.** Erasure clears contact fields and writes one event, it does not delete the member, so the cascade only fires if a member row is genuinely removed — and then the events cannot own a member that no longer exists. If L6 ever chooses to delete rather than clear, the anonymised-ledger promise in decision D5 breaks, and this is the line where it breaks.
 - Next action: L0 is still the slice the plan says to run first, and it needs no code. L2 (enrolment route and shop screen) is the next build slice and depends on this one.
+- Snapshot updated: yes
+
+### AG-0341 — 2026-12-31 09:20 UTC — CI caught a test that proved the column length instead of the CHECK, and it is fixed
+
+- Agent / session: Perplexity Computer, owner thread.
+- Branch / base / HEAD: `feat/loyalty-schema-0033`, extending the L1 commit.
+- Checkpoint / authorisation: Sam, 2026-12-31, same authorisation as AG-0340. Test correction only; no migration or model change.
+- Scope claimed: `backend/tests/test_loyalty_schema.py`, the log and its snapshot history.
+- Files changed: the test module, this log and `agent_log/STATUS_SNAPSHOT_HISTORY.md`.
+- Commands run: CI on PR #190; `gh run view --job ... --log-failed`; `scripts/agent_log_check.py`.
+- Tests: backend suite on the first push reported **1 failed, 1010 passed, 14 deselected** — `test_an_unknown_source_is_refused` raised `StringDataRightTruncation` because the test passed `"carrier-pigeon"`, fourteen characters, to a `varchar(10)` column. Postgres refused it for length before the CHECK constraint could refuse it for vocabulary, so the test was proving the column width while claiming to prove the closed set. Fixed by using `"pigeon"`, which fits, and the docstring now says why the word is short.
+- Decisions / approvals: fix the test, not the column. A `source` of `varchar(10)` already admits every legitimate value in the closed set, and widening it to make a bad test pass would weaken the schema to accommodate a word that is meant to be refused. **Recorded rather than quietly amended**, because the first push's failure is evidence about how this spike was checked: fifteen tests written at once, one of them wrong in a way only a real database could show. That is the argument for CI being the authority and for not asserting a test result before it runs.
+- Blockers / risks: none. The other fourteen passed on the first run, so the schema itself needed no change.
+- Next action: L0 is still the slice the plan says to run first; L2 is the next build slice.
 - Snapshot updated: yes

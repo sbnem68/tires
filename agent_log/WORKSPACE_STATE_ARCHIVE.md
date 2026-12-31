@@ -1,3 +1,5 @@
+- Updated: 2026-12-31 09:05 UTC (AG-0340 - L1 is built: four loyalty tables, migration `0033` from `0032` with RLS enabled inline, member token stored hashed, fifteen schema tests; no money, no email, nothing deployed. `main` is `bec9746`.)
+
 - Updated: 2026-12-31 08:15 UTC (AG-0339 - two standing duties added to `AGENTS.md`: red-team the plan before building, and probe before building; documentation only, no code.)
 
 - Updated: 2026-12-31 07:55 UTC (AG-0338 - the referral tie resolves by cross-reference on the contact already stored, with five written rules and one normaliser shared with erasure; the shop-owner conversation leaves L0; no code or migration.)

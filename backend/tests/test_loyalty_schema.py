@@ -184,8 +184,9 @@ def test_referrals_without_a_nonce_do_not_collide(session, shop_id):
 
 
 def test_an_unknown_source_is_refused(session, shop_id):
+    """A word short enough to fit the column, so the CHECK is what refuses it and not the length."""
     code = _code(session, _member(session, shop_id))
-    session.add(LoyaltyReferral(code_id=code.id, source="carrier-pigeon", is_demo=False))
+    session.add(LoyaltyReferral(code_id=code.id, source="pigeon", is_demo=False))
     with pytest.raises(IntegrityError):
         session.flush()
 
