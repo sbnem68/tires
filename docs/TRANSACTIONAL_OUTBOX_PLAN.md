@@ -184,6 +184,12 @@ That gap is now closed by a clock, and the credential question it raised is sett
   `OUTBOX_SCHEDULER_TOKEN`, its own `scheduler` account, so the outbox credential can be revoked without
   stopping receipts, nudges or check-ins. The role-level allowlist is shared, so the separation is for
   revocation and audit, not a fourth permission tier.
+  **Amended 2026-12-31 (AG-0350):** the workflow now falls back to the shared `SCHEDULER_TOKEN` when
+  `OUTBOX_SCHEDULER_TOKEN` is unset, because the drain had failed every run for a day while a credential the
+  API already accepts on both outbox paths sat unused, and a queued message behind an unarmed clock is the
+  failure this plan exists to prevent. The dedicated secret still takes precedence, so the separation above
+  returns the moment it is stored; until then, revoking the shared token also stops the drain, which is the
+  one property traded and the reason the fallback is recorded as a stopgap rather than a design.
 - **Every five minutes.** The first retry is one minute out, so a five-minute clock keeps a transient
   provider failure short without out-polling GitHub's scheduler. The endpoint is idempotent and the row
   lock already makes a double send impossible, so an overlapping run is harmless.

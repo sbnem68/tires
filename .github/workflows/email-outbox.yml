@@ -17,6 +17,13 @@
 # Store its printed token as OUTBOX_SCHEDULER_TOKEN and the app's origin as ADMIN_BASE_URL. Until both
 # exist the run stops at the first step with a sentence rather than a stack trace.
 #
+# The shared scheduler token is the fallback, and it is a stopgap (AG-0350). The drain sat unarmed for a
+# day of failed runs while the repository held a working `scheduler` credential that the API already
+# accepts on both outbox paths, so a queued message had no clock behind it for want of a second account.
+# `OUTBOX_SCHEDULER_TOKEN` still wins whenever it is set: the separation above is unchanged in intent and
+# returns the moment that secret exists, with no further edit here. What the fallback costs is one
+# property - revoking the shared token now also stops the drain - so it is a debt to retire, not a design.
+#
 # What a red run means: a message exhausted its retries and was given up on. It is already reported as an
 # `email_not_delivered` event against its booking, so a red run is the second signal, not the only one.
 name: Email outbox drain
@@ -48,18 +55,20 @@ jobs:
     timeout-minutes: 10
     env:
       BASE_URL: ${{ secrets.ADMIN_BASE_URL }}
-      TOKEN: ${{ secrets.OUTBOX_SCHEDULER_TOKEN }}
+      # The dedicated credential wins; the shared scheduler token arms the drain until it exists.
+      TOKEN: ${{ secrets.OUTBOX_SCHEDULER_TOKEN || secrets.SCHEDULER_TOKEN }}
     steps:
       - name: Check the run is armed
         run: |-
           set -eu
           missing=""
           [ -n "${BASE_URL}" ] || missing="${missing} ADMIN_BASE_URL"
-          [ -n "${TOKEN}" ] || missing="${missing} OUTBOX_SCHEDULER_TOKEN"
+          [ -n "${TOKEN}" ] || missing="${missing} OUTBOX_SCHEDULER_TOKEN or SCHEDULER_TOKEN"
           if [ -n "${missing}" ]; then
             echo "::error::The email outbox drain is not armed: missing repository secret(s):${missing}"
             echo "Create the account with 'python -m adminauth --name \"Email outbox drain\" --role scheduler'" \
-                 "from backend/ and store the printed token as OUTBOX_SCHEDULER_TOKEN; store the app's URL as ADMIN_BASE_URL." >&2
+                 "from backend/ and store the printed token as OUTBOX_SCHEDULER_TOKEN, or store an existing" \
+                 "scheduler account's token as SCHEDULER_TOKEN; store the app's URL as ADMIN_BASE_URL." >&2
             exit 1
           fi
           echo "BASE_URL=${BASE_URL%/}" >> "$GITHUB_ENV"
