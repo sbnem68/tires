@@ -1,3 +1,7 @@
+- Updated: 2026-12-31 08:19 UTC (AG-0342 - the hosted database and the live site were measured read-only: schema `0033`, no real shop active, every live price and install on a demo shop; this workspace's local database is rebuilt by `scripts/local_preview_db.sh`; backend 1011 passed with the 14 by-design failures and frontend 569 passed here. `main` is `053c75c`; the slice is uncommitted and leaves the workspace as a patch.)
+
+- Updated: 2026-12-31 09:20 UTC (AG-0341 - fixed one of L1's tests that proved a column length rather than the CHECK; no schema change, 1010 passed. `main` is `bec9746`.)
+
 - Updated: 2026-12-31 09:05 UTC (AG-0340 - L1 is built: four loyalty tables, migration `0033` from `0032` with RLS enabled inline, member token stored hashed, fifteen schema tests; no money, no email, nothing deployed. `main` is `bec9746`.)
 
 - Updated: 2026-12-31 08:15 UTC (AG-0339 - two standing duties added to `AGENTS.md`: red-team the plan before building, and probe before building; documentation only, no code.)

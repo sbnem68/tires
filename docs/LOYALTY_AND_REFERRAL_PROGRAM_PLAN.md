@@ -49,17 +49,17 @@ review; the citations are the corrected ones.
 | A shop's live price with a freshness clock | `FRESHNESS_WINDOW_DAYS = 7`, `week_start`, `week_end`, `freshness_cutoff`, `is_fresh`, `freshness_payload` | `backend/offers.py:292`, `:295`, `:303`, `:308`, `:317`, `:345` |
 | The real public gate on an offer | `sellable_gates(now, fresh_since)` — status, validity, price, capacity and the same freshness rule | `backend/offers.py:432-449` |
 | A shop pinned to an arriving driver | `source=shop_link` + `shop=<slug>` sets `shop_link_shop_id` **and** forces `lead_origin="shop_organic"` in the same branch | `backend/leads.py:304-317` |
-| Money only on a completed visit | `Install` written by `visits.record`, fee from the shop's own term | `backend/visits.py:185-188`, `backend/models.py:868` |
+| Money only on a completed visit | `Install` written by `visits.record`, fee from the shop's own term | `backend/visits.py:185-188`, `backend/models.py:882` |
 | The zero-fee rule | two conditions, not one: `lead_origin == "shop_organic"` **and** the install is at the linked shop | `backend/visits.py:185-187` |
 | Founding-partner waiver | fee forced to zero for the first free installs | `backend/visits.py:194-196` |
-| The counter reference | `Lead.arrival_reference`, minted in `quotes.release_visit` | `backend/models.py:516`, `backend/quotes.py:607-609` |
+| The counter reference | `Lead.arrival_reference`, minted in `quotes.release_visit` | `backend/models.py:530`, `backend/quotes.py:607-609` |
 | Tap access with no password | shop link permanent by design; admin links spent on first open, 20 minutes | `backend/access.py:20-24`, `:44`, `:299-304` |
 | A shop's counter surface | token-resolved JSON routes behind `_shop(token)` and a write throttle | `backend/shop_api.py:20-24`, `:31-39` |
 | A server-rendered one-tap phone page | `HTMLResponse`, `include_in_schema=False`, noindex, POST to the same path | `backend/public_api.py:584-638` |
 | A printable QR, server-side | `links.qr_svg(url)` via `segno`, already a dependency | `backend/links.py:33-37` |
-| Per-record append-only trail | `LeadEvent` | `backend/models.py:538` |
+| Per-record append-only trail | `LeadEvent` | `backend/models.py:552` |
 | Erase that keeps money records | owner-only, keeps `Install`, nulls contact | `backend/privacy.py:156-157`, `:176` |
-| Fee arithmetic per shop | `referral_fee_set_cents` / `pair_cents`, model defaults $35 / $20 | `backend/models.py:214-215` |
+| Fee arithmetic per shop | `referral_fee_set_cents` / `pair_cents`, model defaults $35 / $20 | `backend/models.py:228-229` |
 
 ### 2.1 Four claims from revision 1 that were wrong, and what is true
 
@@ -79,7 +79,31 @@ These are recorded because a build plan built on them would have produced a wron
    validity, no capacity, no demo flag (`offers.py:317-319`). The correct gate for anything shown to a
    customer is `sellable_gates` (`:432-449`), which embeds the same freshness rule at `:448`.
 4. **Two citations were off.** The fee columns are `models.py:214-215`, not `:227-228`, and
-   `arrival_reference` is minted in `quotes.release_visit:607-609`, not in `models.py`.
+   `arrival_reference` is minted in `quotes.release_visit:607-609`, not in `models.py`. (`:214-215` was
+   right when revision 2 was written; L1 has since moved those columns to `:228-229`, as 2.2 explains.)
+
+### 2.2 Line references re-based after L1 (AG-0342, 2026-12-31)
+
+L1 added fourteen lines of closed sets to `backend/models.py` at line 46, above everything this document
+cites in that file, so every `models.py` reference written before L1 pointed fourteen lines high: `:407`
+opened on a blank line, not on the constraint it was cited for. Each was checked one by one against the
+file at `053c75c` and moved, here and wherever it recurs below:
+
+| What is cited | Before L1 | Now |
+|---|---|---|
+| Fee defaults, `referral_fee_set_cents` and `referral_fee_pair_cents` | `:214-215` | `:228-229` |
+| A lead must be reachable, `ck_leads_reachable` | `:407` | `:421` |
+| `idempotency_key`, unique | `:418` | `:432` |
+| `requested_city_id` | `:425` | `:439` |
+| `need_type` | `:433` | `:447` |
+| `consent_given` | `:458` | `:472` |
+| `arrival_reference` | `:516` | `:530` |
+| `class LeadEvent` | `:538` | `:552` |
+| `class Install` | `:868` | `:882` |
+
+References to every other file are as revision 4 left them: L1 changed `models.py`, one migration and one
+test module, and nothing else. A line number is a pointer that goes stale with the next insertion above it,
+so when a number and the name beside it disagree, search for the name.
 
 ---
 
@@ -189,8 +213,8 @@ static card / wallet ─▶ loyalty_codes.code ─▶ tap ─▶ loyalty_referra
 ```
 
 **A tap does not create a lead, and must not try.** `Lead` requires a reachable contact
-(`models.py:407`), `consent_given` (`:458`), a city (`:425`), a need type (`:433`) and a unique
-idempotency key (`:418`). A person who tapped a card has given none of those, so the only way to satisfy
+(`models.py:421`), `consent_given` (`:472`), a city (`:439`), a need type (`:447`) and a unique
+idempotency key (`:432`). A person who tapped a card has given none of those, so the only way to satisfy
 "a tap produces a lead" is to fabricate a consent record — in the consent field. The tap creates a
 referral row and nothing else; the lead appears when the friend actually asks.
 
@@ -259,7 +283,7 @@ request will eventually hit it. An append with a unique key has no such race. No
 this into a cached balance column on the member row.
 
 - **`loyalty_events` holds member and reward facts only.** Requested, quoted, booked, arrived and
-  installed are already `LeadEvent` facts (`models.py:538`); they are projected through
+  installed are already `LeadEvent` facts (`models.py:552`); they are projected through
   `loyalty_referrals.lead_id` rather than copied, so the wallet and the desk's audit trail cannot
   disagree — the exact failure the ledger exists to prevent.
 - **Causal foreign keys, not JSON:** `install_id`, `referral_id`, `code_id`, `lead_id`. Reconciliation
@@ -301,7 +325,7 @@ the online journey.
 
 **What it attaches to, exactly.** The pass-on is offered at the one moment a person is most pleased and
 most identifiable: immediately after an install is recorded, or on the confirmation of a request. At that
-point the lead already carries a contact and a consent flag (`models.py:407`, `:458`), which is the tie
+point the lead already carries a contact and a consent flag (`models.py:421`, `:472`), which is the tie
 Sam described — no new identifier, no cookie, nothing invented. The shop is the `Install.shop_id`. This
 maps onto an operation the operability review already specified, an attestation that a named contact is a
 prior customer of a named shop, and it needs no new concept beyond a column recording where the
@@ -339,7 +363,7 @@ cross-referencing the records we hold. This section is that logic, written as ru
 because attribution that is described loosely becomes attribution that credits the wrong person.
 
 **The join key is the contact already stored, and nothing new is collected.** A lead carries an email or a
-phone (`models.py:407`), an install reaches its shop through its lead, and a member is identified by a token
+phone (`models.py:421`), an install reaches its shop through its lead, and a member is identified by a token
 plus the same optional contact. So "which shop did they go to last" is a query, not a question for a shop
 owner: the most recent `Install` reachable through a lead carrying that contact, ordered by the install's
 own timestamp. That is a fact the database already holds.
@@ -434,7 +458,7 @@ voice, we make the card." Revision 1 led with the customer list, which is the on
 | ID | Slice | Done when | Note |
 |---|---|---|---|
 | **L0** | **Counter test, no tables.** Printed card, static page, and the counts in section 4 | **100 cards handed over** at one shop, with shares measured at the moment of sale and post-install share intent recorded; the counter-versus-later split written down and the two loops ranked | Counted in handovers, not weeks. No conversation with the shop owner is a prerequisite — the duration is reported, not predicted |
-| **L1** | Schema: four tables, migration `0033` (`down_revision="0032"`), RLS enabled inline in the same migration as `0032` does at `:59` | Migration applies, downgrades and re-applies; `test_rls_guard.py:36-47` passes; every table carries `is_demo`; the unique constraints of 3.1 exist and are tested by attempting the duplicate | No money, no email |
+| **L1** | Schema: four tables, migration `0033` (`down_revision="0032"`), RLS enabled inline in the same migration as `0032` does at `:59` | Migration applies, downgrades and re-applies; `test_rls_guard.py:36-47` passes; every table carries `is_demo`; the unique constraints of 3.1 exist and are tested by attempting the duplicate | No money, no email. **Built: AG-0340, one test corrected in AG-0341, on `main` as `053c75c`.** The round trip this row asks for was run in AG-0342 on a local PostgreSQL 15: `0033` down to `0032` took 35 tables to 31, back up restored 35 with RLS on all four, and the schema and RLS-guard tests passed afterwards. The automatic deploy has applied `0033` to the hosted database |
 | **L2** | Enrolment: `POST /{token}/loyalty/cards` behind `_shop` and the write throttle, plus the shop-facing screen | A shop prints a card from its own page; the printed QR opens the enrolment page; the enrolment page refuses a name with no contact | **Under-scoped in revision 1:** this is a JSON route plus a React screen governed by `frontend/UI_SYSTEM.md`, not a button that already exists |
 | **L3** | Client wallet and enrolment page, server-rendered at `/loyalty/...` | A wallet shows live sellable prices; with the price aged past seven days it shows the honest reconfirmation state; it renders state only, never another driver's identity; it is readable one-tap on a phone | **Route placement matters:** register a prefix-less router before `mount_site` (`server.py:159-164`), or the catch-all at `:317-318` renders the React shell instead and the page silently 404s its own API |
 | **L4** | Tap resolves a code to a referral and no lead | A tap inside its window on a sellable price creates one referral and zero `leads` rows; a second submit of the same page creates nothing new; a tap outside the window, or on a lapsed price, is refused with a sentence; a double-submit is a no-op via a one-time `tap_nonce` | The `checkin.record_checkin` pattern (`checkin.py:248-255`) is the model; `leads`' idempotency key cannot be used because a cold server-rendered form cannot invent one stably |
@@ -518,5 +542,11 @@ the register carries no result, only decisions.
 **Run L0.** It needs no code, no table and no decision, and it is the only slice that can tell us whether
 the rest is worth building — and now also which of the two loops is primary: the counter card, which needs
 a shop's staff to act, or the pass-on after an install, which needs only software (section 3.10). One test
-answers both, because it observes both moments. L1 follows immediately after, because it carries no money
-and cannot be wrong in a way that costs a shop.
+answers both, because it observes both moments.
+
+**L1 is built and on the host (AG-0340, AG-0342). L2 is the next build slice.**
+
+**L0 cannot start today, and that is measured rather than assumed.** On 2026-12-31 (AG-0342) the hosted
+database held no active real shop: 339 real shops are `onboarding`, four of them hold a link and none has
+posted a price, and every live price belongs to a demo shop. Until one real shop is live there is no
+counter to hand a card over at, so L0's first prerequisite is the first shop, not the print run.
