@@ -45,6 +45,15 @@ coverage in a driver's size. **Sequencing follows from it.** Once a shop is live
 cheapest methods in this register — no media, and an audience already standing in the building — so they
 run before a paid Kijiji listing (D-001), not after it.
 
+**The gates as measured on 2026-12-31 (AG-0342), read-only from the hosted database.** No real shop is
+active: 339 are `onboarding`, four of those hold a link and none has posted a price, six are `inactive`,
+and the four `active` shops are demo. All 36 live prices and all three recorded installs belong to demo
+shops. Six requests exist and none carries a source or a campaign. So today every gate that names a live
+shop or a recorded install is closed, and the rows gated on "Nothing" (D-002 to D-004) still fall under
+`docs/INSTALL_GROWTH_PLAN.md` section 3.3, which forbids marketing a city that has no live shop. The first
+real shop with one fresh price opens most of this register at once; nothing else in it does. This
+paragraph is a reading, not a rule: measure again before relying on it.
+
 ---
 
 ## The register
@@ -68,7 +77,7 @@ run before a paid Kijiji listing (D-001), not after it.
 | D-015 | **Seasonal changeover reminder:** tell opted-in members when their size is in stock ahead of the spring and winter changeover | Email | Agent builds | Zero media | `planned` | Opted-in members exist (so D-010 live), plus a season boundary | Installs from members who received a reminder, against members who did not |
 | D-016 | **Pass-on after an install:** any driver who transacted — not only one a shop carded — can hand the shop they bought from to someone else, from the confirmation screen | Web | Agent builds | The friend's discount, same cap and funding as D-011 | `planned` | A recorded install | Installs with `attr_source=loyalty` where the referring member came from an install rather than a card |
 | D-017 | **Exact-match tire-size domains**, one per size per city, e.g. `2055516usedtires.com` | Search | — | Registration plus content per domain | `refused` | — | — |
-| D-018 | **Size-by-city pages on the domain already owned**, e.g. `/tires/205-55-16/hamilton`, capturing the same size-and-place searches without buying a domain | Search | Agent builds | Zero media; content and build time only | `planned` | A live shop with fresh coverage in that size | Installs and requests carrying the size page as their arrival |
+| D-018 | **Size-by-city pages on the domain already owned**, at `/hamilton/tires/205-55r16`, capturing the same size-and-place searches without buying a domain. The page is built and switched off | Search | Built; agent adds the count | Zero media; build time only | `waiting` | A live shop with fresh coverage in that size, that city marked indexable, and site indexing on | Installs and requests carrying the size page as their arrival, which the channel report cannot yet count |
 
 ---
 
@@ -264,7 +273,7 @@ run before a paid Kijiji listing (D-001), not after it.
   whole business runs on. Buying hundreds of size-city domains to point at thin pages is the textbook
   shape of that.
 - **The cheaper answer that does the same job:** put the size in the **URL path** on the domain already
-  owned — `/tires/205-55-16/hamilton` — which costs nothing, needs no new site, and keeps every link,
+  owned — `/hamilton/tires/205-55r16`, which the site already serves (D-018) — which costs nothing, needs no new site, and keeps every link,
   every page and every signal on one property. That is a content and SEO slice, not a purchase.
 - **What would reopen it:** evidence that a specific size-city page on the existing domain ranks on page
   two for a query with real volume. Then a single domain might be worth buying for that one term, and it
@@ -273,9 +282,10 @@ run before a paid Kijiji listing (D-001), not after it.
 
 ### D-018 — Size-by-city pages on the existing domain
 
-- **What it is:** a landing page per tire size per city on the domain already owned — `/tires/205-55-16/hamilton`
-  — showing which shops currently have a fresh price in that size. It captures exactly the search D-017 was
-  trying to buy, and it captures it where the inventory and the freshness clock already live.
+- **What it is:** a landing page per tire size per city on the domain already owned —
+  `/hamilton/tires/205-55r16`, city first, which is the shape the code serves — showing the prices on offer
+  in that size this week, with no shop named until a visit is booked. It captures exactly the search D-017
+  was trying to buy, and it captures it where the inventory and the freshness clock already live.
 - **Why it beats the domain portfolio:** it costs nothing per page, it keeps every link and signal on one
   property instead of splitting them across hundreds of thin sites, and it cannot be read as doorway abuse
   because each page is a real answer to a real question with live stock behind it. The measurement that
@@ -285,7 +295,17 @@ run before a paid Kijiji listing (D-001), not after it.
   cannot serve that size is worse than no page, because it burns the only thing this channel trades on.
 - **Cost model:** zero media. Build and content time only.
 - **Proves itself by:** installs and requests whose arrival is that page, counted against pages published.
-- **Status:** `planned`. Needs a live shop with fresh coverage to have anything true to show.
+- **Status:** `waiting`, corrected from `planned` on 2026-12-31 (AG-0342), because the page is built and
+  switched off rather than unbuilt. **What exists:** the route (`frontend/src/App.js:103`,
+  `frontend/src/pages/CityPage.jsx:15-19`), the slug in both directions (`backend/seo.py:38-56`), its own
+  title, description and canonical address with no shop named (`seo.py:335-351`), and a sitemap entry for
+  each size on a city's sellable offers in an indexable live city (`seo.py:148`), read through
+  `city_offers_query` and so through `sellable_gates` (`backend/offers.py:740`) — the one rule above is
+  already obeyed. **What it waits on,** measured the same day: no real shop has a price, no city is marked
+  indexable (0 of 45), and the live site reports site indexing off. **What is still to build** is the proof
+  this row names: a lead stores its `landing_url`, but `channels.report` groups by source, campaign and
+  origin only (`backend/channels.py:28`), so a request that arrived on a size page cannot yet be told from
+  any other.
 
 ---
 
@@ -297,3 +317,4 @@ run before a paid Kijiji listing (D-001), not after it.
 | 2026-12-31 | **Gate column added** to the whole register, with a note that sequencing follows from it — once a shop is live, D-010 and D-013 run before paid D-001. D-010's proof corrected from enrolments to installs attributable to members, and its card corrected to static. D-011's cost model corrected: it is 40% of the revenue dollar, not a cost approaching zero, and it is sized from the recorded fee rather than the list rate. D-013 (counter-staff incentive), D-014 (post-install review capture) and D-015 (seasonal changeover reminder) added. Still no result recorded anywhere in this file | AG-0336 |
 | 2026-12-31 | **D-016 added** (pass-on after an install, Sam's shape): the only route here that needs no shop or staff to act, so it does not carry the adoption risk every other existing-customer route does. **D-017 refused** (exact-match size domains) on measured evidence rather than preference: new keyword domains ranked in the top ten 4.7% of the time against 5.7% for other new domains, so the name buys nothing, and a portfolio of near-identical sites is the shape Google's spam policies call doorway abuse. **D-018 added** as the cheaper answer that captures the same searches — size-by-city pages in the URL path on the domain already owned. No money spent, no domain registered | AG-0337 |
 | 2026-12-31 | **D-016's tie is now specified as cross-reference:** a contact resolves by query to the most recent install and therefore to the shop a driver last bought from, using the same normaliser erasure uses, with the match basis stored and a shared-inbox tie taking the most recent record only. The shop-owner conversation is no longer an L0 prerequisite, because the duration is reported rather than predicted. No method executed, no money spent | AG-0338 |
+| 2026-12-31 | **D-018 corrected from `planned` to `waiting`:** the size-by-city page, its metadata and its sitemap entry already exist at `/{city}/tires/{size}` behind `sellable_gates`, so the row described as unbuilt something that is built and switched off; it lacks a real shop, an indexable city and a report that counts requests by arrival page. **The gates were measured** against the hosted database, read-only: no real shop is active and every live price and install belongs to a demo shop, so no method gated on a live shop or an install can start yet. No method executed, no money spent | AG-0342 |

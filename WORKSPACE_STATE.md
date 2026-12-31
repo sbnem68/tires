@@ -7,7 +7,7 @@
 > [`agent_log/WORKSPACE_STATE_ARCHIVE.md`](./agent_log/WORKSPACE_STATE_ARCHIVE.md), so this file holds
 > one current line instead of a stack that has to be read from the top down.
 
-- Updated: 2026-12-31 09:20 UTC (AG-0341 - fixed one of L1's tests that proved a column length rather than the CHECK; no schema change, 1010 passed. `main` is `bec9746`.)
+- Updated: 2026-12-31 09:45 UTC (AG-0343 - the hosted database is at `0033` with four empty loyalty tables and RLS on all four; nobody recorded applying it, so AG-0340's "no migration run against the hosted database" is corrected here. Recorded, not reversed. AG-0342's reviewed slice is landed on `docs/ag0342` from `053c75c`.)
 
 ## Current baseline
 - Current state (2026-12-30, AG-0305): `main` is `ae5f197`, the AG-0304 record of PR #154, which follows `5fa690e` (AG-0301, the squash of #153) and `c5ea0b0` (AG-0297, the squash of #151). It carries the launch-audit answers - a future visit needs a second confirmation, and the four-tire offer card reads as English - and the relay work: the seven AG-0301 findings fixed by the journey-recovery patch, the plan that ordered them, and the retired host out of both scheduler workflows and the roadmap. Nothing is deployed and no migration has run, so every fix here is code and not evidence.
@@ -35,11 +35,33 @@
 - Production build command: `cd frontend && CI=true yarn build`
 - Local Postgres status: system cluster 18/main on port 5432; role `t4t` (password `t4tlocal`); databases `tires` and `full28`. Background services may not survive a machine sleep; restart uvicorn and the dev server if a request fails.
 - Seed status: `tires` has the three review cities plus the four demo offers; `full28` has the full 28-city seed without demo offers.
+- Emergent workspace at `/app` (AG-0342): the container can restart without warning, and PostgreSQL then comes back
+  empty and stopped, so run `sh scripts/local_preview_db.sh` first. It rebuilds `tires_local` (what the preview reads
+  through the gitignored `backend/.env`: review cities, demo shops, Hamilton and Toronto opened by the staging
+  scenario) and `tires_test` (the CI seed, for the suite), on loopback with no credential, and prints the suite
+  command. The agent cannot commit, branch or push from this workspace; the owner saves the tree to GitHub. The
+  workspace also writes its own preview host into `CHECKPOINTS.md` and `test_reports/` - leave those files out of a
+  commit, because they rewrite recorded evidence. A hosted connection is saved in the workspace under the name
+  `SUPABASE_POOLER_URL`; nothing in the application reads that name, it connects as the owning role and can
+  therefore write, and it has only been used inside read-only transactions
 
 ## Railway
 
 Measured 2026-12-09 by AG-0062 with plain HTTP, because the notes in this section had drifted badly
 (they said "no service" and a 404 on a different hostname).
+
+**Re-measured 2026-12-31 by AG-0342, which supersedes every hostname and revision further down this section.** The
+live site is `https://tires4today.com`: `GET /api/health` -> 200 with `migration_revision` `0033`, `environment`
+staging and mail transport `resend` with `delivers` true; `/api/public/config` -> staging with
+`site_indexing_enabled` false. A public search for Hamilton 205/55R16 returns four prices labelled "Verified
+Partner A" and "Verified Partner B". `https://t4.up.railway.app` now answers 404 "Application not found". The hosted
+database, read through its pooler in read-only transactions as the owning role: `0033`, 35 public tables; 45 cities
+with Hamilton and Toronto `live`, Ottawa `onboarding` and none indexable; 349 shops, of which 339 real `onboarding`
+(four hold a link, none has posted a price), 6 real `inactive` and 4 demo `active`; 44 offers, every one on a demo
+shop, 36 of them active and last confirmed 2026-12-30 23:39 UTC, so they stop showing about 2027-01-06 23:40 UTC
+unless confirmed again; 6 leads, 4 quotes and 3 installs, every install at a demo shop and two of the three flagged
+real; all four loyalty tables present and empty. `0033` reached the host with no hand-run migration: a merge to
+`main` deploys, and `Dockerfile:58` runs `alembic upgrade head` at every start.
 
 **Re-measured 2026-12-13 by AG-0142, AG-0143, AG-0157, AG-0159, AG-0167 and AG-0182, so the figures in the bullets
 below are historical:** `GET /api/health` -> 200 with `migration_revision` `0020`, `environment` staging and mail transport
@@ -68,7 +90,7 @@ tables, 22 of them with row level security and 0 policies - the `0012` and 17-of
   reachable and is being treated here as staging, not as a launch
 
 ## Handoff
-- What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, this file's Current baseline, and `docs/SHOP_VALUE_MAP.md` before touching anything a shop sees, pays, or is trusted with. Demand work starts from `docs/DEMAND_LOG.md`, whose gate column says what must be true before each method can start. The loyalty and referral programme is planned in `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` revision 4 (AG-0338): decisions D1 to D5 are settled there, but D2 still needs the counsel sign-off already open at `docs/ROUTE_PAST_80.md` G3 before any shop-facing word promises reaching a shop's customer list. Its primary loop is now the pass-on after an install (section 3.10), which needs no shop staff to act, with the counter card as the offline complement, and the tie between a customer and a shop is resolved by cross-reference on the contact already stored (section 3.11), sharing one normaliser with erasure; the build order puts L0 — a test with no tables, counted in 100 handovers — before L1, because it decides whether the programme is worth building and which of its two loops leads. `main` is `bec9746` (protected by `backend`, `frontend`, and `log` checks); the backup mirror's level should be re-checked rather than assumed. Every change must survive the craft duty in `AGENTS.md` step 5 as well as conversion affinity: name the failure it prevents, the evidence behind it, and the answer you turned down. `ROADMAP.md` section 1a still binds every driver-facing screen. Open commercial/staging decisions live in `docs/SHOP_VALUE_MAP.md` **section 4** (items 1, 2, and 5: `source=shop_link` $0 billing, photo signage moderation, and staging mail transport); items 3 (same-FSA blind labels) and 4 (Rack Drop multi-match links) are already closed.
+- What the next agent must do first: read `AGENTS.md`, the `AGENT_LOG.md` Status Snapshot, this file's Current baseline, and `docs/SHOP_VALUE_MAP.md` before touching anything a shop sees, pays, or is trusted with. Demand work starts from `docs/DEMAND_LOG.md`, whose gate column says what must be true before each method can start. The loyalty and referral programme is planned in `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` revision 4 (AG-0338): decisions D1 to D5 are settled there, but D2 still needs the counsel sign-off already open at `docs/ROUTE_PAST_80.md` G3 before any shop-facing word promises reaching a shop's customer list. Its primary loop is now the pass-on after an install (section 3.10), which needs no shop staff to act, with the counter card as the offline complement, and the tie between a customer and a shop is resolved by cross-reference on the contact already stored (section 3.11), sharing one normaliser with erasure; the build order puts L0 — a test with no tables, counted in 100 handovers — before L1, because it decides whether the programme is worth building and which of its two loops leads. `main` is `053c75c` (protected by `backend`, `frontend`, and `log` checks); the backup mirror's level should be re-checked rather than assumed. Every change must survive the craft duty in `AGENTS.md` step 5 as well as conversion affinity: name the failure it prevents, the evidence behind it, and the answer you turned down. `ROADMAP.md` section 1a still binds every driver-facing screen. Open commercial/staging decisions live in `docs/SHOP_VALUE_MAP.md` **section 4** (items 1, 2, and 5: `source=shop_link` $0 billing, photo signage moderation, and staging mail transport); items 3 (same-FSA blind labels) and 4 (Rack Drop multi-match links) are already closed.
 - What the next agent should know before touching prices: the self-publish band is 20% with a $25 floor
   and a $300 ceiling (`intake.inside_publish_band`, AG-0096). A change outside it still lands as `draft`,
   so the shop's live price comes off the site until an operator approves - that trade-off is a recorded
@@ -88,5 +110,5 @@ tables, 22 of them with row level security and 0 policies - the `0012` and 17-of
   instead of failing loudly
 - Current approval status: Checkpoints 0, 1 and 3-8 approved on 2026-12-08 (Checkpoint 1 from
   2026-11-24); Checkpoint 2 approved for development only. Deployment not approved.
-- Outstanding Sam decisions: `source=shop_link` $0 billing vs fee attribution, shop photo signage moderation policy, staging real mail transport credentials (`SMTP`/`Resend`/`Postmark` via `/admin/settings` or env) + verified delivery, Slice 2 product choices (`0027`, multi-shop asks, options compare), and production launch approval (authorizing hosted DB/domain/Wheel-Size/Railway ownership and budget tiers below $400 if desired).
+- Outstanding Sam decisions: `source=shop_link` $0 billing vs fee attribution, shop photo signage moderation policy, staging real mail transport credentials (`SMTP`/`Resend`/`Postmark` via `/admin/settings` or env) + verified delivery, Slice 2 product choices (`0027`, multi-shop asks, options compare), and production launch approval (authorizing hosted DB/domain/Wheel-Size/Railway ownership and budget tiers below $400 if desired); and, from AG-0342, what to do about the two installs recorded at demo shops but flagged real ($55 shown as owed and two installs counted in the channel report - correct the rows, or have the reports ignore any install at a demo shop), and which fee the planning documents should carry ($35 and $20 on all 349 shop rows and in code; $45 and $22.50 in `docs/INSTALL_GROWTH_PLAN.md` and `docs/GO_TO_MARKET_READINESS.md`).
 - What the workflows need: `.github/workflows/post-visit-checkins.yml` runs every six hours and, like the receipt and nudge workflows beside it, needs `ADMIN_BASE_URL` and `SCHEDULER_TOKEN` repository secrets; it fails loudly when absent. The `email-outbox.yml` clock is separate on purpose: it needs `ADMIN_BASE_URL` and a dedicated `OUTBOX_SCHEDULER_TOKEN` scheduler account (`python -m adminauth --name "Email outbox drain" --role scheduler`), so it can be revoked without stopping the other runs, and it fails loudly when either is absent.
