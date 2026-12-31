@@ -57,6 +57,19 @@ below in order. Do not skip step 1 and do not skip step 6.
      claim the screen makes is true and traceable to the data behind it. Absorbing a patch you would not
      sign is the failure this duty exists to prevent: take the part that holds, correct what does not,
      and say which is which.
+   - **Red-team the plan before you build it.** For any build that spans more than one session or is
+     hard to reverse, attack the plan first: dispatch independent reviewers against different lenses —
+     the code it claims to reuse, the customer and the economics, the operability of what it adds.
+     Treat every finding as a **lead, not evidence**: open the source and confirm each claim that would
+     change the design before acting on it, because a confident review can still be wrong, and one was
+     in this repository. When a finding disproves something you wrote, correct the artefact and name
+     the line that disproves it — a plan that quietly changes is one the next agent cannot trust. Done
+     when every design-changing claim is confirmed against source and the artefact carries its own
+     corrections with citations; the worked example is AG-0336 to AG-0338.
+   - **Probe before you build.** Name the assumption the design rests on, find the cheapest observation
+     that could falsify it, and order that observation first. A test with no tables beats a schema built
+     on a guess. Done when the first slice is the cheapest one that can fail, or the entry says why no
+     cheaper test exists.
    - **Conversion affinity is a standing duty, above the task as stated.** Every session leaves the
      project better at converting a shop or a driver than it found it. Judge with `docs/SHOP_VALUE_MAP.md`
      section 5 and the five-question micro-check in `docs/SHOP_CONVERSION_AUDIT.md` section 8, then take
