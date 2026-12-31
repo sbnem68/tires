@@ -51,10 +51,8 @@ EXPOSE 8080
 # APP_ENV is deliberately not defaulted here: the host sets it, and an unset value fails closed
 # to production behaviour rather than exposing staging data.
 #
-# On staging only, the preview also opens cities with the built-in demo pair, so a driver can walk
-# the whole journey (prices, request, quote) instead of landing on "no matching offers". Hamilton and
-# Toronto get the pair, because a driver testing from Toronto should not have to know to pick a city
-# two hours away. Both the tool and the data are staging-gated: scenario_open_city.py refuses to run in
-# production, and the flag it writes names the launch a staging scenario rather than a real approval.
-# The step is idempotent (shops and offers are matched on slug), so every boot leaves the same four.
-CMD ["sh", "-c", "alembic upgrade head && python seed.py && if [ \"$APP_ENV\" = \"staging\" ] || [ \"$APP_ENV\" = \"development\" ]; then python scenario_open_city.py --city hamilton --demo || echo 'demo scenario failed for hamilton'; python scenario_open_city.py --city toronto --demo || echo 'demo scenario failed for toronto'; fi; exec uvicorn server:app --host 0.0.0.0 --port ${PORT:-8080}"]
+# Demo shops are opt-in. The demo step sets its shops and offers back to active with a fresh
+# confirmation date, so running it on every start undid any pause and showed invented prices to real
+# visitors. It now runs only when the host sets SEED_DEMO_DATA=on, and still only on staging or
+# development. Without the variable a restart changes no shop, offer or city.
+CMD ["sh", "-c", "alembic upgrade head && python seed.py && if [ \"$SEED_DEMO_DATA\" = \"on\" ] && { [ \"$APP_ENV\" = \"staging\" ] || [ \"$APP_ENV\" = \"development\" ]; }; then python scenario_open_city.py --city hamilton --demo || echo 'demo scenario failed for hamilton'; python scenario_open_city.py --city toronto --demo || echo 'demo scenario failed for toronto'; fi; exec uvicorn server:app --host 0.0.0.0 --port ${PORT:-8080}"]

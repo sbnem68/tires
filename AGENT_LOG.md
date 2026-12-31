@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-31 01:15 by AG-0322 (**`main` is `112b3b4`; this slice is on `feat/gtm-measurement-truth`, nothing deployed, migrated or mailed.** Channel report, per-package missed demand, tracked links/QR, demo prices kept out of ad copy. Local: backend 962 passed, 14 deselected; frontend 547 passed; build ok. **Before any spend: confirm whether the public site is showing demo prices** - see AG-0322. Next: hosted checks and Sam's review)
+- Updated (UTC): 2026-12-31 01:34 by AG-0323 (**demo seeding is opt-in (`SEED_DEMO_DATA=on`); Sam is pausing demo listings by hand and approved merging finished work.** `feat/gtm-measurement-truth`, local backend 967 passed, 14 deselected. Next: merge PR #179 on green, then Sam pauses the demo shops)
 
 ## Active Claims
 
@@ -571,4 +571,18 @@ duties above the task as stated.
 - Decisions / approvals: **failure prevented** - paying for ads that show invented prices, and a desk that reports a size as covered when only a pair is sold. **Conversion affinity**: recruiting targets the package drivers asked for, and ads can be told apart by channel. **Cheaper answer rejected**: a warning in a document, which the copy-and-paste ad text would not carry. Which touch gets attribution credit was left unchanged for Sam
 - Blockers / risks: **`tires4today.ca` says `staging` and its Hamilton search shows "Verified Partner" prices matching `scenario_open_city.py --demo`, which runs at every staging start** (public responses only; confirm at the desk). Still missing: saved spend per channel, T-24 reminder, data-deletion route, canonical host decision, one real shop end to end
 - Next action: Sam confirms real versus demo on the public host before any promotion; then review this branch
+- Snapshot updated: yes
+
+### AG-0323 — 2026-12-31 01:34 UTC — A restart no longer brings demo shops back
+
+- Agent / session: Perplexity Computer (`/root`), same thread. Sam: he will remove or pause demo listings manually, and approves finished work that helps the project
+- Branch / base / HEAD: `feat/gtm-measurement-truth` (PR #179)
+- Checkpoint / authorisation: no checkpoint moves. Sam's approval covers merging finished work, which Railway deploys automatically
+- Scope claimed: the container start command, its test and the notes
+- Files changed: `Dockerfile`, `backend/tests/test_boot_demo_seed.py`, `README.md`, `docs/GO_TO_MARKET_PATCH_REVIEW.md`
+- Commands run: backend suite on local PostgreSQL; `gh api` deployments and statuses (three Railway services deploy `main`)
+- Tests: backend **967 passed, 14 deselected**
+- Decisions / approvals: **failure prevented** - `scenario_open_city.py` sets demo shops and offers back to active on every start, so a manual pause lasted only until the next deploy. **Cheaper answer rejected**: deleting the start step would remove the staging walkthrough; an opt-in variable keeps it. **Conversion affinity**: drivers stop being offered prices nobody will honour
+- Blockers / risks: existing demo rows stay until Sam pauses them. Cities stay as the database has them
+- Next action: Sam pauses the demo shops after the deploy
 - Snapshot updated: yes

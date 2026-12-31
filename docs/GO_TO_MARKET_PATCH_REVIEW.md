@@ -24,6 +24,8 @@ Where this section and the text above or below disagree, this section is newer.
 
 **Check before any spend:** `tires4today.ca` reports `environment: staging`, and on 2026-12-30 its public Hamilton search showed blind "Verified Partner" prices that match `scenario_open_city.py --demo`, which the Dockerfile runs on every staging start. This was read from public responses, not confirmed with admin access. If confirmed, drivers are seeing invented prices and their requests on those cards are flagged demo.
 
+- **Demo seeding is now opt-in** (`SEED_DEMO_DATA=on`). Before, every start re-activated demo shops, undoing any manual pause. Existing demo rows are not removed by this change; the owner removes or pauses them.
+
 ## What remains open — do not mistake this patch for the whole programme
 
 | Gap | Status and next implementation/acceptance requirements |

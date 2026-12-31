@@ -381,6 +381,9 @@ also a migration and a seed. Production traffic is not approved: indexing is off
 and no shop has signed. Vercel is not used. Earlier notes here said nothing was deployed; they were
 wrong and are corrected by this line.
 
+The container start command seeds demo shops only when the host sets `SEED_DEMO_DATA=on` (staging or
+development). Leave it unset on any host real visitors can reach.
+
 Demo offers are loaded with `python seed.py --review-cities-only --with-demo-offers`. That command
 creates the `is_demo` partner ABC Auto and four offers, refuses to run when `APP_ENV` is not `staging` or
 `development`, and the public matcher hides `is_demo` rows whenever `APP_ENV=production`.
