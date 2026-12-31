@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0349 | Perplexity Computer (`/root`), owner's thread | Why the email outbox drain fails: the workflow, `SCHEDULER_PATHS`, the admin accounts screen, the failed runs, and the log and state files this entry moves. No code, no credentials, no hosted database | `docs/ag0349-outbox-drain-unarmed` | 2026-12-31 21:45 | open |
 
 ## Entries
 
