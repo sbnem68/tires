@@ -38,24 +38,34 @@ settled question and no method is quietly promoted as if it had been proven.
 | `waiting` | Blocked on a decision, a credential or an outside party |
 | `refused` | Considered and rejected, with the reason recorded |
 
+**The gate column says what has to be true before a method can start at all.** It exists because a flat
+list of `planned` rows reads as though every method were equally available, and they are not: four need
+nothing but time, one needs a signed shop, and several need a shop that is already live and has fresh
+coverage in a driver's size. **Sequencing follows from it.** Once a shop is live, D-010 and D-013 are the
+cheapest methods in this register — no media, and an audience already standing in the building — so they
+run before a paid Kijiji listing (D-001), not after it.
+
 ---
 
 ## The register
 
-| ID | Method | Channel | Owner | Cost model | Status | Proves itself by |
-|---|---|---|---|---|---|---|
-| D-001 | Kijiji classified line, one per service per market, renewed every 31 days | Kijiji | Agent drafts, owner approves | Paid listing; must produce an install every two months | `planned` | Installs with `source=kijiji` |
-| D-002 | Facebook Page and local group posts, physical tire/rim item listings | Facebook | Owner | Organic time only | `planned` | Installs with `source=facebook` |
-| D-003 | Google Business Profile | Google | Owner | Free | `planned` | Installs with `source=google` |
-| D-004 | Tracked link on the website and in email we control | Web | Agent | Free | `planned` | Installs with `source=web` |
-| D-005 | Printed counter handout and QR card carrying a tracked link | QR | Agent drafts, owner approves | Print only | `planned` | Installs with `source=qr` |
-| D-006 | Facebook Marketplace as a *service* listing | Facebook | — | — | `refused` | — |
-| D-007 | Any paid social spend in a location with no organic install yet | Facebook | — | — | `refused` | — |
-| D-008 | Email to a shop's customer list that the shop hands over | Email | — | — | `refused` | — |
-| D-009 | Analytics, pixels, cookies or session recording as a measurement route | — | — | — | `refused` | — |
-| D-010 | **Counter enrolment:** the shop hands a loyalty card at the moment of sale | Counter | Agent builds, shop runs | The card; no media | `planned` | Enrolments per shop per week |
-| D-011 | **Member-to-friend referral:** a member's rotating code brings a new driver | Referral | Agent builds, member shares | The reward, capped at 40% of the shop's fee | `planned` | Installs with `attr_source=loyalty` plus a referring member |
-| D-012 | **Shop-sent customer invitation:** the shop invites its own list in its own voice, using our card and copy | Email / counter | Shop sends, we supply the kit | Zero media | `waiting` on D2 (CASL) | Enrolments arriving with the shop's campaign tag |
+| ID | Method | Channel | Owner | Cost model | Status | Gate | Proves itself by |
+|---|---|---|---|---|---|---|---|
+| D-001 | Kijiji classified line, one per service per market, renewed every 31 days | Kijiji | Agent drafts, owner approves | Paid listing; must produce an install every two months | `planned` | A live shop in that market, plus spend approval | Installs with `source=kijiji` |
+| D-002 | Facebook Page and local group posts, physical tire/rim item listings | Facebook | Owner | Organic time only | `planned` | Nothing | Installs with `source=facebook` |
+| D-003 | Google Business Profile | Google | Owner | Free | `planned` | Nothing | Installs with `source=google` |
+| D-004 | Tracked link on the website and in email we control | Web | Agent | Free | `planned` | Nothing | Installs with `source=web` |
+| D-005 | Printed counter handout and QR card carrying a tracked link | QR | Agent drafts, owner approves | Print only | `planned` | A print budget | Installs with `source=qr` |
+| D-006 | Facebook Marketplace as a *service* listing | Facebook | — | — | `refused` | — | — |
+| D-007 | Any paid social spend in a location with no organic install yet | Facebook | — | — | `refused` | — | — |
+| D-008 | Email to a shop's customer list that the shop hands over | Email | — | — | `refused` | — | — |
+| D-009 | Analytics, pixels, cookies or session recording as a measurement route | — | — | — | `refused` | — | — |
+| D-010 | **Counter enrolment:** the shop hands a static loyalty card at the moment of sale, and the client enrols on their own phone | Counter | Agent builds, shop runs | The card; no media, no counter admin | `planned` | A live shop willing to hand a card | **Installs attributable to an enrolled member**, not enrolments — an enrolment of an existing customer is worth $0 until that member returns or refers |
+| D-011 | **Member-to-friend referral:** a member's rotating code brings a new driver | Referral | Agent builds, member shares | The friend's discount, funded from our fee on that install, capped at 40% of the fee actually recorded | `planned` | A live shop, plus the programme built (L1–L5) | Installs with `attr_source=loyalty` plus a referring member, counted against fee given up |
+| D-012 | **Shop-sent customer invitation:** the shop invites its own list in its own voice, using our card and copy | Email / counter | Shop sends, we supply the kit | Zero media | `waiting` on D2 (CASL) | Counsel sign-off on D2 | Enrolments arriving with the shop's campaign tag |
+| D-013 | **Counter-staff incentive:** the shop pays, or we fund from the fee, a small spiff to the person who actually hands the card | Counter | Shop decides | Small per-enrolment amount, shop's call | `planned` | A live shop that agrees to it | Enrolments per person per week, against the same shop with no spiff |
+| D-014 | **Post-install review capture:** ask a driver for a review at the moment the install is recorded, before they leave | Web / SMS-free | Agent builds | Zero media | `planned` | A completed install | Reviews produced per 100 recorded installs |
+| D-015 | **Seasonal changeover reminder:** tell opted-in members when their size is in stock ahead of the spring and winter changeover | Email | Agent builds | Zero media | `planned` | Opted-in members exist (so D-010 live), plus a season boundary | Installs from members who received a reminder, against members who did not |
 
 ---
 
@@ -127,15 +137,18 @@ settled question and no method is quietly promoted as if it had been proven.
 
 ### D-010 — Counter enrolment
 
-- **What it is:** the shop hands a loyalty card at the moment of sale; the card carries a shop-scoped
-  enrolment code and a QR. The client taps, becomes a member, and gets a permanent wallet link. Built as
-  slice L2 of the loyalty plan.
+- **What it is:** the shop hands a **static** loyalty card at the moment of sale; the card carries a
+  shop-scoped enrolment link and a QR. The client taps and enrols on their own phone, becoming a member
+  with a permanent wallet link. Nothing is created at the counter and the shop does no screen work —
+  corrected in revision 2 of the plan, because per-customer minting asked unpaid staff to do admin while
+  a customer waited, which is the likeliest reason a programme like this enrols nobody.
 - **Why it is a demand method and not just a feature:** it is the only route in this register that
   reaches a person who has already bought tires, at the moment they are standing in a tire shop, without
   paying for the introduction.
-- **Cost model:** the printed card. No media spend, no operator minutes per enrolment beyond the handover.
-- **Proves itself by:** enrolments per shop per week, and the share of those that produce a request
-  inside the code window.
+- **Cost model:** the printed card. No media spend, no operator minutes per enrolment.
+- **Proves itself by:** **installs attributable to an enrolled member** — not enrolments. An enrolment of
+  an existing customer is worth $0 on its own, so counting enrolments would let this row look healthy
+  while producing nothing. The honest count is members who returned or referred, against cards handed.
 - **Status:** `planned`. Nothing built, nothing printed.
 
 ### D-011 — Member-to-friend referral
@@ -143,15 +156,21 @@ settled question and no method is quietly promoted as if it had been proven.
 - **What it is:** each member's rotating code resolves to that shop's live fresh offer, so a friend who
   taps it lands on the referring shop with a price the shop is currently standing behind. Attribution
   ends at a recorded install, never at a click.
-- **Cost model:** the reward, capped at 40% of the shop's own recorded referral fee and split between
-  the friend and the member — $7 + $7 on a default $35 set, $4 + $4 on a default $20 pair. The
-  arithmetic and the cap are in `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` section 4.1.
-- **Why it survives the guardrail:** the cost is paid from the fee on a genuinely new customer, not from
-  media, so it is the only acquisition route in this register whose cost per install can approach zero.
+- **Cost model:** the friend's discount, funded from our fee on that same install by reducing the fee by
+  the discount, capped at 40% of the fee **actually recorded** on the install. On a default $35 set that
+  is at most $14, leaving at least $21; on a $20 pair at most $8. It is therefore 40% of the revenue
+  dollar, just under the $15 ideal in `INSTALL_GROWTH_PLAN.md` section 2 — **not** a cost that "approaches
+  zero", which an earlier version of this row claimed and was wrong.
+- **Two corrections worth keeping:** the reward is sized from `Install.referral_fee_cents`, never the
+  shop's list rate, because a founding-partner free install records a $0 fee and the list rate would pay
+  40% of $35 on revenue of nothing. And the member's own return is billed at $0 (decision D1), so there is
+  no revenue on that visit to fund a member bounty from — which is why the member is rewarded in
+  recognition and in whatever a shop chooses to fund itself, and why there is no cash-equivalent credit
+  anywhere in this programme. See the plan's sections 3.6 and 6.
 - **Proves itself by:** installs carrying `attr_source=loyalty` and a referring member, counted against
-  reward paid.
-- **Status:** `planned`. Waiting on decision D1 (how a member's own return purchase is billed) and D3
-  (the reward cap) before the money path is built; the attribution half can be built first.
+  fee given up.
+- **Status:** `planned`. The attribution half (L4) can be built with no money; the money path (L5) waits
+  on the decoupling in `backend/leads.py` described in the plan's section 3.5.
 
 ### D-012 — Shop-sent customer invitation
 
@@ -167,6 +186,43 @@ settled question and no method is quietly promoted as if it had been proven.
   `docs/ROUTE_PAST_80.md` G3. No shop-facing copy may promise this until D2 is answered — the promise
   rule in `docs/SHOP_VALUE_MAP.md` section 5 applies.
 
+### D-013 — Counter-staff incentive
+
+- **What it is:** a small payment to the person at the counter who actually hands the card. It exists
+  because that person decides whether D-010 works at all, and in the current design they are unpaid for it
+  and unmeasured.
+- **Why it is in the register:** the demand review's sharpest objection to the programme was not the
+  customer's behaviour but the staff member's — "you want my guy doing your admin while a customer
+  waits". Removing the admin answers half of it; a spiff answers the other half, and it is the shop's
+  call because it is the shop's staff and the shop's margin.
+- **Cost model:** a small amount per enrolment, set by the shop. We do not pay it by default.
+- **Proves itself by:** enrolments per person per week against the same shop with no spiff in place.
+- **Status:** `planned`. Not offered to anyone.
+
+### D-014 — Post-install review capture
+
+- **What it is:** ask the driver for a review at the moment the install is recorded, while they are still
+  on site and pleased.
+- **Why it is in the register:** the register had no social-proof method at all, and every other channel
+  here is weakened by a shop having no reviews to show a stranger. This is the cheapest source of it and
+  it attaches to a record we already have.
+- **Cost model:** zero media.
+- **Proves itself by:** reviews produced per 100 recorded installs.
+- **Status:** `planned`. Needs the install to exist first.
+
+### D-015 — Seasonal changeover reminder
+
+- **What it is:** tell opted-in members when their size is in stock ahead of the spring and winter
+  changeover — the two moments in this market when tire demand genuinely spikes.
+- **Why it is in the register:** it is the only legally mailable audience this project can ever have, and
+  it is also the answer to the programme's weakest assumption. A loyalty design that depends on a customer
+  remembering to share months later has no trigger; a seasonal reminder is a trigger, and it is a real
+  reason for the member to open the wallet at all.
+- **Cost model:** zero media, and no consent cost because the opt-in is captured from the person giving it.
+- **Proves itself by:** installs from members who received a reminder, against members who did not.
+- **Status:** `planned`, and gated behind D-010 being live, because there is no audience until there are
+  members.
+
 ---
 
 ## Change log
@@ -174,3 +230,4 @@ settled question and no method is quietly promoted as if it had been proven.
 | Date | Change | By |
 |---|---|---|
 | 2026-12-31 | Register created. D-001 to D-009 recorded from `docs/INSTALL_GROWTH_PLAN.md`, `docs/ROUTE_PAST_80.md` and `backend/links.py`; D-010 to D-012 added with the loyalty and referral programme plan. No method has been executed | AG-0335 |
+| 2026-12-31 | **Gate column added** to the whole register, with a note that sequencing follows from it — once a shop is live, D-010 and D-013 run before paid D-001. D-010's proof corrected from enrolments to installs attributable to members, and its card corrected to static. D-011's cost model corrected: it is 40% of the revenue dollar, not a cost approaching zero, and it is sized from the recorded fee rather than the list rate. D-013 (counter-staff incentive), D-014 (post-install review capture) and D-015 (seasonal changeover reminder) added. Still no result recorded anywhere in this file | AG-0336 |
