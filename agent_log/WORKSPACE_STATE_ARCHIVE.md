@@ -1,3 +1,5 @@
+- Updated: 2026-12-31 09:45 UTC (AG-0343 - the hosted database is at `0033` with four empty loyalty tables and RLS on all four; nobody recorded applying it, so AG-0340's "no migration run against the hosted database" is corrected here. Recorded, not reversed. AG-0342's reviewed slice is landed on `docs/ag0342` from `053c75c`.)
+
 - Updated: 2026-12-31 08:19 UTC (AG-0342 - the hosted database and the live site were measured read-only: schema `0033`, no real shop active, every live price and install on a demo shop; this workspace's local database is rebuilt by `scripts/local_preview_db.sh`; backend 1011 passed with the 14 by-design failures and frontend 569 passed here. `main` is `053c75c`; the slice is uncommitted and leaves the workspace as a patch.)
 
 - Updated: 2026-12-31 09:20 UTC (AG-0341 - fixed one of L1's tests that proved a column length rather than the CHECK; no schema change, 1010 passed. `main` is `bec9746`.)

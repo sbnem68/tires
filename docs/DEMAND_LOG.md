@@ -51,7 +51,11 @@ and the four `active` shops are demo. All 36 live prices and all three recorded 
 shops. Six requests exist and none carries a source or a campaign. So today every gate that names a live
 shop or a recorded install is closed, and the rows gated on "Nothing" (D-002 to D-004) still fall under
 `docs/INSTALL_GROWTH_PLAN.md` section 3.3, which forbids marketing a city that has no live shop. The first
-real shop with one fresh price opens most of this register at once; nothing else in it does. This
+real shop with one fresh price opens most of this register at once; nothing else in it does. **Re-measured 2026-12-31 09:25 UTC (AG-0344), read-only, and every count agrees:** 0 real shops `active`
+against 339 real `onboarding`, 0 active offers on a real shop against 36 on the four demo shops, 0 installs
+at a real shop, 0 of 45 cities indexable, 6 requests of which every one carries a size and a contact and
+**none holds marketing consent**, 0 interest registrations and 0 lost. The last three counts are what the
+new rows D-019 and D-021 rest on. This
 paragraph is a reading, not a rule: measure again before relying on it.
 
 ---
@@ -78,6 +82,9 @@ paragraph is a reading, not a rule: measure again before relying on it.
 | D-016 | **Pass-on after an install:** any driver who transacted — not only one a shop carded — can hand the shop they bought from to someone else, from the confirmation screen | Web | Agent builds | The friend's discount, same cap and funding as D-011 | `planned` | A recorded install | Installs with `attr_source=loyalty` where the referring member came from an install rather than a card |
 | D-017 | **Exact-match tire-size domains**, one per size per city, e.g. `2055516usedtires.com` | Search | — | Registration plus content per domain | `refused` | — | — |
 | D-018 | **Size-by-city pages on the domain already owned**, at `/hamilton/tires/205-55r16`, capturing the same size-and-place searches without buying a domain. The page is built and switched off | Search | Built; agent adds the count | Zero media; build time only | `waiting` | A live shop with fresh coverage in that size, that city marked indexable, and site indexing on | Installs and requests carrying the size page as their arrival, which the channel report cannot yet count |
+| D-019 | **Open-city notice:** the driver who asked to be told when tire match opens in their city is told, once, when it does | Email | Agent builds, owner approves the send | Zero media; one email per registration, and the confirmation copy already makes exactly this promise | `planned` | An interest registration exists (**0 today**, measured 2026-12-31) and the city it names opens with a real shop | Installs from drivers who were told, against registrations told |
+| D-020 | **Vehicle-first pages:** a page keyed to the vehicle a driver searches with, resolving to the size it fits and then to that size's page | Search | Agent builds | Zero media; build time plus a fitment answer we are allowed to publish | `waiting` on a sourced fitment answer | A publishable fitment for that vehicle, and a live shop with a fresh price in the size it resolves to | Requests whose arrival is that page, which the channel report cannot yet count by landing page |
+| D-021 | **Adjacent-counter cards:** a card with a partner-tagged tracked link, at a business that sees worn tires but does not sell tires — independent garage, oil-change, car wash, detailer | Counter | Agent drafts, owner approves | Print only; no media and no payment to the partner by default | `planned` | A partner willing to hold cards, and a live shop able to serve the request | Installs carrying the partner source, against cards placed |
 
 ---
 
@@ -307,6 +314,76 @@ paragraph is a reading, not a rule: measure again before relying on it.
   origin only (`backend/channels.py:28`), so a request that arrived on a size page cannot yet be told from
   any other.
 
+### D-019 — Open-city notice
+
+- **What it is:** the interest registration already collects an email or a phone and a city, and its confirmation
+  already tells the driver "We will let you know when tire match opens in {city}. That is the only thing we will send
+  you" (`backend/interest.py:148-157`). This row is the message that keeps that sentence: one notice per
+  registration, sent when that city has a shop with a live price.
+- **Why it is in the register:** it is the only demand in the project a driver asked for in writing. It costs nothing
+  and needs no audience to be bought — and the promise it keeps is already published, so what exists today is a
+  promise with no sender. `InterestRegistration` is read only to list it (`admin_api.py:1034`), count it
+  (`shop_apply.py:179`), weigh a city with it (`prospects.py:256`) and erase it (`privacy.py:74`), and by nothing
+  that sends.
+- **What the permission actually is:** the copy authorises one message about the city opening and nothing else. It
+  is not marketing consent, which is a separate field with its own text (`Lead.marketing_opt_in`,
+  `notifications.MARKETING_CONSENT_TEXT`), and none of the six existing requests holds it. So the notice may say the
+  city is open, and may carry a price only while `offers.is_fresh` makes that price true; anything beyond that would
+  spend consent the driver did not give.
+- **Cost model:** zero media, one email per registration, and it is transactional in the driver's own terms, so no
+  CASL opt-in is being assumed.
+- **Proves itself by:** installs from drivers who were told, against registrations told. A notice that produces no
+  install still proves the promise was kept, and that is worth counting separately rather than folding in.
+- **Status:** `planned`, gated twice. There are **0 interest registrations** today, measured read-only on the hosted
+  database, so there is nobody to tell yet; and no real shop holds a price, so no city can open. It is not `waiting`,
+  because the build is small and the promise is already live.
+
+### D-020 — Vehicle-first pages
+
+- **What it is:** a driver searching knows the car, not the size. A page keyed to the vehicle — make and model,
+  resolving to the size it fits and then to that size's page — answers the question actually asked, on the domain
+  already owned, next to the inventory that answers it.
+- **Why it is not D-018:** D-018 serves `/{city}/tires/{size}` (`frontend/src/App.js:103`, `backend/seo.py:335-351`)
+  and captures the driver who already knows their size. This row captures the driver who does not, and it is the only
+  search entry here keyed to something a driver can look up rather than something they must already know. The help
+  that exists in the funnel, `frontend/src/components/site/TireSizeLookup.jsx`, is a third-party iframe shown after
+  arrival: it cannot be indexed, and it does nothing for a search that starts with a vehicle.
+- **Why it is `waiting` and not `planned`:** naming a size for a vehicle is a claim about that vehicle, and this
+  repository does not publish a claim it cannot source. No fitment table exists in the tree and a licensed dataset is
+  a purchase, so the gate is a fitment answer we are allowed to publish — and the cheapest probe is one page for one
+  vehicle whose size the manufacturer itself publishes, before any data is bought.
+- **Cost model:** zero media, build time plus that sourced answer. No domains are bought; D-017 already settled that
+  the name is not the asset.
+- **Proves itself by:** requests whose arrival is that page. That count does not exist yet — `channels.report` groups
+  by source, campaign and origin only (`backend/channels.py:28`), the same gap D-018 records, so one report change
+  unlocks both rows.
+- **Status:** `waiting` on a sourced fitment answer, and on a live shop with a fresh price in the size it resolves to.
+
+### D-021 — Adjacent-counter cards
+
+- **What it is:** a printed card carrying a tracked link, placed at a business that sees worn tires but does not sell
+  tires: an independent garage, an oil-change bay, a car wash, a detailer. The driver is told their tires are done by
+  someone with no set to sell them, which is the one moment that conversation is honest and the one moment a
+  marketplace is welcome in it.
+- **The inclusion rule, which is the whole idea:** if the business sells tires it is a competitor, not a partner. So
+  used-car dealers are out, because they buy sets rather than refer them, and collision shops are out, because the
+  insurer decides. What is left is a counter that has to say no to a customer it likes.
+- **Why it is not D-005:** D-005 is a handout at a tire shop's own counter, where the shop already has the driver and
+  the sale. This reaches a counter that has neither, and it is the only route here that arrives through a business
+  with nothing to gain from the referral.
+- **The lesson it must carry from D-013:** an unpaid person has no reason to hand anything. D-013 exists because the
+  person at a counter decides whether the programme works and is unpaid for it; here there is even less supervision,
+  so the first test measures whether an unpaid partner hands a card at all, before anything is printed at volume.
+- **Cost model:** print only, and no payment to the partner by default. Paying a third party per install adds a cost
+  against the $20 ceiling and a party to police before the free version has been measured once; that is a later
+  decision with data behind it, not a starting assumption.
+- **What it needs that does not exist:** the channel. `backend/links.py:12-19` holds five keys — kijiji, facebook,
+  google, web, qr — and a partner counter tracked as `qr` cannot be told apart from a shop's own counter, so this row
+  needs its own key and its own source on the lead. That is one line and one label, and it is the difference between
+  this row proving itself and looking like it did.
+- **Proves itself by:** installs carrying the partner source, against cards placed.
+- **Status:** `planned`, gated on a partner willing to hold cards and a live shop able to serve the request.
+
 ---
 
 ## Change log
@@ -318,3 +395,4 @@ paragraph is a reading, not a rule: measure again before relying on it.
 | 2026-12-31 | **D-016 added** (pass-on after an install, Sam's shape): the only route here that needs no shop or staff to act, so it does not carry the adoption risk every other existing-customer route does. **D-017 refused** (exact-match size domains) on measured evidence rather than preference: new keyword domains ranked in the top ten 4.7% of the time against 5.7% for other new domains, so the name buys nothing, and a portfolio of near-identical sites is the shape Google's spam policies call doorway abuse. **D-018 added** as the cheaper answer that captures the same searches — size-by-city pages in the URL path on the domain already owned. No money spent, no domain registered | AG-0337 |
 | 2026-12-31 | **D-016's tie is now specified as cross-reference:** a contact resolves by query to the most recent install and therefore to the shop a driver last bought from, using the same normaliser erasure uses, with the match basis stored and a shared-inbox tie taking the most recent record only. The shop-owner conversation is no longer an L0 prerequisite, because the duration is reported rather than predicted. No method executed, no money spent | AG-0338 |
 | 2026-12-31 | **D-018 corrected from `planned` to `waiting`:** the size-by-city page, its metadata and its sitemap entry already exist at `/{city}/tires/{size}` behind `sellable_gates`, so the row described as unbuilt something that is built and switched off; it lacks a real shop, an indexable city and a report that counts requests by arrival page. **The gates were measured** against the hosted database, read-only: no real shop is active and every live price and install belongs to a demo shop, so no method gated on a live shop or an install can start yet. No method executed, no money spent | AG-0342 |
+| 2026-12-31 | **D-019, D-020 and D-021 added** after the gates were re-measured read-only: an open-city notice that keeps a promise the confirmation copy already makes and nothing sends; vehicle-first pages, held `waiting` on a sourced fitment answer because naming a size for a vehicle is a claim; and adjacent-counter cards at businesses that see worn tires and do not sell them, which need their own channel key because `qr` cannot tell a partner counter from a shop's own. No method executed, no money spent | AG-0344 |
