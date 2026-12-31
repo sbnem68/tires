@@ -54,6 +54,9 @@ Fulfilment (F1-F4) and production (P0-P7) are in
 5. **Production setup session:** P1-P7 with the owner, then switch over.
 6. **Prove it, then spend:** H2 on the live site, then F-b. No paid ad and no indexing before H2 passes.
 
+F1, P0 and G1 are built (AG-0333). `sam@tires4today.com` received an outside test on 2026-12-30;
+its SPF record still needs `include:_spf.google.com` and Google DKIM before it sends reliably.
+
 ## Decisions still open
 
 - May the app email drivers a reminder, with what wording and reply address?

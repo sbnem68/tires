@@ -27,7 +27,7 @@ What already works: blind relay and release, booking capacity limit with a noted
 
 | Order | Work | Gain | Done when |
 |---|---|---|---|
-| F1 | **Reliable clock.** Drain the email queue from the in-app worker. Show last drain time, pending and given-up counts in the health check | +5 | A deliberately failed message is retried within 2 minutes with nobody acting |
+| F1 | Built (AG-0333). **Reliable clock.** Drain the email queue from the in-app worker. Show last drain time, pending and given-up counts in the health check | +5 | A deliberately failed message is retried within 2 minutes with nobody acting |
 | F2 | **Reminder the day before, with confirm or reschedule.** In the same worker. Sends once per appointment time; skips cancelled and demo bookings; the link only records on a button press; desk lists unconfirmed visits | +12 | One real test booking receives exactly one reminder, and a reschedule reaches the desk |
 | F3 | **Automatic chasing.** Email the operator at the existing 90-minute and 4-hour marks, counted in business hours. Report each shop's response time. Moving a request to another shop stays a human action | +8 | An unanswered test request alerts once at each mark, and never overnight |
 | F4 | **Finish capacity and paging.** Route by the appointment day's load as well as today's; page desk lists past 100 rows | +3 | A full day is not recommended; row 101 is reachable |
@@ -44,7 +44,7 @@ On a fresh production database, **no city can accept a request**. I ran all migr
 
 | Order | Work | Who | Gain | Done when |
 |---|---|---|---|---|
-| P0 | **Open and close a city** from the admin desk: owner only, records who and when, indexing stays separate | Me | required, not scored | A fresh production database takes a request after one click |
+| P0 | Built (AG-0333). **Open and close a city** from the admin desk: owner only, records who and when, indexing stays separate | Me | required, not scored | A fresh production database takes a request after one click |
 | P1 | **Separate production service and database**, as [already decided](https://github.com/sbnem68/tires/blob/main/docs/LAUNCH_DECISIONS.md). Do not just flip `APP_ENV` on the current host | You create; I supply the checklist | +15 | Health reports `production`; no demo rows; staging shares nothing with it |
 | P2 | **One canonical address**: serve `.com` for now and `.ca` later; turn on the redirect with `CANONICAL_PUBLIC_APP_URL=auto`, keeping the path. `www.tires4today.ca` returned a 502 error when checked | Switch built; you set the variable | +8 | The other domain and `www` land on the chosen domain |
 | P3 | **Backups and one restore rehearsal** | You and me | +8 | A backup is restored into an empty database and the app starts on it |

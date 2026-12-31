@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
 import leads
+import email_outbox
 import notifications
 import settings
 from db import SessionLocal
@@ -83,14 +84,39 @@ def run_due(limit=100):
     return len(ids)
 
 
+# When the queue was last drained, for the health check. None until this process has done it once.
+last_drain_at = None
+
+
+def drain_outbox():
+    """Retry queued mail. This is the clock: an outside scheduler has proved hours late.
+
+    Only with a real transport. A process set to console or none would mark a queued message `held` and
+    complete it, and several services can share one database.
+    """
+    global last_drain_at
+    if notifications.transport_name() not in notifications.REAL_TRANSPORTS:
+        return 0
+    with SessionLocal() as session:
+        outcomes = email_outbox.drain(session, limit=20)
+    last_drain_at = datetime.now(timezone.utc)
+    return len(outcomes)
+
+
+def _followups():
+    import driver_followups
+
+    driver_followups.run_due()
+
+
 def _run():
     while not _stop.is_set():
-        try:
-            run_due()
-            import driver_followups
-            driver_followups.run_due()
-        except Exception:
-            logger.exception("Lead notification worker could not query jobs")
+        # Each job stands alone: one failing must not stop the others until the next minute.
+        for job in (run_due, _followups, drain_outbox):
+            try:
+                job()
+            except Exception:
+                logger.exception("Background job %s failed; will retry", job.__name__)
         _stop.wait(60)
 
 

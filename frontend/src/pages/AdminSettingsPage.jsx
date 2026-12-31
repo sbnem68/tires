@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/admin/AdminNav";
+import DriverDataPanel from "@/components/admin/DriverDataPanel";
 import { readAdminToken } from "@/lib/adminSession";
 import { formatInstant } from "@/lib/dateTime";
 import {
@@ -591,6 +592,8 @@ export default function AdminSettingsPage() {
           A message the desk already sent can be read in the desk's own email panel, with its status.
         </p>
       </section>
+
+      <DriverDataPanel token={token} />
     </main>
   );
 }

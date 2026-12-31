@@ -210,7 +210,13 @@ def test_every_api_route_is_read_only():
                             # The email-outbox drain (AG-0320): the clock that delivers mail already
                             # committed with a booking. Scheduler-token gated; it sends queued messages
                             # and writes only email/outbox state, never a lead, price or shop.
-                            "/api/admin/email-outbox/drain"}
+                            "/api/admin/email-outbox/drain",
+                            # Owner-only: open or close a city to new requests. Records who decided;
+                            # touches no lead, price or shop, and leaves search indexing alone.
+                            "/api/admin/cities/{slug}/open", "/api/admin/cities/{slug}/close",
+                            # Owner-only driver data deletion, promised by the Privacy page. Preview
+                            # writes nothing; erase needs a typed confirmation and keeps money records.
+                            "/api/admin/privacy/preview", "/api/admin/privacy/erase"}
     for route in routes:
         if route.path in allowed_write_routes:
             continue  # Checkpoint 5 token-gated offer admin and the two Checkpoint 7 public routes

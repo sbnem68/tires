@@ -16,6 +16,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 import email_settings
 import notifications
+import email_outbox
 import lead_notifications
 import site_domain
 import public_address
@@ -60,7 +61,20 @@ def health(session: Session = Depends(get_session)):
         logger.error("health check failed: database migration revision does not match this image")
         raise HTTPException(status_code=503, detail="Database migration is not current")
     return {"status": "ok", "database": "connected", "migration_revision": revision,
-            "environment": settings.APP_ENV, "email": _email_readiness()}
+            "environment": settings.APP_ENV, "email": _email_readiness(),
+            "email_queue": _email_queue(session)}
+
+
+def _email_queue(session: Session):
+    """Counts only, so an outside monitor can see mail backing up. Never fails the health check."""
+    try:
+        counts = email_outbox.summary(session)
+        ran = lead_notifications.last_drain_at
+        return {"pending": counts["pending"], "gave_up": counts["gave_up"],
+                "last_run_at": ran.isoformat() if ran else None}
+    except Exception as exc:
+        logger.error("email queue summary failed: %s", type(exc).__name__)
+        return None
 
 
 def _email_readiness() -> dict:

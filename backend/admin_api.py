@@ -35,7 +35,9 @@ import site_domain
 import missed_demand as missed_demand_rules
 import pipeline as pipeline_rules
 import desk as desk_rules
+import city_launch
 import email_outbox
+import privacy
 import logging
 
 log = logging.getLogger(__name__)
@@ -1557,6 +1559,56 @@ async def update_shop(shop_id: UUID, request: Request, session: Session = Depend
     session.commit()
     session.refresh(shop)
     return {"shop": _shop_row(session, shop, datetime.now(timezone.utc)), "changed": changed}
+
+
+@router.post("/cities/{slug}/open")
+def open_city(slug: str, session: Session = Depends(get_session),
+              who: adminauth.Who = Depends(require_owner)):
+    """Start taking driver requests in a city. Search indexing is left as it is."""
+    return _city_decision(session, slug, True, who)
+
+
+@router.post("/cities/{slug}/close")
+def close_city(slug: str, session: Session = Depends(get_session),
+               who: adminauth.Who = Depends(require_owner)):
+    """Stop taking new requests in a city. Existing requests are not touched."""
+    return _city_decision(session, slug, False, who)
+
+
+def _city_decision(session: Session, slug: str, is_open: bool, who: adminauth.Who) -> dict:
+    city = city_launch.set_open(session, slug, is_open, who.name)
+    if city is None:
+        raise HTTPException(status_code=404, detail="City not found")
+    session.commit()
+    return {"slug": city.slug, "launch_status": city.launch_status,
+            "public_listing_enabled": city.public_listing_enabled,
+            "launch_approved_by": city.launch_approved_by}
+
+
+@router.post("/privacy/preview")
+async def privacy_preview(request: Request, session: Session = Depends(get_session),
+                          who: adminauth.Who = Depends(require_owner)):
+    """What deleting a driver's data would touch. A POST so the address never lands in an access log."""
+    body = await _body(request)
+    try:
+        return privacy.preview(session, body.get("email"), body.get("phone"))
+    except privacy.ErasureError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+
+@router.post("/privacy/erase")
+async def privacy_erase(request: Request, session: Session = Depends(get_session),
+                        who: adminauth.Who = Depends(require_owner)):
+    body = await _body(request)
+    if body.get("confirm") != "DELETE":
+        raise HTTPException(status_code=422, detail="Type DELETE to confirm.")
+    try:
+        result = privacy.erase(session, who.name, body.get("email"), body.get("phone"))
+    except privacy.ErasureError as exc:
+        session.rollback()
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    session.commit()
+    return result
 
 
 @router.get("/cities/{slug}/channel-kit")
