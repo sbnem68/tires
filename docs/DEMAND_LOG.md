@@ -231,7 +231,9 @@ run before a paid Kijiji listing (D-001), not after it.
 - **What it is:** every driver who transacted has one named action on their confirmation — send a friend
   the shop they bought from, at the price they paid there. It reaches the customer at the moment they are
   most pleased and most identifiable, and the tie is the contact already on the lead. Sam's shape,
-  2026-12-31; designed in `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` section 3.10.
+  2026-12-31; designed in `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` sections 3.10 (the route) and 3.11
+  (how the tie resolves — by query against the contact already stored, sharing one normaliser with
+  erasure, so no shop owner and no new identifier is involved).
 - **Why it matters more than the counter card:** it needs no shop to change how its staff behave. Every
   other route in this register that reaches an existing customer depends on a shop or its staff doing
   something; this one depends on software we control, which is the difference between an adoption risk and
@@ -294,3 +296,4 @@ run before a paid Kijiji listing (D-001), not after it.
 | 2026-12-31 | Register created. D-001 to D-009 recorded from `docs/INSTALL_GROWTH_PLAN.md`, `docs/ROUTE_PAST_80.md` and `backend/links.py`; D-010 to D-012 added with the loyalty and referral programme plan. No method has been executed | AG-0335 |
 | 2026-12-31 | **Gate column added** to the whole register, with a note that sequencing follows from it — once a shop is live, D-010 and D-013 run before paid D-001. D-010's proof corrected from enrolments to installs attributable to members, and its card corrected to static. D-011's cost model corrected: it is 40% of the revenue dollar, not a cost approaching zero, and it is sized from the recorded fee rather than the list rate. D-013 (counter-staff incentive), D-014 (post-install review capture) and D-015 (seasonal changeover reminder) added. Still no result recorded anywhere in this file | AG-0336 |
 | 2026-12-31 | **D-016 added** (pass-on after an install, Sam's shape): the only route here that needs no shop or staff to act, so it does not carry the adoption risk every other existing-customer route does. **D-017 refused** (exact-match size domains) on measured evidence rather than preference: new keyword domains ranked in the top ten 4.7% of the time against 5.7% for other new domains, so the name buys nothing, and a portfolio of near-identical sites is the shape Google's spam policies call doorway abuse. **D-018 added** as the cheaper answer that captures the same searches — size-by-city pages in the URL path on the domain already owned. No money spent, no domain registered | AG-0337 |
+| 2026-12-31 | **D-016's tie is now specified as cross-reference:** a contact resolves by query to the most recent install and therefore to the shop a driver last bought from, using the same normaliser erasure uses, with the match basis stored and a shared-inbox tie taking the most recent record only. The shop-owner conversation is no longer an L0 prerequisite, because the duration is reported rather than predicted. No method executed, no money spent | AG-0338 |

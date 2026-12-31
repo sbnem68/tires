@@ -1,13 +1,15 @@
 # The loyalty and referral programme: what it attaches to, how it is built, and what it earns
 
-**Revision 3, 2026-12-31.** Revision 1 was audited by three independent reviews — an integration audit
+**Revision 4, 2026-12-31.** Revision 1 was audited by three independent reviews — an integration audit
 against the code, a demand and conversion critique, and an agent-operability review. Revision 2 carried
-their corrections. **Revision 3 adds Sam's own shape for the loop and fixes the test that was supposed to
-validate it:** anyone who transacts can pass the shop on to someone else, not only a customer a shop
-handed a card to (section 3.10), and L0 is counted in handovers rather than in weeks, because two weeks
-was calendar thinking rather than measurement (section 4). Where an earlier revision was wrong, this
-document says so and cites the line that proves it, because a plan that quietly changes is a plan the
-next agent cannot trust.
+their corrections. Revision 3 added Sam's own shape for the loop: anyone who transacts can pass the shop on
+to someone else, not only a customer a shop handed a card to (section 3.10). **Revision 4 adds the
+cross-reference logic that makes that tie work without asking anyone — a contact resolves by query to the
+shop a driver last bought from, through one normaliser shared with erasure (section 3.11) — and removes the
+shop-owner conversation from L0's prerequisites and its two-week framing, because the unit that matters is
+cards handed over, not calendar time (section 4).** Where an earlier revision was wrong, this document says
+so and cites the line that proves it, because a plan that quietly changes is a plan the next agent cannot
+trust.
 
 **Asked for by Sam, 2026-12-31:** a loyalty programme where any referral code generates offers specific
 to the shop that referral came from, so a shop can be onboarded on the benefit of reaching its current
@@ -322,6 +324,58 @@ shop remembered to card to every customer who transacted at all, which is the wh
 cost is one operation, one column and one screen, and it reuses the same code, wallet and discount path as
 the counter route, so it is an increment rather than a second programme.
 
+### 3.11 How the tie is resolved: cross-reference, not a conversation
+
+Sam's instruction, 2026-12-31: no need to talk to a shop owner, because **we already know which shop a
+driver went to last**, and the logic should work it out by tying an email to a referral code and
+cross-referencing the records we hold. This section is that logic, written as rules rather than intent,
+because attribution that is described loosely becomes attribution that credits the wrong person.
+
+**The join key is the contact already stored, and nothing new is collected.** A lead carries an email or a
+phone (`models.py:407`), an install reaches its shop through its lead, and a member is identified by a token
+plus the same optional contact. So "which shop did they go to last" is a query, not a question for a shop
+owner: the most recent `Install` reachable through a lead carrying that contact, ordered by the install's
+own timestamp. That is a fact the database already holds.
+
+**One normaliser, deliberately.** Email is lowercased and trimmed, phone is reduced to digits, exactly as
+`privacy._identifiers` already does it (`privacy.py:41-55`). This is not tidiness: if attribution matches
+on a different normalisation than erasure does, then a deletion request can miss the very records
+attribution can see, and the Privacy page becomes false while every test still passes. Sharing one
+normaliser makes the two agree by construction, and it is the reason this rule is stated here rather than
+left to whoever writes the query.
+
+**The resolution rules, in order:**
+
+1. **Resolve the requester first.** When a request arrives carrying a code, normalise the requester's
+   contact and look for existing records. If one resolves, the driver is known, and their last install
+   gives the shop they did business with.
+2. **Refuse a self-referral.** If the requester's normalised contact equals the referring member's, the
+   code is one person discounting their own purchase. Refused, in the same sentence a customer can read.
+3. **Link, do not merge.** The referral records the code, the resulting lead, and **the basis of the
+   match** — which contact matched which record. A tie that cannot show its basis cannot be audited, and a
+   wrong credit cannot be corrected through `reward_adjusted` if nobody can see why it happened.
+4. **One contact is not one person.** A shared household inbox or a typo can match several records. The
+   rule is to take the most recent matching record for "the last shop", never to combine two people's
+   histories, and never to disclose one record's contents through another's match. Given the reward design
+   in section 3.6 this is contained: the discount goes to the friend's own purchase, and the member's side
+   is recognition only, so a mis-tie costs a thank-you rather than money. That containment is a reason to
+   keep the reward shape as it is.
+5. **No purchase, no promise.** If the contact resolves to records but none carries a recorded install,
+   there is no shop that did business with them, and the pass-on is not offered. Same rule as 3.10, applied
+   to the resolved case.
+
+**This is a join, not tracking, and the distinction is worth stating because it looks like tracking.** No
+cookie, no pixel, no new field, no observation of behaviour — the same rows queried a second way, on data
+the driver gave us to get a quote. `AGENTS.md` forbids analytics and session recording; it does not forbid
+reading our own table by a key we already index. A future agent who mistakes one for the other will either
+delete a legitimate feature or smuggle in a banned one.
+
+**The failure it prevents, stated plainly:** without cross-reference, every referral depends on a person
+re-entering an identity we already hold, so the pass-on route would fail to credit exactly the drivers it
+exists for — the ones who have already transacted. And the privacy consequence is the mirror of it: joining
+by contact widens what an erasure must reach, which is why L6 is a gate rather than a nicety, and why the
+two must share one normaliser.
+
 ---
 
 ## 4. Why this is a demand engine, and the test before the build
@@ -347,13 +401,18 @@ rather than the product.
 
 **It is counted in handovers, not in weeks, and that correction is Sam's.** Two weeks was calendar
 thinking: what L0 needs is a sample size, and the unit that matters is cards handed over. A busy counter
-reaches a hundred in days. Two additions make it sharper still: one conversation with the shop owner
-establishes whether staff will hand a card at all and how many people come through in a week, which sets
-the real duration before anything is printed; and the share is measured **at the moment of sale**, by
-asking the question while the customer is still standing there, so the decisive number arrives in one
-transaction rather than at the end of a fortnight. The deferred count then becomes passive — it only
-matters if the counter figure is weak. L0 also records post-install share intent, because section 3.10's
-route depends on a different moment, and one test should be able to say which of the two loops is primary.
+reaches a hundred in days. The share is measured **at the moment of sale**, by asking the question while
+the customer is still standing there, so the decisive number arrives in one transaction rather than at the
+end of a fortnight. The deferred count then becomes passive — it only matters if the counter figure is
+weak. L0 also records post-install share intent, because section 3.10's route depends on a different
+moment, and one test should be able to say which of the two loops is primary.
+
+**No conversation with the shop owner is required to start it, and that is Sam's correction too.** An
+earlier revision had the owner establish whether staff would hand a card and how many customers come
+through in a week. It is useful and it is no longer a prerequisite: the duration is simply however long a
+hundred handovers take, which is a fact the test reports rather than one it needs in advance. And the
+question it answered matters less now, because the primary loop (section 3.10) needs no staff to behave in
+any particular way.
 
 **The pitch, corrected to lead with the benefit that survives D2:** the counter card and the pay-on-install
 fee — "your customer taps a card, your live price is in their phone, and if they send it to a friend who
@@ -367,14 +426,14 @@ voice, we make the card." Revision 1 led with the customer list, which is the on
 
 | ID | Slice | Done when | Note |
 |---|---|---|---|
-| **L0** | **Counter test, no tables.** Printed card, static page, and the counts in section 4 | **100 cards handed over** at one shop, with shares measured at the moment of sale and post-install share intent recorded; the counter-versus-later split written down and the two loops ranked | Counted in handovers, not weeks. One owner conversation sets the real duration before anything is printed |
+| **L0** | **Counter test, no tables.** Printed card, static page, and the counts in section 4 | **100 cards handed over** at one shop, with shares measured at the moment of sale and post-install share intent recorded; the counter-versus-later split written down and the two loops ranked | Counted in handovers, not weeks. No conversation with the shop owner is a prerequisite — the duration is reported, not predicted |
 | **L1** | Schema: four tables, migration `0033` (`down_revision="0032"`), RLS enabled inline in the same migration as `0032` does at `:59` | Migration applies, downgrades and re-applies; `test_rls_guard.py:36-47` passes; every table carries `is_demo`; the unique constraints of 3.1 exist and are tested by attempting the duplicate | No money, no email |
 | **L2** | Enrolment: `POST /{token}/loyalty/cards` behind `_shop` and the write throttle, plus the shop-facing screen | A shop prints a card from its own page; the printed QR opens the enrolment page; the enrolment page refuses a name with no contact | **Under-scoped in revision 1:** this is a JSON route plus a React screen governed by `frontend/UI_SYSTEM.md`, not a button that already exists |
 | **L3** | Client wallet and enrolment page, server-rendered at `/loyalty/...` | A wallet shows live sellable prices; with the price aged past seven days it shows the honest reconfirmation state; it renders state only, never another driver's identity; it is readable one-tap on a phone | **Route placement matters:** register a prefix-less router before `mount_site` (`server.py:159-164`), or the catch-all at `:317-318` renders the React shell instead and the page silently 404s its own API |
 | **L4** | Tap resolves a code to a referral and no lead | A tap inside its window on a sellable price creates one referral and zero `leads` rows; a second submit of the same page creates nothing new; a tap outside the window, or on a lapsed price, is refused with a sentence; a double-submit is a no-op via a one-time `tap_nonce` | The `checkin.record_checkin` pattern (`checkin.py:248-255`) is the model; `leads`' idempotency key cannot be used because a cold server-rendered form cannot invent one stably |
-| **L4b** | **Pass-on after an install** (section 3.10): the attestation that a contact is a prior customer of a shop, the column recording where it came from, and the screen offering it | After a recorded install the driver is offered exactly one named action; the attestation creates a member tied to that shop with no invented purchase history; a contact identical to the member's own is refused; no lead is created by the attestation itself | The only route that needs no shop cooperation, so it is worth building before any slice that depends on staff behaviour. It reuses L1–L4; it is an increment, not a second programme |
+| **L4b** | **Pass-on after an install** (sections 3.10 and 3.11): the resolution that ties a contact to the shop a driver last bought from, the attestation, the column recording the match basis, and the screen offering it | After a recorded install the driver is offered exactly one named action; the last shop resolves from the most recent install through the shared normaliser; a contact identical to the member's own is refused as a self-referral; a contact matching several records takes the most recent and never combines them; a contact with no recorded install is offered nothing; the referral stores its match basis; no lead is created by the attestation itself | The only route that needs no shop cooperation, so it is worth building before any slice that depends on staff behaviour. It reuses L1–L4; it is an increment, not a second programme |
 | **L5** | The money hook: `leads.py` decoupling, then the credit in `visits.record` after the install is added | A loyalty-attributed lead is pinned and billed; the discount never exceeds 40% of the recorded fee; a zero-fee or founding-free install produces `reward_suppressed` and no discount; a retried visit cannot double-credit | The hook goes inside `visits.record`'s `came` branch, which is what inherits the `with_for_update` lock (`admin_api.py:902`) and the single commit; a hook in the route or after the commit loses both |
-| **L6** | Governance: desk view of members, referrals and discounts given; `privacy._find` extended to loyalty members | Erasing a member with no lead succeeds, contact fields clear, the ledger count is unchanged; the desk can answer what the programme cost against what it collected | `privacy._find` (`:69-78`) currently sees only leads, interest, subscriptions and raises at `:114-115` — a counter-only member is invisible, so the Privacy page would be false |
+| **L6** | Governance: desk view of members, referrals and discounts given; `privacy._find` extended to loyalty members | Erasing a member with no lead succeeds, contact fields clear, the ledger count is unchanged; the desk can answer what the programme cost against what it collected; erasure reaches every record the shared normaliser can see and attribution can reach, tested by erasing a contact that has both an install and a membership | `privacy._find` (`:69-78`) currently sees only leads, interest, subscriptions and raises at `:114-115` — a counter-only member is invisible, so the Privacy page would be false |
 | **L7** | The demand kit: printed card artwork via `links.qr_svg`, the shop one-pager, the member share message | Files exist in `docs/marketing/`, a shop can run the programme from the page alone, arrivals are attributable | Reuses `links.qr_svg` (`links.py:33-37`, `segno` already a dependency) rather than adding a QR service that would leak the token |
 
 **Order rationale.** L0 removes the assumption risk before any irreversible cost. L1–L3 give a shop
@@ -443,6 +502,7 @@ the register carries no result, only decisions.
 | **A copied counter page mints members** | The shop token is the whole credential | bounded (an install and a shop confirmation must still happen); reuse the existing write throttle; enrolment writes a ledger event so a burst is visible |
 | **A forwarded member card** | Anyone holding the token sees that member's view | the view holds only that member's own state, no other driver's identity, and no payment ability |
 | **A driver passes on a shop they never bought from** | The friend is told "the shop you bought from" when nothing was bought, which is an invented fact | the pass-on is offered only after a recorded install; the asked-but-not-bought case is a separately worded variant, and the copy says "asked", never "bought" |
+| **A shared household inbox ties the wrong person** | One contact can match several records, so a discount could be credited to the wrong household member | the most recent record wins, histories are never combined, the match basis is stored, and the money lands on the friend's own purchase rather than in a balance — so a mis-tie costs a thank-you, not cash |
 | **Self-referral through the pass-on route** | One person takes the discount on their own purchase | refuse when the friend's normalised contact equals the member's, using the same normalisation the erase path already applies |
 | **Personal data outside the erase** | The Privacy page goes false | L6 is a gate, and the no-name rule removes the un-findable case |
 
