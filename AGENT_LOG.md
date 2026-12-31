@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| Navigation landing points | Perplexity (AG-0323) | Every screen starts where its content starts: route scroll/focus, `#fragment` targets, wizard step and request-sent landing. Files: `frontend/src/components/site/ScrollManager.jsx` (new), `frontend/src/lib/landing.js` (new), `frontend/src/App.jsx`, `frontend/src/index.css`, `frontend/src/pages/TireMatchPage.jsx`, `frontend/src/components/site/VehicleTireStep.jsx`, `frontend/src/components/site/PreferencesStep.jsx`, `frontend/src/pages/ForShopsPage.jsx`, plus tests. No backend, no deploy. | `fix/ag0323-nav-landing-points` | 2026-12-31 00:41 | claimed |
 
 ## Entries
 
