@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0325 | Perplexity Computer (`/root`) | The five corrections AG-0324 named, plus authenticated verification: the three raw `<a href>` full-reload links (`ContactStep.jsx`, `ErrorBoundary.jsx`, `EmailPanel.jsx`), the for-shops jump link's focus, the two shop-side `/terms#shops` links that drop attribution (`ShopPage.jsx`, `ShopStartPage.jsx`), whatever test each needs, the shop and admin surfaces measured against the live site with the accounts Sam named, and the log/doc correction to AG-0323's dialog-focus note. No backend, no schema, no deployment | `fix/ag0325-reload-focus-attribution` | 2026-12-31 01:15 | in progress |
 
 ## Entries
 
