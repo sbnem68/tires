@@ -188,11 +188,11 @@ already true in the code.
 
 ### Build, in this order
 
-1. **Landing-page attribution in the channel report.** `channels.report` groups by source, campaign and
-   origin only (`backend/channels.py:28`), so a request that arrived on a size page cannot be told from
-   any other. Until that exists there is no way to know which surface produced an install, which means
-   nothing can be killed, which means the kill criteria in section 7 cannot be applied. This one change
-   is what unlocks D-018 and D-020.
+1. **Landing-page attribution in the channel report.** Built 2026-12-31 (AG-0346): `channels.report`
+   now carries a second view counting requests and installs by the page the driver landed on, from the
+   arrival address already stored, so the kill criteria in section 7 can be applied. It is what unlocks
+   D-018 and D-020. What it does not do is name a route that does not exist yet: a page that ships later
+   is counted as "other" until it is named there.
 2. **The driver reminder at 24 hours** (P0 item 4). A no-show is a lost $35, and the build currently
    records no-shows without preventing any.
 3. **The shop response clock and the 90-minute chase** (P0 item 5), extended to silence rather than only

@@ -40,9 +40,9 @@ def lead(session, **values):
     return item
 
 
-def install(session, item, when, is_demo=False):
+def install(session, item, when, is_demo=False, shop_demo=False):
     shop = Shop(city_id=item.requested_city_id, name="Test", slug=uuid.uuid4().hex,
-                status="active", install_capacity_per_day=1)
+                status="active", install_capacity_per_day=1, is_demo=shop_demo)
     session.add(shop)
     session.flush()
     quote = Quote(lead_id=item.id, shop_id=shop.id, public_token=uuid.uuid4().hex,
@@ -120,3 +120,53 @@ def test_demo_flagged_requests_are_counted_as_left_out(session):
     lead(session, is_demo=True, attr_source="kijiji")
     lead(session, attr_source="kijiji")
     assert channels.report(session, days=30, now=NOW)["demo_requests_excluded"] == before + 1
+
+
+def test_arrival_page_names_only_routes_this_site_publishes():
+    cities = {"hamilton": "Hamilton"}
+    assert channels.arrival_page("https://tires4today.ca/hamilton/tires/205-55r16", cities) == (
+        "size", "Hamilton \u00b7 205/55R16")
+    assert channels.arrival_page("https://tires4today.ca/hamilton", cities) == ("city", "Hamilton")
+    assert channels.arrival_page("https://tires4today.ca/tire-match", cities) == (
+        "tire_match", "Tire match")
+    assert channels.arrival_page("https://tires4today.ca/hamilton/shops/bobs-tire", cities) == (
+        "shop", "A shop's page")
+    # A single segment that is not a city we serve is some other page. Calling it a city page
+    # would invent a market.
+    assert channels.arrival_page("https://tires4today.ca/privacy", cities) == ("other", "Other page")
+    assert channels.arrival_page("https://tires4today.ca/", cities) == ("other", "Other page")
+    assert channels.arrival_page(None, cities) == ("not_recorded", "Not recorded")
+    assert channels.arrival_page("", cities) == ("not_recorded", "Not recorded")
+
+
+def test_arrival_view_adds_up_to_the_same_totals_and_keeps_unrecorded(session):
+    lead(session, landing_url="https://tires4today.ca/hamilton/tires/205-55r16")
+    lead(session, landing_url="https://tires4today.ca/hamilton/tires/225-65r17")
+    lead(session, landing_url="https://tires4today.ca/hamilton")
+    lead(session, landing_url="https://tires4today.ca/tire-match")
+    unrecorded = lead(session)
+    install(session, unrecorded, NOW - timedelta(days=1))
+    result = channels.report(session, days=30, now=NOW)
+    assert sum(row["requests"] for row in result["rows"]) == 5
+    assert sum(row["requests"] for row in result["arrival_rows"]) == 5
+    assert sum(row["installs"] for row in result["arrival_rows"]) == 1
+    assert sum(row["installs"] for row in result["rows"]) == 1
+    assert {"kind": "not_recorded", "label": "Not recorded", "requests": 1,
+            "installs": 1} in result["arrival_rows"]
+    size_rows = [row for row in result["arrival_rows"] if row["kind"] == "size"]
+    assert len(size_rows) == 2
+    assert result["arrival_size_page_total"] == {"requests": 2, "installs": 0}
+    # The definition travels with the numbers so a reader cannot mistake a page for a funnel.
+    assert "first landed" in result["arrival_definition"]
+    assert "private@example.com" not in str(result["arrival_rows"])
+
+
+def test_install_at_a_demo_shop_is_left_out_of_both_views_and_counted(session):
+    real = lead(session, landing_url="https://tires4today.ca/hamilton")
+    install(session, real, NOW - timedelta(days=1))
+    rehearsal = lead(session, landing_url="https://tires4today.ca/hamilton")
+    install(session, rehearsal, NOW - timedelta(days=1), shop_demo=True)
+    result = channels.report(session, days=30, now=NOW)
+    assert sum(row["installs"] for row in result["rows"]) == 1
+    assert sum(row["installs"] for row in result["arrival_rows"]) == 1
+    assert result["demo_installs_excluded"] == 1

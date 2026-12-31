@@ -98,7 +98,10 @@ def _filters(status: str = "", city: str = "", week: Optional[date] = None,
     if week is not None:
         conditions.append(Install.statement_week_start == week)
     if not include_demo:
+        # A demo shop's install is a rehearsal whatever its own flag says. Both are excluded, and
+        # `summary` reports how many the newer rule left out so the desk can see the difference.
         conditions.append(Install.is_demo.is_(False))
+        conditions.append(Shop.is_demo.is_(False))
     return conditions
 
 
@@ -119,6 +122,12 @@ def summary(session: Session, status: str = "", city: str = "",
         if name in totals:
             totals[name] = {"count": int(count), "cents": int(cents)}
     owed = totals["pending"]["cents"] + totals["disputed"]["cents"]
+    excluded = 0 if include_demo else int(session.scalar(
+        select(func.count(Install.id)).select_from(Install)
+        .join(Shop, Shop.id == Install.shop_id)
+        .join(City, City.id == Shop.city_id)
+        .where(*_filters(status=status, city=city, week=week, include_demo=True),
+               Shop.is_demo.is_(True))) or 0)
     return {
         "currency": "CAD",
         "by_status": totals,
@@ -133,6 +142,9 @@ def summary(session: Session, status: str = "", city: str = "",
         "disputed_cents": totals["disputed"]["cents"],
         "disputed_display": _money(totals["disputed"]["cents"]),
         "installs": sum(entry["count"] for entry in totals.values()),
+        # Installs at a demo shop are left out of every number above and said so here, rather than
+        # edited out of the database. Zero means there were none in these filters.
+        "demo_installs_excluded": excluded,
     }
 
 
