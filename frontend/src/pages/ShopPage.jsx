@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useCarry } from "@/components/site/PageShell";
 import { formatInstant } from "@/lib/dateTime";
 import {
   ArrowRight,
@@ -1810,6 +1811,7 @@ function AddOfferForm({ token, capacity, terms, localDemand, prefill, onAdded })
 
 export default function ShopPage() {
   const { token } = useParams();
+  const carry = useCarry();
   const [view, setView] = useState(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState("");
@@ -2538,7 +2540,7 @@ export default function ShopPage() {
               <span>
                 This link is private to your shop: anyone who has it can see and update these prices. If
                 it was shared by mistake, ask us for a new one and the old link stops working.{" "}
-                <Link to="/terms#shops" className="t4t-focus underline" data-testid="shop-page-terms-link">
+                <Link to={carry("/terms#shops")} className="t4t-focus underline" data-testid="shop-page-terms-link">
                   Partner terms
                 </Link>
                 {" · "}

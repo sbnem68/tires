@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useCarry } from "@/components/site/PageShell";
 import { ArrowRight, CheckCircle2, Copy, Loader2, RefreshCw, Smartphone } from "lucide-react";
 import { Seo } from "@/components/site/Seo";
 import {
@@ -79,6 +80,7 @@ const firstBeat = (view) => Math.min(Math.max(view?.onboarding_step || 1, 1), 4)
 
 export default function ShopStartPage() {
   const { token } = useParams();
+  const carry = useCarry();
   const [view, setView] = useState(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState("");
@@ -1013,7 +1015,7 @@ export default function ShopStartPage() {
                   <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                     Pause any price in one tap, leave any time with no lock-in, and review every billed
                     arrival on your weekly statement.{" "}
-                    <Link to="/terms#shops" className="t4t-focus font-medium underline" data-testid="shop-start-terms-link">
+                    <Link to={carry("/terms#shops")} className="t4t-focus font-medium underline" data-testid="shop-start-terms-link">
                       Read full partner terms
                     </Link>
                   </p>

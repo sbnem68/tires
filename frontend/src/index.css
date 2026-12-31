@@ -52,6 +52,20 @@
         @apply border-border;
     }
 
+    /* The site header is sticky and 4rem tall. Every anchor jump, scripted scroll and fragment
+       navigation starts below it instead of underneath it, so a linked section opens with its own
+       heading visible rather than hidden behind the header. */
+    html {
+        scroll-padding-top: 5rem;
+    }
+
+    /* A heading or section given `tabindex="-1"` is never reachable with Tab; it takes focus only so a
+       screen reader starts reading in the right place. The browser's focus ring would draw around a
+       whole card and read as a selected state rather than "you are here", so it is not shown. */
+    [tabindex="-1"]:focus {
+        outline: none;
+    }
+
     body {
         @apply bg-background text-foreground;
         margin: 0;
