@@ -1,6 +1,7 @@
 import React, { act } from "react";
 import axios from "axios";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import EmailPanel from "@/components/admin/EmailPanel";
 
 jest.mock("axios");
@@ -47,7 +48,14 @@ afterEach(() => {
 
 const render = async () => {
   await act(async () => {
-    root.render(<EmailPanel token={token} />);
+    root.render(
+      <MemoryRouter initialEntries={["/admin/emails"]}>
+        <Routes>
+          <Route path="/admin/emails" element={<EmailPanel token={token} />} />
+          <Route path="/admin/settings" element={<div data-testid="settings-probe">Settings</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
   });
   await act(async () => { await Promise.resolve(); });
 };
@@ -146,4 +154,23 @@ test("filtering by driver queries only driver emails", async () => {
     params: { limit: 10, audience: "driver" },
   });
   expect(text()).toContain("Quote link to driver");
+});
+
+test("the settings link moves within the app instead of reloading the desk", async () => {
+  axios.get.mockResolvedValueOnce({ data: wire() });
+  await render();
+
+  const link = container.querySelector('[data-testid="email-transport-warning"] a');
+  expect(link.getAttribute("href")).toBe("/admin/settings");
+  expect(link.getAttribute("target")).toBeNull();
+
+  await act(async () => {
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
+  await act(async () => { await Promise.resolve(); });
+
+  // A router link reaches the settings screen in place; a plain anchor would have asked the
+  // browser for a new document and left this tree untouched.
+  expect(container.querySelector('[data-testid="settings-probe"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="email-transport-warning"]')).toBeNull();
 });

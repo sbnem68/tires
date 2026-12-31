@@ -80,23 +80,32 @@ def queue_many(session: Session, messages: list[dict], now: Optional[datetime] =
         existing = email_rules._existing(session, kind, dedupe_key)
         if existing is not None:
             current_transport = notifications.transport_name()
-            still_queued = session.scalar(
-                select(EmailOutbox.id).where(
+            pending = session.scalar(
+                select(EmailOutbox).where(
                     EmailOutbox.email_message_id == existing.id,
                     EmailOutbox.completed_at.is_(None),
                     EmailOutbox.failed_at.is_(None),
                 ).limit(1)
-            ) is not None
-            blocks = still_queued or (existing.status == "sent" and (
+            )
+            blocks = pending is not None or (existing.status == "sent" and (
                 existing.transport in notifications.REAL_TRANSPORTS
                 or current_transport not in notifications.REAL_TRANSPORTS
             ))
             if blocks:
-                results.append({"id": str(existing.id), "ok": existing.status == "sent", "deduped": True,
-                                "status": existing.status, "transport": existing.transport,
+                # The message row records the latest attempt, which may have failed; the outbox row decides
+                # whether delivery is still owed. Reporting a failed attempt as terminal while its retry is
+                # active would tell the desk to act on a message the queue is still working on.
+                status = "queued" if pending is not None else existing.status
+                results.append({"id": str(existing.id), "ok": status == "sent", "deduped": True,
+                                "status": status, "transport": existing.transport,
                                 "to": existing.to_address, "subject": existing.subject,
-                                "kind": kind, "error": existing.error})
+                                "kind": kind, "error": existing.error,
+                                "next_attempt_at": (pending.next_attempt_at.isoformat()
+                                                    if pending is not None and pending.next_attempt_at else None)})
                 continue
+            # The active uniqueness key moves only because a new explicit request replaces a completed
+            # held or failed record. The old outbox row keeps the original key, so the history still says
+            # which message it belonged to.
             existing.dedupe_key = None
             session.flush()
 
@@ -247,7 +256,10 @@ def process_one(session: Session, outbox_id, now: Optional[datetime] = None) -> 
     session.flush()
     return {"outbox_id": str(row.id), "kind": row.kind, "status": outcome["status"], "ok": False,
             "terminal": row.failed_at is not None, "attempts": row.attempts,
-            "next_attempt_at": row.next_attempt_at.isoformat() if row.next_attempt_at else None}
+            # A terminal row has no future attempt, so a leftover scheduled time must not be reported as
+            # one. Callers that read this as evidence of a pending retry would be wrong after exhaustion.
+            "next_attempt_at": (row.next_attempt_at.isoformat()
+                                if row.failed_at is None and row.next_attempt_at else None)}
 
 
 def drain(session: Session, limit: int = 10, now: Optional[datetime] = None) -> list[dict]:

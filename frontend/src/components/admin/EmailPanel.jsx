@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { adminEmails, adminSendDigest } from "@/lib/deskApi";
 import { formatInstant } from "@/lib/dateTime";
 
@@ -114,9 +115,9 @@ export default function EmailPanel({ token }) {
               ? `Email transport (${wire.transport}) is configured but not verified by a successful send yet.`
               : `Email is not connected on this deployment (${wire.transport}). Messages are recorded in full but nothing leaves the server yet.`}
           </span>
-          <a href="/admin/settings" className="shrink-0 font-semibold underline">
+          <Link to="/admin/settings" className="shrink-0 font-semibold underline">
             {wire.configured ? "Verify mailbox" : "Connect mailbox"}
-          </a>
+          </Link>
         </div>
       ) : null}
 

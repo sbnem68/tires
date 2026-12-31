@@ -245,3 +245,21 @@ test("used inventory is not asserted unless the shop explicitly selects it", asy
   expect(used).not.toBeNull();
   expect(used.checked).toBe(false);
 });
+
+test("the jump link carries focus to the form it scrolls to", async () => {
+  await renderPage();
+
+  const link = container.querySelector('[data-testid="for-shops-jump-form"]');
+  const form = container.querySelector("#shop-apply-form");
+  expect(form).not.toBeNull();
+  expect(form.getAttribute("tabindex")).toBeNull();
+
+  await act(async () => {
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
+
+  // The browser scrolls a fragment link on its own, but leaves the cursor behind; a keyboard or
+  // screen-reader reader then sits at the form without being on it.
+  expect(document.activeElement).toBe(form);
+  expect(form.getAttribute("tabindex")).toBe("-1");
+});

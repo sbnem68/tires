@@ -14,6 +14,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { PageShell } from "@/components/site/PageShell";
+import { focusQuietly } from "@/lib/landing";
 import { Seo } from "@/components/site/Seo";
 import { useSite } from "@/context/SiteContext";
 import { submitShopApplication } from "@/lib/shopApi";
@@ -50,6 +51,14 @@ const inputClass = (invalid) =>
 
 export default function ForShopsPage() {
   const { config, previewState, cities } = useSite();
+
+  // The jump link scrolls the browser to the form on its own, but leaves the cursor where it was.
+  // Focus follows the reader so a keyboard or screen-reader user arrives at the form too; the focus
+  // itself is quiet, so it does not pull the scroll a second time.
+  const landOnApplyForm = () => {
+    const target = document.getElementById("shop-apply-form");
+    if (target) focusQuietly(target);
+  };
   const indexable = Boolean(config?.site_indexing_enabled && !previewState);
 
   const [form, setForm] = useState({
@@ -148,7 +157,12 @@ export default function ForShopsPage() {
                 managed in 30 seconds from any phone at the counter, with zero re-posting and zero monthly fees.
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <a href="#shop-apply-form" className="t4t-btn-primary t4t-focus min-h-12 w-full sm:w-auto" data-testid="for-shops-jump-form">
+                <a
+                  href="#shop-apply-form"
+                  onClick={landOnApplyForm}
+                  className="t4t-btn-primary t4t-focus min-h-12 w-full sm:w-auto"
+                  data-testid="for-shops-jump-form"
+                >
                   Request your shop link (60 sec)
                   <ArrowRight className="h-5 w-5" aria-hidden="true" />
                 </a>
@@ -342,7 +356,7 @@ export default function ForShopsPage() {
             </div>
           </div>
 
-          <div id="shop-apply-form" className="order-1 scroll-mt-20 lg:order-2 lg:col-span-7">
+          <div id="shop-apply-form" className="order-1 lg:order-2 lg:col-span-7">
             {submitted ? (
               <div className="rounded-2xl border border-[hsl(var(--t4t-cta))]/40 bg-[hsl(var(--t4t-wash-1))] p-5 sm:p-8" data-testid="shop-apply-success">
                 <div className="flex items-start gap-3">

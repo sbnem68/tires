@@ -47,7 +47,10 @@ export default function VehicleTireStep({ vehicle, guidanceNeeded, dispatch }) {
   }
 
   useEffect(() => {
-    heading.current?.focus();
+    // Focus moves here so a keyboard or screen-reader user starts at the question; the scroll belongs
+    // to the wizard, which lands the whole step. Letting focus scroll too made the two take turns and
+    // the page jump twice on the way in.
+    heading.current?.focus({ preventScroll: true });
   }, [saved]);
 
   function fillInWhatTheyMeant() {

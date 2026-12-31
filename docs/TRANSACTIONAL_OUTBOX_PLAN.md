@@ -1,6 +1,6 @@
 # Transactional outbox: phased plan
 
-Status: **phase 1 built and merged (PR #170), including its scheduled drain (AG-0320); phase 2 welcome built (AG-0321); phases 3-4 open.** This document exists because the transactional outbox is the
+Status: **phases 1-2 built and merged (PR #170, its scheduled drain in PR #171, the welcome in PR #172); phase 3 decline built (AG-0322); phase 4 open.** This document exists because the transactional outbox is the
 largest and riskiest of the six open audit findings (#7). It records the order Sam asked for - driver
 release, booking, welcome and decline first - and the decisions settled before code moved, so no
 implementation slice invents policy in a migration.
@@ -88,7 +88,7 @@ Call site: `backend/emails.py:566` (`shop_application_declined`), called from
 returned in the API response. Queue it, but **decision required:** the admin response must stop claiming
 the mail was delivered and say it was queued, or the route must keep a synchronous path for the operator
 who wants immediate confirmation. The honest answer is queued plus a visible email-log state; record the
-copy change in the same slice.
+copy change in the same slice. (Settled when built: see "Phase 3 as built" below.)
 
 ### Phase 4 - everything else, only after the first three are stable
 
@@ -98,6 +98,9 @@ copy change in the same slice.
 (`driver_followups.py:75`). Do these in separate slices by audience; access links and sign-in links have
 security-sensitive expiry and should not be rushed behind a retry queue without checking that a delayed
 send still respects the token's lifetime.
+
+Line references here are as the plan was first written. The current map of what remains, with the code
+as it stands after phase 3, is "Phase 4 plan" below.
 
 ## Decisions the owner must settle before phase 1 code
 
@@ -215,13 +218,158 @@ try it and must never read as "the provider accepted it". The shared approval pa
 (`shop_apply.approve`) also tries its queued welcome after the approval commits, so a self-onboarded
 shop is not left waiting for the clock. Tests are `backend/tests/test_shop_welcome_outbox.py`.
 
-### What remains (phases 3-4, not started)
+### Phase 3 as built (AG-0322, 2026-12-31)
 
-- **Phase 3**: shop application decline (`emails.py` `shop_application_declined`, from
-  `shop_apply.py`). It carries the open question about the admin response copy: the route must stop
-  claiming delivery and say queued, or keep a synchronous confirmation for the operator.
-- **Phase 4**: everything else in audience slices. Access and sign-in links are security-sensitive
-  because of expiry, so they go last and with their own review.
-- **Per-kind retry budgets.** Phase 2 reuses the phase-1 budget of five retries over roughly seven
+The decline note now goes through the queue in the caller's transaction, with its existing
+`shop_app:<id>:declined` `dedupe_key` unchanged. The route settles the question this plan left open,
+and the copy answers the one question an operator actually has.
+
+- **The admin response keeps a synchronous attempt and stops short of claiming delivery.** The decline
+  route tries its committed row immediately, using the same helper the welcome route uses
+  (`_deliver_queued_email`, renamed from `_deliver_queued_welcome` when the second caller arrived).
+  So a normal day still answers the operator at once, and a provider timeout answers `queued` with a
+  retry scheduled. It never turns a mail problem into a 502: the decline is the durable decision, and
+  an error there would read as "the decline failed" when it did not. Turned down: pure queueing, which
+  costs the operator the immediate answer; and keeping `send`, which lets the note vanish with a
+  provider timeout when silence is the one reply a decline cannot afford.
+- **The copy separates "declined" from "told".** `declineSentNotice` says a queued note will be retried
+  and that the shop has not been reached yet, and it has a `failed` branch saying the note will not
+  retry and the shop has not been told. That branch is required here: the decline route deliberately
+  returns 200 on a terminal failure, so the desk would otherwise be shown the generic "recorded using"
+  sentence for a message that never left. The welcome route 502s on the same condition, so the matching
+  branch `welcomeSentNotice` gained at the same time is defensive rather than daily - but ordering the
+  transport check before the status check was wrong in both copies, because a real transport name says
+  what would have carried the message, never that the provider took it.
+
+Dedupe is unchanged from phase 2, which is the point: declining the same application twice cannot mail
+it twice, and a console-`held` decline cannot permanently block the first real one. Tests are
+`backend/tests/test_shop_decline_outbox.py`, and the frontend copy is covered in
+`frontend/src/lib/mailNotice.test.js`.
+
+### Fast-path truthfulness (AG-0322 follow-up, 2026-12-31)
+
+An attached review patch found two ways the shared fast path could describe a message it had not sent.
+Both were verified before adoption, and both are the same kind of failure: a status that sounds
+reassuring and is wrong.
+
+- **A pending retry is read from the outbox row, never from a leftover scheduled time.**
+  `process_one` calls `_terminal` on exhaustion but leaves `next_attempt_at` populated, so the old
+  check - failed with a scheduled time means still queued - reported an exhausted message as `queued`
+  to a desk that then had no reason to act. `_deliver_queued_email` now decides pending from the row's
+  `completed_at` and `failed_at`, and reports the retry time only when a retry exists.
+- **A deduped result reports the queue, not the last attempt.** Re-activating a shop whose first
+  welcome failed but whose retry is still live returned `failed` for a message the queue was still
+  working on. `queue_many` reports `queued` with `next_attempt_at` whenever an outbox row is pending,
+  and the message row's status only when nothing is owed.
+- **`ok` is false whenever the only truth is `queued`.** Queue admission is not acceptance. Both
+  `shop_welcome` and `shop_application_declined` now follow the rule the routes already followed, so a
+  caller that reads only `ok` cannot believe a message left.
+- **An exception claims nothing.** The fast path returns `queued` with an error the operator can see,
+  rather than a bare result that reads as success, and a missing message or outbox record reports
+  `failed` rather than an assumed state. Both rows are read with `populate_existing` so a worker that
+  finished between the attempt and the read cannot be reported as stale.
+- **The copy names its dependency.** "Will be retried automatically" was true only once the scheduler
+  credential exists, so the queued copy now says automatic retries require the outbox scheduler to be
+  running. The drain workflow's comments say at-least-once rather than implying a double send is
+  impossible, and its scheduler scope names receipts, nudges and check-ins.
+
+Tests: the six added cases in `backend/tests/test_shop_welcome_outbox.py` and the new frontend case in
+`frontend/src/lib/mailNotice.test.js`.
+
+### Phase 4 plan (AG-0323, 2026-12-31)
+
+Written after reviewing what phases 1 to 3 actually delivered, because the shape of the queue decides
+which kinds are cheap to move. Four of the registry's twenty-six kinds are queued: `driver_release` and
+`shop_booking` (phase 1, `quotes.py:646`), `shop_welcome` (phase 2) and `shop_application_declined`
+(phase 3). The other twenty-two still call `emails.send` inside the request.
+
+**What the queue provides now, in the terms a phase-4 slice has to rely on.**
+
+- `queue_many` and `queue` commit the `email_messages` and `email_outbox` rows in the caller's
+  transaction, dedupe through the partial unique index, record `skipped` when there is no address, and
+  report `queued`. They follow `send`'s rule for a `sent` record and add one rule `send` does not have:
+  a still-pending outbox row blocks a second queue entry.
+- `process_one` owns one attempt under `FOR UPDATE SKIP LOCKED`, six attempts over the backoff of 1, 5,
+  15, 60 and 360 minutes, sets `failed_at` on exhaustion, and reports `next_attempt_at` only while a
+  retry is owed.
+- The clock exists: `email-outbox.yml` drains every five minutes under the scheduler credential, and the
+  post-commit attempt inside the request is what makes a message leave during the operator's call.
+- Delivery is at-least-once. A crash after provider acceptance can repeat a message, and no document
+  claims otherwise.
+
+**Three gaps phase 4 must close before it moves a kind.** Each is a control `send` performs that the
+queue does not.
+
+1. **The do-not-contact list is not checked when queueing.** `send` refuses an `outreach` kind for a
+   suppressed address and records `suppressed` (`emails.py:339`); `queue_many` has no such check. Four
+   kinds carry `outreach`: `shop_request`, `shop_nudge`, `driver_rack_drop` and `prospect_pitch`.
+   `shop_request` makes this urgent rather than theoretical - `routing.py:555` branches on
+   `result["status"] == "suppressed"` to raise a 409 and write a `shop_alert_suppressed` event, and a
+   queued row cannot answer that at request time. Queueing without the check would mail an address that
+   asked not to be contacted and tell the desk it went.
+2. **No kind can be queued whose body dies before the retry budget ends.** `admin_signin` links last
+   twenty minutes (`access.py:44`), and the third retry lands at 1 + 5 + 15 = 21 minutes, so a queued
+   sign-in link is a dead link that reports `sent`. `driver_quote` is the safe opposite: quotes last 72
+   hours (`quotes.py:38`) against a 7.35-hour budget, so the worst delayed delivery still leaves 65
+   hours of validity. `shop_request` mints its reply token at send time (`routing.py:549`), so queueing
+   it mints a credential for a message that may never leave.
+3. **One budget cannot fit every audience.** Seven hours is right for a booking notice and wrong for a
+   desk alert; a check-in token has fourteen days (`checkin.py:38`) but only matters the day after a
+   visit.
+
+**The call sites, not the queue, are where the work is.** Each direct caller already decides something
+from the delivery result, and each decision has to be retaught `queued`, exactly as the welcome and
+decline routes were:
+
+- `receipt.py:409` marks `shop.receipt_sent_at` only when `result["ok"]`, so queueing it without a change
+  would report every receipt as failed in the weekly run.
+- `admin_api.py:1840` turns a non-ok receipt into a 502 - the same shape phase 3 removed from the decline
+  route.
+- `driver_followups.py:75` closes its followup task on `result["ok"]` with a real transport, so a queued
+  notice would leave the task open with no path to close it.
+- `routing.py:552` raises 409 on suppression, as above.
+
+**Slice order, value first and security last.**
+
+- **4a, the driver's promise**: `driver_confirmation` (`leads.py:472`), `driver_quote`
+  (`quotes.py:795`) and `driver_unavailable` (`driver_followups.py:75`). These are the three messages
+  where the product makes a promise to a driver, and the quote carries a 72-hour link that the budget
+  cannot outlive.
+- **4b, shop operations**: `shop_application_received` (`emails.py:523`), `shop_offer_published`
+  (`emails.py:657`), `shop_went_live` (`emails.py:694`), `shop_receipt` (both call sites),
+  `shop_statement` (`referrals.py:351`) and `shop_link` (`access.py:278`, whose token has no expiry).
+- **4c, desk-internal**: `admin_request` (`emails.py:746`), `admin_shop_application` (`emails.py:570`),
+  `admin_recheck` (`quotes.py:1015`), `admin_quote_accepted` (`quotes.py:1245`),
+  `admin_checkin_alert` (`checkin.py:306`) and `admin_digest` (`emails.py:896`). These fan out one row
+  per recipient, already keyed per address, so the queue's unique index makes those keys mandatory
+  rather than a nicety.
+- **4d, outreach, only once suppression is enforced at queue time**: `shop_request`, `shop_nudge`
+  (`nudges.py:438`, `leads.py:446`), `prospect_pitch` (`prospects.py:573`) and `driver_rack_drop`
+  (`audience.py:748`). Worth asking whether they belong in the queue at all: each is produced by a run
+  that repeats, so durability buys less than it does for a promise made once.
+- **Never, unless the drain learns expiry**: `admin_signin`. `settings_test`
+  (`email_settings.py:612`) should stay direct as well, because its whole purpose is to prove the wire
+  at that moment.
+
+Each slice carries the verification list above, plus four things this review showed matter: a suppressed
+address never becomes a queued row; nothing reports more than provider acceptance; a terminal failure is
+visible without reading logs; and every call site that branched on the old result has a test for its new
+behaviour.
+
+**Decisions the owner has to settle**: whether `queue_many` refuses a suppressed address the way `send`
+does (recommended, and the only way 4d is safe); the per-kind retry budgets, at least one set for
+driver-facing and one for desk-internal; whether the marketing kinds are queued at all; confirmation that
+access links stay direct; and whether the desk gets the re-send control the copy currently says it does
+not have.
+
+### What remains (phase 4 and follow-ups)
+
+- **Phase 4**: planned above, not built. Twenty-two kinds still send inside the request, the three
+  gaps have to close before any of them move, and access links should stay direct.
+- **Per-kind retry budgets.** Phases 2 and 3 reuse the phase-1 budget of five retries over roughly seven
   hours. A welcome can afford to wait longer than a booking notice, and the plan still expects
   per-kind budgets once there is evidence of what each kind needs.
+- **No one-tap re-send for a shop email.** `email_messages` is a record, not a queue, and the desk has
+  no control that re-sends a decline whose retries ran out. The copy now tells the operator the truth
+  instead of implying an action the screen does not offer; whether the desk should get that control is
+  a product decision, not part of this slice.
