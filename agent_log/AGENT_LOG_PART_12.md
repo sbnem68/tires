@@ -1,6 +1,6 @@
 # Agent log — Part 12 of 12
 
-Archived entries AG-0292 to AG-0321. Continues in `AGENT_LOG.md`. No entry has been edited.
+Archived entries AG-0292 to AG-0322. Continues in `AGENT_LOG.md`. No entry has been edited.
 
 ## What is in this part
 
@@ -36,6 +36,7 @@ Archived entries AG-0292 to AG-0321. Continues in `AGENT_LOG.md`. No entry has b
 | AG-0319 | 2026-12-30 22:54 UTC | Booking release is queued and retried, so a provider timeout can no longer lose the driver's directions |
 | AG-0320 | 2026-12-31 02:15 UTC | The email queue gets its clock, and PR #170 is on `main` |
 | AG-0321 | 2026-12-31 03:05 UTC | The shop welcome is queued, so a provider outage no longer costs the link |
+| AG-0322 | 2026-12-31 01:15 UTC | Measurement and supply made truthful before any spend; the public site appears to be showing demo prices |
 
 ## Entries
 
@@ -459,4 +460,18 @@ Archived entries AG-0292 to AG-0321. Continues in `AGENT_LOG.md`. No entry has b
 - Decisions / approvals: **the welcome is queued in the caller's transaction and then attempted immediately after the commit.** Queueing alone would have made the link wait for the five-minute clock, breaking the promise that it is sent while the shop is on the phone; sending inside the transaction is the failure phase 1 removed. The committed row is the guarantee, the post-commit attempt is the fast path, and a first failure with a retry scheduled reports `queued` rather than 502, because calling it a failure invites a duplicate manual resend of a link that is already owed. **A queued message blocks its dedupe key; a held or failed one does not.** `queue_many` now applies `emails.send`'s sent-record rule and additionally treats a pending outbox row as a duplicate. Without the pending rule, re-activating a shop whose welcome is still queued mails it twice; without the transport rule, a console-`held` welcome permanently blocks the first real send after SMTP is configured. **The desk copy says queued, never accepted.** A queued row can carry the name of the real transport that will try it, so `welcomeSentNotice` and the approval notice branch on status before they read transport; otherwise the operator would be told the provider accepted a message it has not seen. **Craft duty:** the failure prevented is a shop promised its onboarding link on the phone and never receiving it because the provider had a bad minute, and the quieter one where the desk is told a queued link was accepted. **The cheaper answers turned down:** switching `send` to `queue` and leaving delivery to the clock, which trades the during-call promise for durability; and reusing `emails.send`'s dedupe rule unchanged, which has no notion of a pending queue row and would double-mail a re-activated shop. **Conversion affinity:** the welcome is the shop's first proof the product works and the moment onboarding starts, so losing it is losing the conversion at its first step.
 - Blockers / risks: delivery remains **at-least-once**; a crash after provider acceptance but before the row is marked complete can repeat a welcome, and no document claims otherwise. The post-commit attempt still waits on one bounded provider timeout inside the request, so a slow provider can slow the welcome response even though the row is already safe; the scheduled drain covers anything that does not land. The frontend changes are not locally executed here, so CI's frontend job is their first run. `.github/workflows/email-outbox.yml` still needs the `OUTBOX_SCHEDULER_TOKEN` account and secret AG-0320 named before the clock runs. Nothing is deployed, so every claim here is code and test evidence only.
 - Next action: Sam reviews and merges this branch now that PR #171 is on the trunk; then phase 3, the shop application decline, which still needs its admin-copy decision (queued plus a visible email-log state, or a synchronous confirmation).
+- Snapshot updated: yes
+
+### AG-0322 — 2026-12-31 01:15 UTC — Measurement and supply made truthful before any spend; the public site appears to be showing demo prices
+
+- Agent / session: Perplexity Computer (`/root`), on Sam's instruction with an attached `Tires4Today-GTM-measurement-review.patch` to review it, implement what is warranted and close other important gaps
+- Branch / base / HEAD: `feat/gtm-measurement-truth` off `main` `112b3b4`. Open PRs #173-#177 also number entries from AG-0322; whichever merges second renumbers
+- Checkpoint / authorisation: no checkpoint moves. Code, tests, a branch and a pull request; no merge, deploy, hosted migration, email or contact
+- Scope claimed: channel report, missed demand, tracked links/QR, channel kit, attribution pairing
+- Files changed: the patch (`channels.py`, admin Channels page, missed-demand gate) plus `links.py`, `offers.sellable_gates`, per-package gaps, `GET /api/admin/links`, `TrackedLinks.jsx`, demo exclusion in the channel kit, source/campaign pairing in `TireMatchPage.jsx`, `segno` in requirements, tests and `docs/GO_TO_MARKET_PATCH_REVIEW.md`
+- Commands run: backend suite on a local migrated PostgreSQL; frontend suite; `CI=false yarn build`; three mutation checks (package match, demo exclusion, campaign pairing each turn a test red); Channels page viewed in a browser against the local build; QR decoded back to its link; read-only GETs of `tires4today.ca` health, config and public offers
+- Tests: backend **962 passed, 14 deselected**; frontend **547 passed across 53 suites**
+- Decisions / approvals: **failure prevented** - paying for ads that show invented prices, and a desk that reports a size as covered when only a pair is sold. **Conversion affinity**: recruiting targets the package drivers asked for, and ads can be told apart by channel. **Cheaper answer rejected**: a warning in a document, which the copy-and-paste ad text would not carry. Which touch gets attribution credit was left unchanged for Sam
+- Blockers / risks: **`tires4today.ca` says `staging` and its Hamilton search shows "Verified Partner" prices matching `scenario_open_city.py --demo`, which runs at every staging start** (public responses only; confirm at the desk). Still missing: saved spend per channel, T-24 reminder, data-deletion route, canonical host decision, one real shop end to end
+- Next action: Sam confirms real versus demo on the public host before any promotion; then review this branch
 - Snapshot updated: yes
