@@ -1,0 +1,119 @@
+# The day-before reminder run, started by a clock instead of by somebody remembering.
+#
+# The logic already existed as backend/reminders.py: the endpoint is idempotent because a stored
+# appointment_reminders row with a unique quote_id blocks a second send, so running this twice in the
+# same hour sends nothing the second time. What was missing was a trigger. This workflow is the trigger
+# and nothing else - it holds one narrow credential (a `scheduler` account, which the admin API refuses
+# on every route except the scheduled ones) and no business logic, so the runbook stays in reminders.py.
+#
+# Hourly, not daily: the moment a reminder is due depends on the appointment's own time and on the desk
+# being open, so the run asks "what is due now" rather than guessing once a morning. On the hour plus
+# five minutes keeps it clear of the receipt and nudge runs.
+#
+# Two repository secrets arm it, the same two the other clock runs use:
+#   ADMIN_BASE_URL     the approved current application origin, without a trailing slash
+#   SCHEDULER_TOKEN    the token printed once by: python -m adminauth --name "Appointment reminders" \
+#                                                      --role scheduler
+# Until both exist the workflow stops at the first step with a sentence rather than a stack trace.
+name: Appointment reminders
+
+on:
+  schedule:
+    - cron: "5 * * * *"
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Actually send. Leave false to preview what is due."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A second run must never overlap a first one. The endpoint is idempotent, but two overlapping runs
+# could each read the due list before either records a reminder.
+concurrency:
+  group: appointment-reminders
+  cancel-in-progress: false
+
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: ${{ secrets.ADMIN_BASE_URL }}
+      TOKEN: ${{ secrets.SCHEDULER_TOKEN }}
+    steps:
+      - name: Check the run is armed
+        run: |-
+          set -eu
+          missing=""
+          [ -n "${BASE_URL}" ] || missing="${missing} ADMIN_BASE_URL"
+          [ -n "${TOKEN}" ] || missing="${missing} SCHEDULER_TOKEN"
+          if [ -n "${missing}" ]; then
+            echo "::error::The reminder run is not armed: missing repository secret(s):${missing}"
+            echo "Create the account with 'python -m adminauth --name \"Appointment reminders\" --role scheduler'" \
+                 "from backend/ and store the printed token as SCHEDULER_TOKEN; store the app's URL as ADMIN_BASE_URL." >&2
+            exit 1
+          fi
+          echo "BASE_URL=${BASE_URL%/}" >> "$GITHUB_ENV"
+
+      - name: What is due, and what is skipped
+        run: |-
+          set -eu
+          code=$(curl -sS -o plan.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/reminders/due" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::Could not read the reminder plan (HTTP ${code})."
+            cat plan.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os
+          body = json.load(open("plan.json"))
+          due, skipped = body.get("due", []), body.get("skipped", [])
+          print(f"Due: {len(due)}   Skipped: {len(skipped)}")
+          for row in due:
+              print(f"  DUE     {row['shop_name']} - {row['appointment_at']}")
+          for row in skipped:
+              print(f"  skipped {row['shop_name']} - {row['reason_text']}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"## Appointment reminders\n\nDue: **{len(due)}**, skipped: {len(skipped)}\n\n")
+              for row in skipped:
+                  summary.write(f"- skipped: {row['shop_name']} - {row['reason_text']}\n")
+          PY
+
+      - name: Send
+        # The clock sends; a manual dispatch sends only when asked to.
+        if: github.event_name == 'schedule' || inputs.confirm
+        run: |-
+          set -eu
+          code=$(curl -sS -o sent.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Accept: application/json" \
+            "${BASE_URL%/}/api/admin/reminders/run?confirm=true" || true)
+          if [ "$code" != "200" ]; then
+            echo "::error::The run was refused (HTTP ${code})."
+            cat sent.json || true
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os, sys
+          body = json.load(open("sent.json"))
+          sent, failed = body.get("sent", []), body.get("failed", [])
+          print(f"Sent: {len(sent)}   Failed: {len(failed)}")
+          for row in sent:
+              print(f"  sent   {row['shop_name']} ({row['transport']})")
+          for row in failed:
+              print(f"  FAILED {row['shop_name']} - {row.get('error')}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"\nSent: **{len(sent)}**, failed: **{len(failed)}**\n")
+              for row in failed:
+                  summary.write(f"- failed: {row['shop_name']} - {row.get('error')}\n")
+          # A failed send leaves the appointment due, so the next hour retries it. Fail the job anyway:
+          # a red run is how anybody notices that the mail server is not sending.
+          if failed:
+              sys.exit(1)
+          PY

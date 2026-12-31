@@ -47,6 +47,7 @@ import relay
 import photos as photo_rules
 import prospects as prospect_rules
 import receipt as receipt_rules
+import reminders as reminder_rules
 import referrals as referral_rules
 import quotes as quote_rules
 import routing
@@ -64,6 +65,7 @@ import visits as visit_rules
 SCHEDULER_PATHS = frozenset({"/api/admin/receipts/due", "/api/admin/receipts/run",
                             "/api/admin/nudges/due", "/api/admin/nudges/run",
                             "/api/admin/checkins/run",
+                            "/api/admin/reminders/due", "/api/admin/reminders/run",
                             "/api/admin/email-outbox/status", "/api/admin/email-outbox/drain"})
 
 
@@ -1918,6 +1920,38 @@ async def run_receipts(city: str = Query("", max_length=120), confirm: bool = Qu
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     session.commit()
     return result
+
+
+@router.get("/reminders/due")
+def list_reminders_due(session: Session = Depends(get_session)):
+    """What the reminder run would send and skip right now, and why. Read-only.
+
+    This is the operator's check before trusting the hourly run: a skip carries its reason, so "nobody
+    was reminded" is never a mystery.
+    """
+    return reminder_rules.plan(session, datetime.now(timezone.utc))
+
+
+@router.post("/reminders/run")
+async def run_reminders(confirm: bool = Query(False), session: Session = Depends(get_session)):
+    """Send every due day-before reminder. Without `confirm=true` it is a dry run of the same plan.
+
+    One reminder per appointment is enforced by the stored row, so running this twice sends nothing the
+    second time. A failed send is not recorded, which leaves the appointment due for the next hour.
+    """
+    result = reminder_rules.run(session, datetime.now(timezone.utc), confirm)
+    session.commit()
+    return result
+
+
+@router.get("/reminders/tomorrow")
+def tomorrows_appointments(session: Session = Depends(get_session)):
+    """The desk's list for tomorrow: time, shop, the driver's answer, and how to call them.
+
+    A booking that got no reminder is on this list and marked as such, because that is the visit most
+    likely to surprise the desk.
+    """
+    return reminder_rules.tomorrow(session, datetime.now(timezone.utc))
 
 
 @router.get("/shops/{shop_id}/receipt")

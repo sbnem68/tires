@@ -36,6 +36,7 @@ import lead_notifications
 import offers
 import photos as photo_rules
 import quotes as quote_rules
+import reminders as reminder_rules
 import shop_apply
 import shop_reply
 import throttle
@@ -395,6 +396,27 @@ def resend_quote(token: str, session: Session = Depends(get_session)):
         result = quote_rules.resend_link(session, token)
     except quote_rules.QuoteError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    session.commit()
+    return result
+
+
+@router.post("/quotes/{token}/reminder-reply")
+def reminder_reply(token: str, body: Optional[dict] = Body(default=None),
+                   session: Session = Depends(get_session)):
+    """The driver's one-tap answer to the day-before reminder. Idempotent, and it books nothing.
+
+    The token is the same credential the driver already holds, so this collects no new contact detail.
+    "I need another time" records the answer and puts the driver on the desk's list; it does not move
+    the appointment, because a new time is agreed with the shop by a person.
+    """
+    answer = str((body or {}).get("answer") or "").strip()
+    try:
+        quote = quote_rules.by_token(session, token)
+        result = reminder_rules.record_reply(session, quote, answer, datetime.now(timezone.utc))
+    except quote_rules.QuoteError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     session.commit()
     return result
 
