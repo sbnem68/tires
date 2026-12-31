@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0350 | Perplexity Computer (`/root`), owner's thread | The `email-outbox.yml` credential fallback that arms the drain on the existing shared scheduler token, and the docs and state lines it makes stale. No secret, no hosted database, no backend code, no other workflow | `fix/outbox-drain-shared-fallback` | 2026-12-31 21:58 | open |
 
 ## Entries
 
