@@ -43,6 +43,20 @@ OVERRIDE_TYPES = ("initial_pilot", "five_shop_exception", "combined_market")
 SHOP_APPLICATION_STATUSES = ("pending", "approved", "declined")
 CHECKIN_RESPONSES = ("installed_as_quoted", "price_changed", "did_not_go", "rescheduled")
 
+# Loyalty, from `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` section 3. Both sets are closed and enforced by
+# a CHECK in migration `0033`, so the vocabulary cannot drift into free text: adding an event type is a
+# decision that needs a migration, which is the point.
+LOYALTY_EVENT_TYPES = (
+    "enrolled", "code_issued", "code_tapped", "referral_created", "lead_linked", "install_credited",
+    "reward_granted", "reward_suppressed", "reward_adjusted", "self_referral_refused", "member_erased",
+)
+LOYALTY_ACTORS = ("member", "driver", "shop", "system", "admin")
+# Where a referral came from. `pos`, `api` and `import` exist as values before any partner does, because a
+# row that cannot say where it came from cannot be audited later.
+REFERRAL_SOURCES = ("tap", "pos", "api", "import")
+# Which contact field resolved a cross-reference. Never the value itself, which already lives on the lead.
+MATCH_BASES = ("email", "phone")
+
 
 def _in(column: str, values: tuple, nullable: bool = False) -> str:
     listed = ", ".join(f"'{v}'" for v in values)
@@ -1078,3 +1092,152 @@ class AudienceCampaignSend(Base):
     payload: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+# --------------------------------------------------------------------------- loyalty
+#
+# The first thing in this schema that is a *client* rather than a request: a person who belongs to a shop
+# and comes back. The reasoning for each column lives in `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md`
+# section 3, and the four tables arrive together in migration `0033` because none of them stands alone.
+#
+# Two house rules show up in every one of these tables. There is no free-text name anywhere, because a
+# name with no email and no phone is personal data that `privacy._identifiers` cannot find, which would
+# make the Privacy page's deletion promise false for exactly the people this feature creates. And every
+# table carries `is_demo`, defaulted from the shop, so a card issued at a demo shop can never become a
+# real liability figure.
+
+
+class LoyaltyMember(Base, Timestamps):
+    """One person's membership at one shop: a permanent tap token, and an optional email or phone.
+
+    The token is stored as a SHA-256 and never in clear, for the reason `access_links` gives: a leaked
+    copy of this table must not let anyone mint referral codes as somebody else, and those codes spend
+    our fee. The clear token exists only in the wallet URL the member keeps.
+
+    `external_ref` is the shop's own identifier for this customer, nullable because almost nobody has
+    one. It exists so a shop importing its punch-card list is idempotent: without it a second import
+    duplicates every member, and there is no way to tell the two runs apart.
+    """
+
+    __tablename__ = "loyalty_members"
+    __table_args__ = (
+        Index("ix_loyalty_members_token_hash", "token_hash", unique=True),
+        # Partial, because most members enrol by tapping and carry no reference at all.
+        Index("uq_loyalty_members_shop_external_ref", "shop_id", "external_ref", unique=True,
+              postgresql_where=text("external_ref IS NOT NULL")),
+        Index("ix_loyalty_members_shop", "shop_id"),
+        # Section 3.11 resolves a member by contact, so both are indexed. The stored values are already
+        # normalised by the one normaliser the erase path uses.
+        Index("ix_loyalty_members_email", "email"),
+        Index("ix_loyalty_members_phone", "phone"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    shop_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    email: Mapped[Optional[str]] = mapped_column(String(200))
+    phone: Mapped[Optional[str]] = mapped_column(String(20))
+    external_ref: Mapped[Optional[str]] = mapped_column(String(100))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class LoyaltyCode(Base, Timestamps):
+    """One short shareable code for one member and one price week.
+
+    There is no expiry column, and that is the design rather than an omission. A code's permission is one
+    clock, the price's truth is another: the code is good for the week starting `window_start`, and the
+    price behind it is good only while `sellable_gates` says so. A second expiry here would be a rival
+    source of truth for freshness, and the two would eventually disagree.
+
+    Uniqueness on `lower(code)` is created by migration `0033` as an expression index, which a column
+    declaration cannot express. It matters because a code gets read aloud and typed by a friend, so case
+    must never be the difference between two live codes.
+    """
+
+    __tablename__ = "loyalty_codes"
+    __table_args__ = (
+        # One code per member per price week: issuing this week's code twice is a no-op, not a second code.
+        Index("uq_loyalty_codes_member_window", "member_id", "window_start", unique=True),
+        Index("ix_loyalty_codes_member", "member_id"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("loyalty_members.id", ondelete="CASCADE"))
+    code: Mapped[str] = mapped_column(String(16))
+    window_start: Mapped[date] = mapped_column(Date)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class LoyaltyReferral(Base, Timestamps):
+    """A code use, and later the lead it produced. Link, never merge.
+
+    `tap_nonce` is the one-time form nonce behind a server-rendered tap, and NULL for a referral that
+    arrived from a point of sale, an API client or an import, where there is no form to double-submit. The
+    unique `(code_id, tap_nonce)` pair is what makes a double-submitted tap a no-op rather than a second
+    referral. `lead_id` is unique so two codes cannot both claim the same install.
+
+    `match_basis` records *which field* resolved a cross-reference, "email" or "phone", and never its
+    value. The value already lives on the lead this row points at, so copying it here would give erasure a
+    second place to reach for no audit benefit. NULL means no cross-reference was attempted, as on a plain
+    code tap.
+    """
+
+    __tablename__ = "loyalty_referrals"
+    __table_args__ = (
+        Index("uq_loyalty_referrals_code_nonce", "code_id", "tap_nonce", unique=True),
+        Index("uq_loyalty_referrals_lead", "lead_id", unique=True,
+              postgresql_where=text("lead_id IS NOT NULL")),
+        Index("ix_loyalty_referrals_code", "code_id"),
+        CheckConstraint(_in("source", REFERRAL_SOURCES), name="ck_loyalty_referrals_source"),
+        CheckConstraint(_in("match_basis", MATCH_BASES), name="ck_loyalty_referrals_match_basis"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    code_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("loyalty_codes.id", ondelete="CASCADE"))
+    tap_nonce: Mapped[Optional[str]] = mapped_column(String(64))
+    lead_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
+    source: Mapped[str] = mapped_column(String(10), default="tap", server_default="tap")
+    match_basis: Mapped[Optional[str]] = mapped_column(String(20))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class LoyaltyEvent(Base):
+    """One append-only fact about a member or a reward. The ledger.
+
+    Append-only means there is a `created_at` and deliberately no `updated_at`: a row that can be edited is
+    not a ledger. A correction arrives as a `reward_adjusted` event, which is why that event type exists.
+
+    `event_type` and `actor` are closed sets enforced by the database, so the vocabulary cannot drift into
+    free text. `amount_cents` is only ever set by a reward event and only ever the discount we actually
+    gave up out of our own fee; there is no column for a balance because the plan has no balance to hold.
+
+    The unique `(install_id, event_type)` pair is the idempotency key for the money: a retried visit
+    cannot credit the same install twice, because the second insert is refused by the database rather than
+    by a check in Python.
+    """
+
+    __tablename__ = "loyalty_events"
+    __table_args__ = (
+        Index("uq_loyalty_events_install_type", "install_id", "event_type", unique=True,
+              postgresql_where=text("install_id IS NOT NULL")),
+        Index("ix_loyalty_events_member_created", "member_id", "created_at"),
+        Index("ix_loyalty_events_type_created", "event_type", "created_at"),
+        CheckConstraint(_in("event_type", LOYALTY_EVENT_TYPES), name="ck_loyalty_events_event_type"),
+        CheckConstraint(_in("actor", LOYALTY_ACTORS), name="ck_loyalty_events_actor"),
+        CheckConstraint("amount_cents IS NULL OR amount_cents >= 0",
+                        name="ck_loyalty_events_amount"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    # Cascades with the member, unlike every other row here: the ledger keeps its anonymised counts, but a
+    # member row that no longer exists cannot own events. Erasure clears contacts and writes one event, it
+    # does not drop the member - see section 6, decision D5.
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("loyalty_members.id", ondelete="CASCADE"))
+    event_type: Mapped[str] = mapped_column(String(30))
+    actor: Mapped[str] = mapped_column(String(10))
+    referral_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("loyalty_referrals.id", ondelete="SET NULL"))
+    install_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("installs.id", ondelete="SET NULL"))
+    amount_cents: Mapped[Optional[int]] = mapped_column(Integer)
+    detail: Mapped[Optional[str]] = mapped_column(String(200))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

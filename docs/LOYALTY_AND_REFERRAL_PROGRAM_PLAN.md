@@ -111,6 +111,13 @@ Three rules that came out of review and are not negotiable:
   duplicates every member on a second run, and no row records provenance. Two nullable columns buy the
   option; an API layer with no partner is scaffolding that rots and is refused.
 
+**The member token is stored hashed, and that is the one place this table departs from the row above.**
+`loyalty_members.token_hash` holds a SHA-256 of the token, never the token itself, the way `access_links`
+holds a link's hash and says why: a leaked copy of the table must not let anyone mint referral codes as a
+member, because those codes spend our fee. The clear token exists only in the wallet URL the member keeps.
+L1 was built this way rather than as a plain `token` column, and the reasoning is recorded here so the
+next agent reads a decision instead of an inconsistency.
+
 ### 3.2 The counter card, and why the shop does no admin
 
 Revision 1 had the shop tapping "give a loyalty card" per customer, minting a member row and printing it.
