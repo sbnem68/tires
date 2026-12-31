@@ -151,3 +151,41 @@ test("a shop that is not in the directory says so", async () => {
   expect(container.querySelector('[data-testid="shop-history-notice"]').textContent)
     .toContain("not in the directory");
 });
+
+test("the response record counts what happened on each ask", async () => {
+  adminGetShop.mockResolvedValue({
+    ...SHOP,
+    history: {
+      ...SHOP.history,
+      response: {
+        has_data: true, asked: 4, answered: 3, not_answered: 1, moved_on: 1,
+        typical_minutes: 40, typical_label: "40 minutes",
+        within_target: 2, within_target_share: 67, note: null,
+      },
+    },
+  });
+  await render();
+  const section = container.querySelector('[data-testid="shop-history-response"]');
+  expect(section.textContent).toContain("Asked");
+  expect(section.textContent).toContain("Never answered");
+  expect(section.textContent).toContain("Typical answer: 40 minutes.");
+  expect(section.textContent).toContain("67% of answers came inside the mark.");
+});
+
+test("a shop nobody has asked yet says no data, never zero percent", async () => {
+  adminGetShop.mockResolvedValue({
+    ...SHOP,
+    history: {
+      ...SHOP.history,
+      response: {
+        has_data: false, asked: 0, answered: 0, not_answered: 0, moved_on: 0,
+        typical_minutes: null, typical_label: null, within_target: null,
+        within_target_share: null, note: "No data: this shop has never been asked about a request.",
+      },
+    },
+  });
+  await render();
+  const section = container.querySelector('[data-testid="shop-history-response"]');
+  expect(section.textContent).toContain("No data: this shop has never been asked about a request.");
+  expect(section.textContent).not.toContain("0%");
+});

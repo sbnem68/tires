@@ -112,6 +112,9 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
   const [appointment, setAppointment] = useState("");
   const [note, setNote] = useState("");
   const [legacyOffer, setLegacyOffer] = useState("");
+  // Only needed when a shop was asked before and never answered: the server refuses to ask it a
+  // second time without a written reason, and this is where the operator writes one.
+  const [askReason, setAskReason] = useState("");
 
   const load = useCallback(async () => {
     if (!token || !leadId) return;
@@ -277,19 +280,32 @@ export default function LeadAvailabilityPanel({ token, leadId, onChanged }) {
       )}
 
       {options.length > 0 ? (
+        <>
+          <label className="mt-3 block text-xs text-muted-foreground" htmlFor="ask-again-reason">
+            Why ask again? Only needed when this shop was asked before and never answered.
+          </label>
+          <input
+            id="ask-again-reason"
+            className="mt-1 w-full rounded-lg border px-2 py-1 text-sm"
+            value={askReason}
+            onChange={(event) => setAskReason(event.target.value)}
+            maxLength={200}
+            data-testid="admin-ask-reason"
+          />
         <ul className="mt-3 grid gap-2" data-testid="admin-availability-options">
           {options.map((offer) => (
             <Candidate
               key={offer.offer_id}
               offer={offer}
               busy={busy}
-              onAsk={(picked) => run(() => adminAssignLead(token, leadId, { shop_id: picked.shop_id, offer_id: picked.offer_id }))}
+              onAsk={(picked) => run(() => adminAssignLead(token, leadId, { shop_id: picked.shop_id, offer_id: picked.offer_id, reason: askReason || undefined }))}
               onConfirmFresh={typeof adminConfirmOffer === "function"
                 ? (picked) => run(() => adminConfirmOffer(token, picked.offer_id))
                 : null}
             />
           ))}
         </ul>
+        </>
       ) : (
         <p className="mt-3 text-sm" data-testid="admin-availability-none">
           {candidates.reason || "No shop has an agreed offer that can answer this request yet."}

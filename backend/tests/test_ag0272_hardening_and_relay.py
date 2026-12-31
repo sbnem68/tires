@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import shop_clock  # noqa: E402
 import audience  # noqa: E402
 import desk  # noqa: E402
 import intake  # noqa: E402
@@ -251,7 +252,7 @@ def test_four_hour_silent_shop_triggers_escalation_and_attaches_backup_partners(
     lead = _make_lead(session)
     routing.assign(session, lead, str(quiet.id))
     routing.mark_asked(session, lead, "phone")
-    lead.shop_alert_sent_at = now - timedelta(hours=5)
+    lead.shop_alert_sent_at = shop_clock.shift_back(now, 300)
     session.flush()
 
     day = desk.today(session, city_slug="ottawa")

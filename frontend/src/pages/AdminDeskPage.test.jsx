@@ -44,8 +44,11 @@ const DAY = {
     { lead_id: "lead-chase", reference: "T4T-4821", city: "Hamilton", shop_id: "shop-1",
       shop_name: "Mountain Tire Centre", shop_phone: "+19055551234", shop_email: "mtc@example.com",
       asked_at: "2026-12-09T05:00:00+00:00", waiting_minutes: 150, chase: true,
+      desk_minutes: 120, chase_after_minutes: 90, move_on_after_minutes: 180, move_on_due: false,
+      alternatives: [], next_shop_note:
+        "No other shop in this city holds a live price for this request, so there is nobody else to ask.",
       tire_size: "205/55R16", need: "buy_4",
-      why_now: "asked, no answer yet - a call beats a second email" },
+      why_now: "quiet for 2 hours of desk time - a call beats a second email" },
   ],
   waiting: [
     { lead_id: "lead-wait", reference: "T4T-4900", city: "Hamilton", need: "buy_4", need_label: "A set of 4",
@@ -154,7 +157,10 @@ test("a chase is a phone number and a way to record the answer", async () => {
   expect(chase.textContent).toContain("Mountain Tire Centre");
   expect(chase.querySelector('a[href^="tel:"]').getAttribute("href")).toBe("tel:+19055551234");
   expect(chase.querySelector('a[href*="/admin/leads?lead=lead-chase"]')).not.toBeNull();
-  expect(chase.textContent).toContain("asked 2h ago");
+  // The clock that put this row on the list counts desk hours, so that is what it reports.
+  expect(chase.textContent).toContain("quiet 2h of desk time");
+  // And when nobody else holds a price, it says so rather than showing an empty space.
+  expect(chase.textContent).toContain("No other shop in this city holds a live price");
 });
 
 test("a driver asking for a fresh check is the first row on the desk", async () => {

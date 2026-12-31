@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import shop_clock  # noqa: E402
 import audience  # noqa: E402
 import intake  # noqa: E402
 import notifications  # noqa: E402
@@ -280,7 +281,7 @@ def test_rescue_backups_deprioritize_full_today_shop_and_escalate_leads_next_act
         need_type="buy_4",
         tire_size=SIZE_A,
         status="matched",
-        shop_alert_sent_at=now - timedelta(hours=5),
+        shop_alert_sent_at=shop_clock.shift_back(now, 300),
         idempotency_key=uuid.uuid4().hex,
         email="driver@example.com",
         consent_given=True,

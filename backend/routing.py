@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session, joinedload
 import emails as email_rules
 import notifications
 import offers as offer_rules
+import shop_clock
 from models import City, Lead, LeadEvent, Quote, Shop, ShopOffer
 
 # A signed shop may agree offers before it launches publicly; the public query still requires `active`.
@@ -298,8 +299,51 @@ def _event(session: Session, lead: Lead, event_type: str, actor: str = "operator
                           payload=payload or {}))
 
 
+def _asked_and_silent(lead: Lead) -> bool:
+    """The shop was asked and has said nothing: no answer, no near miss, no confirmation."""
+    if lead.shop_alert_sent_at is None or lead.shop_confirmed_at is not None:
+        return False
+    return not (lead.shop_confirmation or {}).get("outcome")
+
+
+def _record_silence(session: Session, lead: Lead, previous_shop_id, actor: str = "operator",
+                    reason: str = "") -> None:
+    """Write down that the shop left this request unanswered before it is handed to another shop.
+
+    Without this the silence lives only in a timestamp that the reassignment then clears, so a shop
+    that ignored three requests left no record of it anywhere and its own page counted nothing. The
+    event is per request and per shop, which is what the shop's response record reads.
+    """
+    if not _asked_and_silent(lead):
+        return
+    previous = session.get(Shop, previous_shop_id) if previous_shop_id else None
+    desk = shop_clock.desk_minutes(lead.shop_alert_sent_at, _now())
+    _event(session, lead, "shop_not_answered", actor=actor,
+           notes=reason or "Moved on without an answer.",
+           payload={"shop_id": str(previous_shop_id),
+                    "shop_name": previous.name if previous is not None else None,
+                    "desk_minutes": desk,
+                    "reason": reason or None,
+                    "answered": False})
+
+
+def _was_marked_silent(session: Session, lead: Lead, shop_id) -> bool:
+    """Whether this shop already left this request unanswered, so re-asking needs a reason."""
+    if shop_id is None:
+        return False
+    found = session.scalar(
+        select(LeadEvent.id).where(
+            LeadEvent.lead_id == lead.id,
+            LeadEvent.event_type == "shop_not_answered",
+            LeadEvent.payload["shop_id"].astext == str(shop_id),
+        ).limit(1)
+    )
+    return found is not None
+
+
 def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
-           offer_id: Optional[str] = None, actor: str = "operator") -> dict:
+           offer_id: Optional[str] = None, actor: str = "operator",
+           reason: Optional[str] = None) -> dict:
     """Choose the shop to ask. Records why, and moves a new lead to `matched`.
 
     A lead that already has a recorded shop answer cannot be reassigned here: undoing a confirmed
@@ -371,6 +415,13 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
     previous_offer_id = lead.assigned_offer_id
     reassigned = previous_shop_id is not None and previous_shop_id != shop.id
     changed_offer = previous_shop_id is not None and previous_offer_id != chosen_offer.id
+    reason = (reason or "").strip()[:500]
+    if reassigned:
+        _record_silence(session, lead, previous_shop_id, actor=actor, reason=reason)
+        if _was_marked_silent(session, lead, shop.id) and not reason:
+            raise RoutingError(
+                f"{shop.name} was already asked about this request and never answered. Write why it "
+                "should be asked again before it is assigned a second time.", 409)
     if reassigned or changed_offer:
         # Moving to another shop invalidates any previous shop's ask/answer/reply token so the old
         # shop loses reply access and the new shop receives a fresh link and clean counter state.

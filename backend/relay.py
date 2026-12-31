@@ -32,11 +32,12 @@ from sqlalchemy.orm import Session, joinedload
 
 import intake
 import routing
+import shop_clock
 from models import City, DriverFollowup, Install, Lead, LeadEvent, Quote, Shop, ShopOffer
 
-# A shop that has not answered in this long is worth a second nudge. Short enough that the driver is
-# still deciding, long enough not to nag a counter that is serving somebody.
-CHASE_AFTER_MINUTES = 90
+# When a silent shop is worth a call is no longer a wall-clock number here: the mark is 90 desk
+# minutes on a weekday and 45 on a Saturday, and it lives in `shop_clock` so the desk, the tests and
+# the plan all read the same rule.
 
 # After four hours with no shop reply, surface backup partners so the desk can rescue the driver in one click.
 ESCALATE_AFTER_MINUTES = 240
@@ -451,14 +452,37 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
     out = []
     for lead in leads:
         shop = shops.get(lead.assigned_shop_id)
-        waiting_minutes = _minutes(lead.shop_alert_sent_at, now)
-        is_chase = waiting_minutes is not None and waiting_minutes >= CHASE_AFTER_MINUTES
+        asked_at = lead.shop_alert_sent_at
+        waiting_minutes = _minutes(asked_at, now)
+        # The clock that decides when to chase counts desk hours, not wall hours: a request asked at
+        # 16:30 on Friday has been silent for an hour of counter time on Monday morning, not sixty.
+        desk = shop_clock.desk_minutes(asked_at, now) if asked_at is not None else None
+        chase_after = shop_clock.chase_after_minutes(asked_at) if asked_at is not None else None
+        move_on_after = shop_clock.move_on_after_minutes(asked_at) if asked_at is not None else None
+        is_chase = desk is not None and chase_after is not None and desk >= chase_after
         is_escalate = waiting_minutes is not None and waiting_minutes >= ESCALATE_AFTER_MINUTES
+        move_on_due = desk is not None and move_on_after is not None and desk >= move_on_after
         alternatives = []
+        next_shop_note = None
         if is_chase:
             pool = routing.candidates(session, lead)
             quiet_id = str(lead.assigned_shop_id)
             alternatives, _ = _rank_backups(pool, turns, quiet_id)
+            if not alternatives:
+                # Said plainly, because the operator's next question is "who else can I ask".
+                next_shop_note = pool.get("reason") or (
+                    "No other shop in this city holds a live price for this request, so there is "
+                    "nobody else to ask. Record what this shop says, or find another shop first.")
+        if is_escalate:
+            why_now = "4h+ with no shop answer - call or reassign to a backup partner"
+        elif is_chase:
+            why_now = (f"quiet for {shop_clock.plain(desk)} of desk time - "
+                       + ("ask the next shop" if move_on_due else "a call beats a second email"))
+        elif desk is not None:
+            why_now = (f"asked {shop_clock.plain(desk)} of desk time ago - "
+                       "not worth a call yet")
+        else:
+            why_now = "assigned but never asked: send the request or record the call"
         out.append({
             "lead_id": str(lead.id),
             "reference": _reference(lead),
@@ -469,14 +493,17 @@ def _awaiting_shop(session: Session, city: Optional[City], now: datetime,
             "shop_email": shop.email if shop else None,
             "asked_at": lead.shop_alert_sent_at.isoformat() if lead.shop_alert_sent_at else None,
             "waiting_minutes": waiting_minutes,
+            "desk_minutes": desk,
+            "chase_after_minutes": chase_after,
+            "move_on_after_minutes": move_on_after,
+            "move_on_due": move_on_due,
             "chase": is_chase,
             "escalate": is_escalate,
             "alternatives": alternatives,
+            "next_shop_note": next_shop_note,
             "tire_size": lead.tire_size,
             "need": lead.need_type,
-            "why_now": ("4h+ with no shop answer - call or reassign to a backup partner" if is_escalate
-                        else "asked, no answer yet - a call beats a second email" if waiting_minutes is not None
-                        else "assigned but never asked: send the request or record the call"),
+            "why_now": why_now,
         })
     return out[:MAX_ITEMS], truncated
 

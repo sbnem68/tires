@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import shop_clock  # noqa: E402
 import intake  # noqa: E402
 import offers  # noqa: E402
 import relay  # noqa: E402
@@ -261,7 +262,7 @@ def test_a_shop_that_was_asked_and_went_quiet_becomes_a_call(client, session):
     shop = make_shop(session, slug="chase-shop")
     offer = make_offer(session, shop)
     lead = make_lead(session, status="matched", assigned_shop_id=shop.id,
-                     shop_alert_sent_at=datetime.now(timezone.utc) - timedelta(minutes=140))
+                     shop_alert_sent_at=shop_clock.shift_back(datetime.now(timezone.utc), 140))
     session.flush()
 
     body = client.get("/api/admin/relay/queue", params={"city": "hamilton"}, headers=ADMIN).json()

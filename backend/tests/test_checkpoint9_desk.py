@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import shop_clock  # noqa: E402
 import desk  # noqa: E402
 import offers  # noqa: E402
 import server  # noqa: E402
@@ -94,7 +95,7 @@ def make_lead(session, **kw):
 
 def asked(session, lead, shop, minutes_ago=30):
     """Both halves of "asked": the timestamp the queue reads, and the event the audit trail keeps."""
-    lead.shop_alert_sent_at = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
+    lead.shop_alert_sent_at = shop_clock.shift_back(datetime.now(timezone.utc), minutes_ago)
     session.add(LeadEvent(lead_id=lead.id, event_type="shop_alert_sent", actor="operator",
                           payload={"shop_id": str(shop.id), "shop_name": shop.name},
                           created_at=lead.shop_alert_sent_at))
