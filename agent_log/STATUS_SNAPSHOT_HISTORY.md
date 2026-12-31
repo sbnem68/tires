@@ -282,3 +282,5 @@ Every Status Snapshot line that was current at some point, newest first, exactly
 - Updated (UTC): 2026-12-10 19:05 by AG-0110 (`main` is now `8e4f91f`: #24 and #26 merged, both deployed.
 
 - Updated (UTC): 2026-12-31 01:39 by AG-0330 (**PR #179 is merged and deployed; demo seeding is off unless `SEED_DEMO_DATA=on`, and Sam can pause the demo shops.** PRs #173-#178 are integrated on `chore/integrate-open-work`. Next: confirm the canonical host, then one real shop end to end)
+
+- Updated (UTC): 2026-12-31 02:20 by AG-0331 (**The product is on `.com` for now and moves to `.ca` later by a button on admin Settings; email follows the From address separately.** `.ca` refuses incoming mail. Fulfilment and production plan is in `docs/FULFILMENT_AND_PRODUCTION_PLAN.md`; none of it is built.)

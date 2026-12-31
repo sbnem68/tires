@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-31 02:20 by AG-0331 (**The product is on `.com` for now and moves to `.ca` later by a button on admin Settings; email follows the From address separately.** `.ca` refuses incoming mail. Fulfilment and production plan is in `docs/FULFILMENT_AND_PRODUCTION_PLAN.md`; none of it is built.)
+- Updated (UTC): 2026-12-31 02:35 by AG-0332 (**Route past 80% in every area is in `docs/ROUTE_PAST_80.md`: code alone reaches about 77 overall; owner and outside steps are needed for production, demand, legal and operations.** Next build: F1, P0, G1. `.com` now, `.ca` later.)
 
 ## Active Claims
 
@@ -571,4 +571,18 @@ duties above the task as stated.
 - Decisions / approvals: website follows the saved address; mail follows the From domain, so moving the site cannot publish a bouncing mailbox. Redirect stays opt-in; `auto` answers 302 so a browser does not cache a target that will change. Cheaper answer rejected: find-and-replace to `.com`, which would need repeating later. Conversion: a driver's contact link no longer points at a domain that refuses mail.
 - Blockers / risks: whether `sam@tires4today.com` exists is unverified. The plugin needs re-uploading where installed. Switching domains signs admins out on the new address.
 - Next action: Sam tests `sam@tires4today.com`; plan items F1 and P0.
+- Snapshot updated: yes
+
+### AG-0332 — 2026-12-31 02:35 UTC — The route past 80% in every area
+
+- Agent / session: Perplexity Computer, owner thread.
+- Branch / base / HEAD: `docs/route-past-80` from `83dcca5`.
+- Checkpoint / authorisation: Sam, 2026-12-30: plan how to take the remaining needs past 80% and note the best route in the repository logs.
+- Scope claimed: planning documents only.
+- Files changed: `docs/ROUTE_PAST_80.md` (new), this log, snapshot history, workspace state.
+- Commands run: searches of `backend/`, `frontend/` and `docs/` to recheck the readiness gaps; `scripts/agent_log_check.py`.
+- Tests: none; no code changed.
+- Decisions / approvals: **best route:** F1, P0 and G1 first; start accountant, counsel, mailbox and first-shop items at once; then E1, E2, B1; reminders after approval; production session; prove one install before any spend. Cheaper answer rejected: scoring areas past 80% on merged code alone. Conversion: a faster price entry and a reliable reminder serve the shop and the driver directly.
+- Blockers / risks: scores and gains are judgement. The Privacy page offers deletion and no tool performs it.
+- Next action: build F1, P0 and G1.
 - Snapshot updated: yes
