@@ -4,8 +4,10 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import AdminLocationsPage from "./AdminLocationsPage";
 import { adminLocations } from "../lib/locationsApi";
+import { adminSetCityOpen } from "../lib/ownerApi";
 
 jest.mock("../lib/locationsApi", () => ({ adminLocations: jest.fn() }));
+jest.mock("../lib/ownerApi", () => ({ adminSetCityOpen: jest.fn() }));
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -146,4 +148,24 @@ test("surfaces a load failure", async () => {
 
   const alert = container.querySelector('[role="alert"]');
   expect(alert.textContent).toContain("Nope");
+});
+
+test("only an owner is offered the city switch, and it asks first", async () => {
+  adminLocations.mockResolvedValue(payload);
+  adminSetCityOpen.mockResolvedValue({});
+  let container;
+  const find = (label) => [...container.querySelectorAll("button")].find((b) => b.textContent === label);
+  await act(async () => { container = render(); });
+  expect(find("Open city")).toBeUndefined();
+
+  sessionStorage.setItem("t4t.admin.session", JSON.stringify({ token: "tok", role: "owner" }));
+  await act(async () => { container = render(); });
+  const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+  await act(async () => { find("Open city").click(); });
+  expect(adminSetCityOpen).not.toHaveBeenCalled();
+  await act(async () => { find("Open city").click(); });
+  expect(adminSetCityOpen).toHaveBeenCalledWith("tok", "milton", true);
+  await act(async () => { find("Close city").click(); });
+  expect(adminSetCityOpen).toHaveBeenCalledWith("tok", "burlington", false);
+  confirm.mockRestore();
 });

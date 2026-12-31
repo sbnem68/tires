@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import AdminNav from "@/components/admin/AdminNav";
 import { adminLocations } from "../lib/locationsApi";
+import { adminSetCityOpen } from "../lib/ownerApi";
 
 const session = () => {
   try {
@@ -29,6 +30,7 @@ const LAUNCH_TONE = {
   live: "border-emerald-300 bg-emerald-50 text-emerald-900",
   onboarding: "border-sky-300 bg-sky-50 text-sky-900",
   planned: "border-muted bg-muted/40 text-muted-foreground",
+  paused: "border-amber-300 bg-amber-50 text-amber-900",
 };
 
 // Where we are, and whether the next city has been earned. Styled with the standard Admin shell,
@@ -36,6 +38,8 @@ const LAUNCH_TONE = {
 // turn straight into action.
 export default function AdminLocationsPage() {
   const token = session()?.token;
+  const isOwner = session()?.role === "owner";
+  const [saving, setSaving] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -59,6 +63,26 @@ export default function AdminLocationsPage() {
   }, [token]);
 
   useEffect(() => { load(); }, [load]);
+
+  const isOpen = (city) => city.launch_status === "live" && city.public_listing_enabled;
+
+  const switchCity = async (city) => {
+    const open = !isOpen(city);
+    const question = open
+      ? `Open ${city.name}? Drivers there will be able to send requests.`
+      : `Close ${city.name}? New requests are refused. Existing requests are not touched.`;
+    if (!window.confirm(question)) return;
+    setSaving(city.slug);
+    try {
+      await adminSetCityOpen(token, city.slug, open);
+      setData(await adminLocations(token));
+      setError("");
+    } catch (err) {
+      setError(err?.response?.data?.detail || `${city.name} was not changed.`);
+    } finally {
+      setSaving("");
+    }
+  };
 
   const filteredGroups = useMemo(() => {
     if (!data?.groups) return [];
@@ -100,6 +124,7 @@ export default function AdminLocationsPage() {
               { key: "live", label: "Live" },
               { key: "onboarding", label: "Onboarding" },
               { key: "planned", label: "Planned" },
+              { key: "paused", label: "Paused" },
             ].map((opt) => (
               <button
                 key={opt.key}
@@ -247,6 +272,16 @@ export default function AdminLocationsPage() {
                                   >
                                     Call list
                                   </Link>
+                                  {isOwner && (
+                                    <button
+                                      type="button"
+                                      onClick={() => switchCity(city)}
+                                      disabled={saving === city.slug}
+                                      className="t4t-focus ml-3 font-medium underline disabled:opacity-50"
+                                    >
+                                      {isOpen(city) ? "Close city" : "Open city"}
+                                    </button>
+                                  )}
                                 </td>
                               </tr>
                             ))}
