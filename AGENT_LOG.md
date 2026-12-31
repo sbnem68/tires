@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0351 | Perplexity Computer (`/root`), owner's thread | The proof that the armed drain authenticates and drains, the queue reading it returned, and the measured scheduler cadence; plus the log and state files this entry moves. No code, no secret, no hosted database | `docs/ag0351-drain-proof` | 2026-12-31 23:05 | open |
 
 ## Entries
 
