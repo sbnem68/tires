@@ -36,6 +36,14 @@ export const requestRecheck = (token) =>
 export const resendQuote = (token) =>
   axios.post(`${url(token)}/resend`).then((response) => response.data);
 
+/**
+ * The driver's one-tap answer to the day-before reminder. It records the answer and nothing else:
+ * "another_time" asks the desk for a call and never moves the appointment, because a new time is
+ * agreed with the shop by a person.
+ */
+export const answerReminder = (token, answer) =>
+  axios.post(`${url(token)}/reminder-reply`, { answer }).then((response) => response.data);
+
 /** A sentence to show for a rejected read or acceptance, taken from the API when it sends one. */
 export const quoteProblem = (error) => {
   const detail = error?.response?.data?.detail;

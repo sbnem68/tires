@@ -1,10 +1,10 @@
 import { formatInstant } from "@/lib/dateTime";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CalendarPlus, CheckCircle2, Clock, ExternalLink, Mail, MapPin, Phone, RefreshCw, X } from "lucide-react";
 import OfferPhotos from "@/components/site/OfferPhotos";
 import { Seo } from "@/components/site/Seo";
-import { acceptQuote, getQuote, quoteProblem, requestRecheck, resendQuote } from "@/lib/quoteApi";
+import { acceptQuote, answerReminder, getQuote, quoteProblem, requestRecheck, resendQuote } from "@/lib/quoteApi";
 import { formatPhone } from "@/lib/contact";
 
 /**
@@ -205,6 +205,10 @@ export default function QuotePage() {
   const [resending, setResending] = useState(false);
   const [resendNote, setResendNote] = useState("");
   const [resendProblem, setResendProblem] = useState("");
+  const [reminderAnswer, setReminderAnswer] = useState("");
+  const [reminderProblem, setReminderProblem] = useState("");
+  const [searchParams] = useSearchParams();
+  const reminderReply = searchParams.get("reply");
 
   const load = useCallback(() => {
     let live = true;
@@ -218,6 +222,18 @@ export default function QuotePage() {
   }, [token]);
 
   useEffect(() => load(), [load]);
+
+  // The two one-tap answers in the day-before reminder land here, on the driver's own quote page. The
+  // answer is recorded once; neither answer moves the appointment, so the page keeps showing it as it is.
+  useEffect(() => {
+    const answer = reminderReply === "coming" || reminderReply === "another_time" ? reminderReply : "";
+    if (!answer) return undefined;
+    let live = true;
+    answerReminder(token, answer)
+      .then((data) => { if (live) setReminderAnswer(data.reply || answer); })
+      .catch((error) => { if (live) setReminderProblem(quoteProblem(error)); });
+    return () => { live = false; };
+  }, [token, reminderReply]);
 
   const accept = () => {
     setAccepting(true);
@@ -305,6 +321,18 @@ export default function QuotePage() {
 
         {!loading && quote && quote.status !== "superseded" && (
           <>
+            {reminderAnswer && (
+              <div className="mb-4 rounded-2xl border bg-muted/40 p-4 text-sm" data-testid="quote-reminder-answer">
+                {reminderAnswer === "another_time"
+                  ? "Thanks — we’ve told the desk you need another time. Someone will call you to arrange it with the shop. Your appointment has not changed."
+                  : "Thanks — we’ve noted that you’re coming. Your appointment has not changed."}
+              </div>
+            )}
+            {reminderProblem && (
+              <p className="mb-4 rounded-2xl border bg-card p-4 text-sm text-red-600" role="alert" data-testid="quote-reminder-problem">
+                {reminderProblem}
+              </p>
+            )}
             <h1 className="font-heading text-3xl font-bold tracking-tight" data-testid="quote-heading">
               {quote.accepted ? "You’re all set — quote accepted" : "Your confirmed quote"}
             </h1>

@@ -193,8 +193,11 @@ already true in the code.
    arrival address already stored, so the kill criteria in section 7 can be applied. It is what unlocks
    D-018 and D-020. What it does not do is name a route that does not exist yet: a page that ships later
    is counted as "other" until it is named there.
-2. **The driver reminder at 24 hours** (P0 item 4). A no-show is a lost $35, and the build currently
-   records no-shows without preventing any.
+2. **The driver reminder at 24 hours** (P0 item 4). Built 2026-12-31 (AG-0347): `reminders.py` sends
+   one email per appointment at 10:00 desk-local the day before, on Saturday for a Monday appointment and
+   at 16:00 two days before for an appointment before 10:00; the two one-tap answers record the driver's
+   reply and never move the appointment, and the desk reads tomorrow's list with its skips named. A
+   no-show is a lost $35, and the build used to record no-shows without preventing any.
 3. **The shop response clock and the 90-minute chase** (P0 item 5), extended to silence rather than only
    to a "gone". With one or two shops in a city, a silent shop kills the request outright.
 4. **The weekly size-gap prompt** built from the counted missed demand (P0 item 7), because it is both a
