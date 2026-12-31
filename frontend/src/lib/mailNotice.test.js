@@ -26,7 +26,7 @@ test("a queued decline says the shop has not been reached, not that it was told"
   const notice = declineSentNotice({
     to: "samira@example.test", status: "queued", transport: "resend",
   });
-  expect(notice).toContain("queued and will be retried");
+  expect(notice).toContain("will be retried automatically");
   expect(notice).toContain("has not been reached yet");
   expect(notice).not.toContain("accepted the note");
 });
