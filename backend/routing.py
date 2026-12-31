@@ -348,7 +348,11 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
 
     A lead that already has a recorded shop answer cannot be reassigned here: undoing a confirmed
     answer is a decision, not a click, so the operator has to say what happened first.
+
+    `reason` is the operator's own words, kept apart from the routing label derived below: it is what
+    allows a shop that never answered to be asked again, so it has to survive the label being set.
     """
+    written = (reason or "").strip()[:500]
     if lead.status in ("completed", "lost"):
         raise RoutingError("This lead is closed. Reopen it before asking a shop.", 409)
     if lead.status == "booked":
@@ -417,8 +421,8 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
     changed_offer = previous_shop_id is not None and previous_offer_id != chosen_offer.id
     reason = (reason or "").strip()[:500]
     if reassigned:
-        _record_silence(session, lead, previous_shop_id, actor=actor, reason=reason)
-        if _was_marked_silent(session, lead, shop.id) and not reason:
+        _record_silence(session, lead, previous_shop_id, actor=actor, reason=written)
+        if _was_marked_silent(session, lead, shop.id) and not written:
             raise RoutingError(
                 f"{shop.name} was already asked about this request and never answered. Write why it "
                 "should be asked again before it is assigned a second time.", 409)
@@ -440,6 +444,8 @@ def assign(session: Session, lead: Lead, shop_id: Optional[str] = None,
     }
     if reassigned:
         payload["previous_shop_id"] = str(previous_shop_id)
+    if written:
+        payload["written_reason"] = written
     _event(session, lead, "shop_assigned", actor=actor, payload=payload)
     session.flush()
     return {"shop_id": str(shop.id), "shop_name": shop.name, "reason": reason,

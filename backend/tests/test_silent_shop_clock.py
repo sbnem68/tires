@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -167,6 +168,15 @@ def test_a_shop_that_never_answered_cannot_be_asked_again_without_a_written_reas
                    reason="The owner asked me to try this shop again by name.")
     session.flush()
     assert lead.assigned_shop_id == quiet.id
+    # The written reason has to survive the routing label being derived, or the guard above could
+    # not have been satisfied at all and the operator's words would be lost.
+    assignments = session.scalars(
+        select(LeadEvent).where(LeadEvent.lead_id == lead.id,
+                                LeadEvent.event_type == "shop_assigned")).all()
+    kept = [e for e in assignments if (e.payload or {}).get("written_reason")]
+    assert len(kept) == 1
+    assert kept[0].payload["written_reason"] == "The owner asked me to try this shop again by name."
+    assert kept[0].payload["reason"] == "operator_review"
 
 
 def test_the_desk_says_plainly_when_no_other_shop_holds_a_live_price(session):
