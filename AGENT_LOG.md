@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0324 | Perplexity Computer (`/root`) | Every navigational control on the live public site measured at a 390x844 viewport and written up: `docs/NAV_LANDING_AUDIT.md` (new), `AGENT_LOG.md`, snapshot and history, `WORKSPACE_STATE.md` and its archive. No application code, no backend, no test, no deployment | `docs/ag0324-nav-landing-audit` | 2026-12-31 00:57 | in progress |
 
 ## Entries
 
