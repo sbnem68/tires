@@ -206,6 +206,10 @@ def test_every_api_route_is_read_only():
                             # Token gated, idempotent, and it records the answer only: it moves no
                             # appointment, no price and no lead state.
                             "/api/public/quotes/{token}/reminder-reply",
+                            # The hourly reminder run (build item 2). Scheduler-token gated and idempotent:
+                            # it writes only its own reminder record and sends mail already owed to a
+                            # booking. It moves no appointment, price or lead.
+                            "/api/admin/reminders/run",
                             # Patch 3: draft offer editing/withdrawal (shop-token gated, never self-publishes)
                             # and 24-hour post-visit driver check-in (anti-circumvention & price integrity).
                             "/api/shop/{token}/offers/{offer_id}",
@@ -292,6 +296,7 @@ def test_only_token_gated_admin_and_the_public_intake_routes_accept_writes(clien
             continue
         if path in ("/api/public/checkin/0000000000000000000000000000000000000000",
                     "/api/public/quotes/0000000000000000000000000000000000000000/accept",
+                    "/api/public/quotes/0000000000000000000000000000000000000000/reminder-reply",
                     "/api/public/shop-reply/0000000000000000000000000000000000000000/answer",
                     "/api/public/unsubscribe/0000000000000000000000000000000000000000"):
             # 422 is the body being parsed before the token is read; no row is touched either way.
@@ -316,6 +321,9 @@ def test_the_only_public_intake_routes_are_the_lead_and_interest_routes():
     assert public == ["/api/public/interest", "/api/public/leads",
                       "/api/public/quotes/{token}", "/api/public/quotes/{token}/accept",
                       "/api/public/quotes/{token}/recheck",
+                      # The driver's one-tap answer to the day-before reminder: it records the
+                      # reply and asks for a call, and it moves no appointment.
+                      "/api/public/quotes/{token}/reminder-reply",
                       # The driver asking for the same link again (AG-0116): same message, same
                       # address, and it can only cause an email to a lead that exists.
                       "/api/public/quotes/{token}/resend"], public
