@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0352 | Perplexity Computer (`/root`), owner's thread | The earned-readiness and conversion-logic model: system rungs built from existing predicates, the multiplicative chain, its back and forward tests, and the watch list. Documentation only | `docs/ag0352-earned-readiness-logic` | 2026-12-31 23:20 | open |
 
 ## Entries
 
