@@ -17,7 +17,7 @@ const { adminMissedDemand } = require("@/lib/missedDemandApi");
 const REPORT = {
   days: 30,
   generated_at: "2026-12-11T05:00:00+00:00",
-  sentence: "3 drivers in Hamilton asked for 225/65R17 in the last 30 days and no shop there has a live price for it.",
+  sentence: "3 requests in Hamilton included 225/65R17 in the last 30 days and no shop there has a live price for it.",
   cities: [{
     city: "Hamilton",
     city_slug: "hamilton",
@@ -76,7 +76,7 @@ test("a signed-in tab opens on the signal itself, with no token to paste", async
   expect(container.querySelector('input[type="password"]')).toBeNull();
   expect(adminMissedDemand).toHaveBeenCalledWith("secret", { days: 30, city: "" });
   expect(container.querySelector('[data-testid="missed-demand-sentence"]').textContent)
-    .toContain("3 drivers in Hamilton asked for 225/65R17");
+    .toContain("3 requests in Hamilton included 225/65R17");
 });
 
 test("a city lists the size nobody prices, and keeps the two figures apart", async () => {
@@ -92,7 +92,7 @@ test("a market with no unpriced demand says so rather than showing a zero senten
   adminMissedDemand.mockResolvedValue(EMPTY);
   await render();
   expect(container.querySelector('[data-testid="missed-demand-empty"]').textContent)
-    .toContain("No size in this window has drivers waiting without a live price.");
+    .toContain("No requested size in this window lacks a live price.");
   expect(container.querySelector('[data-testid="missed-demand-sentence"]')).toBeNull();
 });
 

@@ -296,6 +296,10 @@ export default function TireMatchPage() {
     const attribution = getAttribution();
     const params = new URLSearchParams(search);
     const selected = state.selectedOffer;
+    // A campaign only means something beside its own source. When the current URL names a different
+    // source from the first visit, take that URL's campaign too (or none), never the old one.
+    const urlSource = params.get("source");
+    const sameSource = !urlSource || urlSource.trim().toLowerCase() === (attribution.source || "").trim().toLowerCase();
     const payload = {
       idempotency_key: submissionKey,
       city: state.citySlug,
@@ -329,7 +333,8 @@ export default function TireMatchPage() {
       attribution: {
         ...attribution,
         city: params.get("city") || attribution.city || null,
-        source: params.get("source") || attribution.source || null,
+        source: urlSource || attribution.source || null,
+        campaign: sameSource ? attribution.campaign : params.get("campaign") || null,
         shop: params.get("shop") || attribution.shop || selected?.shop_slug || null,
         package: selected?.package_type || attribution.package || null,
         price: selected ? String(selected.price_all_in_cents / 100) : attribution.price || null,

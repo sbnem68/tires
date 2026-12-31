@@ -18,6 +18,13 @@ const WINDOWS = [
 
 const input = "t4t-focus min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
 
+const PACKAGES = { pair: "Pair price", set_of_4: "Set-of-4 price" };
+
+// A size with no price at all is missing everything; otherwise name the package to ask a shop for.
+const missing = (gap) => (gap.missing_packages?.length
+  ? gap.missing_packages.map((key) => PACKAGES[key] || key).join(", ")
+  : "Any price");
+
 const count = (value) => (value === 1 ? "1" : String(value ?? 0));
 
 // One city, one table: the sizes nobody prices, linked directly to the city's call list and shops.
@@ -50,10 +57,11 @@ function CityBlock({ row }) {
           </Link>
         </div>
       </div>
+      {row.city_status !== "live" && <p className="mt-1 text-xs text-muted-foreground">The city wall is not live. Size-search visibility and city-wall launch status use different gates; verify both before promoting this market.</p>}
       <p className="mt-1 text-xs text-muted-foreground">
         {row.unpriced_sizes === 1
-          ? "1 size has drivers waiting and no live price."
-          : `${row.unpriced_sizes} sizes have drivers waiting and no live price.`}
+          ? "1 requested size has no live price."
+          : `${row.unpriced_sizes} requested sizes have no live price.`}
         {row.priced_sizes > 0
           ? ` ${row.priced_sizes} other size${row.priced_sizes === 1 ? " is" : "s are"} priced.`
           : ""}
@@ -64,7 +72,8 @@ function CityBlock({ row }) {
           <thead>
             <tr className="border-b border-muted text-left text-[11px] uppercase tracking-wide text-muted-foreground">
               <th scope="col" className="py-1.5 pr-3 font-medium">Size</th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Drivers asked</th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">Missing</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Requests</th>
               <th scope="col" className="py-1.5 pr-3 text-right font-medium">Ended without an install</th>
               <th scope="col" className="py-1.5 text-right font-medium">Still open</th>
             </tr>
@@ -73,6 +82,7 @@ function CityBlock({ row }) {
             {row.gaps.map((gap) => (
               <tr key={gap.tire_size} data-testid="missed-gap" className="border-b border-muted/60 last:border-0">
                 <th scope="row" className="py-1.5 pr-3 text-left font-medium tabular-nums">{gap.tire_size}</th>
+                <td className="py-1.5 pr-3 text-muted-foreground">{missing(gap)}</td>
                 <td className="py-1.5 pr-3 text-right font-semibold tabular-nums">{count(gap.asked)}</td>
                 <td className="py-1.5 pr-3 text-right tabular-nums text-muted-foreground">{count(gap.lost)}</td>
                 <td className="py-1.5 text-right tabular-nums text-muted-foreground">{count(gap.open)}</td>
@@ -131,7 +141,7 @@ export default function AdminMissedDemandPage() {
       <AdminNav />
       <h1 className="text-2xl font-semibold tracking-tight">Missed demand</h1>
       <p className="mt-0.5 max-w-3xl text-sm text-muted-foreground">
-        Sizes drivers asked for that no shop in their city has a live price for. One phone call or rack upload closes each gap.
+        Sizes drivers asked for that no shop in their city has a live price for. Use this signal to investigate supply; a request may already be resolved.
       </p>
 
       <form onSubmit={apply} className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -173,7 +183,7 @@ export default function AdminMissedDemandPage() {
 
       {report && cities.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground" data-testid="missed-demand-empty">
-          No size in this window has drivers waiting without a live price.
+          No requested size in this window lacks a live price.
         </p>
       ) : null}
 
@@ -185,7 +195,7 @@ export default function AdminMissedDemandPage() {
             + `${count(report.totals?.unpriced_sizes)} unpriced size`
             + `${report.totals?.unpriced_sizes === 1 ? "" : "s"} across `
             + `${count(report.totals?.cities)} ${report.totals?.cities === 1 ? "city" : "cities"}. `
-            + "No tracking, no estimates, and no driver contact on this screen."}
+            + "No additional visitor tracking or driver contact on this screen."}
         </p>
       ) : null}
     </main>

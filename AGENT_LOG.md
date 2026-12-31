@@ -100,7 +100,7 @@ python3 scripts/agent_log_check.py
 The current snapshot is the line below. Every earlier one is kept verbatim in
 `agent_log/STATUS_SNAPSHOT_HISTORY.md`, newest first, because the same state is described in the entry it belongs to.
 
-- Updated (UTC): 2026-12-31 03:05 by AG-0321 (**`main` is `291c901`, the squash of PR #171; this slice is on `feat/ag0321-shop-welcome-outbox`, rebased onto that trunk, nothing deployed, no hosted database migrated, no email sent.** **Phase 2 of the transactional outbox is built**: `shop_welcome` now writes an `email_outbox` row in the caller's transaction with its dedupe key unchanged, the manual welcome route and the self-onboarding approval both try that row immediately after committing, and a first attempt that fails with a retry scheduled reports `queued` rather than 502. `queue_many` now blocks a duplicate on a still-pending queue row or a truly sent one, but not on a console-held or failed record, so re-activation cannot mail twice and a held welcome cannot block the first real send. **Evidence**: backend 942 passed with only the 14 CI-deselected known failures, the new suite 5 passed, and the pending-dedupe mutation was caught; frontend was not run locally because dependencies are absent in this session, so its CI job covers two copy branches and one new test. **Remaining**: phase 3 decline, phase 4 audience slices, the counsel-blocked rest of 19, 20, and #17 paging, plus every owner decision in AG-0313. PR #171's scheduled drain is merged, so the queue now has its five-minute clock.)
+- Updated (UTC): 2026-12-31 01:34 by AG-0323 (**demo seeding is opt-in (`SEED_DEMO_DATA=on`); Sam is pausing demo listings by hand and approved merging finished work.** `feat/gtm-measurement-truth`, local backend 967 passed, 14 deselected. Next: merge PR #179 on green, then Sam pauses the demo shops)
 
 ## Active Claims
 
@@ -559,3 +559,30 @@ duties above the task as stated.
 - Next action: Sam reviews and merges this branch now that PR #171 is on the trunk; then phase 3, the shop application decline, which still needs its admin-copy decision (queued plus a visible email-log state, or a synchronous confirmation).
 - Snapshot updated: yes
 
+### AG-0322 — 2026-12-31 01:15 UTC — Measurement and supply made truthful before any spend; the public site appears to be showing demo prices
+
+- Agent / session: Perplexity Computer (`/root`), on Sam's instruction with an attached `Tires4Today-GTM-measurement-review.patch` to review it, implement what is warranted and close other important gaps
+- Branch / base / HEAD: `feat/gtm-measurement-truth` off `main` `112b3b4`. Open PRs #173-#177 also number entries from AG-0322; whichever merges second renumbers
+- Checkpoint / authorisation: no checkpoint moves. Code, tests, a branch and a pull request; no merge, deploy, hosted migration, email or contact
+- Scope claimed: channel report, missed demand, tracked links/QR, channel kit, attribution pairing
+- Files changed: the patch (`channels.py`, admin Channels page, missed-demand gate) plus `links.py`, `offers.sellable_gates`, per-package gaps, `GET /api/admin/links`, `TrackedLinks.jsx`, demo exclusion in the channel kit, source/campaign pairing in `TireMatchPage.jsx`, `segno` in requirements, tests and `docs/GO_TO_MARKET_PATCH_REVIEW.md`
+- Commands run: backend suite on a local migrated PostgreSQL; frontend suite; `CI=false yarn build`; three mutation checks (package match, demo exclusion, campaign pairing each turn a test red); Channels page viewed in a browser against the local build; QR decoded back to its link; read-only GETs of `tires4today.ca` health, config and public offers
+- Tests: backend **962 passed, 14 deselected**; frontend **547 passed across 53 suites**
+- Decisions / approvals: **failure prevented** - paying for ads that show invented prices, and a desk that reports a size as covered when only a pair is sold. **Conversion affinity**: recruiting targets the package drivers asked for, and ads can be told apart by channel. **Cheaper answer rejected**: a warning in a document, which the copy-and-paste ad text would not carry. Which touch gets attribution credit was left unchanged for Sam
+- Blockers / risks: **`tires4today.ca` says `staging` and its Hamilton search shows "Verified Partner" prices matching `scenario_open_city.py --demo`, which runs at every staging start** (public responses only; confirm at the desk). Still missing: saved spend per channel, T-24 reminder, data-deletion route, canonical host decision, one real shop end to end
+- Next action: Sam confirms real versus demo on the public host before any promotion; then review this branch
+- Snapshot updated: yes
+
+### AG-0323 — 2026-12-31 01:34 UTC — A restart no longer brings demo shops back
+
+- Agent / session: Perplexity Computer (`/root`), same thread. Sam: he will remove or pause demo listings manually, and approves finished work that helps the project
+- Branch / base / HEAD: `feat/gtm-measurement-truth` (PR #179)
+- Checkpoint / authorisation: no checkpoint moves. Sam's approval covers merging finished work, which Railway deploys automatically
+- Scope claimed: the container start command, its test and the notes
+- Files changed: `Dockerfile`, `backend/tests/test_boot_demo_seed.py`, `README.md`, `docs/GO_TO_MARKET_PATCH_REVIEW.md`
+- Commands run: backend suite on local PostgreSQL; `gh api` deployments and statuses (three Railway services deploy `main`)
+- Tests: backend **967 passed, 14 deselected**
+- Decisions / approvals: **failure prevented** - `scenario_open_city.py` sets demo shops and offers back to active on every start, so a manual pause lasted only until the next deploy. **Cheaper answer rejected**: deleting the start step would remove the staging walkthrough; an opt-in variable keeps it. **Conversion affinity**: drivers stop being offered prices nobody will honour
+- Blockers / risks: existing demo rows stay until Sam pauses them. Cities stay as the database has them
+- Next action: Sam pauses the demo shops after the deploy
+- Snapshot updated: yes
