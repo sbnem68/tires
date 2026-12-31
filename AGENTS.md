@@ -168,6 +168,7 @@ Exact environment setup is in `WORKSPACE_STATE.md`.
 | `docs/SHOP_VALUE_MAP.md` | Where a shop's value is created, what the code charges, which leaks are recorded rather than fixed, and what would add value next |
 | `docs/SHOP_CONVERSION_AUDIT.md` | Both shop onboarding journeys end to end, the verified gaps between them with advice, the demo seeds for walking them, and the conversion micro-check every shop-facing change should pass |
 | `docs/DEMAND_LOG.md` | The register of every demand and marketing method: what it is, its cost model, who owns it, its status, and what was refused and why. Read it before proposing or starting any demand, marketing, outreach or acquisition work |
+| `docs/DEMAND_SCALE_PLAN.md` | How demand is created for the shops' own inventory and how a shop actually delivers on it: why paid acquisition cannot clear a $35 fee, why the size rather than the shop is the unit of demand, the per-shop fulfilment loop with its operator minutes, and the first 50 days with kill criteria. Carries a scope section for any agent reviewing it |
 | `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` | Shop-scoped rotating referral codes, tap access with no login, code and price freshness as two clocks, attribution from tap to recorded install, and the billing and consent decisions the programme still needs. Read before changing anything a shop's customer sees or is credited |
 | `WORKSPACE_STATE.md` | Current snapshot: branch, environment, approvals, blockers |
 | `AGENT_PROGRESS.md` | Narrative history of completed work |
