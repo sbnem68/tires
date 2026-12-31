@@ -66,6 +66,9 @@ run before a paid Kijiji listing (D-001), not after it.
 | D-013 | **Counter-staff incentive:** the shop pays, or we fund from the fee, a small spiff to the person who actually hands the card | Counter | Shop decides | Small per-enrolment amount, shop's call | `planned` | A live shop that agrees to it | Enrolments per person per week, against the same shop with no spiff |
 | D-014 | **Post-install review capture:** ask a driver for a review at the moment the install is recorded, before they leave | Web / SMS-free | Agent builds | Zero media | `planned` | A completed install | Reviews produced per 100 recorded installs |
 | D-015 | **Seasonal changeover reminder:** tell opted-in members when their size is in stock ahead of the spring and winter changeover | Email | Agent builds | Zero media | `planned` | Opted-in members exist (so D-010 live), plus a season boundary | Installs from members who received a reminder, against members who did not |
+| D-016 | **Pass-on after an install:** any driver who transacted — not only one a shop carded — can hand the shop they bought from to someone else, from the confirmation screen | Web | Agent builds | The friend's discount, same cap and funding as D-011 | `planned` | A recorded install | Installs with `attr_source=loyalty` where the referring member came from an install rather than a card |
+| D-017 | **Exact-match tire-size domains**, one per size per city, e.g. `2055516usedtires.com` | Search | — | Registration plus content per domain | `refused` | — | — |
+| D-018 | **Size-by-city pages on the domain already owned**, e.g. `/tires/205-55-16/hamilton`, capturing the same size-and-place searches without buying a domain | Search | Agent builds | Zero media; content and build time only | `planned` | A live shop with fresh coverage in that size | Installs and requests carrying the size page as their arrival |
 
 ---
 
@@ -223,6 +226,65 @@ run before a paid Kijiji listing (D-001), not after it.
 - **Status:** `planned`, and gated behind D-010 being live, because there is no audience until there are
   members.
 
+### D-016 — Pass-on after an install
+
+- **What it is:** every driver who transacted has one named action on their confirmation — send a friend
+  the shop they bought from, at the price they paid there. It reaches the customer at the moment they are
+  most pleased and most identifiable, and the tie is the contact already on the lead. Sam's shape,
+  2026-12-31; designed in `docs/LOYALTY_AND_REFERRAL_PROGRAM_PLAN.md` section 3.10.
+- **Why it matters more than the counter card:** it needs no shop to change how its staff behave. Every
+  other route in this register that reaches an existing customer depends on a shop or its staff doing
+  something; this one depends on software we control, which is the difference between an adoption risk and
+  a build.
+- **Wording:** "send a friend $14 off", or "pass on your price" where the figure cannot be shown honestly.
+  Never "generate loyalty", never "refer" — the feature's name decides whether anyone touches it.
+- **Cost model:** same as D-011 — the friend's discount funded from our fee on that install, capped at 40%
+  of the fee actually recorded. No media.
+- **Proves itself by:** installs carrying `attr_source=loyalty` where the referring member was minted by an
+  install rather than a handed card, so the two loops are separable in the data.
+- **Status:** `planned`. Designed, not built. Its honest limit is that a request is not a purchase: the
+  pass-on is offered only after a recorded install, because telling a friend "the shop you bought from"
+  when nothing was bought would be an invented fact.
+
+### D-017 — Exact-match tire-size domains
+
+- **What was proposed:** buying size-and-city domains — `2055516usedtires.com`, `2255516usedtires.ca`,
+  and so on per market — on the reasoning that someone searching that size would find the site.
+- **Refused, and the evidence is not close.** A keyword in a domain is at most a weak relevance hint; what
+  ranks a page is the content and its links. A study that registered thousands of new keyword domains and
+  checked them 16 to 29 months later found **4.7% of new exact-match domains ranked in the top ten for
+  anything, against 5.7% of other new domains** — no advantage at all, and only 2.5% ranked for their own
+  keyword. Its author's conclusion is that the bottleneck is building an actual website, not the name
+  ([Ovisy study](https://ovisy.hr/blog/do-exact-match-domains-still-work)). Google's own guidance is that
+  keywords in a domain "alone have hardly any effect" on ranking.
+- **The risk is not just wasted money.** Registering many near-identical sites to capture one query is
+  described in Google's spam policies as doorway abuse, which is a penalty risk against the domain the
+  whole business runs on. Buying hundreds of size-city domains to point at thin pages is the textbook
+  shape of that.
+- **The cheaper answer that does the same job:** put the size in the **URL path** on the domain already
+  owned — `/tires/205-55-16/hamilton` — which costs nothing, needs no new site, and keeps every link,
+  every page and every signal on one property. That is a content and SEO slice, not a purchase.
+- **What would reopen it:** evidence that a specific size-city page on the existing domain ranks on page
+  two for a query with real volume. Then a single domain might be worth buying for that one term, and it
+  would be a decision with data behind it rather than a portfolio bought on hope.
+- **Status:** `refused`. Not registered, no money spent.
+
+### D-018 — Size-by-city pages on the existing domain
+
+- **What it is:** a landing page per tire size per city on the domain already owned — `/tires/205-55-16/hamilton`
+  — showing which shops currently have a fresh price in that size. It captures exactly the search D-017 was
+  trying to buy, and it captures it where the inventory and the freshness clock already live.
+- **Why it beats the domain portfolio:** it costs nothing per page, it keeps every link and signal on one
+  property instead of splitting them across hundreds of thin sites, and it cannot be read as doorway abuse
+  because each page is a real answer to a real question with live stock behind it. The measurement that
+  refused D-017 also showed that putting the keyword in the URL path costs nothing.
+- **The one rule it must obey:** a page may only show a shop for a size it actually has a sellable offer in,
+  through the same gate the public site uses (`offers.sellable_gates`). A size page that lists shops which
+  cannot serve that size is worse than no page, because it burns the only thing this channel trades on.
+- **Cost model:** zero media. Build and content time only.
+- **Proves itself by:** installs and requests whose arrival is that page, counted against pages published.
+- **Status:** `planned`. Needs a live shop with fresh coverage to have anything true to show.
+
 ---
 
 ## Change log
@@ -231,3 +293,4 @@ run before a paid Kijiji listing (D-001), not after it.
 |---|---|---|
 | 2026-12-31 | Register created. D-001 to D-009 recorded from `docs/INSTALL_GROWTH_PLAN.md`, `docs/ROUTE_PAST_80.md` and `backend/links.py`; D-010 to D-012 added with the loyalty and referral programme plan. No method has been executed | AG-0335 |
 | 2026-12-31 | **Gate column added** to the whole register, with a note that sequencing follows from it — once a shop is live, D-010 and D-013 run before paid D-001. D-010's proof corrected from enrolments to installs attributable to members, and its card corrected to static. D-011's cost model corrected: it is 40% of the revenue dollar, not a cost approaching zero, and it is sized from the recorded fee rather than the list rate. D-013 (counter-staff incentive), D-014 (post-install review capture) and D-015 (seasonal changeover reminder) added. Still no result recorded anywhere in this file | AG-0336 |
+| 2026-12-31 | **D-016 added** (pass-on after an install, Sam's shape): the only route here that needs no shop or staff to act, so it does not carry the adoption risk every other existing-customer route does. **D-017 refused** (exact-match size domains) on measured evidence rather than preference: new keyword domains ranked in the top ten 4.7% of the time against 5.7% for other new domains, so the name buys nothing, and a portfolio of near-identical sites is the shape Google's spam policies call doorway abuse. **D-018 added** as the cheaper answer that captures the same searches — size-by-city pages in the URL path on the domain already owned. No money spent, no domain registered | AG-0337 |

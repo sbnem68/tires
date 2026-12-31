@@ -1,3 +1,5 @@
+- Updated: 2026-12-31 07:10 UTC (AG-0336 - loyalty programme plan revision 2 after three independent reviews: the tap cannot create a lead, pinning and zero-billing are welded in `leads.py`, the reward is sized from the recorded fee, and no cash liability exists; demand register gains a gate column and three methods; no code or migration.)
+
 - Updated: 2026-12-31 06:40 UTC (AG-0335 - loyalty and referral programme plan and the demand method register; no code or migration.)
 
 - Updated: 2026-12-31 03:20 UTC (AG-0334 - production and operations plan; no code or migration.)
