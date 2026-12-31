@@ -25,7 +25,9 @@ import link_check
 import locations as location_rules
 import interest
 import leads
+import links as link_rules
 import metrics as metrics_rules
+import channels as channel_rules
 import offers
 import outreach as outreach_rules
 import notifications
@@ -564,6 +566,56 @@ def conversion_metrics(days: int = Query(30, ge=1, le=365),
             raise HTTPException(status_code=404, detail="City not found")
         city_id = match.id
     return metrics_rules.funnel(session, days=days, city_id=city_id, include_demo=include_demo)
+
+
+@router.get("/channels")
+def channel_activity(days: int = Query(30, ge=1, le=365),
+                     city: str = Query("", max_length=120),
+                     session: Session = Depends(get_session)):
+    """Aggregate request and recorded-install activity; no contact details or writes."""
+    city_id = None
+    if city:
+        match = session.scalar(select(City).where(City.slug == city.strip().lower()))
+        if match is None:
+            raise HTTPException(status_code=404, detail="City not found")
+        city_id = match.id
+    return channel_rules.report(session, days=days, city_id=city_id)
+
+
+def _real_city_offers(city_slug: str):
+    """Live city-wall offers that belong to real shops, in every environment.
+
+    `city_offers_query` hides demo rows only in production. Anything that leaves the building as an
+    advertisement must hide them on staging too, or invented prices get published as real ones.
+    """
+    return offers.city_offers_query(city_slug, limit=offers.MAX_CITY_OFFERS).where(
+        ShopOffer.is_demo.is_(False), Shop.is_demo.is_(False))
+
+
+def _public_base_url() -> str:
+    return (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
+
+
+@router.get("/links")
+def tracked_links(city: str = Query(..., min_length=1, max_length=120),
+                  session: Session = Depends(get_session)):
+    """Tracked links for one city, plus the QR code for the printed one. Read-only."""
+    match = session.scalar(select(City).where(City.slug == city.strip().lower()))
+    if match is None:
+        raise HTTPException(status_code=404, detail="City not found")
+    base = _public_base_url()
+    now = datetime.now(timezone.utc)
+    built = [link_rules.tracked_link(base, match.slug, channel, now) for channel in link_rules.CHANNELS]
+    for item in built:
+        if item["channel"] == "qr":
+            item["qr_svg"] = link_rules.qr_svg(item["url"])
+    return {
+        "city": {"slug": match.slug, "name": match.name, "launch_status": match.launch_status,
+                 "public_listing_enabled": match.public_listing_enabled},
+        "base_url": base,
+        "real_price_count": len(session.scalars(_real_city_offers(match.slug)).unique().all()),
+        "links": built,
+    }
 
 
 @router.get("/pipeline")
@@ -1505,18 +1557,16 @@ def city_channel_kit(slug: str, session: Session = Depends(get_session)):
     city = session.scalar(select(City).where(City.slug == slug.lower()))
     if city is None:
         raise HTTPException(status_code=404, detail="City not found")
-    q = offers.city_offers_query(city.slug, limit=offers.MAX_CITY_OFFERS)
-    rows = [] if q is None else session.scalars(q).unique().all()
+    rows = session.scalars(_real_city_offers(city.slug)).unique().all()
     # Two audiences, two rules. The public classified copy (Kijiji/Facebook/Google) stays blind so a
     # reader cannot phone a partner directly; each shop's own kit names that shop, because it is
     # sent to the shop to share with its own customers.
     serialized = [offers.serialize_city_offer(o) for o in rows]
     now = datetime.now(timezone.utc)
-    yyyymm = now.strftime("%Y%m")
-    base = (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
-    kijiji_url = f"{base}/{city.slug}?source=kijiji&campaign=t4t-{city.slug}-kijiji-{yyyymm}"
-    facebook_url = f"{base}/{city.slug}?source=facebook&campaign=t4t-{city.slug}-fb-{yyyymm}"
-    google_url = f"{base}/{city.slug}?source=google&campaign=t4t-{city.slug}-gads-{yyyymm}"
+    base = _public_base_url()
+    kijiji_url, facebook_url, google_url = (
+        link_rules.tracked_link(base, city.slug, channel, now)["url"]
+        for channel in ("kijiji", "facebook", "google"))
 
     def _fmt(cents: int) -> str:
         dollars, rem = divmod(int(cents or 0), 100)
@@ -1579,6 +1629,8 @@ def city_channel_kit(slug: str, session: Session = Depends(get_session)):
         "generated_at": now.isoformat(),
         "live_offer_count": len(serialized),
         "live_sizes": sizes,
+        "publication_note": ("Review the configured origin, market, offer accuracy, consent and launch "
+                             "approval before publishing; links do not verify readiness or create QR codes."),
         "channels": {
             "kijiji": {"title": kijiji_title, "body": kijiji_body, "url": kijiji_url},
             "facebook": {"post": facebook_post, "url": facebook_url},

@@ -53,35 +53,40 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _sentence(count: int, city: str, size: str, days: int) -> str:
-    """One plain line, in the words an operator would use on the phone."""
-    drivers = "driver" if count == 1 else "drivers"
-    return (f"{count} {drivers} in {city} asked for {size} in the last {days} days "
-            f"and no shop there has a live price for it.")
+# A request for two or four tires needs a price for that package. Changeover, repair and not-sure
+# requests name no package, so any live price for the size answers them.
+NEED_PACKAGE = {"buy_2": "pair", "buy_4": "set_of_4"}
+PACKAGE_WORDS = {"pair": "pair", "set_of_4": "set-of-4"}
 
 
-def _live_sizes(session: Session, city_id, now: datetime) -> set:
-    """The sizes a driver in this city could be shown a real, confirmed price for right now.
+def _sentence(count: int, city: str, size: str, days: int, missing=()) -> str:
+    """One plain line, in the words an operator would use on the phone.
 
-    Asked of the same three conditions the public offer query applies - active, confirmed this week,
-    and a shop that passes its visibility gate - so the gap this module reports is a gap a driver
-    would actually hit, not a gap in the operator's records.
+    `missing` names the packages to ask a shop for when the size is priced for the other one.
     """
-    offers = session.execute(
-        select(ShopOffer)
-        .join(Shop, Shop.id == ShopOffer.shop_id)
-        .where(Shop.city_id == city_id)
-        .where(Shop.is_demo.is_(False))
-        .where(ShopOffer.status == "active")
-        .options(joinedload(ShopOffer.shop))
-    ).scalars().all()
-    live = set()
-    for offer in offers:
-        if offer.shop is None or offer_rules.shop_visibility_reason(offer.shop):
-            continue
-        if not offer_rules.is_fresh(offer, now):
-            continue
-        live.update(offer.tire_sizes or [])
+    requests = "request" if count == 1 else "requests"
+    what = " or ".join(PACKAGE_WORDS[p] for p in missing)
+    return (f"{count} {requests} in {city} included {size} in the last {days} days "
+            f"and no shop there has a live {what + ' ' if what else ''}price for it.")
+
+
+def _live_packages(session: Session, city_id, now: datetime) -> dict:
+    """size -> packages a driver in this city could be shown a confirmed price for right now.
+
+    The public search's own gates, without its card limit. Unlike the city wall, that search does not
+    require launch_status == live. Demo supply is never evidence of real coverage here.
+    """
+    eligible = session.scalars(
+        select(ShopOffer).join(Shop, Shop.id == ShopOffer.shop_id)
+        .join(City, City.id == Shop.city_id)
+        .where(City.id == city_id, City.public_listing_enabled.is_(True),
+               Shop.is_demo.is_(False), ShopOffer.is_demo.is_(False),
+               *offer_rules.sellable_gates(now, offer_rules.freshness_cutoff(now)))
+    ).all()
+    live: dict = {}
+    for offer in eligible:
+        for size in offer.tire_sizes or []:
+            live.setdefault(size, set()).add(offer.package_type)
     return live
 
 
@@ -97,12 +102,13 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
     cutoff = moment - timedelta(days=window)
 
     query = (
-        select(Lead.requested_city_id, Lead.tire_size_normalized, Lead.status, func.count(Lead.id))
-        .where(Lead.created_at >= cutoff)
+        select(Lead.requested_city_id, Lead.tire_size_normalized, Lead.need_type, Lead.status,
+               func.count(Lead.id))
+        .where(Lead.created_at >= cutoff, Lead.created_at < moment)
         .where(Lead.is_demo.is_(False))
         .where(Lead.lead_origin == "tires4today")
         .where(Lead.tire_size_normalized.isnot(None))
-        .group_by(Lead.requested_city_id, Lead.tire_size_normalized, Lead.status)
+        .group_by(Lead.requested_city_id, Lead.tire_size_normalized, Lead.need_type, Lead.status)
     )
     if city is not None:
         query = query.where(Lead.requested_city_id == city.id)
@@ -113,7 +119,7 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
     veh_query = (
         select(Lead.requested_city_id, Lead.tire_size_normalized,
                Lead.vehicle_year, Lead.vehicle_make, Lead.vehicle_model)
-        .where(Lead.created_at >= cutoff)
+        .where(Lead.created_at >= cutoff, Lead.created_at < moment)
         .where(Lead.is_demo.is_(False))
         .where(Lead.lead_origin == "tires4today")
         .where(Lead.tire_size_normalized.isnot(None))
@@ -136,9 +142,9 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
     # city_id -> size -> counts. Built in Python because the shape the screen needs is per size per
     # city, and one grouped read is cheaper than a query per size.
     by_city: dict = {}
-    for city_id, size, status, count in rows:
-        cell = by_city.setdefault(city_id, {}).setdefault(
-            size, {"asked": 0, "lost": 0, "open": 0, "installs": 0})
+    for city_id, size, need, status, count in rows:
+        needs = by_city.setdefault(city_id, {}).setdefault(size, {})
+        cell = needs.setdefault(NEED_PACKAGE.get(need), {"asked": 0, "lost": 0, "open": 0, "installs": 0})
         cell["asked"] += count
         if status == LOST:
             cell["lost"] += count
@@ -153,19 +159,23 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
         record = cities.get(city_id)
         if record is None:
             continue
-        live = _live_sizes(session, city_id, moment)
+        live = _live_packages(session, city_id, moment)
         # One grouped read for every size this city is missing, not a query per gap row.
         waitlist = audience_rules.opted_in_counts_for_sizes(session, city_id, sizes.keys())
         gaps = []
-        for size, cell in sizes.items():
-            if size in live:
+        for size, needs in sizes.items():
+            priced = live.get(size, set())
+            # Keep only the requests nothing on sale answers.
+            unmet = {package: cell for package, cell in needs.items()
+                     if (package not in priced if package else not priced)}
+            if not unmet:
                 continue
             gaps.append({
                 "tire_size": size,
-                "asked": cell["asked"],
-                "lost": cell["lost"],
-                "open": cell["open"],
-                "installs": cell["installs"],
+                **{key: sum(cell[key] for cell in unmet.values())
+                   for key in ("asked", "lost", "open", "installs")},
+                # Empty when the size has no live price at all.
+                "missing_packages": sorted(p for p in unmet if p) if priced else [],
                 "vehicles": vehicle_examples.get((city_id, size), []),
                 "opted_in_waitlist": waitlist.get(size, 0),
             })
@@ -176,10 +186,8 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
             "city": record.name,
             "city_slug": record.slug,
             "city_status": record.launch_status,
-            "asked": sum(cell["asked"] for cell in sizes.values()),
-            "lost": sum(cell["lost"] for cell in sizes.values()),
-            "open": sum(cell["open"] for cell in sizes.values()),
-            "installs": sum(cell["installs"] for cell in sizes.values()),
+            **{key: sum(cell[key] for needs in sizes.values() for cell in needs.values())
+               for key in ("asked", "lost", "open", "installs")},
             "priced_sizes": len(sizes) - len(gaps),
             "unpriced_sizes": len(gaps),
             "gaps": gaps,
@@ -191,6 +199,7 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
     top = None
     if result:
         best = result[0]
+        lead_gap = best["gaps"][0]
         top = {"city": best["city"], "tire_size": best["gaps"][0]["tire_size"],
                "drivers": best["gaps"][0]["asked"]}
 
@@ -206,5 +215,6 @@ def report(session: Session, days: int = DEFAULT_DAYS, city: Optional[City] = No
             "open": sum(row["open"] for row in result),
         },
         "top": top,
-        "sentence": _sentence(top["drivers"], top["city"], top["tire_size"], window) if top else None,
+        "sentence": _sentence(top["drivers"], top["city"], top["tire_size"], window,
+                              lead_gap["missing_packages"]) if top else None,
     }

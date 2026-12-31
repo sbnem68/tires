@@ -947,6 +947,26 @@ test("25. Sending posts one lead with attribution, consent and a stable idempote
   post.mockRestore();
 });
 
+test.each([
+  ["a different source takes no earlier campaign", "&source=facebook", "facebook", null],
+  ["a different source takes its own campaign", "&source=facebook&campaign=fb-dec", "facebook", "fb-dec"],
+  ["the same source keeps the first campaign", "&source=Kijiji", "Kijiji", "kj-nov"],
+])("25c. %s", async (_name, query, source, campaign) => {
+  window.history.replaceState({}, "", "/tire-match?city=ottawa&source=kijiji&campaign=kj-nov");
+  captureAttribution();
+  const post = jest.spyOn(axios, "post").mockResolvedValue({
+    data: { lead: { reference: "AB12CD34", status: "new" }, duplicate: false, confirmation: {} },
+  });
+  await goToResults(`/tire-match?city=ottawa${query}`);
+  await click('[data-testid="offer-request"]');
+  await fillContact({ name: "Dana", phone: "613-555-0142", method: "text" });
+  await click('[data-testid="submit-request"]');
+  const { attribution } = post.mock.calls[0][1];
+  expect(attribution.source).toBe(source);
+  expect(attribution.campaign ?? null).toBe(campaign);
+  post.mockRestore();
+});
+
 test("25b. Email alone is enough: name, phone and channel are all optional", async () => {
   const post = jest.spyOn(axios, "post").mockResolvedValue({
     data: {

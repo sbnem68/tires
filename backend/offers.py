@@ -429,6 +429,26 @@ def maybe_activate(session: Session, shop: Shop, now: Optional[datetime] = None)
     return True
 
 
+def sellable_gates(now, fresh_since) -> tuple:
+    """The shop and offer gates a price must pass to be shown to a driver.
+
+    One definition for the public search, the city wall and the missed-demand report, so a new gate
+    cannot be added to what drivers see and forgotten in what the desk calls "covered".
+    """
+    return (
+        Shop.status == "active",
+        Shop.install_capacity_per_day > 0,
+        ShopOffer.status == "active",
+        ShopOffer.valid_from <= now,
+        ShopOffer.valid_until >= now,
+        ShopOffer.price_all_in_cents > 0,
+        ShopOffer.brand_tier.in_(BRAND_TIERS),
+        *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
+        # The shop has stood behind this price inside the current window.
+        func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) >= fresh_since,
+    )
+
+
 def public_offers_query(city_slug: str, need: str, size: str, condition: Optional[str] = None,
                         max_price_cents: Optional[int] = None, shop_slug: Optional[str] = None,
                         limit: int = MAX_PUBLIC_OFFERS, tire_type: Optional[str] = None):
@@ -446,18 +466,9 @@ def public_offers_query(city_slug: str, need: str, size: str, condition: Optiona
         .where(
             City.slug == city_slug.lower(),
             City.public_listing_enabled.is_(True),
-            Shop.status == "active",
-            Shop.install_capacity_per_day > 0,
-            ShopOffer.status == "active",
             ShopOffer.package_type == package,
             ShopOffer.tire_sizes.contains([size]),
-            ShopOffer.valid_from <= now,
-            ShopOffer.valid_until >= now,
-            ShopOffer.price_all_in_cents > 0,
-            ShopOffer.brand_tier.in_(BRAND_TIERS),
-            *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
-            # The shop has stood behind this price inside the current window.
-            func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) >= fresh_since,
+            *sellable_gates(now, fresh_since),
         )
         .options(
             joinedload(ShopOffer.shop).joinedload(Shop.city),
@@ -726,15 +737,7 @@ def city_offers_query(city_slug: str, package_type: Optional[str] = None,
             City.slug == city_slug.lower(),
             City.public_listing_enabled.is_(True),
             City.launch_status == "live",
-            Shop.status == "active",
-            Shop.install_capacity_per_day > 0,
-            ShopOffer.status == "active",
-            ShopOffer.valid_from <= now,
-            ShopOffer.valid_until >= now,
-            ShopOffer.price_all_in_cents > 0,
-            ShopOffer.brand_tier.in_(BRAND_TIERS),
-            *(getattr(ShopOffer, f).is_(True) for f in INCLUDE_FIELDS),
-            func.coalesce(ShopOffer.confirmed_at, ShopOffer.created_at) >= fresh_since,
+            *sellable_gates(now, fresh_since),
         )
         .options(
             joinedload(ShopOffer.shop).joinedload(Shop.city),

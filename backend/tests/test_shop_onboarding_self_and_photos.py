@@ -534,6 +534,9 @@ def test_public_city_offers_wall_and_admin_channel_kit(client, session):
     assert "225/65R17" in kit_body["channels"]["kijiji"]["body"]
     assert "source=kijiji" in kit_body["channels"]["kijiji"]["url"]
     assert "source=facebook" in kit_body["channels"]["facebook"]["url"]
+    assert "-facebook-" in kit_body["channels"]["facebook"]["url"]
+    assert "-google-" in kit_body["channels"]["google"]["landing_url"]
+    assert "before publishing" in kit_body["publication_note"]
     assert any("225/65R17" in kw for kw in kit_body["channels"]["google"]["keywords"])
     assert any(sk["shop_name"] == "Steel City Tires" for sk in kit_body["shop_kits"])
 

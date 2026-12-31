@@ -6,6 +6,7 @@ import AccessPage from "@/pages/AccessPage";
 import AdminGate from "@/components/admin/AdminGate";
 import ErrorBoundary from "@/components/site/ErrorBoundary";
 import AdminAccountsPage from "@/pages/AdminAccountsPage";
+import AdminChannelsPage from "@/pages/AdminChannelsPage";
 import AdminLeadsPage from "@/pages/AdminLeadsPage";
 import AdminMissedDemandPage from "@/pages/AdminMissedDemandPage";
 import AdminReferralsPage from "@/pages/AdminReferralsPage";
@@ -51,6 +52,7 @@ function App() {
           {/* Staging-only internal page; its API returns 404 in production. */}
           <Route path="/internal/architecture" element={<ArchitectureReviewPage />} />
           {/* One sign-in for every admin screen: the gate verifies the token before a screen loads. */}
+          <Route path="/admin/channels" element={<AdminGate><AdminChannelsPage /></AdminGate>} />
           <Route path="/admin/desk" element={<AdminGate><AdminDeskPage /></AdminGate>} />
           <Route path="/admin/offers" element={<AdminGate><AdminOffersPage /></AdminGate>} />
           <Route path="/admin/pipeline" element={<AdminGate><AdminPipelinePage /></AdminGate>} />

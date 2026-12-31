@@ -37,6 +37,14 @@ def session():
     conn = engine.connect()
     trans = conn.begin()
     s = Session(bind=conn, join_transaction_mode="create_savepoint")
+    # These tests exercise an open market unless a test explicitly closes it.
+    hamilton = s.query(City).filter_by(slug="hamilton").one()
+    hamilton.launch_status = "live"
+    hamilton.public_listing_enabled = True
+    hamilton.launch_approved_by = "test"
+    hamilton.launch_approved_at = datetime.now(timezone.utc)
+    hamilton.launched_at = datetime.now(timezone.utc)
+    s.flush()
     try:
         yield s
     finally:
@@ -71,11 +79,11 @@ def make_shop(session, status="active", capacity=4, is_demo=False):
     return shop
 
 
-def make_offer(session, shop, size=SIZE, fresh=True, status="active"):
+def make_offer(session, shop, size=SIZE, fresh=True, status="active", package="set_of_4"):
     now = datetime.now(timezone.utc)
     confirmed = now - timedelta(minutes=5) if fresh else now - timedelta(days=30)
     offer = ShopOffer(
-        shop_id=shop.id, package_type="set_of_4", tire_count=4, brand="Nokian",
+        shop_id=shop.id, package_type=package, tire_count=2 if package == "pair" else 4, brand="Nokian",
         brand_tier="well_known", tire_type="all_season", condition="new", tire_sizes=[size],
         price_all_in_cents=62000, status=status, valid_from=now - timedelta(days=1),
         valid_until=now + timedelta(days=6), confirmed_at=confirmed,
@@ -88,12 +96,12 @@ def make_offer(session, shop, size=SIZE, fresh=True, status="active"):
     return offer
 
 
-def make_lead(session, status="new", size=SIZE, days_old=1, **kw):
+def make_lead(session, status="new", size=SIZE, days_old=1, need="buy_4", **kw):
     created = datetime.now(timezone.utc) - timedelta(days=days_old)
     lead = Lead(
         idempotency_key=str(uuid.uuid4()), status=status,
         requested_city_id=city(session).id,
-        need_type="buy_4", tire_size=size, tire_size_normalized=size, tire_type="all_season",
+        need_type=need, tire_size=size, tire_size_normalized=size, tire_type="all_season",
         budget="600_800", urgency="this_week",
         email="driver@example.com", preferred_contact_method="email", consent_given=True,
         consent_text="ok", consent_at=created, created_at=created, **kw,
@@ -274,7 +282,7 @@ def test_the_sentence_says_the_numbers_it_counts(client, session):
 
     body = client.get("/api/admin/missed-demand", headers=ADMIN).json()
 
-    assert "2 drivers in Hamilton" in body["sentence"]
+    assert "2 requests in Hamilton" in body["sentence"]
     assert SIZE in body["sentence"]
     assert "last 30 days" in body["sentence"]
 
@@ -284,3 +292,73 @@ def test_an_empty_market_returns_no_sentence_rather_than_a_zero(session):
     report = missed_demand.report(session, days=30, city=city(session))
     assert report["sentence"] is None
     assert report["totals"]["unpriced_sizes"] == 0
+
+
+def test_closed_market_does_not_treat_saved_price_as_public(client, session):
+    shop = make_shop(session)
+    make_offer(session, shop)
+    make_lead(session)
+    city(session).public_listing_enabled = False
+    session.flush()
+    assert gap_for(client.get("/api/admin/missed-demand", headers=ADMIN).json())["asked"] == 1
+
+
+@pytest.mark.parametrize("reason", ["expired", "not_started", "demo_offer"])
+def test_nonpublic_offer_does_not_hide_size_gap(client, session, reason):
+    shop = make_shop(session)
+    offer = make_offer(session, shop)
+    make_lead(session)
+    now = datetime.now(timezone.utc)
+    if reason == "expired":
+        offer.valid_until = now - timedelta(seconds=1)
+    elif reason == "not_started":
+        offer.valid_from = now + timedelta(days=1)
+    else:
+        offer.is_demo = True
+    session.flush()
+    assert gap_for(client.get("/api/admin/missed-demand", headers=ADMIN).json())["asked"] == 1
+
+
+def test_future_requests_are_not_reported(session):
+    lead = make_lead(session)
+    lead.created_at = datetime.now(timezone.utc) + timedelta(days=1)
+    session.flush()
+    assert missed_demand.report(session, city=city(session))["totals"]["asked"] == 0
+
+
+def test_public_size_search_and_city_wall_have_different_launch_gates(client, session):
+    shop = make_shop(session)
+    make_offer(session, shop)
+    make_lead(session)
+    # public_offers_query can serve this size when listing is enabled even while
+    # the city wall, which requires a live launch status, cannot serve it.
+    city(session).launch_status = "paused"
+    session.flush()
+    assert SIZE not in gap_sizes(client.get("/api/admin/missed-demand", headers=ADMIN).json())
+
+
+def test_a_pair_price_does_not_cover_a_request_for_four(client, session):
+    # The failure: one pair price hid every set-of-4 driver for the size, so nobody was recruited.
+    make_offer(session, make_shop(session), size=SIZE, package="pair")
+    make_lead(session, need="buy_4")
+    make_lead(session, need="buy_2")
+
+    body = client.get("/api/admin/missed-demand", headers=ADMIN).json()
+    gap = gap_for(body)
+    assert gap["asked"] == 1
+    assert gap["missing_packages"] == ["set_of_4"]
+    assert "live set-of-4 price" in body["sentence"]
+
+
+def test_a_request_that_names_no_package_is_covered_by_either(client, session):
+    make_offer(session, make_shop(session), size=SIZE, package="pair")
+    make_lead(session, need="not_sure")
+
+    body = client.get("/api/admin/missed-demand", headers=ADMIN).json()
+    assert SIZE not in gap_sizes(body)
+
+
+def test_a_size_with_no_price_names_no_single_missing_package(client, session):
+    make_lead(session, need="buy_4")
+
+    assert gap_for(client.get("/api/admin/missed-demand", headers=ADMIN).json())["missing_packages"] == []

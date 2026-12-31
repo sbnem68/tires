@@ -13,6 +13,7 @@ const GROUPS = [
     links: [
       { to: "/admin/desk", label: "Today" },
       { to: "/admin/pipeline", label: "Pipeline" },
+      { to: "/admin/channels", label: "Channels" },
       { to: "/admin/leads", label: "Requests" },
       { to: "/admin/offers", label: "Offers" },
       { to: "/admin/referrals", label: "Referrals" },
