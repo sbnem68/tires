@@ -364,3 +364,16 @@ test("choosing an HTTPS API provider selects its transport and API key label", a
   expect(host.querySelector('[data-testid="settings-password-field"]').textContent).toMatch(/API key/i);
   await act(async () => { root.unmount(); });
 });
+
+test("the website domain buttons change the link address and leave email addresses alone", async () => {
+  const { host, root } = await mount();
+  const field = (name) => host.querySelector(`[data-testid="${name}"]`);
+  const sender = field("settings-from").value;
+  for (const ending of ["com", "ca"]) {
+    await act(async () => { field(`settings-domain-${ending}`).click(); });
+    expect(field("settings-url").value).toBe(`https://tires4today.${ending}`);
+    expect(field(`settings-domain-${ending}`).getAttribute("aria-pressed")).toBe("true");
+  }
+  expect(field("settings-from").value).toBe(sender);
+  await act(async () => { root.unmount(); });
+});

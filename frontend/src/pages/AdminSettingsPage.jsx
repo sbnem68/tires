@@ -424,13 +424,13 @@ export default function AdminSettingsPage() {
             A driver replying to a quote and a shop replying to an ask both need somewhere real to land.
           </p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field label="From address" hint="What the recipient sees, for example Tires4Today <no-reply@tires4today.ca>" source={source("email_from")} testId="settings-from-field">
+            <Field label="From address" hint="What the recipient sees, for example Tires4Today <no-reply@tires4today.com>" source={source("email_from")} testId="settings-from-field">
               <input className={input} value={form.email_from} onChange={set("email_from")}
-                placeholder="Tires4Today <no-reply@tires4today.ca>" data-testid="settings-from" />
+                placeholder="Tires4Today <no-reply@tires4today.com>" data-testid="settings-from" />
             </Field>
             <Field label="Reply-To" hint="Where a reply actually arrives. Leave blank and replies go nowhere." source={source("email_reply_to")} testId="settings-replyto-field">
               <input className={input} value={form.email_reply_to} onChange={set("email_reply_to")}
-                placeholder="sam@tires4today.ca" data-testid="settings-replyto" />
+                placeholder="sam@tires4today.com" data-testid="settings-replyto" />
             </Field>
           </div>
         </section>
@@ -445,11 +445,30 @@ export default function AdminSettingsPage() {
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Desk address" hint="Alerts and the digest go here as well as to named accounts." source={source("desk_email")} testId="settings-desk-field">
               <input className={input} value={form.desk_email} onChange={set("desk_email")}
-                placeholder="sam@tires4today.ca" data-testid="settings-desk" />
+                placeholder="sam@tires4today.com" data-testid="settings-desk" />
             </Field>
             <Field label="Public app URL" hint="Every link in an email is built from this, so it must be the live address." source={source("public_app_url")} testId="settings-url-field">
               <input className={input} value={form.public_app_url} onChange={set("public_app_url")}
-                placeholder="https://tires4today.ca" data-testid="settings-url" />
+                placeholder="https://tires4today.com" data-testid="settings-url" />
+              <span className="mt-2 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Website domain">
+                {["com", "ca"].map((ending) => {
+                  const url = `https://tires4today.${ending}`;
+                  const chosen = form.public_app_url === url;
+                  return (
+                    <button
+                      key={ending}
+                      type="button"
+                      aria-pressed={chosen}
+                      data-testid={`settings-domain-${ending}`}
+                      onClick={() => setForm((current) => ({ ...current, public_app_url: url }))}
+                      className={`t4t-focus min-h-11 rounded-lg border px-4 font-medium ${chosen ? "border-emerald-500 bg-emerald-50 text-emerald-900" : "bg-background"}`}
+                    >
+                      .{ending}
+                    </button>
+                  );
+                })}
+                <span className="text-muted-foreground">Pick one, then save. Email addresses do not change.</span>
+              </span>
             </Field>
           </div>
           <div

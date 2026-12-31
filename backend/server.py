@@ -17,6 +17,7 @@ from starlette.middleware.cors import CORSMiddleware
 import email_settings
 import notifications
 import lead_notifications
+import site_domain
 import public_address
 import seo
 import settings
@@ -173,28 +174,22 @@ async def _security_headers(request, call_next):
 
 
 # ---- Canonical host 301 redirect (optional, query-string preserving) ------------------------------
-# When CANONICAL_PUBLIC_APP_URL is set (for example `https://tires4today.ca`), page requests arriving
-# on an alternate domain (such as `tires4today.com`) redirect 301 to the canonical origin while
-# strictly preserving both the path and the full query string (`?token=...`, `/q/{token}`, UTMs) so
-# live sign-in and quote links in inboxes never break and admin sessions stay on one origin.
-# Health probes and `/api/*` calls are never redirected.
+# Off unless CANONICAL_PUBLIC_APP_URL is set: either an explicit origin, or `auto` to follow the saved
+# public app address so that switching between .com and .ca needs no redeploy. Path and query string
+# are preserved so sign-in and quote links in inboxes keep working. `/api/*` is never redirected.
 @app.middleware("http")
 async def _canonical_host_redirect(request, call_next):
-    from urllib.parse import urlparse
     from fastapi.responses import RedirectResponse
 
-    canonical = os.environ.get("CANONICAL_PUBLIC_APP_URL", "").strip().rstrip("/")
-    if canonical and request.method in ("GET", "HEAD") and not request.url.path.startswith("/api/"):
-        parsed = urlparse(canonical)
-        target_host = (parsed.netloc or "").lower()
-        incoming_host = (request.headers.get("host") or request.url.hostname or "").split(",")[0].strip().lower()
-        # Never redirect localhost/testserver or already-canonical traffic.
-        host_only = incoming_host.split(":")[0]
-        if target_host and incoming_host and incoming_host != target_host and host_only not in ("localhost", "127.0.0.1", "testserver"):
-            dest = f"{canonical}{request.url.path}"
-            if request.url.query:
-                dest = f"{dest}?{request.url.query}"
-            return RedirectResponse(url=dest, status_code=301)
+    setting = os.environ.get("CANONICAL_PUBLIC_APP_URL", "")
+    if setting and request.method in ("GET", "HEAD") and not request.url.path.startswith("/api/"):
+        incoming = (request.headers.get("host") or request.url.hostname or "").split(",")[0]
+        origin = site_domain.redirect_target(setting, incoming)
+        if origin:
+            query = f"?{request.url.query}" if request.url.query else ""
+            # A switchable target must not be cached forever by browsers, so `auto` answers 302.
+            code = 302 if setting.strip().lower() == "auto" else 301
+            return RedirectResponse(url=f"{origin}{request.url.path}{query}", status_code=code)
     return await call_next(request)
 
 

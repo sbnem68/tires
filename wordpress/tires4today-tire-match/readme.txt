@@ -4,7 +4,7 @@ Tags: tires, embed, iframe
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,10 +50,13 @@ request the driver's browser makes for the embedded page.
 
 = Can I point it at a staging site? =
 
-No, by design. The address is fixed to `https://tires4today.ca/tire-match`, so staging data cannot be
+No, by design. The address is fixed to `https://tires4today.com/tire-match` (the `T4T_DOMAIN` line in the plugin file), so staging data cannot be
 embedded on a public page.
 
 == Changelog ==
+
+= 1.0.1 =
+* The form now loads from tires4today.com.
 
 = 1.0.0 =
 First version: the `[tires4today_tire_match]` shortcode.

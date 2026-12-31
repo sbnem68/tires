@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 import emails as email_rules
 import notifications
+import site_domain
 from models import City, Lead, LeadEvent, Quote, Shop
 
 logger = logging.getLogger("tires4today.checkin")
@@ -66,7 +67,7 @@ def _aware(moment: Optional[datetime]) -> Optional[datetime]:
 
 
 def checkin_link(token: str) -> str:
-    base = (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
+    base = (notifications.public_app_url() or site_domain.DEFAULT_URL).rstrip("/")
     return f"{base}/api/public/checkin/{token}"
 
 

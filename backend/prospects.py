@@ -17,6 +17,7 @@ calls go where drivers are already waiting.
 from __future__ import annotations
 
 import csv
+import site_domain
 import io
 import re
 from datetime import datetime, timezone
@@ -407,7 +408,7 @@ def build_pitch_kit(session: Session, prospect: Prospect, days: int = 30) -> dic
     city = session.get(City, prospect.city_id)
     city_name = city.name if city else "your area"
     city_slug = city.slug if city else ""
-    base = (notifications.public_app_url() or "https://tires4today.ca").rstrip("/")
+    base = (notifications.public_app_url() or site_domain.DEFAULT_URL).rstrip("/")
     for_shops_url = f"{base}/for-shops"
 
     md = missed_demand_rules.report(session, days=days, city=city) if city else {"cities": []}

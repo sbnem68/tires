@@ -5,11 +5,13 @@ import { Seo } from "@/components/site/Seo";
 import { useSite } from "@/context/SiteContext";
 import { DESK_NAME, DESK_PROMISE } from "@/lib/desk";
 
-const CONTACT_EMAIL = (process.env.REACT_APP_CONTACT_EMAIL || "sam@tires4today.ca").trim();
+const CONTACT_OVERRIDE = (process.env.REACT_APP_CONTACT_EMAIL || "").trim();
 
 export default function ContactPage() {
   const { config, previewState } = useSite();
   const carry = useCarry();
+  // Follows the sending address, so it only moves to a domain that mail is already leaving from.
+  const contactEmail = CONTACT_OVERRIDE || config?.contact_email || "sam@tires4today.com";
   const indexable = Boolean(config?.site_indexing_enabled && !previewState);
 
   return (
@@ -40,11 +42,11 @@ export default function ContactPage() {
             </p>
             <p className="mt-4">
               <a
-                href={`mailto:${CONTACT_EMAIL}`}
+                href={`mailto:${contactEmail}`}
                 className="t4t-focus font-semibold text-[hsl(var(--t4t-cta))] underline underline-offset-4"
                 data-testid="contact-email-link"
               >
-                {CONTACT_EMAIL}
+                {contactEmail}
               </a>
             </p>
           </div>

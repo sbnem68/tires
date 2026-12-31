@@ -33,7 +33,8 @@ def test_the_plugin_registers_the_shortcode_the_roadmap_names():
 
 def test_the_embed_points_at_production_only():
     source = plugin_source()
-    assert "const T4T_TIRE_MATCH_URL = 'https://tires4today.ca/tire-match';" in source
+    assert "const T4T_DOMAIN = 'tires4today.com';" in source
+    assert "const T4T_TIRE_MATCH_URL = 'https://' . T4T_DOMAIN . '/tire-match';" in source
     # A staging host in the source is how staging data reaches a public page.
     for host in NON_PRODUCTION_HOSTS:
         assert host not in source.lower(), f"{host} must not appear in the embed plugin"
