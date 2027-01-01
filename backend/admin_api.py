@@ -52,6 +52,7 @@ import referrals as referral_rules
 import quotes as quote_rules
 import routing
 import shop_apply
+import scheduler_clock
 import shop_history
 import throttle
 import visits as visit_rules
@@ -97,6 +98,14 @@ def require_admin(request: Request, authorization: str = Header(default=""),
         # 403, not 401: the credential is real, it is simply not allowed to be here.
         raise HTTPException(status_code=403,
                             detail="This account can only start scheduled runs.")
+    if who.role == "scheduler":
+        # The clock proves itself here, before the run does anything, and only on a path it is allowed to
+        # reach: a refused call must not be able to make a misconfigured clock look alive. One row per
+        # scheduled call is what lets the readiness readout say whether the clocks ran often enough
+        # instead of guessing (AG-0355). Committed now because several scheduled routes are reads that
+        # never commit, and a heartbeat must not depend on the run it observed having work to do.
+        scheduler_clock.record_run(session, request.url.path, account=who.name)
+        session.commit()
     return who
 
 

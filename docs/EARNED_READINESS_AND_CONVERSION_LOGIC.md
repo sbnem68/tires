@@ -153,12 +153,17 @@ watching them means asking for them.
    `public_api.is_indexable`, `_email_health` and the per-shop ladder. Two things it does that this document
    only described: an unproved predicate is returned as `unknown` and blocks its rung rather than passing by
    default, and when no shop can price it names the shop missing the fewest gates, because that is the one
-   conversation that moves the answer. The scheduler heartbeat it wanted still does not exist, so R3 stays
-   unearned for a stated reason rather than an assumed one; and the answer rate inside the desk clock is
-   reported as unavailable rather than approximated, since pairing each ask with its answer across
+   conversation that moves the answer. The answer rate inside the desk clock is still reported as
+   unavailable rather than approximated, since pairing each ask with its answer across
    `shop_clock.desk_minutes` is its own slice.
-2. **No predicate watches the scheduler.** AG-0351 measured the cadence by hand from run history. Nothing
-   states "the clocks ran often enough in the last 24 hours", so a silent clock looks like a quiet day.
+2. **No predicate watches the scheduler - closed by AG-0355.** AG-0351 could only measure the cadence by
+   hand from run history. Now `scheduler_runs` records one row per scheduled call at the moment the
+   credential authenticates, and `scheduler_clock.health` answers the predicate from the gaps: the standard
+   is 90 minutes, taken from `shop_clock`'s own chase mark rather than chosen for looks, because a clock
+   that sleeps longer than that cannot start the chase inside the mark it exists to keep. The readout now
+   reports `clocks` beside the rung, and the predicate is `true` or `false` instead of `unknown`. The
+   finding it was built to expose is unchanged and now standing rather than remembered: about three
+   firings a day, which fails the mark.
 3. **The fee has three sources of truth.** `backend/intake.py` defaults to 3500 and 2000 cents while
    `docs/INSTALL_GROWTH_PLAN.md` and `docs/GO_TO_MARKET_READINESS.md` carry $45 and $22.50. A quote said on
    a call cannot be checked against the code that bills it. One constant, and documents checked against it.

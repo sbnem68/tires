@@ -1,6 +1,6 @@
 # Agent log — Part 12 of 12
 
-Archived entries AG-0292 to AG-0322. Continues in `AGENT_LOG.md`. No entry has been edited.
+Archived entries AG-0292 to AG-0323. Continues in `AGENT_LOG.md`. No entry has been edited.
 
 ## What is in this part
 
@@ -37,6 +37,7 @@ Archived entries AG-0292 to AG-0322. Continues in `AGENT_LOG.md`. No entry has b
 | AG-0320 | 2026-12-31 02:15 UTC | The email queue gets its clock, and PR #170 is on `main` |
 | AG-0321 | 2026-12-31 03:05 UTC | The shop welcome is queued, so a provider outage no longer costs the link |
 | AG-0322 | 2026-12-31 01:15 UTC | Measurement and supply made truthful before any spend; the public site appears to be showing demo prices |
+| AG-0323 | 2026-12-31 01:34 UTC | A restart no longer brings demo shops back |
 
 ## Entries
 
@@ -474,4 +475,18 @@ Archived entries AG-0292 to AG-0322. Continues in `AGENT_LOG.md`. No entry has b
 - Decisions / approvals: **failure prevented** - paying for ads that show invented prices, and a desk that reports a size as covered when only a pair is sold. **Conversion affinity**: recruiting targets the package drivers asked for, and ads can be told apart by channel. **Cheaper answer rejected**: a warning in a document, which the copy-and-paste ad text would not carry. Which touch gets attribution credit was left unchanged for Sam
 - Blockers / risks: **`tires4today.ca` says `staging` and its Hamilton search shows "Verified Partner" prices matching `scenario_open_city.py --demo`, which runs at every staging start** (public responses only; confirm at the desk). Still missing: saved spend per channel, T-24 reminder, data-deletion route, canonical host decision, one real shop end to end
 - Next action: Sam confirms real versus demo on the public host before any promotion; then review this branch
+- Snapshot updated: yes
+
+### AG-0323 — 2026-12-31 01:34 UTC — A restart no longer brings demo shops back
+
+- Agent / session: Perplexity Computer (`/root`), same thread. Sam: he will remove or pause demo listings manually, and approves finished work that helps the project
+- Branch / base / HEAD: `feat/gtm-measurement-truth` (PR #179)
+- Checkpoint / authorisation: no checkpoint moves. Sam's approval covers merging finished work, which Railway deploys automatically
+- Scope claimed: the container start command, its test and the notes
+- Files changed: `Dockerfile`, `backend/tests/test_boot_demo_seed.py`, `README.md`, `docs/GO_TO_MARKET_PATCH_REVIEW.md`
+- Commands run: backend suite on local PostgreSQL; `gh api` deployments and statuses (three Railway services deploy `main`)
+- Tests: backend **967 passed, 14 deselected**
+- Decisions / approvals: **failure prevented** - `scenario_open_city.py` sets demo shops and offers back to active on every start, so a manual pause lasted only until the next deploy. **Cheaper answer rejected**: deleting the start step would remove the staging walkthrough; an opt-in variable keeps it. **Conversion affinity**: drivers stop being offered prices nobody will honour
+- Blockers / risks: existing demo rows stay until Sam pauses them. Cities stay as the database has them
+- Next action: Sam pauses the demo shops after the deploy
 - Snapshot updated: yes
