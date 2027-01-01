@@ -110,6 +110,7 @@ the board is empty and a new claim claims nothing already held.
 
 | Claim | Agent / session | Scope (files, checkpoint, area) | Branch | Started (UTC) | Status |
 |---|---|---|---|---|---|
+| AG-0355 | Perplexity Computer (`/root`), owner's thread | The scheduler heartbeat: a recorded run per scheduled call, the clock predicate derived from it, and the readout's unknown replaced with a measurement. `backend/models.py`, one migration, `backend/admin_api.py`, `backend/agent_ops.py`, one test module, the model doc | `feat/ag0355-scheduler-heartbeat` | 2026-12-31 19:40 | open |
 
 ## Entries
 
