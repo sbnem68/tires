@@ -1275,3 +1275,37 @@ class LoyaltyEvent(Base):
     detail: Mapped[Optional[str]] = mapped_column(String(200))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SchedulerRun(Base):
+    """One row per call an unattended scheduler credential made.
+
+    This exists because the most important clock in the system could not be observed. The chase on the
+    desk, the day-before reminder and the email-outbox drain are all started by an outside scheduler,
+    and until now nothing wrote down that a scheduled call had happened - so "the clocks ran often
+    enough" was a fact only a person could obtain, by reading run history by hand (AG-0351). A clock
+    nobody can see is not a guarantee, it is a hope.
+
+    Three deliberate choices:
+
+    - **Recorded at authentication, not in each run.** One row says the scheduler woke up, whichever
+      route it called. A per-route record would let one working clock cover for a dead one.
+    - **No outcome column.** Whether the run sent anything is answerable from what it wrote; a row here
+      answers only "did the clock tick", which is the question nothing else could answer.
+    - **Pruned on write, not on a clock.** The row is only useful for the window the readout asks
+      about, so older rows are deleted as new ones arrive. A retention job would need the very clock
+      this table exists to watch.
+    """
+
+    __tablename__ = "scheduler_runs"
+    __table_args__ = (
+        Index("ix_scheduler_runs_ran_at", "ran_at"),
+        Index("ix_scheduler_runs_path_ran_at", "path", "ran_at"),
+    )
+
+    id: Mapped[uuid.UUID] = pk()
+    # The scheduler route that was called, so a clock that only ever polls status is visible as that.
+    path: Mapped[str] = mapped_column(String(120))
+    # The account name, kept for attribution and never the token: a run must not be a way to leak one.
+    account: Mapped[Optional[str]] = mapped_column(String(120))
+    ran_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

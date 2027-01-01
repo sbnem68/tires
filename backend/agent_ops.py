@@ -38,6 +38,7 @@ import public_api
 import quotes as quote_rules
 import receipt as receipt_rules
 import routing
+import scheduler_clock
 import shop_apply
 from models import City, EmailMessage, EmailSettings, Install, Lead, LeadEvent, Shop, ShopApplication, ShopOffer
 
@@ -396,6 +397,7 @@ def system_readiness(session: Session, now: Optional[datetime] = None) -> dict:
     )
 
     health = _email_health(session, moment)
+    clock = scheduler_clock.health(session, moment)
 
     r1_predicates = [
         _system_predicate(
@@ -437,12 +439,13 @@ def system_readiness(session: Session, now: Optional[datetime] = None) -> dict:
         ),
         _system_predicate(
             "the_clocks_run_often_enough_to_make_the_chase_real",
-            None,
-            (
-                "nothing records a scheduled run, so this cannot be proved; the run history measured "
-                "in AG-0351 fired about three times a day, well off the declared schedule"
+            clock["holds"],
+            clock["reason"] or (
+                f"{clock['runs_24h']} scheduled runs in 24 hours, longest gap "
+                f"{clock['longest_gap_minutes']} minutes against a "
+                f"{clock['required_gap_minutes']}-minute mark"
             ),
-            "no source - this is the gap",
+            "scheduler_runs heartbeat (AG-0355), read against shop_clock's chase mark",
         ),
     ]
     r4_predicates = [
@@ -553,6 +556,7 @@ def system_readiness(session: Session, now: Optional[datetime] = None) -> dict:
         "rungs": ladder,
         "next_rung": next_rung,
         "closest_shop": closest_shop,
+        "clocks": clock,
         "watch": watch,
         "counts": {
             "real_shops": len(shops),
